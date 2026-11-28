@@ -1,4 +1,8 @@
-// The small menu between the settings groups (General, Media, Security, Maintenance, Redirects, Search engines).
+"use client";
+// The small menu between the settings groups (General, Media, Security, Maintenance, Redirects, Search engines). On a phone it
+// is one row that scrolls sideways, opened at the current screen.
+import { useEffect, useRef } from "react";
+
 const GROUPS = [
   { key: "general", label: "General", href: "/admin/settings/general" },
   { key: "reading", label: "Reading", href: "/admin/settings/reading" },
@@ -22,9 +26,18 @@ const GROUPS = [
 ];
 
 export function SettingsLinks({ current }: { current: string }) {
+  const row = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const here = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    // Only the row itself is scrolled, never the page.
+    if (!list || !here || list.scrollWidth <= list.clientWidth) return;
+    list.scrollLeft +=
+      here.getBoundingClientRect().left - list.getBoundingClientRect().left - list.clientWidth / 3;
+  }, [current]);
   return (
-    <nav aria-label="Settings groups">
-      <ul style={{ display: "flex", gap: "1rem", listStyle: "none", padding: 0 }}>
+    <nav aria-label="Settings groups" className="oks-settings-links">
+      <ul ref={row} style={{ display: "flex", gap: "1rem", listStyle: "none", padding: 0 }}>
         {GROUPS.map((g) => (
           <li key={g.key}>
             <a href={g.href} {...(g.key === current ? { "aria-current": "page" as const } : {})}>

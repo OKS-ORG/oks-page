@@ -182,6 +182,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET } from ${from("not-found-handler")};\n`,
     },
     {
+      path: "app/admin/not-found.tsx",
+      content: `export { default } from ${from("admin-not-found")};\n`,
+    },
+    {
+      path: "app/admin/[...missing]/page.tsx",
+      content: `export { default, metadata } from ${from("admin-missing-page")};\n`,
+    },
+    {
       path: "app/admin/setup/page.tsx",
       content: `export { default, metadata } from ${from("setup-page")};\n`,
     },

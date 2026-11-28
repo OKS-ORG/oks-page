@@ -107,6 +107,7 @@ export function Shell({
       clearTimeout(timer);
     };
   }, [query, onSearch]);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(collapsedProp);
   // The caller may learn the remembered choice after the first draw (it lives in the browser): follow it.
   useEffect(() => setCollapsed(collapsedProp), [collapsedProp]);
@@ -129,7 +130,7 @@ export function Shell({
   }, [wide, collapsed]);
   const menu = <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={false} />;
   return (
-    <div className="oks-shell" dir={dir}>
+    <div className="oks-shell" dir={dir} ref={setRoot}>
       <a className="oks-skip" href="#main">
         Skip to content
       </a>
@@ -175,6 +176,8 @@ export function Shell({
       </div>
       {wide ? null : (
         <Drawer
+          // Inside the shell: at the end of the page the look's colours and the menu's styles would not reach it.
+          {...(root ? { container: root } : {})}
           isOpen={drawerOpen}
           onClose={() => {
             setDrawerOpen(false);

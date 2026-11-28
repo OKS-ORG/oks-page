@@ -3075,3 +3075,87 @@ button.oks-type-row:focus-visible {
   height: 20px;
   margin: 0;
 }
+
+/* ---- Step 8, the faults of the screen review: phones, dark mode and the page editor. ---- */
+/* The screen-reader words inside a scrolling table stay inside it, instead of widening the whole page. */
+.oks-list-scroll {
+  position: relative;
+}
+/* Below the width of the side menu the header holds "Menu", the trail and "Search" in one line. */
+@media (max-width: 1024px) {
+  .oks-admin .oks-header {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .oks-admin .oks-header .oksButton {
+    flex: none;
+    min-width: 0;
+    margin-inline-start: 0;
+  }
+  .oks-admin .oks-header > .oksButton:last-child {
+    margin-inline-start: auto;
+  }
+  .oks-admin .oks-header .oksBreadcrumbs {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .oks-admin .oks-header .oksBreadcrumbs ol {
+    flex-wrap: nowrap;
+  }
+}
+/* The opened menu of a small screen. */
+.oks-admin .oksDrawer {
+  background: var(--adm-card);
+  color: var(--adm-ink);
+}
+.oks-admin .oksDrawer .oksPageTitle,
+.oks-admin .oksDrawer .oksPageTitleTitle,
+.oks-admin .oksDrawerClose {
+  color: var(--adm-ink);
+}
+@media (max-width: 600px) {
+  .oks-shell-body > main > .oks-settings-links ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+  .oks-settings-links li {
+    flex: none;
+  }
+  /* The people table: the name and the role fit a phone without scrolling sideways. */
+  [aria-labelledby="people-heading"] .oks-person-mark {
+    display: none;
+  }
+  .oks-admin [aria-labelledby="people-heading"] .oks-list-scroll th,
+  .oks-admin [aria-labelledby="people-heading"] .oks-list-scroll td {
+    padding-inline: 8px;
+  }
+  .oks-admin [aria-labelledby="people-heading"] .oks-list-scroll .oks-list-title,
+  .oks-admin [aria-labelledby="people-heading"] .oks-list-scroll .oks-list-path {
+    max-width: 168px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+/* The writing box takes the look's own card colour, in dark too. */
+.oks-admin .oks-entry-editor .text-editor,
+.oks-admin .oks-entry-editor .text-editor-toolbar {
+  background: var(--adm-card);
+}
+/* The media library's main button reads in light and dark. */
+.oks-admin .oksMediaLibraryButton[data-primary="true"] {
+  background: var(--adm-a1);
+  border-color: transparent;
+  color: var(--adm-on-accent);
+}
+/* A line that only speaks when something happens takes no card of its own while it is silent. */
+.oks-admin .oks-edit-side > p:empty {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}

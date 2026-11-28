@@ -15809,4 +15809,59 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect((await api(page, "DELETE")).status).toBe(200);
     await page.emulateMedia({ colorScheme: "light" });
   });
+
+  test("on a phone the header, the menu and the wide tables stay on the screen, and a wrong address has a way back", async () => {
+    const page = await signedIn(owner);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sideways = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    for (const path of [
+      "/admin",
+      "/admin/pages",
+      "/admin/users",
+      "/admin/tools/plugins",
+      "/admin/settings/general",
+    ]) {
+      await page.goto(site.base + path);
+      await page.locator("h1").waitFor();
+      await hydrated(page);
+      const search = await page
+        .getByRole("button", { name: "Search", exact: true })
+        .first()
+        .boundingBox();
+      expect(search!.x + search!.width, path).toBeLessThanOrEqual(390);
+      expect(await sideways(), path).toBeLessThanOrEqual(0);
+    }
+    // The settings links are one row there, opened at the current screen.
+    await page.goto(site.base + "/admin/settings/security");
+    await hydrated(page);
+    const links = page.locator(".oks-settings-links ul");
+    expect((await links.boundingBox())!.height).toBeLessThan(60);
+    await expect
+      .poll(async () => (await links.locator('[aria-current="page"]').boundingBox())!.x)
+      .toBeLessThan(390);
+    // The menu opens inside the admin, so it wears the look.
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("dialog").waitFor();
+    expect(await page.locator(".oks-admin [role=dialog]").count()).toBe(1);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // An address the admin does not have.
+    await page.goto(site.base + "/admin/nothing-here");
+    await page.getByRole("heading", { name: "This page does not exist", level: 1 }).waitFor();
+    expect(await page.getByRole("link", { name: "Go to the dashboard" }).getAttribute("href")).toBe(
+      "/admin",
+    );
+    expect(await axeViolations(page)).toEqual([]);
+    // And one the public site does not have: a real 404 with a way home.
+    const lost = await page.goto(site.base + "/no-such-page");
+    expect(lost!.status()).toBe(404);
+    expect(await page.getByRole("link", { name: "Go to the home page" }).getAttribute("href")).toBe(
+      "/",
+    );
+    expect(await axeViolations(page)).toEqual([]);
+  });
 });
