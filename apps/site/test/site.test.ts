@@ -2421,7 +2421,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.reload();
     await page.getByRole("heading", { name: "Edit: Plan ahead", level: 1 }).waitFor();
     expect(await page.getByLabel(/^Scheduled/).isChecked()).toBe(true);
-    expect(await page.getByLabel("Publish at").inputValue()).toBe("2090-01-15T09:30");
+    await expect.poll(() => page.getByLabel("Publish at").inputValue()).toBe("2090-01-15T09:30");
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -4633,7 +4633,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     expect(new Date(Number(stored)).toISOString()).toBe("2091-03-10T04:00:00.000Z");
     await page.reload();
     await page.getByRole("heading", { name: "Edit: Timed post", level: 1 }).waitFor();
-    expect(await page.getByLabel("Publish at").inputValue()).toBe("2091-03-10T09:30");
+    await expect.poll(() => page.getByLabel("Publish at").inputValue()).toBe("2091-03-10T09:30");
     // A time in the past in the site's zone is still refused.
     await page.getByLabel("Publish at").fill("2020-01-15T09:30");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -4663,9 +4663,9 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.goto(`${site.base}/admin/posts/${id}`);
     await page.getByRole("heading", { name: "Edit: Timed post", level: 1 }).waitFor();
     await page.getByText("The time on your own clock.").waitFor();
-    expect(await page.getByLabel("Publish at").inputValue()).toBe(
-      zonedBox(Date.parse("2091-03-10T04:00:00Z"), "America/Los_Angeles"),
-    );
+    await expect
+      .poll(() => page.getByLabel("Publish at").inputValue())
+      .toBe(zonedBox(Date.parse("2091-03-10T04:00:00Z"), "America/Los_Angeles"));
 
     // A browser far from the server's zone (14 hours ahead of UTC): no page may disagree with what the server drew.
     const far = await browser.newContext({
@@ -4691,9 +4691,9 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       `/admin/posts/${id}`,
     ])
       await visit(path);
-    expect(await away.getByLabel("Publish at").inputValue()).toBe(
-      zonedBox(Date.parse("2091-03-10T04:00:00Z"), "Pacific/Kiritimati"),
-    );
+    await expect
+      .poll(() => away.getByLabel("Publish at").inputValue())
+      .toBe(zonedBox(Date.parse("2091-03-10T04:00:00Z"), "Pacific/Kiritimati"));
     const latest = Number(
       (await db.run("select updated_at from entries where id = ?", [id]))[0]!["updated_at"],
     );
