@@ -1,5 +1,7 @@
 // The two-level side menu with the icon rail and the Tools group (spec 07 section 3a, D110, D143), in a real browser.
 import axe from "axe-core";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { browserPath, startTestSite, type TestSite } from "./testing/browser-page.js";
 
@@ -82,10 +84,27 @@ describe.skipIf(!browserPath)("the side menu", () => {
 
   test("in the rail, an item with sub-items opens a flyout; Escape closes it and returns focus", async () => {
     const { page } = await site.open(1280);
+    // With the product's own style sheets, which make the menu a list that scrolls and cuts off what leaves it.
+    for (const sheet of ["shell.css", "base.css"])
+      await page.addStyleTag({
+        content: readFileSync(fileURLToPath(new URL(sheet, import.meta.url)), "utf8"),
+      });
     await page.getByRole("button", { name: "Collapse menu" }).click();
     const posts = page.getByRole("button", { name: "Posts", exact: true });
     await posts.click();
     expect(await page.getByRole("link", { name: "Categories and tags" }).isVisible()).toBe(true);
+    // Nothing cuts the pop-out off: what is drawn in its middle and at its far edge is the pop-out itself.
+    const shown = await page.evaluate(() => {
+      const fly = document.querySelector(".oks-flyout:not([hidden])")!;
+      const box = fly.getBoundingClientRect();
+      const mine = (x: number, y: number) => fly.contains(document.elementFromPoint(x, y));
+      return {
+        middle: mine(box.left + box.width / 2, box.top + box.height / 2),
+        edge: mine(box.right - 4, box.top + 4),
+        inside: box.left >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+      };
+    });
+    expect(shown).toEqual({ middle: true, edge: true, inside: true });
     await page.keyboard.press("Escape");
     expect(await page.getByRole("link", { name: "Categories and tags" }).isVisible()).toBe(false);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(

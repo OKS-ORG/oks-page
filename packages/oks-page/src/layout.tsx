@@ -1,4 +1,5 @@
 import "oks-ui/styles.css";
+import "../src/site.css";
 import { Suspense } from "react";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

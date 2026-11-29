@@ -3342,3 +3342,20 @@ button.oks-type-row:focus-visible {
     display: none;
   }
 }
+
+/* The scroll bars and the browser's own controls follow the admin's light or dark; the person's mode wins over the device's. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):has(.oks-admin:not([data-mode="light"])),
+  :root:not([data-theme="light"]) .oks-admin:not([data-mode="light"]) {
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]:has(.oks-admin:not([data-mode="light"])),
+:root:has(.oks-admin[data-mode="dark"]),
+:root:root .oks-admin[data-mode="dark"] {
+  color-scheme: dark;
+}
+:root:has(.oks-admin[data-mode="light"]),
+:root:root .oks-admin[data-mode="light"] {
+  color-scheme: light;
+}

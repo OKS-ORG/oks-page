@@ -1,7 +1,7 @@
 // The side menu (spec 07, sections 3 and 3a; D110, D143; docs/18-new-look.md): two levels, an expanded state with text and an
 // icon rail, named groups such as Content and Site, a "Jump to" search, the update note and the account at the bottom. A thin
 // layer of our own, because oks-ui's Nav has no rail or sub-items.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 
 export interface MenuLink {
@@ -85,9 +85,42 @@ function Branch({
 }) {
   const id = useId();
   const holds = item.children.some((c) => c.key === selectedKey);
-  const [open, setOpen] = useState(holds);
+  const [open, setOpen] = useState(!collapsed && holds);
   const root = useRef<HTMLLIElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // Folding the menu closes the sub-menu (a pop-out is only open when asked for); unfolding shows the one in use again.
+  useEffect(() => setOpen(!collapsed && holds), [collapsed]);
+  // The menu scrolls, and would cut off a pop-out beside it. "fixed" takes the pop-out out of that list; it is then moved to
+  // its place beside the button, from wherever the browser put it, and kept inside the window.
+  useLayoutEffect(() => {
+    const fly = list.current;
+    const from = button.current;
+    if (!fly || !from) return;
+    const style = fly.style;
+    if (!collapsed || !open) {
+      style.cssText = "";
+      return;
+    }
+    style.position = "fixed";
+    style.inset = "0 auto auto 0";
+    const origin = fly.getBoundingClientRect();
+    const at = from.getBoundingClientRect();
+    const rtl = getComputedStyle(from).direction === "rtl";
+    const left = rtl ? at.left - 12 - origin.width : at.right + 12;
+    const top = Math.max(8, Math.min(at.top, window.innerHeight - 8 - origin.height));
+    style.left = `${left - origin.left}px`;
+    style.top = `${top - origin.top}px`;
+    const close = (e: Event) => {
+      if (!fly.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [collapsed, open]);
   useEffect(() => {
     if (!collapsed || !open) return;
     const away = (e: PointerEvent) => {
@@ -131,7 +164,7 @@ function Branch({
           </>
         )}
       </button>
-      <ul id={id} className={collapsed ? "oks-flyout" : "oks-submenu"} hidden={!open}>
+      <ul ref={list} id={id} className={collapsed ? "oks-flyout" : "oks-submenu"} hidden={!open}>
         {collapsed ? <li className="oks-flyout-title">{item.label}</li> : null}
         {item.children.map((c) => (
           <li key={c.key}>

@@ -5374,6 +5374,17 @@ describe.skipIf(!findBrowser())(
       // Always light and no switch: no script, no switch, as before.
       expect(plain).not.toContain("data-mode");
       expect(plain).not.toContain("data-theme");
+      // The default font is the device's sans-serif, as the Look screen says, not the browser's serif.
+      const unstyled = await browser.newPage();
+      await unstyled.goto(site.base + "/");
+      expect(
+        await unstyled.evaluate(() =>
+          [document.body, document.querySelector("h1")!].map(
+            (el) => getComputedStyle(el).fontFamily,
+          ),
+        ),
+      ).toEqual([expect.stringContaining("system-ui"), expect.stringContaining("system-ui")]);
+      await unstyled.close();
     });
 
     /** A request made from inside the signed-in page, so it carries the owner's session. */
@@ -15811,6 +15822,15 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       const said = `${mode} on a ${device} device`;
       await expect.poll(logo, { message: said }).toContain("logo");
       expect((await logo()).includes("logo-dark"), said).toBe(dark);
+      // The scroll bars and the browser's own controls follow too (a light admin may simply say nothing).
+      expect(
+        await page.evaluate(() =>
+          [document.documentElement, document.querySelector(".oks-sidebar")!].map(
+            (el) => getComputedStyle(el).colorScheme === "dark",
+          ),
+        ),
+        said,
+      ).toEqual([dark, dark]);
     }
     // The file itself is served.
     const address = /url\("([^"]+)"\)/.exec(await logo())![1]!;

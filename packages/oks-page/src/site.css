@@ -1,0 +1,12 @@
+/* The text of a page is in the device's own sans-serif font ("Clean sans-serif", the default on the Look screen), instead of
+   the browser's serif. ":where" weighs nothing, so a theme's font, the owner's choice and the admin's looks all win. */
+:where(body) {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
