@@ -86,7 +86,7 @@ export default async function SiteEditorPage() {
       user={member.user}
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
+      selectedKey="site-editor"
       title="Site editor"
       breadcrumbs={[{ label: "Settings" }, { label: "Site editor" }]}
       rail={editing}

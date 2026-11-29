@@ -51,7 +51,7 @@ export default async function LookSettingsPage() {
       user={member.user}
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
+      selectedKey="look"
       title="Look of the site"
       breadcrumbs={[{ label: "Settings" }, { label: "Look" }]}
     >

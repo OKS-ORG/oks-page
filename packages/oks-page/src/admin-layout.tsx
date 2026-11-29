@@ -62,6 +62,16 @@ async function loadBrand(): Promise<AdminBrandValue> {
   }
 }
 
+/** The name of the person's role on this site ("Administrator"). */
+async function roleLabelOf(siteId: string, userId: string): Promise<string> {
+  const rows = await getRunner().all(
+    `select r."label" as label from "site_members" m join "roles" r on r."id" = m."role_id"
+      where m."site_id" = ? and m."user_id" = ?`,
+    [siteId, userId],
+  );
+  return rows[0] ? String(rows[0]["label"]) : "";
+}
+
 /**
  * How the admin looks for whoever is signed in (their own choice over the site's default over the product's), and what the
  * menu shows beside its items: the comments waiting for those who may decide on them, an update waiting for those who manage the
@@ -79,17 +89,19 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
       member.user.id,
       await siteAppearance(member.siteId),
     );
-    const hints: MenuHints = { commentsWaiting: 0, updateWaiting: false };
+    const hints: MenuHints = {
+      ...NO_HINTS,
+      roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
+    };
     if (!member.mustSetUpTwoFactor) {
       const actor = await actorOf(member);
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {
         const view = await currentUpdateView(runner, member.siteId).catch(() => null);
-        hints.updateWaiting =
-          view?.comparison !== null &&
-          view?.comparison !== undefined &&
-          (view.comparison.core.behind || view.comparison.items.some((i) => i.behind));
+        const behind = view?.comparison?.items.filter((i) => i.behind) ?? [];
+        hints.updateWaiting = Boolean(view?.comparison?.core.behind) || behind.length > 0;
+        hints.pluginUpdates = behind.filter((i) => i.kind === "plugin").length;
       }
     }
     return { appearance, hints };

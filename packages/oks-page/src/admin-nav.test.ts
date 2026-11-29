@@ -1,10 +1,10 @@
 import { DEFAULT_ROLES } from "@oks-page/core";
 import { describe, expect, test } from "vitest";
-import { navFor } from "./admin-nav";
+import { navFor, navLeaves } from "./admin-nav";
 
 const keysOf = (role: string) => {
   const caps = DEFAULT_ROLES.find((r) => r.key === role)!.capabilities;
-  return navFor((c) => caps.includes(c)).map((i) => i.key);
+  return navLeaves(navFor((c) => caps.includes(c))).map((i) => i.key);
 };
 
 describe("the menu for each default role", () => {
@@ -13,25 +13,28 @@ describe("the menu for each default role", () => {
       "home",
       "pages",
       "posts",
-      "content",
-      "comments",
       "taxonomies",
-      "menus",
+      "content",
       "media",
+      "comments",
+      "themes",
+      "site-editor",
+      "menus",
+      "publish",
+      "plugins",
       "users",
       "tools",
-      "plugins",
-      "publish",
       "statistics",
       "handoff",
       "collect",
+      "privacy-requests",
+      "connector",
+      "agency",
+      "general",
+      "look",
       "backups",
       "updates",
       "health",
-      "connector",
-      "agency",
-      "privacy-requests",
-      "settings",
     ]);
   });
   test("editor manages categories and tags but has no settings", () => {
@@ -39,11 +42,11 @@ describe("the menu for each default role", () => {
       "home",
       "pages",
       "posts",
-      "content",
-      "comments",
       "taxonomies",
-      "menus",
+      "content",
       "media",
+      "comments",
+      "menus",
     ]);
   });
   test("author writes and uploads, but has no settings", () => {
@@ -63,31 +66,66 @@ describe("the menu for each default role", () => {
   });
 });
 
-describe("the menu groups (docs/18-new-look.md)", () => {
-  test("what people write sits under Content, how the site is run under Site, and Home and Settings stand alone", () => {
+describe("the menu groups and sub-menus (the sidebar board)", () => {
+  const everything = () => {
     const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
-    const items = navFor((c) => caps.includes(c));
-    const groupOf = (key: string) => items.find((i) => i.key === key)?.group;
-    for (const key of ["pages", "posts", "comments", "media"])
-      expect(groupOf(key), key).toBe("Content");
-    for (const key of ["users", "plugins", "backups", "health"])
-      expect(groupOf(key), key).toBe("Site");
-    expect(groupOf("home")).toBeUndefined();
-    expect(groupOf("settings")).toBeUndefined();
+    return navFor((c) => caps.includes(c));
+  };
+  test("the main lines follow the board, with Settings on its own at the end", () => {
+    expect(everything().map((i) => `${i.group ?? "-"}: ${i.label}`)).toEqual([
+      "Content: Dashboard",
+      "Content: Pages",
+      "Content: Posts",
+      "Content: Content",
+      "Content: Media",
+      "Content: Comments",
+      "Site: Design",
+      "Site: Publish",
+      "Site: Plugins",
+      "Site: Users",
+      "Site: Tools",
+      "-: Settings",
+    ]);
   });
-  test("the groups are not split: each heading is drawn once, in order", () => {
-    const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
-    const seen: string[] = [];
-    for (const i of navFor((c) => caps.includes(c)))
-      if (i.group && seen[seen.length - 1] !== i.group) seen.push(i.group);
-    expect(seen).toEqual(["Content", "Site"]);
+  test("the screens the board does not draw sit one level down", () => {
+    const under = (key: string) =>
+      everything()
+        .find((i) => i.key === key)
+        ?.children?.map((c) => c.label);
+    expect(under("posts")).toEqual(["All posts", "Categories and tags"]);
+    expect(under("design")).toEqual(["Themes", "Site editor", "Menus"]);
+    expect(under("tools-menu")).toEqual([
+      "Search",
+      "Statistics",
+      "Handoff",
+      "Client content",
+      "Privacy requests",
+      "Connection",
+      "Agency dashboard",
+    ]);
+    expect(under("settings")).toEqual(["General", "Look", "Backups", "Updates", "Site health"]);
+  });
+  test("a sub-menu with one place left is that place itself", () => {
+    const writer = navFor((c) => c === "content.create");
+    expect(writer.map((i) => [i.label, i.href, i.children])).toEqual([
+      ["Dashboard", "/admin", undefined],
+      ["Pages", "/admin/pages", undefined],
+      ["Posts", "/admin/posts", undefined],
+    ]);
+    const editor = DEFAULT_ROLES.find((r) => r.key === "editor")!.capabilities;
+    const design = navFor((c) => editor.includes(c)).find((i) => i.group === "Site");
+    expect([design?.label, design?.href, design?.children]).toEqual([
+      "Menus",
+      "/admin/menus",
+      undefined,
+    ]);
   });
 });
 
 describe("the menu has no repeats", () => {
-  test("every entry has its own key and its own address (an administrator sees them all)", () => {
+  test("every place has its own key and its own address (an administrator sees them all)", () => {
     const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
-    const items = navFor((c) => caps.includes(c));
+    const items = navLeaves(navFor((c) => caps.includes(c)));
     expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
     expect(new Set(items.map((i) => i.href)).size).toBe(items.length);
   });

@@ -29,7 +29,7 @@ export default async function ThemesSettingsPage() {
       user={member.user}
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
+      selectedKey="themes"
       title="Themes"
       breadcrumbs={[{ label: "Settings" }, { label: "Themes" }]}
     >

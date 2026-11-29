@@ -43,14 +43,14 @@ describe.skipIf(!browserPath)("the admin shell in right-to-left", () => {
     }
   });
 
-  test("RTL-10: the breadcrumbs and the Search button swap sides", async () => {
+  test("RTL-10: the breadcrumbs and the search box swap sides", async () => {
     const ltr = await site.open(1280, "light", "?dir=ltr");
     const rtl = await site.open(1280, "light", "?dir=rtl");
     const sides = (page: typeof ltr.page) =>
       page.evaluate(() => {
         const crumb = document.querySelector(".oks-header nav")!.getBoundingClientRect();
         const search = [...document.querySelectorAll(".oks-header button")]
-          .find((b) => b.textContent === "Search")!
+          .find((b) => b.textContent?.startsWith("Search"))!
           .getBoundingClientRect();
         return crumb.left < search.left ? "crumbs-first-on-left" : "crumbs-first-on-right";
       });

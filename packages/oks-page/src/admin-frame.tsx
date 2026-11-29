@@ -1,13 +1,13 @@
 "use client";
-// The admin shell around a screen: the menu, the footer, who is signed in and Sign out.
+// The admin shell around a screen: the menu, the top bar, the footer, and the account menu with Sign out.
 import { Shell } from "@oks-page/admin";
 import "@oks-page/admin/shell.css";
 import "@oks-page/admin/base.css";
-import { Button, useMediaQuery, type CommandPaletteItem } from "oks-ui";
+import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
 import { useAdminBrand } from "./admin-brand-context";
-import type { NavItem } from "./admin-nav";
+import { navHas, navLeaves, type NavItem } from "./admin-nav";
 import { navIcon } from "./nav-icons";
 
 async function signOut() {
@@ -21,12 +21,15 @@ async function signOut() {
 
 /** What Ctrl+K can jump to without a lookup: every menu item, and the settings screens for those who may open settings. */
 export function paletteItems(nav: NavItem[]): CommandPaletteItem[] {
-  const items: (CommandPaletteItem & { href: string })[] = nav.map((n) => ({
-    id: `go:${n.key}`,
-    label: n.label,
-    group: "Go to",
-    href: n.href,
-  }));
+  const items: (CommandPaletteItem & { href: string })[] = navLeaves(nav)
+    // The settings screens are listed on their own below.
+    .filter((n) => !n.href.startsWith("/admin/settings/"))
+    .map((n) => ({
+      id: `go:${n.key}`,
+      label: n.label,
+      group: "Go to",
+      href: n.href,
+    }));
   if (nav.length > 0)
     items.push({
       id: "go:appearance",
@@ -35,7 +38,7 @@ export function paletteItems(nav: NavItem[]): CommandPaletteItem[] {
       keywords: ["look", "dark", "light", "colour", "color", "theme"],
       href: "/admin/account/appearance",
     });
-  if (nav.some((n) => n.key === "settings"))
+  if (navHas(nav, "general"))
     for (const [path, label] of SETTINGS_SCREENS)
       items.push({
         id: `settings:${path}`,
@@ -110,6 +113,9 @@ export interface AdminFrameProps {
   version: string;
   selectedKey: string;
   title: string;
+  /** A line under the title, and buttons at the end of its line. */
+  subtitle?: ReactNode;
+  actions?: ReactNode;
   breadcrumbs?: { label: string; href?: string }[];
   /** An editor needs the width: the menu starts as the icon rail there, and unfolding it there is not remembered. */
   rail?: boolean;
@@ -123,13 +129,15 @@ export function AdminFrame({
   version,
   selectedKey,
   title,
+  subtitle,
+  actions,
   breadcrumbs,
   rail = false,
   children,
 }: AdminFrameProps) {
   const brand = useAdminBrand();
   const items = useMemo(() => paletteItems(nav), [nav]);
-  const canSearch = nav.some((n) => n.key === "pages" || n.key === "posts");
+  const canSearch = navHas(nav, "pages") || navHas(nav, "posts");
   const onSearch = useCallback(searchEntries, []);
   // The menu starts as the icon rail below 1100 px unless the person chose; a choice is remembered.
   const narrow = useMediaQuery("(max-width: 1100px)");
@@ -140,11 +148,18 @@ export function AdminFrame({
     <Shell
       nav={nav.map((n) => {
         const icon = navIcon(n.key);
-        const badge =
-          n.key === "comments" && hints.commentsWaiting > 0
-            ? String(hints.commentsWaiting)
-            : undefined;
-        return { ...n, ...(icon ? { icon } : {}), ...(badge ? { badge } : {}) };
+        // What is waiting, beside the place that deals with it.
+        const waiting =
+          n.key === "comments"
+            ? hints.commentsWaiting
+            : n.key === "plugins"
+              ? hints.pluginUpdates
+              : 0;
+        return {
+          ...n,
+          ...(icon ? { icon } : {}),
+          ...(waiting > 0 ? { badge: String(waiting) } : {}),
+        };
       })}
       {...(hints.updateWaiting
         ? {
@@ -156,9 +171,21 @@ export function AdminFrame({
         : {})}
       collapsed={rail ? !unfolded : (remembered ?? narrow)}
       onCollapsedChange={rail ? (collapsed) => setUnfolded(!collapsed) : remember}
-      account={{ name: user.name, detail: user.email, href: "/admin/account" }}
+      account={{
+        name: user.name,
+        detail: hints.roleLabel || user.email,
+        href: "/admin/account",
+        menu: [
+          { key: "profile", label: "Profile", href: "/admin/account" },
+          { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
+          { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
+        ],
+      }}
+      siteLink={{ label: "View site", href: "/" }}
       selectedKey={selectedKey}
       title={title}
+      {...(subtitle ? { subtitle } : {})}
+      {...(actions ? { actions } : {})}
       {...(breadcrumbs ? { breadcrumbs } : {})}
       footer={{
         product: brand.name || product,
@@ -173,10 +200,6 @@ export function AdminFrame({
       {...(canSearch ? { onSearch } : {})}
       onNavigate={(href) => window.location.assign(href)}
     >
-      <p>
-        Signed in as {user.name} ({user.email}) · <a href="/admin/account">Your account</a>{" "}
-        <Button onPress={() => void signOut()}>Sign out</Button>
-      </p>
       {children}
     </Shell>
   );

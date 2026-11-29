@@ -49,6 +49,18 @@ import {
 } from "@oks-page/core/testing/github-server";
 import { buildExport, buildSite, findBrowser, seed, siteDir, startSite } from "./helpers";
 
+/** The title of the dashboard: a greeting by the time of day ("Welcome back" until the browser knows the time). */
+const GREETING = /^(Good (morning|afternoon|evening)|Welcome back), /;
+
+/** Opens a heading of the admin's side menu ("Tools"), unless it is open already. */
+async function openMenu(page: import("playwright-core").Page, name: string): Promise<void> {
+  const heading = page
+    .getByRole("navigation", { name: "Main menu" })
+    .getByRole("button", { name, exact: true });
+  await heading.waitFor();
+  if ((await heading.getAttribute("aria-expanded")) !== "true") await heading.click();
+}
+
 /** Animations and transitions are switched off while axe measures colours: a slow machine can still be mid-fade. */
 const NO_MOTION = "*,*::before,*::after{transition:none!important;animation:none!important}";
 /** A click before the page's scripts have taken over is lost (the page is only HTML until then): wait for React to attach to a button or option. */
@@ -1134,17 +1146,21 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
   test("the right password opens the dashboard: the site, its counts and its latest edits", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/admin");
-    const body = await page.locator("main").innerText();
-    expect(body).toContain("Anna's Garden");
-    expect(body).toContain("Signed in as Anna (anna@example.com)");
+    expect(await page.locator(".oks-header").innerText()).toContain("Anna's Garden");
+    expect(await page.getByRole("link", { name: "View site" }).getAttribute("href")).toBe("/");
+    expect(await page.getByRole("button", { name: "Account: Anna, Administrator" }).count()).toBe(
+      1,
+    );
     expect(await page.getByRole("list", { name: "Recent edits" }).innerText()).toContain(
       "Hello world",
     );
     expect(
       (await page.locator('dl[aria-label="Your content"]').innerText()).replace(/\s+/g, " "),
-    ).toBe("Pages 3 Posts 1 Drafts 0 Waiting for review 0");
+    ).toBe(
+      "Pages 3 +3 this week Posts 1 +1 this week Drafts 0 None older than a week Media 0 Nothing uploaded yet",
+    );
     expect(await page.locator("footer").innerText()).toMatch(/Developed with .+ · Version /);
     await page.close();
   });
@@ -1153,7 +1169,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     for (const width of [1280, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 800 } });
       await signIn(page);
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       await noMotion(page);
       await page.addScriptTag({ content: axe.source });
       const result = await page.evaluate(() =>
@@ -1174,6 +1190,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
   test("signing out goes back to the sign-in page, and /admin needs a session again", async () => {
     const page = await browser.newPage();
     await signIn(page);
+    await page.getByRole("button", { name: /^Account: / }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
     await page.goto(site.base + "/admin");
@@ -1262,14 +1279,14 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     if (who === owner && ownerCookies) {
       await page.context().addCookies(ownerCookies);
       await page.goto(site.base + "/admin");
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       return;
     }
     await page.goto(site.base + "/admin/login");
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     if (who === owner) ownerCookies = await page.context().cookies();
   };
   const status = (page: Page) => page.locator(".oks-entry-actions [role=status]");
@@ -1287,7 +1304,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const page = await browser.newPage();
     await signIn(page);
     // The menu may draw a moment after the heading, so wait for it instead of counting at once.
-    await page.getByRole("link", { name: "Posts", exact: true }).first().waitFor();
+    await page.getByRole("button", { name: "Posts", exact: true }).first().waitFor();
     await page.getByRole("link", { name: "Pages", exact: true }).first().click();
     await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
     for (const title of ["Home", "About", "Contact"])
@@ -1423,6 +1440,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("categories and tags: add, nest, change and delete; a deleted category's posts fall back to Uncategorised; signed-out requests are refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
+    await openMenu(page, "Posts");
     await page.getByRole("link", { name: "Categories and tags", exact: true }).first().click();
     await page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
     const row = (name: string) => page.getByRole("row").filter({ hasText: name });
@@ -1713,6 +1731,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("menus: add a page, a category and a link, nest and move them, save, see them after a reload; an old version is refused; signed-out is refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
+    await openMenu(page, "Design");
     await page.getByRole("link", { name: "Menus", exact: true }).first().click();
     await page.getByRole("heading", { name: "Menus", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Header menu", level: 2 }).waitFor();
@@ -2775,7 +2794,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.getByLabel("Email").fill(who.email);
       await page.getByLabel(/^Password/).fill(who.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       return page;
     };
     ownerApi = (await signIn(owner)).context().request;
@@ -3500,7 +3519,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     };
     const owner = await ownerPage();
     await owner.goto(site.base + "/admin");
-    await owner.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await owner.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(await places(owner)).toEqual([
       "/admin",
       "/admin/pages",
@@ -3519,7 +3538,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const cara = await browser.newPage();
     await cara.context().addCookies((await caraApi.storageState()).cookies);
     await cara.goto(site.base + "/admin");
-    await cara.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await cara.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(await places(cara)).toEqual(["/admin", "/admin/pages", "/admin/posts"]);
     // The screens still refuse her on the server, whatever the menu shows.
     await cara.goto(site.base + "/admin/settings/general");
@@ -3584,7 +3603,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
   test("turn it on, sign in with an app code and with a backup code, and a backup code works once", async () => {
     // Turn it on from the account screen.
     const first = await startSignIn();
-    await first.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await first.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await first.getByRole("link", { name: "Your account" }).click();
     await first.getByRole("heading", { name: "Your account", level: 1 }).waitFor();
     await first.getByLabel(/^Your password/).fill("not the password");
@@ -3633,7 +3652,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     await second.getByRole("alert").filter({ hasText: "That code is not right" }).waitFor();
     await second.getByLabel("Code from your authenticator app").fill(generateSync({ secret }));
     await second.getByRole("button", { name: "Verify" }).click();
-    await second.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await second.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await second.close();
 
     // A backup code signs in once.
@@ -3642,7 +3661,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     await third.getByRole("button", { name: "Lost your phone? Use a backup code" }).click();
     await third.getByLabel("Backup code").fill(codes[0]!);
     await third.getByRole("button", { name: "Verify" }).click();
-    await third.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await third.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await third.close();
     const fourth = await startSignIn();
     await fourth.getByRole("button", { name: "Lost your phone? Use a backup code" }).click();
@@ -3657,7 +3676,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     const fifth = await startSignIn();
     await fifth.getByLabel("Code from your authenticator app").fill(generateSync({ secret }));
     await fifth.getByRole("button", { name: "Verify" }).click();
-    await fifth.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await fifth.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await fifth.goto(site.base + "/admin/account");
     await fifth.getByRole("button", { name: "Turn off" }).waitFor();
     // Without a password typed the button is off.
@@ -3711,7 +3730,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     // With the rule off again, the admin opens.
     await db.run("delete from settings where key = 'security'");
     await fifth.goto(site.base + "/admin");
-    await fifth.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await fifth.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await fifth.close();
   });
 });
@@ -3765,7 +3784,7 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     return page;
   };
   const visit = async (path: string, cookie?: string) => {
@@ -3935,7 +3954,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const call = (method: string, url: string, body?: unknown) =>
       page.evaluate(
         async ([m, u, b]) => {
@@ -4053,7 +4072,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const call = (method: string, url: string, body?: unknown) =>
       page.evaluate(
         async ([m, u, b]) => {
@@ -4204,7 +4223,7 @@ describe.skipIf(!findBrowser())("previews", { timeout: 120_000 }, () => {
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     return page;
   };
   const call = (page: Page, method: string, url: string, body?: unknown) =>
@@ -4483,7 +4502,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     return page;
   };
   const call = (page: Page, method: string, url: string, body?: unknown) =>
@@ -4525,7 +4544,8 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
   test("the General screen: the site starts as the wizard made it, saves the name, tagline and time zone, refuses bad values and is closed to an editor", async () => {
     const page = await signedIn(owner);
     // The settings menu item leads to General first.
-    await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+    await openMenu(page, "Settings");
+    await page.getByRole("link", { name: "General", exact: true }).first().click();
     await page.getByRole("heading", { name: "General settings", level: 1 }).waitFor();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Garden");
     expect(await page.getByLabel("Tagline").inputValue()).toBe("Plants and pots");
@@ -4649,9 +4669,10 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       .getByText(written(updated, "Asia/Kolkata"), { exact: false })
       .waitFor();
     await page.goto(`${site.base}/admin`);
+    // The dashboard says how long ago; the full time, in the site's zone, is on the words.
     await page
       .getByRole("list", { name: "Recent edits" })
-      .getByText(written(updated, "Asia/Kolkata"), { exact: false })
+      .locator(`time[title="${written(updated, "Asia/Kolkata")}"]`)
       .first()
       .waitFor();
 
@@ -4698,7 +4719,10 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       (await db.run("select updated_at from entries where id = ?", [id]))[0]!["updated_at"],
     );
     await away.goto(site.base + "/admin");
-    await away.getByText(written(latest, "Pacific/Kiritimati"), { exact: false }).first().waitFor();
+    await away
+      .locator(`time[title="${written(latest, "Pacific/Kiritimati")}"]`)
+      .first()
+      .waitFor();
     // The same with a zone chosen for the site.
     expect(
       (await call(away, "PUT", "/api/admin/settings/general", { timeZone: "Asia/Kolkata" })).status,
@@ -4830,7 +4854,7 @@ describe.skipIf(!findBrowser())(
         await page.getByRole("link", { name: "Set up two-factor sign-in" }).getAttribute("href"),
       ).toBe("/admin/account");
       await page.getByRole("link", { name: "Skip for now: open the dashboard" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       await page.getByText("Maple Street Bakery").first().waitFor();
       // The site is live with its sample content.
       expect((await get("/")).body).toContain("This is your home page");
@@ -5095,7 +5119,7 @@ describe.skipIf(!findBrowser())(
     test("5. set the logo, the main color and the fonts, and the whole public site shows them", async () => {
       // Settings has a Look page; the screen is accessible at a wide and a narrow width.
       await page.goto(`${site.base}/admin/settings/general`);
-      await page.getByRole("link", { name: "Look", exact: true }).click();
+      await page.locator("main").getByRole("link", { name: "Look", exact: true }).click();
       await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
@@ -5706,7 +5730,7 @@ describe.skipIf(!findBrowser())(
       await eli.getByLabel("Your name").fill("Eli Stone");
       await eli.getByLabel(/^Choose a password/).fill("eli-has-a-long-password");
       await eli.getByRole("button", { name: "Create my account" }).click();
-      await eli.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       // The link works once: opened again it says so, in one plain message.
       const again = await (await browser.newContext()).newPage();
       await again.goto(link);
@@ -5770,7 +5794,7 @@ describe.skipIf(!findBrowser())(
         )
         .toBe("author");
       await eli.goto(`${site.base}/admin`);
-      await eli.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       expect(await menuHrefs(eli)).toEqual(["/admin/pages", "/admin/posts", "/admin/media"]);
 
       // The last administrator is protected: the owner cannot step down or be removed.
@@ -6030,7 +6054,7 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Email").fill(who.email);
       await page.getByLabel(/^Password/).fill(who.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       return page;
     };
     const call = (page: Page, method: string, url: string, body?: unknown) =>
@@ -9555,6 +9579,7 @@ describe.skipIf(!findBrowser())(
 
         // The tool is in the Tools menu. The address is found whatever its capitals.
         await page.goto(site.base + "/admin");
+        await openMenu(page, "Tools");
         await page.getByRole("link", { name: "Privacy requests" }).first().click();
         await page.getByRole("heading", { name: "Privacy requests", level: 2 }).waitFor();
         await page.getByLabel("Email address").fill("  ANNA.privacy@example.com ");
@@ -9677,7 +9702,7 @@ describe.skipIf(!findBrowser())(
       await page.goto(site.base + "/admin/tools/plugins");
       const row = page.getByRole("row", { name: /Settled/ });
       await row.getByRole("button", { name: "Details of Settled" }).click();
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.locator("main").getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("heading", { name: "Settings of Settled" }).waitFor();
       await page.getByLabel("Greeting").fill("Hi");
       await page.getByLabel("Limit").fill("3");
@@ -10120,8 +10145,10 @@ describe.skipIf(!findBrowser())(
         });
         expect(sent.status, JSON.stringify(sent.json)).toBe(200);
         await page.goto(site.base + "/admin");
-        const waiting = page.getByRole("term").filter({ hasText: "Waiting for review" });
-        await waiting.waitFor();
+        await page
+          .getByRole("list", { name: "Needs attention" })
+          .getByText("1 waiting for review", { exact: true })
+          .waitFor();
         await page.goto(site.base + `/admin/posts/${id}`);
         await page.getByRole("radio", { name: /Waiting for review/ }).waitFor();
         expect(await page.getByRole("radio", { name: /Waiting for review/ }).isChecked()).toBe(
@@ -10319,13 +10346,13 @@ describe.skipIf(!findBrowser())(
       });
       expect(made).toBe(200);
       // The shell needs a moment to wake up before the shortcut works.
-      await page.getByRole("button", { name: "Search" }).waitFor();
-      await page.getByRole("button", { name: "Search" }).click();
+      await page.getByRole("button", { name: "Search or jump to..." }).waitFor();
+      await page.getByRole("button", { name: "Search or jump to..." }).click();
       const box = page.getByPlaceholder("Search the admin");
       await box.fill("privacy");
       await page.getByRole("option", { name: /Settings: Privacy/ }).click();
       await page.waitForURL("**/admin/settings/privacy");
-      await page.getByRole("button", { name: "Search" }).click();
+      await page.getByRole("button", { name: "Search or jump to..." }).click();
       await page.getByPlaceholder("Search the admin").fill("zebra searchable");
       const hit = page.getByRole("dialog").getByRole("option", { name: /Searchable zebra page/ });
       await hit.waitFor();
@@ -10333,13 +10360,9 @@ describe.skipIf(!findBrowser())(
       expect(await axeViolations(page)).toEqual([]);
       await hit.click();
       await page.waitForURL(/\/admin\/pages\/[0-9A-Za-z-]+$/);
-      // The address changes before the search window has closed. The page editor has a "Search" button of its own, so
-      // the one of the header is meant.
+      // The address changes before the search window has closed.
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      await page
-        .locator(".oks-header")
-        .getByRole("button", { name: "Search", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Search or jump to..." }).click();
       await page.getByPlaceholder("Search the admin").fill("zzzz nothing");
       await page
         .getByText(/No results|Nothing/i)
@@ -10463,7 +10486,7 @@ describe.skipIf(!findBrowser())(
       // An editor may not see or change the keys.
       const editor = await signedIn(cara);
       await editor.goto(site.base + "/admin/settings/licences");
-      await editor.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await editor.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const refused = await editor.evaluate(
         async () => (await fetch("/api/admin/licences")).status,
       );
@@ -10549,7 +10572,7 @@ describe.skipIf(!findBrowser())(
       expect(await page.getByText("*.bad").count()).toBe(0);
       expect(await axeViolations(page)).toEqual([]);
       await page.goto(site.base + "/admin");
-      await page.getByText("A stylesheet was blocked on a public page.").waitFor();
+      await page.getByText("A stylesheet was blocked on a public page").waitFor();
       // "Not now" forgets it; a later report brings it back; "Allow" adds it to the list and clears it.
       await page.goto(site.base + "/admin/settings/security");
       await page.getByRole("button", { name: "Not now" }).click();
@@ -11869,7 +11892,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
       } | null;
       if (session?.user) {
         await kept.goto(site.base + "/admin");
-        await kept.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+        await kept.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
         return kept;
       }
     }
@@ -11878,7 +11901,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     pages.set(who.email, page);
     return page;
   };
@@ -11898,9 +11921,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
   test("off until a test email is accepted: the note, a refused password keeps it off, the right one turns it on; the password never comes back; editors are refused (EM-01, EM-02, EM-05)", async () => {
     const page = await signedIn(owner);
     // The dashboard says email is off, with a way to set it up; an editor does not get the note.
-    await page
-      .getByText("Email is not set up: password reset and invitations by email are off.")
-      .waitFor();
+    await page.getByText("Password reset and invitations by email are off.").waitFor();
     const editor = await signedIn(cara);
     expect(await editor.getByText("Email is not set up").count()).toBe(0);
     const api = (await editor.request.get(site.base + "/api/admin/settings/email")).status();
@@ -11968,7 +11989,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
 
     // The dashboard note is gone; turning email off brings it back.
     await page.goto(site.base + "/admin");
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(await page.getByText("Email is not set up").count()).toBe(0);
     await page.goto(site.base + "/admin/settings/email");
     await page.getByRole("button", { name: "Turn email off" }).click();
@@ -11976,9 +11997,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
       .getByText("Email is off. Password reset and invitations by email are off too.")
       .waitFor();
     await page.goto(site.base + "/admin");
-    await page
-      .getByText("Email is not set up: password reset and invitations by email are off.")
-      .waitFor();
+    await page.getByText("Password reset and invitations by email are off.").waitFor();
   });
 
   test("by email: an invitation, and a forgotten password with its link and the notice afterwards (spec 13, section 5)", async () => {
@@ -12193,7 +12212,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
       .first()
       .waitFor();
     await page.goto(site.base + "/admin");
-    await page.getByText("Emails are not going out.", { exact: false }).waitFor();
+    await page.getByText("Emails are not going out", { exact: false }).waitFor();
     await page.getByRole("link", { name: "Open the email settings" }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
   });
@@ -12295,7 +12314,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await fresh.getByLabel("Email").fill("cara.new@example.com");
     await fresh.getByLabel(/^Password/).fill(cara.password);
     await fresh.getByRole("button", { name: "Sign in" }).click();
-    await fresh.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await fresh.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await fresh.close();
   });
 
@@ -12332,7 +12351,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
         .exec(mail)![0]
         .replace(/&amp;/g, "&");
     await page.goto(link);
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     // That browser was new for Cara: the alert.
     const alert = await waitFor(address, "A sign-in from a new device: Anna's Garden");
     expect(alert).toMatch(/Chrome on Linux|a browser/);
@@ -12353,7 +12372,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.getByLabel(/^Email\s*\*?$/).fill(address);
     await page.getByLabel(/^Password/).fill(cara.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await new Promise((r) => setTimeout(r, 1500));
     expect(withSubject(address, "A sign-in from a new device: Anna's Garden").length).toBe(alerts);
     await context.close();
@@ -12737,7 +12756,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     for (const title of ["Spring planting", "Summer pots"]) {
       const made = await page.evaluate(async (t) => {
         const r = await fetch("/api/admin/entries", {
@@ -12842,7 +12861,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await page.goto(site.base + "/admin/settings/languages");
     await page.getByRole("heading", { name: "Languages settings", level: 1 }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
@@ -12913,7 +12932,7 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const call = (method: string, url: string, body?: unknown) =>
         page.evaluate(
           async ([m, u, b]) => {
@@ -13042,7 +13061,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in" }).click();
     }
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     ownerCookies ??= await page.context().cookies();
   };
 
@@ -13589,10 +13608,10 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     for (const secret of ["203.0.113", "Firefox", "iPhone", "secret", "story?id"])
       expect(kept).not.toContain(secret);
 
-    // The totals are in Tools > Statistics and on the dashboard, and the screens pass the accessibility check.
+    // The totals are in Tools > Statistics, and the screens pass the accessibility check.
     const page = await browser.newPage();
     await signInOwner(page);
-    await page.getByText("Visitors, last 7 days").waitFor();
+    await openMenu(page, "Tools");
     await page.getByRole("link", { name: "Statistics" }).first().click();
     await page.getByRole("heading", { name: "Statistics", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Popular pages", level: 2 }).waitFor();
@@ -13724,7 +13743,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await cleo.goto(link);
     await cleo.getByLabel(/^Choose a password/).fill("cleo-has-a-long-password");
     await cleo.getByRole("button", { name: "Create my account" }).click();
-    await cleo.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await cleo.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     // The menu is drawn a moment after the heading: wait for each link, then look at what is not there.
     for (const wanted of ["Pages", "Posts", "Media"])
       await cleo.getByRole("link", { name: wanted, exact: true }).first().waitFor();
@@ -13742,7 +13761,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       expect(await cleo.getByRole("link", { name: hidden, exact: true }).count(), hidden).toBe(0);
     // The server says no too: the checklist page leads back to Home, and saving it is refused.
     await cleo.goto(site.base + "/admin/tools/handoff");
-    await cleo.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await cleo.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const refused = await cleo.request.put(site.base + "/api/admin/handoff", {
       headers: { origin: site.base },
       data: { done: ["passwords"] },
@@ -13815,7 +13834,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await dan.goto(String(((await invited.json()) as { link: string }).link));
     await dan.getByLabel(/^Choose a password/).fill("dan-has-a-long-password");
     await dan.getByRole("button", { name: "Create my account" }).click();
-    await dan.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await dan.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect((await dan.request.get(site.base + "/api/admin/bundle")).status()).toBe(403);
     const refused = await dan.request.post(site.base + "/api/admin/bundle?confirm=replace", {
       headers: { origin: site.base, "content-type": "application/gzip" },
@@ -13990,7 +14009,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await eli.goto(String(((await invited.json()) as { link: string }).link));
     await eli.getByLabel(/^Choose a password/).fill("eli-has-a-long-password");
     await eli.getByRole("button", { name: "Create my account" }).click();
-    await eli.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
 
     // The editor tells the client the page is live and has no status to choose.
     await eli.goto(site.base + `/admin/pages/${page.id}`);
@@ -14053,7 +14072,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
 
     // A client cannot use the link; the owner sees what changed and nothing changes by looking.
     await eli.goto(site.base + href);
-    await eli.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await owners.goto(site.base + href);
     await owners.getByRole("heading", { name: "Put the earlier version back", level: 1 }).waitFor();
     await owners.getByText(/Removed:.*We grow roses\./).waitFor();
@@ -14162,6 +14181,8 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
 
     // Put the site back: it asks for a tick, makes a safety copy, and the later page is gone from the site.
     await owners.reload();
+    // A click before the page has woken up does nothing.
+    await hydrated(owners);
     await owners.getByRole("button", { name: `Restore ${name}` }).click();
     await owners.getByRole("heading", { name: "Put the whole site back", level: 2 }).waitFor();
     const go = owners.getByRole("button", { name: "Put the site back" });
@@ -14243,7 +14264,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const line = owners.locator("[data-health-line]");
     await line.waitFor();
     expect(await line.textContent()).toMatch(/Healthy|needs? attention/);
-    expect(await owners.getByRole("link", { name: "Open Site health" }).count()).toBe(1);
+    expect(await line.getAttribute("href")).toBe("/admin/tools/health");
     expect(await axeViolations(owners)).toEqual([]);
     // A result that is not amber cannot be hidden; someone who is not signed in or comes from another address gets nothing.
     const post = (data: unknown, origin = site.base) =>
@@ -14399,8 +14420,9 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
-    await page.getByRole("link", { name: "Tools" }).first().click();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    await openMenu(page, "Tools");
+    await page.getByRole("link", { name: "Search", exact: true }).first().click();
     await page.getByRole("heading", { name: "Site search", level: 1 }).waitFor();
     await page.getByText("in the last 90 days: 3 searches.", { exact: false }).waitFor();
     const popular = page.getByRole("table", { name: "Popular searches" });
@@ -14428,7 +14450,7 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
     await page.getByLabel("Email").fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const call = (method: string, url: string, body?: unknown) =>
       page.evaluate(
         async ([m, u, b]) => {
@@ -14558,7 +14580,7 @@ describe.skipIf(!findBrowser() || !s3Test)(
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const photo = await sharp({
         create: { width: 1600, height: 1000, channels: 3, background: { r: 200, g: 120, b: 40 } },
       })
@@ -14689,7 +14711,7 @@ describe.skipIf(!findBrowser())("passkeys (spec 02, AU-09, AU-41)", { timeout: 1
     await page.getByLabel(/^Email\s*\*?$/).fill(owner.email);
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
 
     await page.goto(base + "/admin/account");
     const section = page.getByRole("region", { name: "Passkeys" });
@@ -14727,7 +14749,7 @@ describe.skipIf(!findBrowser())("passkeys (spec 02, AU-09, AU-41)", { timeout: 1
     expect(out.status()).toBe(200);
     await page.goto(base + "/admin/login");
     await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const session = (await (await page.request.get(base + "/api/auth/get-session")).json()) as {
       user?: { email: string };
     };
@@ -14862,7 +14884,7 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel(/^Email\s*\*?$/).fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const setReading = (data: object) =>
         page.request.put(site.base + "/api/admin/settings/reading", {
           headers: { origin: site.base, "content-type": "application/json" },
@@ -15146,7 +15168,7 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const axe = async () => {
         await noMotion(page);
         await page.addScriptTag({ content: (await import("axe-core")).default.source });
@@ -15310,7 +15332,7 @@ describe.skipIf(!findBrowser())(
       // Cleared again, the product's own colors are back (no brand rules in the page).
       expect((await put({ name: "Weber Studio", color: "" })).status()).toBe(200);
       await page.goto(site.base + "/admin");
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       expect(await page.locator("style", { hasText: "--oks-palette-primary-700" }).count()).toBe(0);
 
       // The key goes: the name stays, the extras are not shown any more (the site keeps working).
@@ -15336,7 +15358,7 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       const axe = async () => {
         await noMotion(page);
         await page.addScriptTag({ content: (await import("axe-core")).default.source });
@@ -15612,7 +15634,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await page.getByLabel("Email").fill(who.email);
     await page.getByLabel(/^Password/).fill(who.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     return page;
   };
   const signedIn = async (who: { email: string; password: string }) => {
@@ -15857,10 +15879,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();
       await hydrated(page);
-      const search = await page
-        .getByRole("button", { name: "Search", exact: true })
-        .first()
-        .boundingBox();
+      const search = await page.getByRole("button", { name: "Search or jump to..." }).boundingBox();
       expect(search!.x + search!.width, path).toBeLessThanOrEqual(390);
       expect(await sideways(), path).toBeLessThanOrEqual(0);
     }

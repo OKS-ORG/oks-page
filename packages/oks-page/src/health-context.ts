@@ -53,6 +53,18 @@ async function certificateDays(url: string | null, probe: boolean): Promise<numb
   return days;
 }
 
+/**
+ * The certificate as far as it is known, without making the caller wait: the cached reading, and a new one asked for in
+ * the background for the next time.
+ */
+export function knownCertificate(): number | "none" | "unknown" {
+  const url = process.env["OKS_SITE_URL"]?.trim() || null;
+  if (!url || !url.startsWith("https://")) return "none";
+  void certificateDays(url, true).catch(() => undefined);
+  const cached = state.__oksCert;
+  return cached && cached.url === url && cached.days !== null ? cached.days : "unknown";
+}
+
 /** Forgets the cached certificate, so "Check again" reads it afresh. */
 export function forgetCertificate(): void {
   delete state.__oksCert;

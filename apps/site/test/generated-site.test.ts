@@ -102,8 +102,14 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
     expect(JSON.parse(session).user.email).toBe("anna@example.com");
     // The owner can open the dashboard with the session the wizard made.
     await page.goto(base + "/admin");
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
-    expect(await page.locator("main").innerText()).toContain("Made by the installer");
+    await page
+      .getByRole("heading", {
+        name: /^(Good (morning|afternoon|evening)|Welcome back), /,
+        level: 1,
+      })
+      .waitFor();
+    // The site's name stands in the top bar.
+    expect(await page.locator(".oks-header").innerText()).toContain("Made by the installer");
     await page.close();
   }, 120_000);
 

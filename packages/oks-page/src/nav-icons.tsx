@@ -3,19 +3,18 @@
 import type { ReactNode } from "react";
 
 const PATHS: Record<string, string> = {
-  home: "M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z",
-  pages: "M7 3h7l5 5v13H7zM14 3v5h5",
-  posts: "M5 4h14v16H5z M8 9h8 M8 13h8 M8 17h5",
+  home: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  pages: "M6 3h9l4 4v14H6z M14 3v5h5",
+  posts: "M4 5h16M4 10h16M4 15h10M4 20h7",
   content: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   comments: "M4 5h16v11H9l-5 4z",
   taxonomies: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
   menus: "M4 6h16M4 12h16M4 18h10",
-  media: "M4 5h16v14H4z M4 17l5-5 4 4 3-3 4 4",
-  users:
-    "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M17 14c2.5.3 4 2.3 4 5",
+  media: "M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6",
+  users: "M16 19v-1a4 4 0 0 0-8 0v1 M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   tools: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M14 5v4 M6 15v4",
-  plugins: "M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4H4v-4h2a2 2 0 1 0 0-4H4V6h6z",
-  publish: "M12 4v11 M7 11l5 5 5-5 M4 20h16",
+  plugins: "M9 3v4M15 3v4 M6 7h12v5a6 6 0 0 1-12 0z M12 18v3",
+  publish: "M12 19V5 M6 11l6-6 6 6",
   statistics: "M5 20V10M12 20V4M19 20v-7",
   handoff: "M9 6h11M9 12h11M9 18h11M4 6l1.2 1.2L7 5M4 12l1.2 1.2L7 11M4 18l1.2 1.2L7 17",
   collect: "M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5",
@@ -26,7 +25,9 @@ const PATHS: Record<string, string> = {
     "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   agency: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
   "privacy-requests": "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
-  settings: "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M14 5v4 M6 15v4",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M12 2v3M12 19v3M2 12h3M19 12h3",
+  design: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 0 0 3-3 9 9 0 0 0-8-11z",
+  "tools-menu": "M14 6l4 4-9 9H5v-4z",
 };
 
 /** The icon of a menu entry, or undefined (the menu then shows the first letter). */

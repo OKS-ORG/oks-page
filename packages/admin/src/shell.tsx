@@ -1,6 +1,7 @@
 // The admin shell (spec 07, section 3): sidebar on wide screens, drawer below 1025 px, header with breadcrumbs and search,
 // a "Skip to content" link, and one main area with the screen's single h1.
 import {
+  AccountBlock,
   Sidebar,
   SidebarMenu,
   type ShellNavItem,
@@ -33,6 +34,10 @@ export interface ShellProps {
   selectedKey: string;
   /** The screen's title: the one h1 of the page. */
   title: string;
+  /** A line under the title. */
+  subtitle?: ReactNode;
+  /** Buttons at the end of the title's line. */
+  actions?: ReactNode;
   breadcrumbs?: { label: string; href?: string }[];
   /** What Ctrl+K (or ⌘K) can jump to. */
   searchItems?: CommandPaletteItem[];
@@ -48,6 +53,8 @@ export interface ShellProps {
   tabs?: TabStripProps;
   /** The slim footer. The owner can hide it (D112): then pass nothing. */
   footer?: FooterInfo;
+  /** A way to the public site, at the end of the header ("View site"). */
+  siteLink?: { label: string; href: string };
   /** The name (and logo) of the admin, white-label (spec 11, section 5). Leave it out for the product's own look. */
   brand?: { name: string; logoUrl?: string };
   children: ReactNode;
@@ -64,6 +71,8 @@ export function Shell({
   onCollapsedChange,
   selectedKey,
   title,
+  subtitle,
+  actions,
   breadcrumbs = [],
   searchItems = [],
   onSearch,
@@ -72,6 +81,7 @@ export function Shell({
   tabs,
   footer,
   brand,
+  siteLink,
   children,
 }: ShellProps) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
@@ -128,7 +138,16 @@ export function Shell({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [wide, collapsed]);
-  const menu = <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={false} />;
+  const menu = (
+    <>
+      <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={false} />
+      {account ? (
+        <div className="oks-sidebar-foot">
+          <AccountBlock account={account} collapsed={false} />
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <div className="oks-shell" dir={dir} ref={setRoot}>
       <a className="oks-skip" href="#main">
@@ -158,6 +177,7 @@ export function Shell({
               {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
             </a>
           ) : null}
+          <span className="oks-header-dot" aria-hidden="true" />
           <Breadcrumbs>
             {breadcrumbs.map((b) => (
               <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
@@ -165,11 +185,35 @@ export function Shell({
               </BreadcrumbItem>
             ))}
           </Breadcrumbs>
-          <Button onPress={palette.open}>Search</Button>
+          <div className="oks-header-tools">
+            <button
+              type="button"
+              className="oks-header-search"
+              aria-keyshortcuts="Control+K"
+              onClick={palette.open}
+            >
+              Search or jump to...
+            </button>
+            {siteLink ? (
+              <a className="oks-header-site" href={siteLink.href}>
+                {siteLink.label}
+              </a>
+            ) : null}
+          </div>
         </header>
         {tabs ? <TabStrip {...tabs} /> : null}
         <main id="main" tabIndex={-1}>
-          <h1>{title}</h1>
+          {subtitle || actions ? (
+            <div className="oks-title-row">
+              <div>
+                <h1>{title}</h1>
+                {subtitle ? <p>{subtitle}</p> : null}
+              </div>
+              {actions ? <div className="oks-title-actions">{actions}</div> : null}
+            </div>
+          ) : (
+            <h1>{title}</h1>
+          )}
           {children}
         </main>
         {footer ? <ShellFooter info={footer} /> : null}

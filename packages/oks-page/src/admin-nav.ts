@@ -1,147 +1,136 @@
 // The admin menu. Each person sees only the places they may use; the screens check the rule again on the server.
-export interface NavItem {
+export interface NavLeaf {
   key: string;
   label: string;
   href: string;
-  /** The heading the item sits under in the menu: "Content" or "Site". Home and Settings have none. */
-  group?: string;
 }
 
-/** Content is what people write and look after; Site is how the site is run (docs/18-new-look.md). */
-const GROUPS: Record<string, string> = {
-  pages: "Content",
-  posts: "Content",
-  content: "Content",
-  comments: "Content",
-  taxonomies: "Content",
-  menus: "Content",
-  media: "Content",
-  users: "Site",
-  tools: "Site",
-  plugins: "Site",
-  publish: "Site",
-  statistics: "Site",
-  handoff: "Site",
-  collect: "Site",
-  backups: "Site",
-  updates: "Site",
-  health: "Site",
-  connector: "Site",
-  agency: "Site",
-  "privacy-requests": "Site",
-};
+export interface NavItem extends NavLeaf {
+  /** The heading the item sits under in the menu: "Content" or "Site". Settings has none. */
+  group?: string;
+  /** The lines under an item that opens in place (one level, docs/18-new-look.md). */
+  children?: NavLeaf[];
+}
 
 const ANY = (can: (capability: string) => boolean, capabilities: string[]) =>
   capabilities.some((c) => can(c));
 
-const ITEMS: (NavItem & { needs: string[] })[] = [
-  { key: "home", label: "Home", href: "/admin", needs: [] },
-  {
-    key: "pages",
-    label: "Pages",
-    href: "/admin/pages",
-    needs: ["content.create", "content.edit_own", "content.edit_any"],
-  },
+type Rule = NavLeaf & { needs: string[] };
+
+/** One place of the menu: a plain link, or a heading with places under it. */
+type Entry = (Rule | { key: string; label: string; children: Rule[] }) & { group?: string };
+
+const WRITING = ["content.create", "content.edit_own", "content.edit_any"];
+const SETTINGS = ["settings.manage"];
+const rule = (key: string, label: string, href: string, needs: string[] = SETTINGS): Rule => ({
+  key,
+  label,
+  href,
+  needs,
+});
+
+/** In the order of the design's sidebar board; the screens the board does not draw sit in a sub-menu (29 Nov 2026). */
+const ENTRIES: Entry[] = [
+  { ...rule("home", "Dashboard", "/admin", []), group: "Content" },
+  { ...rule("pages", "Pages", "/admin/pages", WRITING), group: "Content" },
   {
     key: "posts",
     label: "Posts",
-    href: "/admin/posts",
-    needs: ["content.create", "content.edit_own", "content.edit_any"],
+    group: "Content",
+    children: [
+      rule("posts", "All posts", "/admin/posts", WRITING),
+      rule("taxonomies", "Categories and tags", "/admin/categories", ["content.publish_any"]),
+    ],
   },
   {
-    key: "content",
-    label: "Content",
-    href: "/admin/content",
-    needs: ["content_types.manage", "content.publish_any"],
-  },
-  { key: "comments", label: "Comments", href: "/admin/comments", needs: ["comments.moderate"] },
-  {
-    key: "taxonomies",
-    label: "Categories and tags",
-    href: "/admin/categories",
-    needs: ["content.publish_any"],
-  },
-  { key: "menus", label: "Menus", href: "/admin/menus", needs: ["menus.manage"] },
-  {
-    key: "media",
-    label: "Media",
-    href: "/admin/media",
-    needs: ["media.upload", "media.edit_own", "media.edit_any"],
-  },
-  { key: "users", label: "Users", href: "/admin/users", needs: ["users.manage"] },
-  { key: "tools", label: "Tools", href: "/admin/tools/search", needs: ["settings.manage"] },
-  { key: "plugins", label: "Plugins", href: "/admin/tools/plugins", needs: ["plugins.manage"] },
-  { key: "publish", label: "Publish", href: "/admin/tools/publish", needs: ["settings.manage"] },
-  {
-    key: "statistics",
-    label: "Statistics",
-    href: "/admin/tools/statistics",
-    needs: ["settings.manage"],
+    ...rule("content", "Content", "/admin/content", [
+      "content_types.manage",
+      "content.publish_any",
+    ]),
+    group: "Content",
   },
   {
-    key: "handoff",
-    label: "Handoff",
-    href: "/admin/tools/handoff",
-    needs: ["settings.manage"],
+    ...rule("media", "Media", "/admin/media", ["media.upload", "media.edit_own", "media.edit_any"]),
+    group: "Content",
   },
+  { ...rule("comments", "Comments", "/admin/comments", ["comments.moderate"]), group: "Content" },
   {
-    key: "collect",
-    label: "Client content",
-    href: "/admin/tools/collect",
-    needs: ["settings.manage"],
+    key: "design",
+    label: "Design",
+    group: "Site",
+    children: [
+      rule("themes", "Themes", "/admin/settings/themes"),
+      rule("site-editor", "Site editor", "/admin/settings/site-editor"),
+      rule("menus", "Menus", "/admin/menus", ["menus.manage"]),
+    ],
   },
+  { ...rule("publish", "Publish", "/admin/tools/publish"), group: "Site" },
+  { ...rule("plugins", "Plugins", "/admin/tools/plugins", ["plugins.manage"]), group: "Site" },
+  { ...rule("users", "Users", "/admin/users", ["users.manage"]), group: "Site" },
   {
-    key: "backups",
-    label: "Backups",
-    href: "/admin/tools/backups",
-    needs: ["settings.manage"],
-  },
-  {
-    key: "updates",
-    label: "Updates",
-    href: "/admin/tools/updates",
-    needs: ["settings.manage"],
-  },
-  {
-    key: "health",
-    label: "Site health",
-    href: "/admin/tools/health",
-    needs: ["settings.manage"],
-  },
-  {
-    key: "connector",
-    label: "Connection",
-    href: "/admin/tools/connector",
-    needs: ["settings.manage"],
-  },
-  {
-    key: "agency",
-    label: "Agency dashboard",
-    href: "/admin/tools/agency",
-    needs: ["settings.manage"],
-  },
-  {
-    key: "privacy-requests",
-    label: "Privacy requests",
-    href: "/admin/tools/privacy",
-    needs: ["settings.manage"],
+    key: "tools-menu",
+    label: "Tools",
+    group: "Site",
+    children: [
+      rule("tools", "Search", "/admin/tools/search"),
+      rule("statistics", "Statistics", "/admin/tools/statistics"),
+      rule("handoff", "Handoff", "/admin/tools/handoff"),
+      rule("collect", "Client content", "/admin/tools/collect"),
+      rule("privacy-requests", "Privacy requests", "/admin/tools/privacy"),
+      rule("connector", "Connection", "/admin/tools/connector"),
+      rule("agency", "Agency dashboard", "/admin/tools/agency"),
+    ],
   },
   {
     key: "settings",
     label: "Settings",
-    href: "/admin/settings/general",
-    needs: ["settings.manage"],
+    children: [
+      rule("general", "General", "/admin/settings/general"),
+      rule("look", "Look", "/admin/settings/look"),
+      rule("backups", "Backups", "/admin/tools/backups"),
+      rule("updates", "Updates", "/admin/tools/updates"),
+      rule("health", "Site health", "/admin/tools/health"),
+    ],
   },
 ];
 
-/** The menu items a person with these capabilities sees. Home is for everyone who is signed in. */
+/**
+ * The menu items a person with these capabilities sees. Dashboard is for everyone who is signed in. A sub-menu with one
+ * place left in it is drawn as that place itself.
+ */
 export function navFor(can: (capability: string) => boolean): NavItem[] {
-  return ITEMS.filter((i) => i.needs.length === 0 || ANY(can, i.needs)).map(
-    ({ key, label, href }) => ({
-      key,
-      label,
-      href,
-      ...(GROUPS[key] ? { group: GROUPS[key] } : {}),
-    }),
-  );
+  const mine = (r: Rule) => r.needs.length === 0 || ANY(can, r.needs);
+  const leaf = ({ key, label, href }: Rule): NavLeaf => ({ key, label, href });
+  const out: NavItem[] = [];
+  for (const entry of ENTRIES) {
+    const group = entry.group ? { group: entry.group } : {};
+    if (!("children" in entry)) {
+      if (mine(entry)) out.push({ ...leaf(entry), ...group });
+      continue;
+    }
+    const children = entry.children.filter(mine).map(leaf);
+    if (children.length === 0) continue;
+    if (children.length === 1) {
+      const only = children[0]!;
+      // "All posts" alone is simply "Posts".
+      out.push({
+        ...only,
+        label: only.key === entry.key ? entry.label : only.label,
+        ...group,
+      });
+      continue;
+    }
+    out.push({ key: entry.key, label: entry.label, href: children[0]!.href, children, ...group });
+  }
+  return out;
+}
+
+/** Every place of the menu as a flat list, sub-menus included. */
+export function navLeaves(nav: NavItem[]): NavLeaf[] {
+  return nav.flatMap((n) => n.children ?? [n]);
+}
+
+/** True when the menu holds this place, on its own line or under another. */
+export function navHas(nav: NavItem[], key: string): boolean {
+  return navLeaves(nav).some((n) => n.key === key);
 }

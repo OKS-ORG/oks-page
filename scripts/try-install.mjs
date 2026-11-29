@@ -118,7 +118,9 @@ try {
   if (!home.includes("This is your home page"))
     throw new Error("the home page does not show the starter text");
   await page.goto(base + "/admin");
-  await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+  await page
+    .getByRole("heading", { name: /^(Good (morning|afternoon|evening)|Welcome back), /, level: 1 })
+    .waitFor();
   // The style sheets and pictures of the packages arrived with them: the admin has its logo, the site its font.
   /* global document, getComputedStyle -- the functions given to the page run in the browser */
   const logo = await page.evaluate(

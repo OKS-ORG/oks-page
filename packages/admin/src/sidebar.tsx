@@ -25,7 +25,18 @@ export interface SidebarAccount {
   name: string;
   /** A second line: the role or the email. */
   detail?: string;
+  /** Where the account itself is; used when there is no menu. */
   href: string;
+  /** With a menu, the account is a button that opens it (profile, appearance, sign out). */
+  menu?: AccountAction[];
+}
+
+/** A line of the account menu: a link, or something that happens here (such as signing out). */
+export interface AccountAction {
+  key: string;
+  label: string;
+  href?: string;
+  onSelect?: () => void;
 }
 
 export interface SidebarNotice {
@@ -73,6 +84,26 @@ function Dot({ item }: { item: ShellNavItem }) {
   return item.badge ? <span className="oks-menu-dot" aria-hidden="true" /> : null;
 }
 
+const OPEN_KEY = "oks-menu-open:";
+
+/** Which sub-menus this person left open, in this browser. A browser that keeps nothing starts with them closed. */
+function wasOpen(key: string): boolean {
+  try {
+    return window.localStorage.getItem(OPEN_KEY + key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function keepOpen(key: string, open: boolean): void {
+  try {
+    if (open) window.localStorage.setItem(OPEN_KEY + key, "1");
+    else window.localStorage.removeItem(OPEN_KEY + key);
+  } catch {
+    // Nothing is kept: the menu still works.
+  }
+}
+
 /** An item with sub-items: in the menu it opens under the item, in the rail it opens as a small flyout. */
 function Branch({
   item,
@@ -84,13 +115,19 @@ function Branch({
   collapsed: boolean;
 }) {
   const id = useId();
-  const holds = item.children.some((c) => c.key === selectedKey);
+  // A screen may name the branch itself (a settings screen without its own line in the menu).
+  const holds = item.key === selectedKey || item.children.some((c) => c.key === selectedKey);
   const [open, setOpen] = useState(!collapsed && holds);
   const root = useRef<HTMLLIElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  // Folding the menu closes the sub-menu (a pop-out is only open when asked for); unfolding shows the one in use again.
-  useEffect(() => setOpen(!collapsed && holds), [collapsed]);
+  // Folding the menu closes the sub-menu (a pop-out is only open when asked for); unfolding shows the one in use again, and
+  // the ones the person left open.
+  useEffect(() => setOpen(!collapsed && (holds || wasOpen(item.key))), [collapsed]);
+  const toggle = () => {
+    if (!collapsed) keepOpen(item.key, !open);
+    setOpen(!open);
+  };
   // The menu scrolls, and would cut off a pop-out beside it. "fixed" takes the pop-out out of that list; it is then moved to
   // its place beside the button, from wherever the browser put it, and kept inside the window.
   useLayoutEffect(() => {
@@ -146,12 +183,13 @@ function Branch({
         className="oks-menu-link"
         aria-expanded={open}
         aria-controls={id}
+        {...(holds ? { "data-holds": "true" } : {})}
         {...(collapsed
           ? { "aria-label": nameOf(item), "data-tip": item.label }
           : item.badge
             ? { "aria-label": nameOf(item) }
             : {})}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         <Icon item={item} />
         {collapsed ? (
@@ -259,6 +297,111 @@ function MenuRow({
   );
 }
 
+/** Who is signed in, at the bottom of the menu: a link to the account, or a button that opens the account menu above it. */
+export function AccountBlock({
+  account,
+  collapsed,
+}: {
+  account: SidebarAccount;
+  collapsed: boolean;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const inside = (
+    <>
+      <span className="oks-avatar" aria-hidden="true">
+        {account.name.trim().slice(0, 1).toUpperCase() || "?"}
+      </span>
+      {collapsed ? null : (
+        <span className="oks-account-text">
+          <b>{account.name}</b>
+          {account.detail ? <span>{account.detail}</span> : null}
+        </span>
+      )}
+    </>
+  );
+  const named = collapsed ? { "aria-label": account.name, "data-tip": account.name } : {};
+  if (!account.menu || account.menu.length === 0)
+    return (
+      <a className="oks-account" href={account.href} {...named}>
+        {inside}
+      </a>
+    );
+  return (
+    <div
+      ref={root}
+      className="oks-account-box"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+          button.current?.focus();
+        }
+      }}
+      onBlur={(e) => {
+        // Tabbing out of the account closes its menu.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
+      <ul id={id} className="oks-account-menu" hidden={!open}>
+        {account.menu.map((a) => (
+          <li key={a.key}>
+            {a.href ? (
+              <a href={a.href}>{a.label}</a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  a.onSelect?.();
+                }}
+              >
+                {a.label}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <button
+        ref={button}
+        type="button"
+        className="oks-account"
+        aria-expanded={open}
+        aria-controls={id}
+        {...(collapsed ? { "data-tip": account.name } : {})}
+        aria-label={
+          account.detail
+            ? `Account: ${account.name}, ${account.detail}`
+            : `Account: ${account.name}`
+        }
+        onClick={() => setOpen(!open)}
+      >
+        {inside}
+        {collapsed ? null : (
+          <svg
+            viewBox="0 0 24 24"
+            focusable="false"
+            aria-hidden="true"
+            className="oks-account-caret"
+          >
+            <path d="M7 14l5-5 5 5" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 const CHEVRON = (
   <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true" className="oks-toggle-icon">
     <path d="M15 6l-6 6 6 6" />
@@ -349,23 +492,7 @@ export function Sidebar({
               {notice.text}
             </a>
           ) : null}
-          {account ? (
-            <a
-              className="oks-account"
-              href={account.href}
-              {...(collapsed ? { "aria-label": account.name, "data-tip": account.name } : {})}
-            >
-              <span className="oks-avatar" aria-hidden="true">
-                {account.name.trim().slice(0, 1).toUpperCase() || "?"}
-              </span>
-              {collapsed ? null : (
-                <span className="oks-account-text">
-                  <b>{account.name}</b>
-                  {account.detail ? <span>{account.detail}</span> : null}
-                </span>
-              )}
-            </a>
-          ) : null}
+          {account ? <AccountBlock account={account} collapsed={collapsed} /> : null}
         </div>
       ) : null}
       {tip

@@ -35,7 +35,7 @@ export default async function GeneralSettingsPage() {
       user={member.user}
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
+      selectedKey="general"
       title="General settings"
       breadcrumbs={[{ label: "Settings" }, { label: "General" }]}
     >

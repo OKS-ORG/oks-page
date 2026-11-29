@@ -4,13 +4,23 @@
 import { DEFAULT_APPEARANCE, type Appearance } from "@oks-page/core/appearance";
 import { createContext, useContext, type ReactNode } from "react";
 
-/** What the menu shows beside its items: the count of comments waiting, and whether an update is waiting. */
+/**
+ * What the menu shows beside its items (the comments waiting, the plugins with a newer version), whether an update is
+ * waiting, and the person's role, written under their name.
+ */
 export interface MenuHints {
   commentsWaiting: number;
   updateWaiting: boolean;
+  pluginUpdates: number;
+  roleLabel: string;
 }
 
-export const NO_HINTS: MenuHints = { commentsWaiting: 0, updateWaiting: false };
+export const NO_HINTS: MenuHints = {
+  commentsWaiting: 0,
+  updateWaiting: false,
+  pluginUpdates: 0,
+  roleLabel: "",
+};
 
 const Context = createContext<{ appearance: Appearance; hints: MenuHints }>({
   appearance: DEFAULT_APPEARANCE,

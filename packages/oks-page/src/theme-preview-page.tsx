@@ -42,7 +42,7 @@ export default async function ThemePreviewPage({ params }: Props) {
       user={member.user}
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
+      selectedKey="themes"
       title={`Try ${theme.name}`}
       breadcrumbs={[
         { label: "Settings" },
