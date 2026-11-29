@@ -373,6 +373,91 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     return { repairs: body.repairs ?? [] };
   }
 
+  // The settings of the page beside the writing; in the layout editor they sit under the settings of the block.
+  const side = (
+    <aside className="oks-edit-side" aria-label="Settings for this page">
+      <section className="oks-side-card">
+        <h2>Status and visibility</h2>
+        {props.liveEdit ? (
+          <p>
+            <strong>This page is live.</strong> When you save, your changes go live at once, and the
+            people who look after the site are told. They can put the earlier version back.
+          </p>
+        ) : props.canPublish ? (
+          <RadioGroupField
+            name="status"
+            label="Status"
+            options={[
+              { label: "Draft (only you see it)", value: "draft" },
+              { label: "Waiting for review (an editor looks at it)", value: "pending" },
+              { label: "Scheduled (goes live at the time you choose)", value: "scheduled" },
+              { label: "Published (everyone sees it)", value: "published" },
+            ]}
+            value={status}
+            onChange={(value: string) => setStatus(value)}
+          />
+        ) : (
+          <RadioGroupField
+            name="status"
+            label="Status"
+            options={[
+              { label: "Draft (only you see it)", value: "draft" },
+              {
+                label: "Waiting for review (an editor looks at it, and publishes it)",
+                value: "pending",
+              },
+            ]}
+            value={status === "pending" ? "pending" : "draft"}
+            onChange={(value: string) => setStatus(value)}
+          />
+        )}
+        {props.canPublish && status === "scheduled" ? (
+          <div>
+            <label htmlFor="scheduled-at">Publish at</label>
+            <input
+              id="scheduled-at"
+              name="scheduledAt"
+              type="datetime-local"
+              required
+              value={scheduledAt}
+              onChange={(event) => setScheduledAt(event.target.value)}
+              aria-describedby="scheduled-at-help"
+            />
+            <p id="scheduled-at-help">
+              {props.timeZone
+                ? `The time in ${props.timeZone.replace(/_/g, " ")}.`
+                : "The time on your own clock."}{" "}
+              The page goes live then, with your permission.
+            </p>
+          </div>
+        ) : null}
+      </section>
+      <section className="oks-side-card">
+        <h2>Address</h2>
+        <TextField
+          name="slug"
+          label="Address"
+          description={`The address of this page: /${props.prefix}${slugPart}`}
+          required
+          value={slugPart}
+          onChange={setSlugPart}
+        />
+      </section>
+      {props.showTerms ? <EntryTermsPanel id={props.id} /> : null}
+      <EntryLayoutPanel id={props.id} />
+      <EntrySeoPanel id={props.id} />
+      <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
+      <EntryRevisions id={props.id} revision={revisionNo} timeZone={props.timeZone ?? null} />
+      {props.canTrash ? (
+        <p>
+          <Button color="danger" onPress={() => setTrashing(true)}>
+            Move to trash
+          </Button>
+        </p>
+      ) : null}
+    </aside>
+  );
+
   return (
     <>
       <EditingNotice name={otherEditor} />
@@ -408,12 +493,13 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         </div>
       ) : null}
       {note ? <p role="status">{note}</p> : null}
-      <div className="oks-edit">
+      <div className="oks-edit" data-editor={props.editor === "layout" ? "layout" : "writing"}>
         <div className="oks-edit-main">
           <TextField name="title" label="Title" required value={title} onChange={setTitle} />
           {props.editor === "layout" ? (
             <LayoutEditor
               label="Content"
+              side={side}
               initialBlocks={props.blocks as unknown as LayoutBlocks}
               canLock={props.canLock === true}
               {...(props.screens ? { screens: props.screens } : {})}
@@ -589,87 +675,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
           />
           <EntryPreview id={props.id} />
         </div>
-        <aside className="oks-edit-side" aria-label="Settings for this page">
-          <section className="oks-side-card">
-            <h2>Status and visibility</h2>
-            {props.liveEdit ? (
-              <p>
-                <strong>This page is live.</strong> When you save, your changes go live at once, and
-                the people who look after the site are told. They can put the earlier version back.
-              </p>
-            ) : props.canPublish ? (
-              <RadioGroupField
-                name="status"
-                label="Status"
-                options={[
-                  { label: "Draft (only you see it)", value: "draft" },
-                  { label: "Waiting for review (an editor looks at it)", value: "pending" },
-                  { label: "Scheduled (goes live at the time you choose)", value: "scheduled" },
-                  { label: "Published (everyone sees it)", value: "published" },
-                ]}
-                value={status}
-                onChange={(value: string) => setStatus(value)}
-              />
-            ) : (
-              <RadioGroupField
-                name="status"
-                label="Status"
-                options={[
-                  { label: "Draft (only you see it)", value: "draft" },
-                  {
-                    label: "Waiting for review (an editor looks at it, and publishes it)",
-                    value: "pending",
-                  },
-                ]}
-                value={status === "pending" ? "pending" : "draft"}
-                onChange={(value: string) => setStatus(value)}
-              />
-            )}
-            {props.canPublish && status === "scheduled" ? (
-              <div>
-                <label htmlFor="scheduled-at">Publish at</label>
-                <input
-                  id="scheduled-at"
-                  name="scheduledAt"
-                  type="datetime-local"
-                  required
-                  value={scheduledAt}
-                  onChange={(event) => setScheduledAt(event.target.value)}
-                  aria-describedby="scheduled-at-help"
-                />
-                <p id="scheduled-at-help">
-                  {props.timeZone
-                    ? `The time in ${props.timeZone.replace(/_/g, " ")}.`
-                    : "The time on your own clock."}{" "}
-                  The page goes live then, with your permission.
-                </p>
-              </div>
-            ) : null}
-          </section>
-          <section className="oks-side-card">
-            <h2>Address</h2>
-            <TextField
-              name="slug"
-              label="Address"
-              description={`The address of this page: /${props.prefix}${slugPart}`}
-              required
-              value={slugPart}
-              onChange={setSlugPart}
-            />
-          </section>
-          {props.showTerms ? <EntryTermsPanel id={props.id} /> : null}
-          <EntryLayoutPanel id={props.id} />
-          <EntrySeoPanel id={props.id} />
-          <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
-          <EntryRevisions id={props.id} revision={revisionNo} timeZone={props.timeZone ?? null} />
-          {props.canTrash ? (
-            <p>
-              <Button color="danger" onPress={() => setTrashing(true)}>
-                Move to trash
-              </Button>
-            </p>
-          ) : null}
-        </aside>
+        {props.editor === "layout" ? null : side}
       </div>
       <Modal
         isOpen={trashing}

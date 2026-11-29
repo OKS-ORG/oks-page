@@ -58,6 +58,7 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
       selectedKey={custom ? "content" : segment}
       title={`Edit: ${entry.title}`}
       breadcrumbs={[{ label: listLabel, href: `/admin/${segment}` }, { label: entry.title }]}
+      rail={entry.editor === "layout"}
     >
       <EntryEditScreen
         id={entry.id}

@@ -700,9 +700,9 @@ export function SiteEditor({
     <div className="oks-site-editor">
       <style>{`
 .oks-site-editor-narrow{display:none}
-.oks-site-editor-grid{display:grid;grid-template-columns:minmax(14rem,18rem) minmax(0,1fr) minmax(15rem,20rem);gap:1rem;align-items:start}
+.oks-site-editor-grid{display:grid;grid-template-columns:15rem minmax(0,1fr) 19rem;gap:1rem;align-items:start}
 .oks-site-editor-compare iframe{inline-size:100%;block-size:calc(100vh - 16rem);min-block-size:28rem;border:1px solid currentColor;background:#fff}
-.oks-site-editor-holder{block-size:calc(100vh - 18rem);min-block-size:28rem;overflow:hidden;border:1px solid currentColor;background:#fff}
+.oks-site-editor-holder{block-size:calc(100vh - 19rem);min-block-size:28rem;overflow:hidden;border:1px solid currentColor;background:#fff}
 .oks-site-editor-holder iframe{display:block;border:0;background:#fff;transform-origin:0 0}
 .oks-site-editor-sizes{display:flex;flex-wrap:wrap;gap:.75rem;border:0;padding:0;margin:0 0 .5rem}
 .oks-site-editor-compare{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
@@ -714,38 +714,70 @@ export function SiteEditor({
 .oks-outline-item,.oks-layout-item{display:block;inline-size:100%;text-align:start;min-block-size:28px;padding:.2rem .4rem;background:none;border:1px solid transparent;color:inherit;font:inherit;cursor:pointer}
 .oks-outline-item[aria-pressed="true"],.oks-layout-item[aria-current="true"]{border-color:currentColor;font-weight:600}
 @media (max-width:1100px){.oks-site-editor-grid{grid-template-columns:minmax(13rem,16rem) minmax(0,1fr)}.oks-site-editor-tools{grid-column:1 / -1}}
-@media (max-width:767px){.oks-site-editor-grid{display:none}.oks-site-editor-narrow{display:block}}
+@media (max-width:767px){.oks-site-editor-grid,.oks-site-editor-bar{display:none}.oks-site-editor-narrow{display:block}}
 `}</style>
       <p className="oks-site-editor-narrow">
         The site editor needs a wider screen (a tablet or a computer). On a phone you can still
         choose a theme and change the look and the menus.
       </p>
+      <div className="oks-editor-bar oks-site-editor-bar">
+        <div className="oks-editor-title">
+          <a className="oks-editor-back" href="/admin/settings/general">
+            ‹ Settings
+          </a>
+          <strong>{title}</strong>
+          <span className="oks-chip">{open.hasDraft ? "Not published" : "Published"}</span>
+        </div>
+        <div className="oks-editor-bar-end">
+          {comparing ? null : (
+            <fieldset className="oks-site-editor-sizes">
+              <legend className="oks-sr-only">Preview size</legend>
+              {PREVIEW_SIZES.map((p) => (
+                <label key={p.value}>
+                  <input
+                    type="radio"
+                    name="site-editor-size"
+                    value={p.value}
+                    checked={size === p.value}
+                    onChange={() => setSize(p.value)}
+                  />{" "}
+                  {`${p.label} (${p.width} px)`}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <Button isDisabled={undo.length === 0} onPress={stepBack}>
+            Undo
+          </Button>
+          <Button isDisabled={redo.length === 0} onPress={stepForward}>
+            Redo
+          </Button>
+          <Button
+            color="primary"
+            isDisabled={drafts === 0 || pending !== null}
+            onPress={() =>
+              void run(async () => {
+                const answer = await post(
+                  `${base}/layouts`,
+                  { action: "publish" },
+                  "It could not be published.",
+                );
+                return publishedWords(
+                  (answer["published"] as string[] | undefined)?.length ?? 0,
+                  (answer["sections"] as string[] | undefined)?.length ?? 0,
+                );
+              }, true)
+            }
+          >
+            {drafts > 0 ? `Publish changes (${drafts})` : "Nothing to publish"}
+          </Button>
+        </div>
+      </div>
       <div className="oks-site-editor-grid">
         <div className="oks-site-editor-side">
           <nav aria-label="Layouts" className="oks-site-editor-layouts">
             <p>
               <strong>{themeName}</strong>
-            </p>
-            <p>
-              <Button
-                color="primary"
-                isDisabled={drafts === 0 || pending !== null}
-                onPress={() =>
-                  void run(async () => {
-                    const answer = await post(
-                      `${base}/layouts`,
-                      { action: "publish" },
-                      "It could not be published.",
-                    );
-                    return publishedWords(
-                      (answer["published"] as string[] | undefined)?.length ?? 0,
-                      (answer["sections"] as string[] | undefined)?.length ?? 0,
-                    );
-                  }, true)
-                }
-              >
-                {drafts > 0 ? `Publish changes (${drafts})` : "Nothing to publish"}
-              </Button>
             </p>
             {making ? (
               <fieldset style={{ border: "1px solid currentColor", padding: "0.5rem" }}>
@@ -1005,21 +1037,6 @@ export function SiteEditor({
             </div>
           ) : (
             <>
-              <fieldset className="oks-site-editor-sizes">
-                <legend>Preview size</legend>
-                {PREVIEW_SIZES.map((p) => (
-                  <label key={p.value}>
-                    <input
-                      type="radio"
-                      name="site-editor-size"
-                      value={p.value}
-                      checked={size === p.value}
-                      onChange={() => setSize(p.value)}
-                    />{" "}
-                    {`${p.label} (${p.width} px)`}
-                  </label>
-                ))}
-              </fieldset>
               <div ref={holder} className="oks-site-editor-holder">
                 <iframe
                   ref={frame}
@@ -1038,14 +1055,6 @@ export function SiteEditor({
         </section>
 
         <aside aria-label="Tools" className="oks-site-editor-tools">
-          <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            <Button isDisabled={undo.length === 0} onPress={stepBack}>
-              Undo
-            </Button>
-            <Button isDisabled={redo.length === 0} onPress={stepForward}>
-              Redo
-            </Button>
-          </p>
           {chosen ? (
             <section aria-label="Selected block">
               <h2 style={{ fontSize: "1rem" }}>{`Selected: ${labelOf(chosen)}`}</h2>

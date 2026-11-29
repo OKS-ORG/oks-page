@@ -79,6 +79,7 @@ export default async function SiteEditorPage() {
     { value: "search", label: "Search results", type: "search", slug: "search" },
   ];
 
+  const editing = Boolean(themeId && found && layouts?.ok && layouts.layouts.length > 0);
   return (
     <AdminFrame
       nav={navFor((c) => actor.can(c))}
@@ -88,8 +89,16 @@ export default async function SiteEditorPage() {
       selectedKey="settings"
       title="Site editor"
       breadcrumbs={[{ label: "Settings" }, { label: "Site editor" }]}
+      rail={editing}
     >
-      <SettingsLinks current="site-editor" />
+      {/* The editor takes the width; on a phone, where it does not open, the other settings stay one tap away. */}
+      {editing ? (
+        <div className="oks-phone-only">
+          <SettingsLinks current="site-editor" />
+        </div>
+      ) : (
+        <SettingsLinks current="site-editor" />
+      )}
       {themeId && found && layouts?.ok && layouts.layouts.length > 0 ? (
         <SiteEditor
           themeId={themeId}

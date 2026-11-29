@@ -3116,7 +3116,7 @@ button.oks-type-row:focus-visible {
   color: var(--adm-ink);
 }
 @media (max-width: 600px) {
-  .oks-shell-body > main > .oks-settings-links ul {
+  .oks-shell-body > main .oks-settings-links ul {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: 6px;
@@ -3158,4 +3158,187 @@ button.oks-type-row:focus-visible {
   border: 0;
   background: none;
   box-shadow: none;
+}
+
+/* ---- The editors (step 8): a bar on top, the lists on the left, a large preview, the settings on the right. ---- */
+.oks-admin .oks-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-editor-bar-end,
+.oks-editor-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.oks-admin .oks-editor-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 600;
+}
+.oks-admin .oks-editor-sizes,
+.oks-admin .oks-editor-bar .oks-site-editor-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius);
+}
+.oks-admin .oks-editor-sizes label,
+.oks-admin .oks-editor-bar .oks-site-editor-sizes label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: var(--adm-radius);
+  cursor: pointer;
+}
+.oks-admin .oks-editor-sizes label:has(input:checked),
+.oks-admin .oks-editor-bar .oks-site-editor-sizes label:has(input:checked) {
+  background: var(--adm-soft);
+  color: var(--adm-on-soft);
+  font-weight: 700;
+}
+.oks-admin .oks-editor-panel,
+.oks-admin .oks-site-editor-side,
+.oks-admin .oks-site-editor-tools {
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: calc(100vh - 11rem);
+  overflow: auto;
+  padding: 14px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-admin .oks-editor-panel h3,
+.oks-admin .oks-site-editor-side h2,
+.oks-admin .oks-site-editor-tools h2 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--adm-muted);
+}
+.oks-admin .oks-editor-panel select,
+.oks-admin .oks-editor-panel input[type="text"],
+.oks-admin .oks-editor-panel textarea,
+.oks-admin .oks-site-editor-tools select {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.oks-admin .oks-lay-item,
+.oks-admin .oks-site-editor-side .oks-outline-item,
+.oks-admin .oks-site-editor-side .oks-layout-item {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  text-align: start;
+  font: inherit;
+  font-size: 13px;
+  color: var(--adm-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--adm-radius);
+  cursor: pointer;
+}
+.oks-admin .oks-lay-item:hover,
+.oks-admin .oks-site-editor-side .oks-outline-item:hover,
+.oks-admin .oks-site-editor-side .oks-layout-item:hover {
+  background: var(--adm-row-hover);
+}
+.oks-admin .oks-lay-item[aria-pressed="true"],
+.oks-admin .oks-lay-item[aria-current="true"],
+.oks-admin .oks-site-editor-side .oks-outline-item[aria-pressed="true"],
+.oks-admin .oks-site-editor-side .oks-layout-item[aria-current="true"] {
+  background: var(--adm-soft);
+  border-color: var(--adm-link);
+  color: var(--adm-on-soft);
+  font-weight: 700;
+}
+.oks-site-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-admin .oks-lay-cols {
+  display: grid !important;
+  grid-template-columns: 15rem minmax(0, 1fr) 19rem;
+}
+.oks-lay-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.oks-admin .oks-lay-add label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.oks-lay-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-admin .oks-lay-right .oks-editor-panel {
+  max-height: none;
+}
+.oks-admin .oks-edit[data-editor="layout"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 1200px) {
+  .oks-admin .oks-lay-cols {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+  .oks-lay-right {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .oks-admin .oks-lay-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-lay-stage {
+    order: -1;
+  }
+  .oks-admin .oks-editor-panel {
+    max-height: none;
+  }
+}
+@media (min-width: 768px) {
+  .oks-phone-only {
+    display: none;
+  }
+}
+/* The site editor's lists are lists of its own, not the row of links a settings screen has. */
+.oks-shell-body > main .oks-site-editor-layouts ul {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.oks-lay-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@media (max-width: 767px) {
+  .oks-admin .oks-editor-bar.oks-site-editor-bar {
+    display: none;
+  }
 }

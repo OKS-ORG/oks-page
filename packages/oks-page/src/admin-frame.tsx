@@ -111,6 +111,8 @@ export interface AdminFrameProps {
   selectedKey: string;
   title: string;
   breadcrumbs?: { label: string; href?: string }[];
+  /** An editor needs the width: the menu starts as the icon rail there, and unfolding it there is not remembered. */
+  rail?: boolean;
   children: ReactNode;
 }
 
@@ -122,6 +124,7 @@ export function AdminFrame({
   selectedKey,
   title,
   breadcrumbs,
+  rail = false,
   children,
 }: AdminFrameProps) {
   const brand = useAdminBrand();
@@ -131,6 +134,7 @@ export function AdminFrame({
   // The menu starts as the icon rail below 1100 px unless the person chose; a choice is remembered.
   const narrow = useMediaQuery("(max-width: 1100px)");
   const [remembered, remember] = useRememberedCollapse();
+  const [unfolded, setUnfolded] = useState(false);
   const hints = useMenuHints();
   return (
     <Shell
@@ -150,8 +154,8 @@ export function AdminFrame({
             },
           }
         : {})}
-      collapsed={remembered ?? narrow}
-      onCollapsedChange={remember}
+      collapsed={rail ? !unfolded : (remembered ?? narrow)}
+      onCollapsedChange={rail ? (collapsed) => setUnfolded(!collapsed) : remember}
       account={{ name: user.name, detail: user.email, href: "/admin/account" }}
       selectedKey={selectedKey}
       title={title}

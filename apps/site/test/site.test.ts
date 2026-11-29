@@ -7146,7 +7146,10 @@ describe.skipIf(!findBrowser())(
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
       const add = async (label: string) => {
         await page.getByLabel("Add a block").selectOption({ label });
-        await tools.getByRole("button", { name: "Add", exact: true }).click();
+        await page
+          .locator(".oks-lay-add")
+          .getByRole("button", { name: "Add", exact: true })
+          .click();
       };
       await add("Section");
       await add("Columns (two)");
@@ -7219,7 +7222,10 @@ describe.skipIf(!findBrowser())(
       // From the keyboard: choose in the list, move to Add, press Enter (PB-63).
       const add = async (label: string) => {
         await page.getByLabel("Add a block").selectOption({ label });
-        await tools.getByRole("button", { name: "Add", exact: true }).focus();
+        await page
+          .locator(".oks-lay-add")
+          .getByRole("button", { name: "Add", exact: true })
+          .focus();
         await page.keyboard.press("Enter");
       };
       await add("Section");
@@ -7289,7 +7295,10 @@ describe.skipIf(!findBrowser())(
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
       const add = async (label: string) => {
         await page.getByLabel("Add a block").selectOption({ label });
-        await tools.getByRole("button", { name: "Add", exact: true }).focus();
+        await page
+          .locator(".oks-lay-add")
+          .getByRole("button", { name: "Add", exact: true })
+          .focus();
         await page.keyboard.press("Enter");
       };
       const order = async () =>
@@ -7574,7 +7583,7 @@ describe.skipIf(!findBrowser())(
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
       await blocks.getByRole("button", { name: /^Section/ }).click();
       await page.getByLabel("Add a block").selectOption({ label: "Video" });
-      await tools.getByRole("button", { name: "Add", exact: true }).focus();
+      await page.locator(".oks-lay-add").getByRole("button", { name: "Add", exact: true }).focus();
       await page.keyboard.press("Enter");
       await page
         .getByLabel("Video address (YouTube or Vimeo)")
@@ -11134,7 +11143,7 @@ describe.skipIf(!findBrowser())(
       expect(await post()).not.toContain("Open every day but Monday");
 
       // Undo brings it back (as a draft); publishing shows it again.
-      await tools.getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("button", { name: "Undo" }).click();
       await page.getByText("Draft kept").waitFor();
       await page.getByRole("button", { name: "Publish changes (1)" }).click();
       await page.getByText("Published 1 layout. Your site shows the changes now.").waitFor();
@@ -15823,6 +15832,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       "/admin/users",
       "/admin/tools/plugins",
       "/admin/settings/general",
+      "/admin/settings/site-editor",
     ]) {
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();

@@ -281,6 +281,8 @@ export interface LayoutEditorProps {
   onSave: (blocks: Block[]) => Promise<{ repairs: string[] }>;
   /** Extra controls (the switch to the writing editor, for example). */
   toolbar?: ReactNode;
+  /** The page's own settings, drawn under the settings of the chosen block. */
+  side?: ReactNode;
   /** A way to bring blocks back from outside (an unsaved copy), kept by the screen. */
   registerReplace?: (replace: (blocks: Block[]) => void) => void;
 }
@@ -497,6 +499,17 @@ export function LayoutEditor(props: LayoutEditorProps) {
   // A click in the preview chooses the block under it. The frame has no script (it only shares its origin, so this page
   // can read it); the click is caught here, and links in the preview do nothing.
   const frame = useRef<HTMLIFrameElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = holder.current;
+    if (!element) return;
+    const watch = new ResizeObserver(() =>
+      setBox({ width: element.clientWidth, height: element.clientHeight }),
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
   const markSelected = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
@@ -606,12 +619,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
   };
   const deviceWidth = devices.find((d) => d.key === device)!.width;
   const panel = { flex: "1 1 16rem", minWidth: 0 } as const;
+  const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
 
   const outline = (list: Block[], depth: number): ReactNode => (
     <ul style={{ listStyle: "none", margin: 0, paddingInlineStart: depth === 0 ? 0 : "1rem" }}>
       {list.map((b) => (
         <li key={b.id}>
           <button
+            className="oks-lay-item"
             type="button"
             draggable
             onDragStart={(e) => {
@@ -1121,31 +1136,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
       role="group"
       aria-label={props.label ?? "Layout editor"}
       onKeyDown={onKey}
+      className="oks-lay"
       style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
     >
       <div
         role="toolbar"
         aria-label="Layout tools"
+        className="oks-editor-bar"
         style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}
       >
-        <Button isDisabled={past.length === 0} onPress={undo}>
-          Undo
-        </Button>
-        <Button isDisabled={future.length === 0} onPress={redo}>
-          Redo
-        </Button>
-        <label>
-          Add a block{" "}
-          <select value={adding} onChange={(e) => setAdding(e.target.value)}>
-            {catalogue.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button onPress={add}>Add</Button>
-        <span role="radiogroup" aria-label="Preview size">
+        <span role="radiogroup" aria-label="Preview size" className="oks-editor-sizes">
           {devices.map((d) => (
             <label key={d.key} style={{ marginInlineEnd: "0.5rem" }}>
               <input
@@ -1158,10 +1158,17 @@ export function LayoutEditor(props: LayoutEditorProps) {
             </label>
           ))}
         </span>
-        <Button color="primary" isDisabled={saving} onPress={() => void save()}>
-          Save
-        </Button>
-        {props.toolbar}
+        <div className="oks-editor-bar-end">
+          <Button isDisabled={past.length === 0} onPress={undo}>
+            Undo
+          </Button>
+          <Button isDisabled={future.length === 0} onPress={redo}>
+            Redo
+          </Button>
+          <Button color="primary" isDisabled={saving} onPress={() => void save()}>
+            Save
+          </Button>
+        </div>
       </div>
       {message ? (
         <p role="alert" style={{ margin: 0 }}>
@@ -1173,14 +1180,51 @@ export function LayoutEditor(props: LayoutEditorProps) {
           {saved}
         </p>
       ) : null}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-start" }}>
-        <section aria-label="Blocks on this page" style={panel}>
-          <h3 style={{ marginTop: 0 }}>Blocks</h3>
-          {tree.length === 0 ? <p>The page is empty. Add a section to start.</p> : outline(tree, 0)}
-        </section>
-        <section aria-label="Preview" style={{ flex: "3 1 24rem", minWidth: 0 }}>
+      <div
+        className="oks-lay-cols"
+        style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-start" }}
+      >
+        <div className="oks-lay-left oks-editor-panel" style={panel}>
+          <div className="oks-lay-add">
+            <label>
+              Add a block{" "}
+              <select value={adding} onChange={(e) => setAdding(e.target.value)}>
+                {catalogue.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button onPress={add}>Add</Button>
+          </div>
+          <section aria-label="Blocks on this page">
+            <h3 style={{ marginTop: 0 }}>Blocks</h3>
+            {tree.length === 0 ? (
+              <p>The page is empty. Add a section to start.</p>
+            ) : (
+              outline(tree, 0)
+            )}
+          </section>
+          {props.toolbar}
+        </div>
+        <section
+          aria-label="Preview"
+          className="oks-lay-stage"
+          style={{ flex: "3 1 24rem", minWidth: 0 }}
+        >
           <h3 style={{ marginTop: 0 }}>Preview ({deviceWidth} px wide)</h3>
-          <div style={{ overflowX: "auto" }}>
+          {/* The preview is drawn at the real width of the screen size, and scaled down to fit. */}
+          <div
+            ref={holder}
+            style={{
+              position: "relative",
+              overflow: "hidden",
+              direction: "ltr",
+              height: "calc(100vh - 15rem)",
+              minHeight: "26rem",
+            }}
+          >
             <iframe
               ref={frame}
               title="Page preview"
@@ -1188,9 +1232,13 @@ export function LayoutEditor(props: LayoutEditorProps) {
               onLoad={wireFrame}
               srcDoc={document}
               style={{
+                position: "absolute",
+                top: 0,
+                left: Math.max(0, (box.width - deviceWidth * scale) / 2),
                 width: `${deviceWidth}px`,
-                maxWidth: "100%",
-                height: "32rem",
+                height: Math.max(box.height, 300) / scale,
+                transform: scale < 1 ? `scale(${scale})` : undefined,
+                transformOrigin: "0 0",
                 border: "1px solid rgba(127,127,127,0.5)",
                 background: "#fff",
                 boxSizing: "border-box",
@@ -1198,155 +1246,158 @@ export function LayoutEditor(props: LayoutEditorProps) {
             />
           </div>
         </section>
-        <section aria-label="Settings of the chosen block" style={{ ...panel, flex: "1 1 18rem" }}>
-          <h3 style={{ marginTop: 0 }}>Settings</h3>
-          {!place ? (
-            <p>Choose a block in the list to change it.</p>
-          ) : (
-            <>
-              <p style={{ margin: "0 0 0.5rem" }}>
-                <strong>{labelOf(place.block)}</strong>
-              </p>
-              <div
-                role="group"
-                aria-label="Move or remove"
-                style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}
-              >
-                <Button onPress={() => moveBy(-1)}>Move up</Button>
-                <Button onPress={() => moveBy(1)}>Move down</Button>
-                <Button onPress={moveOut}>Move out</Button>
-                <Button onPress={moveIn}>Move into the block above</Button>
-                <Button onPress={duplicate}>Duplicate</Button>
-                <Button color="danger" onPress={remove}>
-                  Delete
-                </Button>
-              </div>
-              {typeSettings}
-              <fieldset style={{ margin: "0.75rem 0" }}>
-                <legend>Hide on</legend>
-                {devices.map((d) => (
-                  <label key={d.key} style={{ marginInlineEnd: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={hiddenOn(d.key)}
-                      onChange={(e) => setHidden(d.key, e.target.checked)}
-                    />{" "}
-                    {d.label}
-                  </label>
-                ))}
-              </fieldset>
-              <StyleBox
-                key={`${place.block.id}-${device}`}
-                screenName={devices.find((d) => d.key === device)!.label.toLowerCase()}
-                declarations={style[device as keyof Style] ?? {}}
-                onSet={(property, value) => setDeclaration(device, property, value)}
-              />
-              <fieldset style={{ margin: "0.75rem 0" }}>
-                <legend>
-                  Free position on {devices.find((d) => d.key === device)!.label.toLowerCase()}
-                </legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={freeOn}
-                    onChange={(e) =>
-                      e.target.checked
-                        ? setMany(device, {
-                            position: "absolute",
-                            top: here["top"] ?? "0px",
-                            "inset-inline-start": here["inset-inline-start"] ?? "0px",
-                            width: here["width"] ?? "200px",
-                            height: here["height"] ?? "100px",
-                          })
-                        : setMany(device, {
-                            position: null,
-                            top: null,
-                            bottom: null,
-                            "inset-inline-start": null,
-                            "inset-inline-end": null,
-                          })
-                    }
-                  />{" "}
-                  Place this block freely on this screen size
-                </label>
-                {freeOn
-                  ? (
-                      [
-                        ["top", "From the top"],
-                        ["inset-inline-start", "From the start"],
-                        ["width", "Width"],
-                        ["height", "Height"],
-                      ] as const
-                    ).map(([property, label]) => (
-                      <p
-                        key={`${device}-${property}-${here[property] ?? ""}`}
-                        style={{ margin: "0.5rem 0" }}
-                      >
-                        <label>
-                          {label}{" "}
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            defaultValue={here[property] ?? ""}
-                            style={{ inlineSize: "7rem" }}
-                            onBlur={(e) => {
-                              const raw = e.target.value.trim();
-                              if (raw === "") return;
-                              setMany(device, {
-                                [property]: /^-?\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw,
-                              });
-                            }}
-                          />
-                        </label>
-                      </p>
-                    ))
-                  : null}
-                {warnings.length > 0 ? (
-                  <ul
-                    aria-label="Warnings about this position"
-                    style={{ margin: "0.5rem 0", paddingInlineStart: "1.25rem" }}
-                  >
-                    {warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {freeOn && place.parent ? (
-                  <p style={{ margin: "0.5rem 0 0" }}>
-                    <Button onPress={makeContainerRelative}>
-                      Make the block it sits in relative
-                    </Button>
-                  </p>
-                ) : null}
-              </fieldset>
-              {props.canLock ? (
+        <div className="oks-lay-right" style={{ ...panel, flex: "1 1 18rem" }}>
+          <section aria-label="Settings of the chosen block" className="oks-editor-panel">
+            <h3 style={{ marginTop: 0 }}>Settings</h3>
+            {!place ? (
+              <p>Choose a block in the list to change it.</p>
+            ) : (
+              <>
+                <p style={{ margin: "0 0 0.5rem" }}>
+                  <strong>{labelOf(place.block)}</strong>
+                </p>
+                <div
+                  role="group"
+                  aria-label="Move or remove"
+                  style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}
+                >
+                  <Button onPress={() => moveBy(-1)}>Move up</Button>
+                  <Button onPress={() => moveBy(1)}>Move down</Button>
+                  <Button onPress={moveOut}>Move out</Button>
+                  <Button onPress={moveIn}>Move into the block above</Button>
+                  <Button onPress={duplicate}>Duplicate</Button>
+                  <Button color="danger" onPress={remove}>
+                    Delete
+                  </Button>
+                </div>
+                {typeSettings}
                 <fieldset style={{ margin: "0.75rem 0" }}>
-                  <legend>Design lock</legend>
+                  <legend>Hide on</legend>
+                  {devices.map((d) => (
+                    <label key={d.key} style={{ marginInlineEnd: "0.75rem" }}>
+                      <input
+                        type="checkbox"
+                        checked={hiddenOn(d.key)}
+                        onChange={(e) => setHidden(d.key, e.target.checked)}
+                      />{" "}
+                      {d.label}
+                    </label>
+                  ))}
+                </fieldset>
+                <StyleBox
+                  key={`${place.block.id}-${device}`}
+                  screenName={devices.find((d) => d.key === device)!.label.toLowerCase()}
+                  declarations={style[device as keyof Style] ?? {}}
+                  onSet={(property, value) => setDeclaration(device, property, value)}
+                />
+                <fieldset style={{ margin: "0.75rem 0" }}>
+                  <legend>
+                    Free position on {devices.find((d) => d.key === device)!.label.toLowerCase()}
+                  </legend>
                   <label>
                     <input
                       type="checkbox"
-                      checked={locked}
-                      onChange={(e) => setProp("locked", e.target.checked)}
+                      checked={freeOn}
+                      onChange={(e) =>
+                        e.target.checked
+                          ? setMany(device, {
+                              position: "absolute",
+                              top: here["top"] ?? "0px",
+                              "inset-inline-start": here["inset-inline-start"] ?? "0px",
+                              width: here["width"] ?? "200px",
+                              height: here["height"] ?? "100px",
+                            })
+                          : setMany(device, {
+                              position: null,
+                              top: null,
+                              bottom: null,
+                              "inset-inline-start": null,
+                              "inset-inline-end": null,
+                            })
+                      }
                     />{" "}
-                    Locked: your client cannot change this part
+                    Place this block freely on this screen size
                   </label>
-                  {locked
-                    ? field(
-                        "What a client may still do",
-                        <select
-                          value={String(place.block.props["lockMode"] ?? "")}
-                          onChange={(e) => setProp("lockMode", e.target.value)}
+                  {freeOn
+                    ? (
+                        [
+                          ["top", "From the top"],
+                          ["inset-inline-start", "From the start"],
+                          ["width", "Width"],
+                          ["height", "Height"],
+                        ] as const
+                      ).map(([property, label]) => (
+                        <p
+                          key={`${device}-${property}-${here[property] ?? ""}`}
+                          style={{ margin: "0.5rem 0" }}
                         >
-                          <option value="">Nothing</option>
-                          <option value="content">Change the words</option>
-                        </select>,
-                      )
+                          <label>
+                            {label}{" "}
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              defaultValue={here[property] ?? ""}
+                              style={{ inlineSize: "7rem" }}
+                              onBlur={(e) => {
+                                const raw = e.target.value.trim();
+                                if (raw === "") return;
+                                setMany(device, {
+                                  [property]: /^-?\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw,
+                                });
+                              }}
+                            />
+                          </label>
+                        </p>
+                      ))
                     : null}
+                  {warnings.length > 0 ? (
+                    <ul
+                      aria-label="Warnings about this position"
+                      style={{ margin: "0.5rem 0", paddingInlineStart: "1.25rem" }}
+                    >
+                      {warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {freeOn && place.parent ? (
+                    <p style={{ margin: "0.5rem 0 0" }}>
+                      <Button onPress={makeContainerRelative}>
+                        Make the block it sits in relative
+                      </Button>
+                    </p>
+                  ) : null}
                 </fieldset>
-              ) : null}
-            </>
-          )}
-        </section>
+                {props.canLock ? (
+                  <fieldset style={{ margin: "0.75rem 0" }}>
+                    <legend>Design lock</legend>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={locked}
+                        onChange={(e) => setProp("locked", e.target.checked)}
+                      />{" "}
+                      Locked: your client cannot change this part
+                    </label>
+                    {locked
+                      ? field(
+                          "What a client may still do",
+                          <select
+                            value={String(place.block.props["lockMode"] ?? "")}
+                            onChange={(e) => setProp("lockMode", e.target.value)}
+                          >
+                            <option value="">Nothing</option>
+                            <option value="content">Change the words</option>
+                          </select>,
+                        )
+                      : null}
+                  </fieldset>
+                ) : null}
+              </>
+            )}
+          </section>
+          {props.side}
+        </div>
       </div>
     </div>
   );
