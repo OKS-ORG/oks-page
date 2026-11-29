@@ -15815,7 +15815,11 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await page.getByRole("radio", { name: /^Dark/ }).check({ force: true });
     await page.getByText("Saved.").waitFor();
     expect(await wrapper(page)).toMatchObject({ look: "pine", mode: "dark", ground: "#161917" });
+    // oks-ui's parts are dark too: <html> says so, at once and after a reload.
+    const theme = () => page.evaluate(() => document.documentElement.dataset["theme"]);
+    expect(await theme()).toBe("dark");
     await page.reload();
+    expect(await theme()).toBe("dark");
     expect(await wrapper(page)).toMatchObject({
       mode: "dark",
       ground: "#161917",
@@ -15830,6 +15834,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await page.getByText("Saved.").waitFor();
     const own = await wrapper(page);
     expect(own.mode).toBe("light");
+    expect(await theme()).toBe("light");
     expect(own.accent).not.toBe("#ffe066");
     expect(await axeViolations(page)).toEqual([]);
     await page.reload();

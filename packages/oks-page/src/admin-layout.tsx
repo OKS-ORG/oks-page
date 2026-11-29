@@ -16,6 +16,7 @@ import {
   pendingCommentCount,
   type Appearance,
 } from "@oks-page/core";
+import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "@oks-page/admin/shell.css";
@@ -125,6 +126,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         />
         {/* Only colours and sizes made by the core from checked choices (a look, a mode, "#rrggbb"): nothing typed is written. */}
         {custom ? <style dangerouslySetInnerHTML={{ __html: appearanceCss(appearance) }} /> : null}
+        {/* oks-ui draws its parts dark only when `data-theme` on <html> says so: the small fixed script of the public pages
+            sets it from the person's own mode, before the page is painted. */}
+        <script
+          data-mode={appearance.mode}
+          data-switch="0"
+          dangerouslySetInnerHTML={{ __html: COLOR_MODE_SCRIPT }}
+        />
         <div
           className="oks-admin"
           data-look={look.key}

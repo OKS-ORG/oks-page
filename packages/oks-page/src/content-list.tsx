@@ -379,7 +379,7 @@ export function ContentList({
                     <Avatar
                       size="sm"
                       color="primary"
-                      colorDepth={100}
+
                       name={row.authorName || "?"}
                     />
                   </span>

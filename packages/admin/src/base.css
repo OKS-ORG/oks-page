@@ -3710,3 +3710,10 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-menu-box .oksNavSection + .oksNavSection {
   margin-top: 12px;
 }
+/* A soft label in the look's own colour takes the look's soft pair: the number on the chosen tab stays readable in
+   every look, light and dark. */
+.oks-admin .oksChip[data-variant="soft"][data-color="primary"] {
+  --oks-color-primary-50: var(--adm-soft);
+  --oks-color-primary-100: var(--adm-soft);
+  --oks-color-primary-700: var(--adm-on-soft);
+}

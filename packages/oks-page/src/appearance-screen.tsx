@@ -52,6 +52,11 @@ export function AppearanceScreen({
     if (!root) return;
     root.setAttribute("data-look", a.look);
     root.setAttribute("data-mode", a.mode);
+    // oks-ui's parts follow <html>, so it takes the mode too; "system" is what the device says now.
+    const dark =
+      a.mode === "dark" ||
+      (a.mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
     if (needsAppearanceCss(a)) root.setAttribute("data-appearance", "custom");
     else root.removeAttribute("data-appearance");
   }, [a]);
