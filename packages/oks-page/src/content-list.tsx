@@ -1,12 +1,27 @@
 "use client";
 // The list of pages or posts, with a box to add a new one.
-import { ListTable, type ListSort, Modal } from "@oks-page/admin";
-import { Alert, Button, TextField } from "oks-ui";
-import { useMemo, useState, type FormEvent } from "react";
+import { ListTable, type ListSort, Modal, ScreenHead } from "@oks-page/admin";
+import {
+  Accordion,
+  AccordionItem,
+  Alert,
+  Avatar,
+  Button,
+  Chip,
+  EmptyState,
+  FileField,
+  SelectField,
+  Tab,
+  Tabs,
+  TextField,
+} from "oks-ui";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
 
 export interface ContentListProps {
+  /** The screen's title ("Pages"). */
+  title: string;
   /** The content type ("page", "post") and the word for its screen ("pages", "posts"). */
   type: string;
   segment: string;
@@ -41,6 +56,11 @@ const STATUS_WORDS: Record<string, string> = {
   draft: "Draft",
   scheduled: "Scheduled",
   pending: "Waiting for review",
+};
+/** The colour of a status label. */
+const STATUS_COLOURS: Record<string, "success" | "warning" | "primary"> = {
+  published: "success",
+  draft: "warning",
 };
 const FILTERS: { key: string; label: string }[] = [
   { key: "published", label: "Published" },
@@ -97,7 +117,24 @@ function ImportOutcome({
   );
 }
 
+const searchIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    focusable="false"
+    aria-hidden="true"
+  >
+    <path d="M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4" />
+  </svg>
+);
+
 export function ContentList({
+  title: screenTitle,
   type,
   segment,
   singular,
@@ -227,191 +264,264 @@ export function ContentList({
   }
 
   const inTrashView = view === "trash";
+  const summary =
+    entries.length === 0
+      ? `No ${segment} yet.`
+      : `${entries.length} ${entries.length === 1 ? singular : segment}: ${
+          FILTERS.filter((f) => counts[f.key])
+            .map((f) => `${counts[f.key]} ${f.label.toLowerCase()}`)
+            .join(", ") || "none shown"
+        }.`;
+  const selected = inTrashView ? "trash" : filter;
+  const views = [
+    { key: "all", label: "All", count: entries.length },
+    ...FILTERS.filter((f) => f.key !== "pending" || counts["pending"]).map((f) => ({
+      ...f,
+      count: counts[f.key] ?? 0,
+    })),
+    { key: "trash", label: "Trash", count: trashed.length },
+  ];
+
+  /** Shows one view. The trash is a page of its own, so going into it or out of it loads the screen again. */
+  function show(key: string) {
+    if (key === "trash") {
+      if (!inTrashView) window.location.assign(`/admin/${segment}?view=trash`);
+    } else if (inTrashView) window.location.assign(`/admin/${segment}`);
+    else setFilter(key);
+  }
+
+  const trashList: ReactNode =
+    trashed.length === 0 ? (
+      <EmptyState title="The trash is empty." />
+    ) : (
+      <>
+        <p className="oks-list-note">Things in the trash are deleted for good after 30 days.</p>
+        <ListTable
+          label={`${segment} in the trash`}
+          rows={trashed.map((e) => ({ ...e, deleted: when(e.trashedAt) }))}
+          getRowKey={(row) => row.id}
+          columns={[
+            { key: "title", header: "Title", sortable: true },
+            {
+              key: "deleted",
+              header: "Deleted",
+              sortValue: (row) => row.trashedAt,
+              sortable: true,
+            },
+            {
+              key: "daysLeft",
+              header: "Days left",
+              sortable: true,
+              render: (row) => `${row.daysLeft}`,
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              render: (row) => (
+                <span className="oks-row-actions">
+                  <Button size="sm" onPress={() => void inTrash(row, "restore")}>
+                    Restore
+                  </Button>
+                  <Button size="sm" color="danger" onPress={() => setDeleting(row)}>
+                    Delete forever
+                  </Button>
+                </span>
+              ),
+            },
+          ]}
+        />
+      </>
+    );
+
+  const liveList: ReactNode =
+    entries.length === 0 ? (
+      <EmptyState title="Nothing here yet." />
+    ) : (
+      <>
+        <ListTable
+          label={segment}
+          rows={shownEntries.map((e) => ({ ...e, updated: when(e.updatedAt) }))}
+          getRowKey={(row) => row.id}
+          sort={sort}
+          onSortChange={setSort}
+          columns={[
+            {
+              key: "title",
+              header: "Title",
+              sortable: true,
+              render: (row) => (
+                <>
+                  <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
+                    {row.title}
+                  </a>
+                  <span className="oks-list-path">{`/${row.slug}`}</span>
+                </>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              sortable: true,
+              render: (row) => (
+                <Chip size="sm" variant="soft" color={STATUS_COLOURS[row.status] ?? "primary"}>
+                  {STATUS_WORDS[row.status] ?? row.status}
+                </Chip>
+              ),
+            },
+            {
+              key: "authorName",
+              header: "Author",
+              sortable: true,
+              render: (row) => (
+                <span className="oks-person">
+                  {/* The name beside it says who: the picture is not read out. */}
+                  <span aria-hidden="true">
+                    <Avatar
+                      size="sm"
+                      color="primary"
+                      colorDepth={100}
+                      name={row.authorName || "?"}
+                    />
+                  </span>
+                  {row.authorName}
+                </span>
+              ),
+            },
+            {
+              key: "updated",
+              header: "Changed",
+              sortValue: (row) => row.updatedAt,
+              sortable: true,
+            },
+          ]}
+        />
+        {shownEntries.length === 0 ? <p role="status">{`No ${segment} match that.`}</p> : null}
+      </>
+    );
+
   return (
     <>
-      <div className="oks-list-head">
-        <p className="oks-list-summary">
-          {entries.length === 0
-            ? `No ${segment} yet.`
-            : `${entries.length} ${entries.length === 1 ? singular : segment}: ${
-                FILTERS.filter((f) => counts[f.key])
-                  .map((f) => `${counts[f.key]} ${f.label.toLowerCase()}`)
-                  .join(", ") || "none shown"
-              }.`}
-        </p>
-        {canAdd && !inTrashView ? (
-          <div className="oks-list-actions">
-            <Button onPress={() => setImportOpen(true)}>Import</Button>
-            <Button color="primary" onPress={() => setAdding(true)}>
-              {`New ${singular}`}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-      <nav className="oks-list-tabs" aria-label={`${segment} views`}>
-        <button
-          type="button"
-          className="oks-list-tab"
-          aria-pressed={!inTrashView && filter === "all"}
-          onClick={() =>
-            inTrashView ? window.location.assign(`/admin/${segment}`) : setFilter("all")
-          }
+      <ScreenHead
+        title={screenTitle}
+        subtitle={summary}
+        actions={
+          canAdd && !inTrashView ? (
+            <>
+              <Button onPress={() => setImportOpen(true)}>Import</Button>
+              <Button color="primary" onPress={() => setAdding(true)}>
+                {`New ${singular}`}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      {problem && inTrashView ? (
+        <Alert color="danger" title="Not done" description={problem} />
+      ) : null}
+      <div className="oks-list-filter">
+        <Tabs
+          aria-label={`${segment} views`}
+          variant="underlined"
+          color="primary"
+          keyboardActivation="manual"
+          shouldSelectOnPressUp
+          selectedKey={selected}
+          onSelectionChange={(key) => show(String(key))}
         >
-          All <span>{entries.length}</span>
-        </button>
-        {FILTERS.filter((f) => f.key !== "pending" || counts["pending"]).map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className="oks-list-tab"
-            aria-pressed={!inTrashView && filter === f.key}
-            onClick={() =>
-              inTrashView ? window.location.assign(`/admin/${segment}`) : setFilter(f.key)
-            }
-          >
-            {f.label} <span>{counts[f.key] ?? 0}</span>
-          </button>
-        ))}
-        <a href={`/admin/${segment}?view=trash`} aria-current={inTrashView ? "page" : undefined}>
-          Trash <span>{trashed.length}</span>
-        </a>
-      </nav>
-      {inTrashView ? null : (
-        <div className="oks-list-tools">
-          <input
-            type="search"
-            aria-label={`Search ${segment}`}
-            placeholder={`Search ${segment}`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <select
-            aria-label={`Sort ${segment}`}
-            value={sortKey ?? ""}
-            onChange={(event) =>
-              setSort(SORTS.find((s) => s.key === event.target.value)?.sort ?? null)
-            }
-          >
-            {sortKey ? null : <option value="">Sorted by a column</option>}
-            {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+          {views.map((v) => (
+            <Tab
+              key={v.key}
+              titleValue={`${v.label} ${v.count}`}
+              title={
+                <span className="oks-tab-name">
+                  {v.label}
+                  <Chip size="sm" variant="soft" color={selected === v.key ? "primary" : "default"}>
+                    {v.count}
+                  </Chip>
+                </span>
+              }
+            >
+              {/* Only the view in use holds the list. */}
+              {selected !== v.key ? null : inTrashView ? trashList : liveList}
+            </Tab>
+          ))}
+        </Tabs>
+        {inTrashView ? null : (
+          <div className="oks-list-find">
+            <TextField
+              type="search"
+              aria-label={`Search ${segment}`}
+              placeholder={`Search ${segment}`}
+              startIcon={searchIcon}
+              value={search}
+              onChange={setSearch}
+            />
+            <SelectField
+              native
+              placeholderOption={null}
+              aria-label={`Sort ${segment}`}
+              value={sortKey ?? ""}
+              onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
+              options={[
+                ...(sortKey ? [] : [{ value: "", label: "Sorted by a column" }]),
+                ...SORTS.map((s) => ({ value: s.key, label: s.label })),
+              ]}
+            />
+          </div>
+        )}
+      </div>
       <Modal
         isOpen={importOpen && canAdd && !inTrashView}
         onClose={() => setImportOpen(false)}
         title={`Import ${segment}`}
       >
-        <div className="oks-imports">
-          <details>
-            <summary style={{ minBlockSize: "24px", lineHeight: "24px" }}>
-              Import from a CSV file
-            </summary>
-            <p>
-              The first row names the columns. Use <code>title</code> (needed), and if you like{" "}
-              <code>slug</code>, <code>type</code> (page or post), <code>status</code> (draft or
-              published) and <code>content</code> (a blank line starts a new paragraph). A row that
-              asks to be published is checked first: if it has no content or a picture with no
-              description, it is kept as a draft and the report says why.
-            </p>
-            <p>
-              <label htmlFor="import-file">CSV file</label>
-              <br />
-              <input
+        <Accordion selectionMode="single">
+          <AccordionItem itemKey="csv" title="Import from a CSV file">
+            <div className="oks-imports">
+              <p>
+                The first row names the columns. Use <code>title</code> (needed), and if you like{" "}
+                <code>slug</code>, <code>type</code> (page or post), <code>status</code> (draft or
+                published) and <code>content</code> (a blank line starts a new paragraph). A row
+                that asks to be published is checked first: if it has no content or a picture with
+                no description, it is kept as a draft and the report says why.
+              </p>
+              <FileField
                 id="import-file"
-                type="file"
+                label="CSV file"
                 accept=".csv,text/csv"
-                onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+                onChange={(files) => setImportFile(files[0] ?? null)}
               />
-            </p>
-            <p>
               <Button onPress={() => void importCsv()} isDisabled={importing}>
                 Import the file
               </Button>
-            </p>
-            <ImportOutcome problem={importProblem} report={importReport} segment={segment} />
-          </details>
-          <details>
-            <summary style={{ minBlockSize: "24px", lineHeight: "24px" }}>
-              Import from Markdown files
-            </summary>
-            <p>
-              One file is one {singular}. A block of lines between two <code>---</code> lines at the
-              top may give <code>title</code>, <code>slug</code>, <code>type</code> and{" "}
-              <code>status</code>; without a title, the first heading or the file name is used.
-              Headings, lists, quotes, code, pictures, bold, italic and links are kept. Pictures are
-              not downloaded, and a picture with no description keeps a {singular} from going live.
-            </p>
-            <p>
-              <label htmlFor="import-md">Markdown files</label>
-              <br />
-              <input
+              <ImportOutcome problem={importProblem} report={importReport} segment={segment} />
+            </div>
+          </AccordionItem>
+          <AccordionItem itemKey="markdown" title="Import from Markdown files">
+            <div className="oks-imports">
+              <p>
+                One file is one {singular}. A block of lines between two <code>---</code> lines at
+                the top may give <code>title</code>, <code>slug</code>, <code>type</code> and{" "}
+                <code>status</code>; without a title, the first heading or the file name is used.
+                Headings, lists, quotes, code, pictures, bold, italic and links are kept. Pictures
+                are not downloaded, and a picture with no description keeps a {singular} from going
+                live.
+              </p>
+              <FileField
                 id="import-md"
-                type="file"
+                label="Markdown files"
                 multiple
                 accept=".md,.markdown,text/markdown"
-                onChange={(event) => setMarkdownFiles(Array.from(event.target.files ?? []))}
+                onChange={setMarkdownFiles}
               />
-            </p>
-            <p>
               <Button onPress={() => void importMarkdown()} isDisabled={importing}>
                 Import the files
               </Button>
-            </p>
-            <ImportOutcome problem={importProblem} report={importReport} segment={segment} />
-          </details>
-        </div>
+              <ImportOutcome problem={importProblem} report={importReport} segment={segment} />
+            </div>
+          </AccordionItem>
+        </Accordion>
       </Modal>
-      {problem && inTrashView ? (
-        <Alert color="danger" title="Not done" description={problem} />
-      ) : null}
-      {inTrashView ? (
-        trashed.length === 0 ? (
-          <p>The trash is empty.</p>
-        ) : (
-          <>
-            <p>Things in the trash are deleted for good after 30 days.</p>
-            <ListTable
-              label={`${segment} in the trash`}
-              rows={trashed.map((e) => ({ ...e, deleted: when(e.trashedAt) }))}
-              getRowKey={(row) => row.id}
-              columns={[
-                { key: "title", header: "Title", sortable: true },
-                {
-                  key: "deleted",
-                  header: "Deleted",
-                  sortValue: (row) => row.trashedAt,
-                  sortable: true,
-                },
-                {
-                  key: "daysLeft",
-                  header: "Days left",
-                  sortable: true,
-                  render: (row) => `${row.daysLeft}`,
-                },
-                {
-                  key: "actions",
-                  header: "Actions",
-                  render: (row) => (
-                    <>
-                      <Button size="sm" onPress={() => void inTrash(row, "restore")}>
-                        Restore
-                      </Button>{" "}
-                      <Button size="sm" color="danger" onPress={() => setDeleting(row)}>
-                        Delete forever
-                      </Button>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          </>
-        )
-      ) : null}
       <Modal
         isOpen={deleting !== null}
         onClose={() => setDeleting(null)}
@@ -443,79 +553,23 @@ export function ContentList({
             onChange={setTitle}
           />
           {type === "page" ? (
-            <p>
-              <label>
-                Start in{" "}
-                <select value={editor} onChange={(e) => setEditor(e.target.value)}>
-                  <option value="layout">Layout editor (sections, columns, buttons)</option>
-                  <option value="writing">Writing editor (words and pictures)</option>
-                </select>
-              </label>
-            </p>
+            <SelectField
+              native
+              placeholderOption={null}
+              label="Start in"
+              value={editor}
+              onChange={(value) => setEditor(String(value))}
+              options={[
+                { value: "layout", label: "Layout editor (sections, columns, buttons)" },
+                { value: "writing", label: "Writing editor (words and pictures)" },
+              ]}
+            />
           ) : null}
           <Button type="submit" color="primary" isDisabled={busy}>
             Add new
           </Button>
         </form>
       </Modal>
-      {inTrashView ? null : entries.length === 0 ? (
-        <p>Nothing here yet.</p>
-      ) : (
-        <ListTable
-          label={segment}
-          rows={shownEntries.map((e) => ({ ...e, updated: when(e.updatedAt) }))}
-          getRowKey={(row) => row.id}
-          sort={sort}
-          onSortChange={setSort}
-          columns={[
-            {
-              key: "title",
-              header: "Title",
-              sortable: true,
-              render: (row) => (
-                <>
-                  <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
-                    {row.title}
-                  </a>
-                  <span className="oks-list-path">{`/${row.slug}`}</span>
-                </>
-              ),
-            },
-            {
-              key: "status",
-              header: "Status",
-              sortable: true,
-              render: (row) => (
-                <span className="oks-chip" data-status={row.status}>
-                  {STATUS_WORDS[row.status] ?? row.status}
-                </span>
-              ),
-            },
-            {
-              key: "authorName",
-              header: "Author",
-              sortable: true,
-              render: (row) => (
-                <span className="oks-person">
-                  <span className="oks-person-mark" aria-hidden="true">
-                    {(row.authorName || "?").charAt(0).toUpperCase()}
-                  </span>
-                  {row.authorName}
-                </span>
-              ),
-            },
-            {
-              key: "updated",
-              header: "Changed",
-              sortValue: (row) => row.updatedAt,
-              sortable: true,
-            },
-          ]}
-        />
-      )}
-      {!inTrashView && entries.length > 0 && shownEntries.length === 0 ? (
-        <p role="status">{`No ${segment} match that.`}</p>
-      ) : null}
     </>
   );
 }

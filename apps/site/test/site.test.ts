@@ -2322,7 +2322,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await page.getByRole("link", { name: "Trash me" }).count()).toBe(0);
 
     // The Trash view lists it with the days left; Restore brings it back as a draft.
-    await page.getByRole("link", { name: /^Trash \d+$/ }).click();
+    await page.getByRole("tab", { name: /^Trash \d+$/ }).click();
     await page.getByRole("table", { name: "pages in the trash" }).waitFor();
     const row = page.getByRole("row", { name: /Trash me/ });
     expect(await row.textContent()).toContain("30");

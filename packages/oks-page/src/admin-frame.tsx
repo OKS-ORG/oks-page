@@ -116,6 +116,8 @@ export interface AdminFrameProps {
   /** A line under the title, and buttons at the end of its line. */
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** The screen draws its own title line (`ScreenHead`). */
+  ownHead?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
   /** An editor needs the width: the menu starts as the icon rail there, and unfolding it there is not remembered. */
   rail?: boolean;
@@ -131,6 +133,7 @@ export function AdminFrame({
   title,
   subtitle,
   actions,
+  ownHead = false,
   breadcrumbs,
   rail = false,
   children,
@@ -186,6 +189,7 @@ export function AdminFrame({
       title={title}
       {...(subtitle ? { subtitle } : {})}
       {...(actions ? { actions } : {})}
+      ownHead={ownHead}
       {...(breadcrumbs ? { breadcrumbs } : {})}
       footer={{
         product: brand.name || product,

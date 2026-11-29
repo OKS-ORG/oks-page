@@ -3557,3 +3557,156 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-sidebar[data-collapsed="true"] .oks-jump[data-variant="bordered"] {
   justify-content: center;
 }
+/* ---- A list's views and, at the end of the same line, its search and order. ---- */
+.oks-shell-body > main .oks-list-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 16px;
+}
+.oks-shell-body > main .oks-list-filter > .oksTabsRoot {
+  display: contents;
+}
+.oks-shell-body > main .oks-list-filter > .oksTabsRoot > :not(.oksTabsPanels) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.oks-shell-body > main .oks-list-filter .oksTabsPanels {
+  grid-area: 2 / 1 / 3 / -1;
+  min-width: 0;
+}
+.oks-list-find {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-columns: 280px 200px;
+  gap: 12px;
+  margin-inline-start: 16px;
+}
+.oks-tab-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-shell-body > main .oks-list-note {
+  margin: 0 0 12px;
+  color: var(--adm-muted);
+}
+.oks-admin .oks-imports {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+@media (max-width: 1100px) {
+  .oks-shell-body > main .oks-list-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-list-find {
+    grid-area: 2 / 1;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    margin-inline-start: 0;
+  }
+  .oks-shell-body > main .oks-list-filter .oksTabsPanels {
+    grid-area: 3 / 1;
+  }
+}
+@media (max-width: 600px) {
+  .oks-list-find {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* ---- the title line: the words under the title ---- */
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, 15: "PageTitle:
+   the subtitle under the title"). Remove when oks-ui does this itself. */
+.oks-admin .oks-title-row .oksPageTitle {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+/* The account at the foot of the menu fills its line, with the arrow at the end; so does "Jump to" with its keys. */
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 14: "a Dropdown trigger with fullWidth should fill its
+   line"). Remove when oks-ui does this itself. */
+.oks-admin .oks-sidebar-foot :is(.oksDropdown, .oksDropdownContent) {
+  display: block;
+}
+.oks-admin .oks-sidebar:not([data-collapsed="true"]) .oks-account {
+  width: 100%;
+}
+.oks-admin .oks-sidebar .oks-account .oksButtonLabel,
+.oks-admin .oks-sidebar .oks-jump .oksButtonLabel {
+  flex: 1;
+}
+.oks-account-caret {
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+/* A list: headings as written, rows with room. */
+.oks-admin .oks-list th,
+.oks-admin .oks-list th * {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.oks-admin .oks-list td {
+  padding-block: 12px;
+}
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, "components
+   should use the font tokens"). Remove when oks-ui does this itself. */
+.oks-admin .oksTabsTab,
+.oks-admin .oksTextField :is(input, button),
+.oks-admin .oksSelectField :is(select, button) {
+  font-family: inherit;
+}
+/* The search and the order stand level: neither keeps the room a field in a form has above it. */
+.oks-shell-body > main .oks-list-find > * {
+  margin: 0;
+}
+.oks-admin .oks-list-find :is(.oksTextFieldControl, .oksSelectFieldInput) {
+  min-height: 46px;
+}
+.oks-admin .oksTextFieldInput::placeholder {
+  color: var(--adm-muted);
+  opacity: 1;
+}
+/* On a narrow screen the row of tabs slides sideways; a name is never broken. */
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 16: "Tabs on a narrow screen"). Remove when oks-ui does
+   this itself. */
+.oks-admin .oks-list-filter .oksTabsRoot > :not(.oksTabsPanels) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.oks-admin .oks-list-filter .oksTabsTab {
+  white-space: nowrap;
+}
+/* The card's own foot line is the only line under the last row. */
+.oks-admin .oks-list tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* A dialog's form: one thing under the other, with room between. */
+.oks-admin .oksModal form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.oks-admin .oksModal form > * {
+  margin: 0;
+}
+.oks-admin .oksModal form > .oksButton {
+  align-self: flex-start;
+}
+/* Settings follows the last group closely, as on the sidebar board. */
+.oks-admin .oks-menu-box .oksNav {
+  gap: 4px;
+}
+.oks-admin .oks-menu-box .oksNavSection + .oksNavSection {
+  margin-top: 12px;
+}

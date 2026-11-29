@@ -40,9 +40,11 @@ export async function ContentListPage({
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey={kind.segment.startsWith("content/") ? "content" : kind.segment}
       title={kind.title}
+      ownHead
       breadcrumbs={[{ label: kind.title }]}
     >
       <ContentList
+        title={kind.title}
         type={kind.type}
         segment={kind.segment}
         singular={kind.singular}

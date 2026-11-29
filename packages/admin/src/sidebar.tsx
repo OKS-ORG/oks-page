@@ -203,6 +203,8 @@ export function AccountBlock({
           {account.detail ? <span>{account.detail}</span> : null}
         </span>
       )}
+      {/* A menu opens above: the arrow says so. */}
+      {collapsed || !account.menu?.length ? null : icon("M7 15l5-5 5 5", "oks-account-caret")}
     </span>
   );
   // The menu is drawn inside the admin, so the look's colours and font reach it.

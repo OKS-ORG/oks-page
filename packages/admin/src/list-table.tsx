@@ -65,6 +65,8 @@ export function ListTable<Row extends Record<string, unknown>>({
             setPage(1);
           }}
           selectionMode="multiple"
+          // The card around the list is the box: the table brings no second one.
+          removeWrapper
           {...(onSelectionChange ? { onSelectionChange } : {})}
         />
       </div>

@@ -8,6 +8,7 @@ import {
   type SidebarAccount,
   type SidebarNotice,
 } from "./sidebar.js";
+import { ScreenHead } from "./screen-head.js";
 import { ShellFooter, TabStrip, type FooterInfo, type TabStripProps } from "./tabs.js";
 import {
   Breadcrumbs,
@@ -38,6 +39,8 @@ export interface ShellProps {
   subtitle?: ReactNode;
   /** Buttons at the end of the title's line. */
   actions?: ReactNode;
+  /** The screen draws its own head (`ScreenHead`), because its line or buttons change in the browser. */
+  ownHead?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
   /** What Ctrl+K (or ⌘K) can jump to. */
   searchItems?: CommandPaletteItem[];
@@ -73,6 +76,7 @@ export function Shell({
   title,
   subtitle,
   actions,
+  ownHead = false,
   breadcrumbs = [],
   searchItems = [],
   onSearch,
@@ -203,14 +207,8 @@ export function Shell({
         </header>
         {tabs ? <TabStrip {...tabs} /> : null}
         <main id="main" tabIndex={-1}>
-          {subtitle || actions ? (
-            <div className="oks-title-row">
-              <div>
-                <h1>{title}</h1>
-                {subtitle ? <p>{subtitle}</p> : null}
-              </div>
-              {actions ? <div className="oks-title-actions">{actions}</div> : null}
-            </div>
+          {ownHead ? null : subtitle || actions ? (
+            <ScreenHead title={title} subtitle={subtitle} actions={actions} />
           ) : (
             <h1>{title}</h1>
           )}
