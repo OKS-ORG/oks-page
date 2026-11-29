@@ -103,18 +103,35 @@ try {
   const page = await browser.newPage();
   await page.goto(base + "/admin/setup");
   await page.getByLabel("Site name").fill("Installed from packed files");
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Your name").fill("Anna");
   await page.getByLabel("Email").fill("anna@example.com");
   await page.getByLabel(/^Password/).fill("a-long-password");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Finish setup" }).click();
-  await page.getByRole("heading", { name: "Your site is set up" }).waitFor();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Create my site" }).click();
+  // Two-factor sign-in is skipped here, and the look is left as it is.
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("heading", { name: "Choose how the admin looks" }).waitFor();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("heading", { name: "Your site is ready" }).waitFor();
   const home = await (await fetch(base + "/")).text();
   if (!home.includes("This is your home page"))
     throw new Error("the home page does not show the starter text");
   await page.goto(base + "/admin");
   await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+  // The style sheets and pictures of the packages arrived with them: the admin has its logo, the site its font.
+  /* global document, getComputedStyle -- the functions given to the page run in the browser */
+  const logo = await page.evaluate(
+    () => getComputedStyle(document.querySelector(".oks-sidebar-top"), "::before").backgroundImage,
+  );
+  const address = /url\("([^"]+logo[^"]*)"\)/.exec(logo)?.[1];
+  if (!address || !(await page.request.get(address)).ok())
+    throw new Error(`the admin's logo is not served: ${logo}`);
+  await page.goto(base + "/");
+  const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  if (!font.includes("system-ui")) throw new Error(`the public pages have no font: ${font}`);
+  await page.goto(base + "/admin/nothing-here");
+  await page.getByRole("heading", { name: "This page does not exist" }).waitFor();
   await browser.close();
   browser = undefined;
   server.kill();

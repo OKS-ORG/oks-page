@@ -1,9 +1,9 @@
 // The packages are ready to be published: what npm needs is in each package.json, and they can be published in an order
 // where every package comes after the ones it needs.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { inOrder, packages } from "./release.mjs";
+import { FILES, inOrder, packages } from "./release.mjs";
 
 const list = packages();
 
@@ -20,6 +20,43 @@ describe("the packages are ready to publish", () => {
       expect(json.files, json.name).toContain("dist");
       expect(json.engines, json.name).toEqual({ node: ">=22" });
     }
+  });
+
+  // The release script writes each package's list of published files; a file missing from it is missing from npm.
+  test("the release writes the same list of files as the package has now", () => {
+    for (const { json } of list)
+      expect(FILES[json.name] ?? ["dist"], json.name).toEqual(json.files);
+  });
+
+  test("every file a package offers, imports or points a style sheet at is published", () => {
+    const source = (dir) =>
+      existsSync(dir)
+        ? readdirSync(dir, { recursive: true, withFileTypes: true })
+            .filter((e) => e.isFile())
+            .map((e) => join(e.parentPath, e.name))
+        : [];
+    let checked = 0;
+    for (const { json, dir } of list) {
+      const published = (file) => json.files.some((f) => file === f || file.startsWith(`${f}/`));
+      const needed = new Set();
+      const exported = (value) =>
+        typeof value === "string" ? [value] : Object.values(value ?? {}).flatMap(exported);
+      for (const target of exported(json.exports))
+        if (!target.includes("*")) needed.add(target.replace(/^\.\//, ""));
+      for (const file of source(join(dir, "src"))) {
+        if (/\.test\.tsx?$/.test(file)) continue;
+        const text = readFileSync(file, "utf8");
+        if (file.endsWith(".css"))
+          for (const [, to] of text.matchAll(/url\("\.\/([^"]+)"\)/g)) needed.add(`src/${to}`);
+        else if (/\.tsx?$/.test(file))
+          for (const [, to] of text.matchAll(/^import "\.\.\/(src\/[^"]+)";/gm)) needed.add(to);
+      }
+      for (const file of needed) {
+        checked += 1;
+        expect(published(file), `${json.name}: ${file} is not in "files"`).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
   });
 
   test("every package has a README and the licence in its own folder, so npm shows them", () => {

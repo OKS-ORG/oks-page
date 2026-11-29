@@ -21,10 +21,21 @@ const option = (name) => {
 };
 
 /** What each package puts in its published folder, besides package.json, README and LICENSE. */
-const FILES = {
-  "@oks-page/admin": ["dist", "src/shell.css"],
+export const FILES = {
+  "@oks-page/admin": [
+    "dist",
+    "src/shell.css",
+    "src/looks.css",
+    "src/base.css",
+    "src/logo.svg",
+    "src/logo-dark.svg",
+  ],
   "@oks-page/db": ["dist", "drizzle"],
-  [JSON.parse(readFileSync(join(root, "brand.json"), "utf8")).product]: ["dist", "cache-handlers"],
+  [JSON.parse(readFileSync(join(root, "brand.json"), "utf8")).product]: [
+    "dist",
+    "cache-handlers",
+    "src/site.css",
+  ],
 };
 
 export function packages() {
