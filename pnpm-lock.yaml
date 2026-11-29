@@ -104,8 +104,8 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       oks-ui:
-        specifier: 1.5.0
-        version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.6.0
+        version: 1.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -305,8 +305,8 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(better-sqlite3@13.0.3)(kysely@0.29.7)(pg@8.23.1)
       oks-ui:
-        specifier: 1.5.0
-        version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.6.0
+        version: 1.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -2378,8 +2378,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  oks-ui@1.5.0:
-    resolution: {integrity: sha512-vE3uXzjdr3iq2vgWkCpePy3DR0QQby9ya6V8nEPh8yhW8km//Rfs3iV5MQ1m1X7BvuBlyakWAY+wiiP08j7sgA==}
+  oks-ui@1.6.0:
+    resolution: {integrity: sha512-oFLYwuDWBkaXnpdAtfDzQujPgoXHCZSRH45SXX7Rq+opPKPY0fdhemoKFxCPZ3L2OBuha8Gok33UCUdHPu87ng==}
     engines: {node: '>=18'}
     peerDependencies:
       react: '>=18'
@@ -4539,7 +4539,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  oks-ui@1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  oks-ui@1.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

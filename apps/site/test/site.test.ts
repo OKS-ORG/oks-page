@@ -5753,7 +5753,7 @@ describe.skipIf(!findBrowser())(
       // The owner opens Users, sees themselves, and makes an invitation for Eli as an editor.
       await page.goto(`${site.base}/admin/users`);
       await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
-      await page.getByRole("cell", { name: "Mira (you)" }).waitFor();
+      await page.getByRole("cell", { name: /^Mira \(you\)/ }).waitFor();
       await page.getByRole("button", { name: "Add a person" }).click();
       await page.getByLabel(/^Name/).fill("Eli");
       await page.getByLabel("Email").fill("eli@example.com");
