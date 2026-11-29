@@ -82,14 +82,7 @@ body:has(.oks-admin) {
   height: 28px;
   background: url("./logo.svg") left center / contain no-repeat;
 }
-.oks-sidebar-top .oks-menu-toggle {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  flex: none;
-  justify-content: center;
-  margin-inline-start: auto;
-}
+
 .oks-toggle-icon {
   width: 20px;
   height: 20px;
@@ -115,11 +108,7 @@ body:has(.oks-admin) {
 .oks-sidebar[data-collapsed="true"] .oks-sidebar-top::before {
   display: none;
 }
-.oks-sidebar[data-collapsed="true"] .oks-sidebar-top .oks-menu-toggle {
-  margin-inline-start: 0;
-  width: 48px;
-  height: 48px;
-}
+
 .oks-jump {
   display: flex;
   align-items: center;
@@ -164,148 +153,7 @@ body:has(.oks-admin) {
   padding: 0;
   justify-content: center;
 }
-/* Only the menu scrolls, so the account stays at the bottom however long the menu is. */
-.oks-menu {
-  width: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.oks-menu li {
-  margin: 0;
-}
-.oks-menu-link,
-.oks-menu-toggle {
-  height: 40px;
-  padding: 0 12px;
-  gap: 12px;
-  border-radius: var(--adm-radius);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--adm-ink);
-}
-.oks-menu-link {
-  position: relative;
-  margin: 2px 0;
-}
-.oks-menu-link:hover,
-.oks-menu-toggle:hover {
-  background: var(--adm-hover);
-}
-.oks-menu-link[aria-current="page"] {
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-  font-weight: 700;
-}
-.oks-menu-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.oks-menu-caret::before {
-  content: "";
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-inline-end: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-}
-.oks-menu-link[aria-expanded="true"] .oks-menu-caret::before {
-  transform: rotate(225deg) translateY(-2px);
-}
-.oks-menu-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  background: var(--adm-a1);
-  color: var(--adm-on-accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-.oks-menu-dot {
-  position: absolute;
-  top: 9px;
-  inset-inline-end: 9px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--adm-a1);
-  border: 2px solid var(--adm-card);
-}
-.oks-submenu a,
-.oks-flyout a {
-  height: 36px;
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  border-radius: var(--adm-radius);
-  font-size: 14px;
-  color: var(--adm-ink);
-}
-.oks-submenu a:hover,
-.oks-flyout a:hover {
-  background: var(--adm-hover);
-}
-.oks-submenu a[aria-current="page"],
-.oks-flyout a[aria-current="page"] {
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-  font-weight: 700;
-}
-.oks-submenu {
-  margin: 2px 0 4px 24px;
-  padding-inline-start: 12px !important;
-  border-inline-start: 2px solid var(--adm-line);
-}
-.oks-menu-group {
-  margin-top: 0;
-  border-top: 0;
-}
-.oks-menu-heading[hidden] {
-  display: none;
-}
-.oks-menu-heading {
-  padding: 16px 12px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--adm-muted);
-  opacity: 1;
-}
-/* The rail: icons only, 48 px targets, a thin line between the groups; the names come as a tip on hover and focus. */
-.oks-sidebar[data-collapsed="true"] .oks-menu-link {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  justify-content: center;
-}
-.oks-sidebar[data-collapsed="true"] .oks-menu-group {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--adm-line);
-}
-.oks-menu-icon {
-  opacity: 1;
-}
-.oks-menu-icon svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+
 .oks-sidebar-foot {
   display: flex;
   flex-direction: column;
@@ -377,22 +225,6 @@ body:has(.oks-admin) {
 .oks-account-text span {
   font-size: 12px;
   color: var(--adm-muted);
-}
-.oks-tip {
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--adm-radius);
-  background: var(--adm-ink);
-  color: var(--adm-card);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  transform: translateY(-50%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  pointer-events: none;
 }
 
 /* The work panel: the header, the page and the footer are one near-solid surface with small corners. */
@@ -1991,57 +1823,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   flex-wrap: wrap;
   gap: 12px;
 }
-/* The four counts: the icon, then the name, the number and a line under it. */
-.oks-shell-body > main .oks-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-}
-.oks-stat {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 92px;
-  padding: 16px 20px;
-  padding-inline-start: 80px;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-  background: var(--adm-card);
-}
-.oks-shell-body > main .oks-stat dt,
-.oks-shell-body > main .oks-stat dd {
-  margin: 0;
-  color: var(--adm-muted);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
-}
-.oks-shell-body > main .oks-stat dd.oks-stat-value {
-  color: var(--adm-ink);
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-.oks-stat-icon {
-  position: absolute;
-  inset-inline-start: 20px;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--adm-radius);
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-  transform: translateY(-50%);
-}
-.oks-stat-icon svg {
-  width: 20px;
-  height: 20px;
-}
 /* Two cards side by side, the first the wider. */
 .oks-shell-body > main .oks-dash-row {
   display: grid;
@@ -2051,50 +1832,6 @@ main .oks-list-tabs > a[aria-current="page"] {
 }
 .oks-shell-body > main .oks-dash-row[data-single="true"] {
   grid-template-columns: minmax(0, 1fr);
-}
-.oks-shell-body > main .oks-dash-row > section.oks-dcard {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-  padding: 20px;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-  background: var(--adm-card);
-}
-.oks-shell-body > main .oks-dcard > * {
-  margin: 0;
-}
-.oks-dcard-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.oks-shell-body > main .oks-dcard-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-.oks-dcard-count {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  background: var(--adm-err-bg);
-  color: var(--adm-err-fg);
-  font-size: 12px;
-  font-weight: 700;
-}
-.oks-dcard-quiet,
-.oks-dcard-empty {
-  color: var(--adm-muted);
-  font-size: 13px;
 }
 .oks-shell-body > main a.oks-dcard-link,
 .oks-shell-body > main .oks-needs a {
@@ -2107,9 +1844,6 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-shell-body > main a.oks-dcard-link:hover,
 .oks-shell-body > main .oks-needs a:hover {
   text-decoration: underline;
-}
-.oks-shell-body > main a.oks-chip[data-health-line] {
-  text-decoration: none;
 }
 .oks-shell-body > main ul.oks-needs,
 .oks-shell-body > main ul.oks-recent {
@@ -2166,37 +1900,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   color: var(--adm-muted);
   font-size: 12px;
 }
-.oks-activity-total {
-  color: var(--adm-muted);
-  font-size: 13px;
-}
-.oks-activity-total b {
-  margin-inline-end: 8px;
-  color: var(--adm-ink);
-  font-size: 32px;
-}
-.oks-activity {
-  display: block;
-  width: 100%;
-  height: 150px;
-}
-.oks-activity polygon {
-  fill: var(--adm-soft);
-}
-.oks-activity polyline {
-  fill: none;
-  stroke: var(--adm-a1);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.oks-activity-days {
-  display: flex;
-  justify-content: space-between;
-  color: var(--adm-muted);
-  font-size: 12px;
-}
 .oks-recent > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px 110px 90px;
@@ -2206,7 +1909,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   margin: 0;
   padding: 8px 8px;
   border-top: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius);
 }
 .oks-recent > li:hover {
   background: var(--adm-row-hover);
@@ -3595,8 +3297,8 @@ button.oks-type-row:focus-visible {
 }
 .oks-header-dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--adm-a1);
 }
@@ -3616,140 +3318,31 @@ button.oks-type-row:focus-visible {
   min-width: 0;
   margin-inline-start: auto;
 }
-.oks-header-search {
+/* The search box is a button as wide as a field, with its words at the start. */
+.oks-header-tools .oks-header-search {
   flex: 0 1 260px;
+  justify-content: flex-start;
   width: 260px;
   min-width: 0;
-  height: 40px;
-  padding: 0 16px;
   overflow: hidden;
-  border: 1px solid var(--adm-control);
-  border-radius: var(--adm-radius);
-  background: var(--adm-card);
-  color: var(--adm-muted);
-  font: inherit;
-  font-size: 14px;
-  text-align: start;
-  text-overflow: ellipsis;
+  font-weight: 400;
   white-space: nowrap;
-  cursor: pointer;
-}
-.oks-header-search:hover {
-  border-color: var(--adm-a1);
-}
-.oks-shell .oks-header a.oks-header-site {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 40px;
-  padding: 0 20px;
-  border: 1px solid var(--adm-control);
-  border-radius: var(--adm-radius);
-  background: var(--adm-card);
-  color: var(--adm-link);
-  font-weight: 600;
-  text-decoration: none;
-}
-.oks-shell .oks-header a.oks-header-site:hover {
-  background: var(--adm-hover);
-}
-.oks-header-search:focus-visible,
-.oks-header-site:focus-visible,
-.oks-account-box button:focus-visible,
-.oks-account-menu a:focus-visible {
-  outline: 3px solid var(--adm-ring);
-  outline-offset: 2px;
 }
 /* A phone has room for the menu button, the trail and the search; the dot and "View site" are left out there. */
 @media (max-width: 767px) {
   .oks-header-dot,
-  .oks-shell .oks-header a.oks-header-site {
+  .oks-header-tools .oks-header-site {
     display: none;
   }
-  .oks-header-search {
+  .oks-header-tools .oks-header-search {
     flex-basis: 11rem;
     width: 11rem;
   }
 }
-/* A heading of the menu that holds the page in use. */
-.oks-menu-link[data-holds="true"] {
-  color: var(--adm-link);
-  font-weight: 700;
-}
-.oks-sidebar[data-collapsed="true"] .oks-menu-link[data-holds="true"] {
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-}
+
 /* The account at the foot of the menu, and the small menu it opens above itself. */
 .oks-sidebar {
   z-index: 25;
-}
-.oks-account-box {
-  position: relative;
-  width: 100%;
-}
-.oks-account-box > .oks-account {
-  width: 100%;
-  border: 0;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.oks-sidebar[data-collapsed="true"] .oks-account-box {
-  display: flex;
-  justify-content: center;
-}
-.oks-sidebar[data-collapsed="true"] .oks-account-box > .oks-account {
-  width: 48px;
-}
-.oks-account-caret {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-inline-start: auto;
-  fill: none;
-  stroke: var(--adm-muted);
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.oks-account-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  inset-inline-start: 0;
-  z-index: 30;
-  width: max(100%, 200px);
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-  background: var(--adm-card);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
-}
-.oks-account-menu[hidden] {
-  display: none;
-}
-.oks-account-menu a,
-.oks-account-menu button {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--adm-radius);
-  background: transparent;
-  color: var(--adm-ink);
-  font: inherit;
-  font-size: 14px;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-.oks-account-menu a:hover,
-.oks-account-menu button:hover {
-  background: var(--adm-hover);
 }
 
 /* ---- two ways to space parts (docs/20-ui-rules.md): one under the other, and side by side ---- */
@@ -3813,4 +3406,154 @@ fieldset.oks-stack > legend {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+
+/* ---- the side menu: oks-ui's Nav, in the look's colours (its own tokens) ---- */
+.oks-sidebar .oksNav,
+.oks-admin .oksDrawer .oksNav {
+  --oks-nav-width: 100%;
+  --oks-nav-collapsed-width: 48px;
+  --oks-nav-fg: var(--adm-ink);
+  --oks-nav-fg-hover: var(--adm-ink);
+  --oks-nav-bg-hover: var(--adm-hover);
+  --oks-nav-fg-active: var(--adm-on-soft);
+  --oks-nav-bg-active: var(--adm-soft);
+  --oks-nav-item-radius: var(--adm-radius);
+  --oks-nav-gap: 4px;
+}
+.oks-sidebar .oks-jump-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-sidebar .oks-jump kbd {
+  padding: 0 4px;
+  border: 1px solid var(--adm-control);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}
+.oks-account-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---- the Dashboard: how its oks-ui cards and numbers are arranged ---- */
+.oks-shell-body > main .oks-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+/* Two by two, then one under the other, when there is no room beside each other. */
+@media (max-width: 1100px) {
+  .oks-shell-body > main .oks-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .oks-shell-body > main .oks-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-header-tools .oks-header-search {
+    flex-basis: 8rem;
+    width: 8rem;
+  }
+}
+.oks-shell-body > main .oks-stat-card {
+  justify-content: center;
+  padding: 16px 20px;
+}
+.oks-shell-body > main .oks-dash-row > .oks-dcard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px;
+}
+.oks-shell-body > main .oks-dcard-head,
+.oks-shell-body > main .oks-dcard-body {
+  padding: 0;
+}
+.oks-shell-body > main .oks-dcard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-shell-body > main .oks-dcard-body > * {
+  margin: 0;
+}
+.oks-health-link {
+  text-decoration: none;
+}
+.oks-shell-body > main .oks-dcard-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-shell-body > main .oks-dcard-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.oks-activity-total b {
+  margin-inline-end: 8px;
+  font-size: 32px;
+}
+
+/* ---- the menu's own buttons: quiet words at the start, as the board draws them ---- */
+.oks-admin .oks-header-tools .oks-header-search[data-variant="bordered"],
+.oks-admin .oks-sidebar .oks-jump[data-variant="bordered"] {
+  justify-content: flex-start;
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+.oks-admin .oks-sidebar .oks-account[data-variant="ghost"] {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 48px;
+  padding: 8px;
+  color: var(--adm-ink);
+  text-align: start;
+}
+.oks-account-text span {
+  font-weight: 400;
+}
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, "links drawn as
+   buttons or menu items are underlined"). Remove when oks-ui does this itself. */
+.oks-admin a.oksButton,
+.oks-admin a.oksDropdownItem {
+  text-decoration: none;
+}
+.oks-admin a.oksDropdownItem {
+  color: inherit;
+}
+/* In the rail the name tip wraps each place; the wrapper takes the whole width, so the icon sits in the middle. */
+.oks-sidebar[data-collapsed="true"] .oks-menu-box li > span:first-child {
+  display: block;
+}
+.oks-shell-body > main .oks-dcard-head > * {
+  margin: 0;
+}
+/* ---- oks-ui takes the look's colours through its own tokens, so its parts read in every look, light and dark ---- */
+.oks-admin {
+  --oks-color-fg: var(--adm-ink);
+  --oks-color-fg-muted: var(--adm-muted);
+  --oks-color-neutral-900: var(--adm-ink);
+  --oks-color-neutral-600: var(--adm-muted);
+  --oks-color-border: var(--adm-line);
+}
+.oks-admin .oks-stat {
+  --oks-stat-fg: var(--adm-ink);
+  --oks-stat-fg-muted: var(--adm-muted);
+  --oks-stat-icon-bg: var(--adm-soft);
+  --oks-stat-icon-fg: var(--adm-on-soft);
+}
+.oks-admin .oks-sidebar[data-collapsed="true"] .oks-jump[data-variant="bordered"] {
+  justify-content: center;
 }

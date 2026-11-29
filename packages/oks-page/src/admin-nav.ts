@@ -34,7 +34,7 @@ const ENTRIES: Entry[] = [
   { ...rule("home", "Dashboard", "/admin", []), group: "Content" },
   { ...rule("pages", "Pages", "/admin/pages", WRITING), group: "Content" },
   {
-    key: "posts",
+    key: "posts-menu",
     label: "Posts",
     group: "Content",
     children: [
@@ -115,7 +115,7 @@ export function navFor(can: (capability: string) => boolean): NavItem[] {
       // "All posts" alone is simply "Posts".
       out.push({
         ...only,
-        label: only.key === entry.key ? entry.label : only.label,
+        label: only.key === "posts" ? entry.label : only.label,
         ...group,
       });
       continue;

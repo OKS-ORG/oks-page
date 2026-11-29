@@ -1157,7 +1157,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       "Hello world",
     );
     expect(
-      (await page.locator('dl[aria-label="Your content"]').innerText()).replace(/\s+/g, " "),
+      (await page.getByRole("group", { name: "Your content" }).innerText()).replace(/\s+/g, " "),
     ).toBe(
       "Pages 3 +3 this week Posts 1 +1 this week Drafts 0 None older than a week Media 0 Nothing uploaded yet",
     );
@@ -1191,7 +1191,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const page = await browser.newPage();
     await signIn(page);
     await page.getByRole("button", { name: /^Account: / }).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
     await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
     await page.goto(site.base + "/admin");
     await page.waitForURL("**/admin/login");
@@ -3565,8 +3565,12 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
   test("the menu shows each person only the places they may use", async () => {
     const places = async (page: Awaited<ReturnType<typeof ownerPage>>) => {
       // The menu is drawn in the browser, a moment after the heading: wait for its first entry.
-      // (Pages is in the menu of the owner and of the contributor; "/admin" alone may also be a link elsewhere.)
-      await page.locator('a[href="/admin/pages"]').first().waitFor({ state: "attached" });
+      // (Pages is in the menu of the owner and of the contributor. Only the menu's own links count.)
+      const menu = page.getByRole("navigation", { name: "Main menu" });
+      await menu.locator('a[href="/admin/pages"]').waitFor({ state: "attached" });
+      // A sub-menu's places are in the page once it is open.
+      const closed = menu.locator('button[aria-expanded="false"]');
+      while ((await closed.count()) > 0) await closed.first().click();
       const found: string[] = [];
       for (const href of [
         "/admin",
@@ -3575,7 +3579,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
         "/admin/media",
         "/admin/settings/general",
       ])
-        if ((await page.locator(`a[href="${href}"]`).count()) > 0) found.push(href);
+        if ((await menu.locator(`a[href="${href}"]`).count()) > 0) found.push(href);
       return found;
     };
     const owner = await ownerPage();
@@ -5721,6 +5725,11 @@ describe.skipIf(!findBrowser())(
         );
       const menuHrefs = async (who: Page) => {
         await who.locator('a[href="/admin/pages"]').first().waitFor({ state: "attached" });
+        // A sub-menu's places are in the page once it is open.
+        const closed = who
+          .getByRole("navigation", { name: "Main menu" })
+          .locator('button[aria-expanded="false"]');
+        while ((await closed.count()) > 0) await closed.first().click();
         const found: string[] = [];
         for (const href of [
           "/admin/pages",
@@ -15883,11 +15892,12 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       [newId(), siteId, entry, new Date()],
     );
     await page.reload();
-    await page.getByRole("link", { name: "Comments (1)" }).waitFor();
+    // The count is part of the link's name (oks-ui's `Nav`; the open menu reads it after the name).
+    await page.getByRole("link", { name: /^Comments ?1$/ }).waitFor();
     // An editor may decide on comments too, so the count is there for her as well.
     const other = await signedIn(cara);
     await other.goto(site.base + "/admin/pages");
-    await other.getByRole("link", { name: "Comments (1)" }).waitFor();
+    await other.getByRole("link", { name: /^Comments ?1$/ }).waitFor();
   });
 
   test("a dialog is readable in dark: it takes the look's card, and the accessibility check passes with it open", async () => {

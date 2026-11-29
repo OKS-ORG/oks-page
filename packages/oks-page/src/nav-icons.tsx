@@ -6,6 +6,7 @@ const PATHS: Record<string, string> = {
   home: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   pages: "M6 3h9l4 4v14H6z M14 3v5h5",
   posts: "M4 5h16M4 10h16M4 15h10M4 20h7",
+  "posts-menu": "M4 5h16M4 10h16M4 15h10M4 20h7",
   content: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   comments: "M4 5h16v11H9l-5 4z",
   taxonomies: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
@@ -35,7 +36,18 @@ export function navIcon(key: string): ReactNode | undefined {
   const d = PATHS[key];
   if (!d) return undefined;
   return (
-    <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+      aria-hidden="true"
+    >
       <path d={d} />
     </svg>
   );

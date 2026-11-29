@@ -79,15 +79,3 @@ export function sizeInWords(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)} ${units[i]}`;
 }
-
-/** The points of the activity line and of the area under it, in a 300 by 110 drawing. */
-export function chartPoints(days: number[]): { line: string; area: string } {
-  const top = Math.max(1, ...days);
-  const line = days
-    .map(
-      (n, i) =>
-        `${((i * 300) / Math.max(days.length - 1, 1)).toFixed(1)},${(104 - (n / top) * 96).toFixed(1)}`,
-    )
-    .join(" ");
-  return { line, area: `0,106 ${line} 300,106` };
-}

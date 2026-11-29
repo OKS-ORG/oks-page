@@ -1,14 +1,7 @@
 import type { HealthResult } from "@oks-page/core";
 import { describe, expect, test } from "vitest";
 import { needsList, type NeedFacts } from "./dashboard-needs";
-import {
-  ago,
-  chartPoints,
-  dayAndTime,
-  greeting,
-  sizeInWords,
-  summaryLine,
-} from "./dashboard-words";
+import { ago, dayAndTime, greeting, sizeInWords, summaryLine } from "./dashboard-words";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -54,11 +47,6 @@ describe("the words of the dashboard", () => {
     expect(sizeInWords(1.5 * 1024 * 1024)).toBe("1.5 MB");
     expect(sizeInWords(4.8 * 1024 ** 3)).toBe("4.8 GB");
     expect(sizeInWords(138 * 1024 ** 2)).toBe("138 MB");
-  });
-  test("the activity line stays inside its drawing, with no edits too", () => {
-    expect(chartPoints([0, 0, 0]).line).toBe("0.0,104.0 150.0,104.0 300.0,104.0");
-    expect(chartPoints([0, 5, 10]).line).toBe("0.0,104.0 150.0,56.0 300.0,8.0");
-    expect(chartPoints([1, 2]).area).toBe("0,106 0.0,56.0 300.0,8.0 300,106");
   });
 });
 

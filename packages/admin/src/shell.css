@@ -60,87 +60,6 @@
   flex-basis: 64px;
   padding-inline: 8px;
 }
-.oks-menu ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.oks-menu-link,
-.oks-menu-toggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-.oks-menu-link[aria-current="page"],
-.oks-submenu a[aria-current="page"],
-.oks-flyout a[aria-current="page"] {
-  font-weight: 700;
-  background: var(--oks-color-primary-100, transparent);
-  color: var(--oks-color-primary-900, inherit);
-}
-.oks-menu-icon {
-  display: inline-flex;
-  justify-content: center;
-  min-width: 24px;
-}
-.oks-menu-group {
-  margin-top: 8px;
-  border-top: 1px solid var(--oks-color-border, currentColor);
-}
-.oks-menu-heading {
-  display: block;
-  padding: 12px 8px 4px;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.8;
-}
-.oks-menu-rule {
-  margin: 8px 0;
-  border-top: 1px solid var(--oks-color-border, currentColor);
-}
-.oks-submenu a,
-.oks-flyout a {
-  display: block;
-  padding: 8px 8px;
-  color: inherit;
-  text-decoration: none;
-}
-.oks-submenu {
-  padding-inline-start: 34px !important;
-}
-.oks-menu-item {
-  position: relative;
-}
-.oks-flyout {
-  position: absolute;
-  inset-inline-start: 100%;
-  top: 0;
-  min-width: 180px;
-  padding: 8px !important;
-  background: var(--oks-color-surface);
-  border: 1px solid var(--oks-color-border, currentColor);
-  border-radius: 6px;
-  z-index: 20;
-}
-.oks-flyout[hidden],
-.oks-submenu[hidden] {
-  display: none;
-}
-.oks-flyout-title {
-  padding: 4px 8px;
-  font-weight: 700;
-}
 
 /* The top of the sidebar, the search, the update note and the account: plain defaults that read on any ground in light and dark;
    base.css gives them the look. */
@@ -191,24 +110,6 @@
   height: 32px;
   border-radius: 50%;
   border: 1px solid currentColor;
-}
-.oks-menu-badge {
-  margin-inline-start: auto;
-  padding: 0 8px;
-  border: 1px solid currentColor;
-  border-radius: 10px;
-  font-size: 0.75rem;
-}
-.oks-tip {
-  z-index: 60;
-  padding: 8px 12px;
-  border-radius: 6px;
-  /* A dark pill with light text on any page (16:1); base.css turns it around in the dark look. */
-  background: #1f1f1f;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 
 /* The tab strip and the footer (D111, D112). */
@@ -347,4 +248,16 @@
 .oks-shell main a:not([class]),
 .oks-footer a {
   color: var(--oks-color-primary-700);
+}
+
+/* The menu scrolls by itself between "Jump to" and the account. */
+.oks-menu-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* An open fly-out of the rail must not be cut off by the list that scrolls. */
+.oks-sidebar[data-collapsed="true"]
+  .oks-menu-scroll:has(li[data-has-children]:is(:hover, :focus-within)) {
+  overflow: visible;
 }

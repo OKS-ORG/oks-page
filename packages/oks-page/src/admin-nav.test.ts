@@ -92,7 +92,7 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
       everything()
         .find((i) => i.key === key)
         ?.children?.map((c) => c.label);
-    expect(under("posts")).toEqual(["All posts", "Categories and tags"]);
+    expect(under("posts-menu")).toEqual(["All posts", "Categories and tags"]);
     expect(under("design")).toEqual(["Themes", "Site editor", "Menus"]);
     expect(under("tools-menu")).toEqual([
       "Search",

@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface ShellProps {
-  /** The main menu. A count such as "2 new" belongs in the label: oks-ui's `badge` fails axe (work list). */
+  /** The main menu. A count goes in an item's `badge`; it is read as part of the item's name. */
   nav: ShellNavItem[];
   /** The sidebar is the icon rail. The caller remembers the choice for each person (D110); a change of this value is followed. */
   collapsed?: boolean;
@@ -186,18 +186,18 @@ export function Shell({
             ))}
           </Breadcrumbs>
           <div className="oks-header-tools">
-            <button
-              type="button"
+            <Button
+              variant="bordered"
               className="oks-header-search"
               aria-keyshortcuts="Control+K"
-              onClick={palette.open}
+              onPress={palette.open}
             >
               Search or jump to...
-            </button>
+            </Button>
             {siteLink ? (
-              <a className="oks-header-site" href={siteLink.href}>
+              <Button variant="bordered" className="oks-header-site" href={siteLink.href}>
                 {siteLink.label}
-              </a>
+              </Button>
             ) : null}
           </div>
         </header>

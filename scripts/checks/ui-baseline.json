@@ -1,11 +1,9 @@
 {
-  "packages/admin/src/base.css": 7,
+  "packages/admin/src/base.css": 6,
   "packages/admin/src/entry-editor.tsx": 5,
   "packages/admin/src/layout-editor.tsx": 90,
   "packages/admin/src/plugin-list-editor.tsx": 9,
-  "packages/admin/src/shell.css": 1,
-  "packages/admin/src/shell.tsx": 1,
-  "packages/admin/src/sidebar.tsx": 6,
+  "packages/admin/src/sidebar.tsx": 1,
   "packages/admin/src/tabs.tsx": 4,
   "packages/oks-page/src/account-email.tsx": 4,
   "packages/oks-page/src/account-passkeys.tsx": 4,

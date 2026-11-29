@@ -1,20 +1,23 @@
 "use client";
 // The dashboard screen, drawn from the Dashboard board (docs/18-new-look.md): a greeting with the quick buttons, four counts,
 // what needs attention beside the editing activity, and the latest edits beside updates and backups, inside the admin frame.
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Chart,
+  Chip,
+  EmptyState,
+  Stat,
+  StatGroup,
+} from "oks-ui";
 import type { ReactNode } from "react";
 import { AdminFrame } from "./admin-frame";
 import { navHas, type NavItem } from "./admin-nav";
 import type { DashboardData } from "./dashboard-data";
 import type { NeedIcon } from "./dashboard-needs";
-import {
-  ago,
-  chartPoints,
-  dayAndTime,
-  dayMonth,
-  greeting,
-  sizeInWords,
-  summaryLine,
-} from "./dashboard-words";
+import { ago, dayAndTime, dayMonth, greeting, sizeInWords, summaryLine } from "./dashboard-words";
 import { formatWhen, useInBrowser } from "./time-format";
 
 export interface AdminDashboardProps {
@@ -38,12 +41,13 @@ const ICONS: Record<NeedIcon | "pages" | "posts" | "drafts" | "media", string> =
   warn: "M12 3l10 18H2z M12 10v5 M12 18h.01",
 };
 
-const CHIP: Record<string, string> = {
-  published: "published",
-  draft: "draft",
-  scheduled: "scheduled",
-  pending: "scheduled",
+const CHIP: Record<string, "success" | "warning" | "primary"> = {
+  published: "success",
+  draft: "warning",
+  scheduled: "primary",
+  pending: "primary",
 };
+const DAY = 86_400_000;
 
 const capital = (s: string): string => s.slice(0, 1).toUpperCase() + s.slice(1);
 
@@ -76,13 +80,13 @@ function Box({
   children: ReactNode;
 }) {
   return (
-    <section className="oks-dcard" aria-labelledby={id}>
-      <div className="oks-dcard-head">
+    <Card as="section" className="oks-dcard" aria-labelledby={id}>
+      <CardHeader className="oks-dcard-head">
         <h2 id={id}>{title}</h2>
         {aside}
-      </div>
-      {children}
-    </section>
+      </CardHeader>
+      <CardBody className="oks-dcard-body">{children}</CardBody>
+    </Card>
   );
 }
 
@@ -100,8 +104,12 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
   // The full time, in the site's zone or the reader's, for whoever holds the pointer over "2 days ago".
   const full = (iso: string) => formatWhen(iso, data.timeZone, inBrowser);
   const edits = data.activity.days.reduce((sum, n) => sum + n, 0);
-  const chart = chartPoints(data.activity.days);
   const from = Date.parse(data.activity.from);
+  // One point for each day, named by its date once the reader's clock is known.
+  const activity = data.activity.days.map((count, i) => ({
+    day: clock ? dayMonth(from + i * DAY, zone) : String(i + 1),
+    edits: count,
+  }));
   const n = data.notes;
   const week = (count: number) => (count > 0 ? `+${count} this week` : "None new this week");
   const stats = [
@@ -134,45 +142,52 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
         // The buttons are only for the places this person may use.
         <>
           {navHas(nav, "posts") ? (
-            <a className="oks-link-button oks-link-main" href="/admin/posts">
+            <Button color="primary" href="/admin/posts">
               New post
-            </a>
+            </Button>
           ) : null}
           {navHas(nav, "pages") ? (
-            <a className="oks-link-button" href="/admin/pages">
+            <Button variant="bordered" href="/admin/pages">
               New page
-            </a>
+            </Button>
           ) : null}
           {navHas(nav, "media") ? (
-            <a className="oks-link-button" href="/admin/media">
+            <Button variant="bordered" href="/admin/media">
               Upload media
-            </a>
+            </Button>
           ) : null}
         </>
       }
       breadcrumbs={[{ label: data.siteName }, { label: "Overview" }]}
     >
-      <dl aria-label="Your content" className="oks-stats">
+      <StatGroup columns={4} className="oks-stats" role="group" aria-label="Your content">
         {stats.map((t) => (
-          <div className="oks-stat" key={t.key}>
-            <dt>
-              <span className="oks-stat-icon">
-                <Icon name={t.key} />
-              </span>
-              {t.label}
-            </dt>
-            <dd className="oks-stat-value">{t.value}</dd>
-            <dd className="oks-stat-note">{t.note}</dd>
-          </div>
+          <Card className="oks-stat-card" key={t.key}>
+            <Stat
+              label={t.label}
+              value={t.value}
+              help={t.note}
+              icon={<Icon name={t.key} />}
+              classNames={{
+                base: "oks-stat",
+                icon: "oks-stat-icon",
+                label: "oks-stat-label",
+                value: "oks-stat-value",
+                help: "oks-stat-note",
+              }}
+            />
+          </Card>
         ))}
-      </dl>
+      </StatGroup>
       <div className="oks-dash-row">
         <Box
           id="needs-title"
           title="Needs attention"
           aside={
             data.needs.length > 0 ? (
-              <span className="oks-dcard-count">{data.needs.length}</span>
+              <Chip size="sm" color="danger" variant="soft">
+                {data.needs.length}
+              </Chip>
             ) : null
           }
         >
@@ -208,21 +223,24 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
           <p className="oks-activity-total">
             <b>{edits}</b> {edits === 1 ? "edit" : "edits"}
           </p>
-          <svg
-            viewBox="0 0 300 110"
-            preserveAspectRatio="none"
-            className="oks-activity"
-            role="img"
-            aria-label={`Edits per day over the last 30 days: ${edits} in all`}
-          >
-            <polygon points={chart.area} />
-            <polyline points={chart.line} />
-          </svg>
-          <p className="oks-activity-days" aria-hidden="true">
-            {[0, 10, 20, 30].map((day) => (
-              <span key={day}>{clock ? dayMonth(from + day * 86_400_000, zone) : ""}</span>
-            ))}
-          </p>
+          {edits === 0 ? (
+            <EmptyState
+              title="No edits yet"
+              description="Saved changes are drawn here."
+              size="sm"
+            />
+          ) : (
+            <Chart
+              type="area"
+              data={activity}
+              x="day"
+              series={[{ key: "edits", name: "Edits" }]}
+              height={160}
+              unstyled
+              legend={false}
+              ariaLabel={`Edits per day over the last 30 days: ${edits} in all`}
+            />
+          )}
         </Box>
       </div>
       <div className="oks-dash-row" data-single={s ? undefined : "true"}>
@@ -261,9 +279,9 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
                     {entry.author.split(" ")[0]}
                   </span>
                   <span className="oks-recent-state">
-                    <span className="oks-chip" data-status={CHIP[entry.status] ?? "scheduled"}>
+                    <Chip size="sm" variant="soft" color={CHIP[entry.status] ?? "primary"}>
                       {capital(entry.status)}
-                    </span>
+                    </Chip>
                   </span>
                   <time
                     className="oks-recent-when"
@@ -282,13 +300,14 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
             id="system-title"
             title="Updates and backups"
             aside={
-              <a
-                className="oks-chip"
-                data-status={s.health === "Healthy" ? "published" : "draft"}
-                data-health-line=""
-                href="/admin/tools/health"
-              >
-                {s.health ?? "Not checked"}
+              <a className="oks-health-link" data-health-line="" href="/admin/tools/health">
+                <Chip
+                  size="sm"
+                  variant="soft"
+                  color={s.health === "Healthy" ? "success" : "warning"}
+                >
+                  {s.health ?? "Not checked"}
+                </Chip>
               </a>
             }
           >
