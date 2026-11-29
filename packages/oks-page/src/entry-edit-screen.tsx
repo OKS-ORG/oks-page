@@ -19,6 +19,7 @@ import { EntryAccessibility } from "./entry-accessibility";
 import { EntryRevisions } from "./entry-revisions";
 import { EntryPreview } from "./entry-preview";
 import { EntryLayoutPanel } from "./entry-layout-panel";
+import { EntryCardPanel } from "./entry-card-panel";
 import { EntrySeoPanel } from "./entry-seo-panel";
 import { EntryTermsPanel } from "./entry-terms-panel";
 import { uploadForEditor } from "./media-client";
@@ -444,6 +445,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         />
       </section>
       {props.showTerms ? <EntryTermsPanel id={props.id} /> : null}
+      <EntryCardPanel id={props.id} withExcerpt={props.prefix !== ""} />
       <EntryLayoutPanel id={props.id} />
       <EntrySeoPanel id={props.id} />
       <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />

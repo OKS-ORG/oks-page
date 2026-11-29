@@ -7,12 +7,13 @@ import {
   MAX_EXPANDED_BLOCKS,
   MAX_PART_DEPTH,
   type DrawNode,
-  type FeedItem,
   type PublicMenuItem,
 } from "@oks-page/core";
 import { Fragment, type ReactNode } from "react";
 import { HIDE_CSS } from "./hide-css";
-import type { Look } from "./data/types";
+import type { Look, PictureView, PostSummary } from "./data/types";
+import { PostsList } from "./posts-list";
+import { EntryPictures } from "./entry-pictures";
 import { LINK, LookStyles, MenuList } from "./public-frame";
 import { styleFileUrl } from "./site-style";
 
@@ -24,6 +25,10 @@ export interface ThemedPageInfo {
   title: string;
   /** The page's own content (the entry's text, a list of posts, search results). */
   content: ReactNode;
+  /** The page numbers of a list; drawn by the layout's page-number block, or after the content without one. */
+  pager?: ReactNode;
+  /** The featured picture of the entry; drawn by the layout's picture block, or above the content without one. */
+  picture?: PictureView | null;
   /** For a post: when it was published and by whom. */
   meta: { publishedAt: number; authorName: string } | null;
   /** True on the front page (no breadcrumbs there). */
@@ -69,12 +74,16 @@ const EMPTY_LABELS: Record<string, string> = {
 function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
   const places = new Set<string>();
   let posts = false;
+  let picture = false;
+  let pagination = false;
   let seen = 0;
   const walk = (list: DrawNode[], depth: number) => {
     for (const node of list) {
       if (node.kind !== "site" || ++seen > MAX_EXPANDED_BLOCKS) continue;
       if (node.type === "menu") places.add(placeOf(node.props));
       if (node.type === "query-loop") posts = true;
+      if (node.type === "post-featured-image") picture = true;
+      if (node.type === "pagination") pagination = true;
       if (node.type === "section" || node.type === "linked-section") walk(node.children, depth);
       if (node.type === "part" && depth < MAX_PART_DEPTH) {
         const name = node.props["name"];
@@ -83,7 +92,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
     }
   };
   walk(nodes, 0);
-  return { places: [...places], posts };
+  return { places: [...places], posts, picture, pagination };
 }
 
 export async function ThemedPage({
@@ -111,7 +120,7 @@ export async function ThemedPage({
   const [site, look, latest, ...menuLists] = await Promise.all([
     getSiteInfo(),
     givenLook ?? getLook(),
-    wanted.posts ? getLatestPosts() : Promise.resolve([] as FeedItem[]),
+    wanted.posts ? getLatestPosts() : Promise.resolve([] as PostSummary[]),
     ...wanted.places.map((place) => getSiteMenu(place)),
   ]);
   const menus = new Map<string, PublicMenuItem[]>(
@@ -201,7 +210,9 @@ export async function ThemedPage({
             className="oks-content"
             {...(page.pagefind ? { "data-pagefind-body": "" } : {})}
           >
+            {!wanted.picture && page.picture ? <EntryPictures pictures={[page.picture]} /> : null}
             {page.content}
+            {!wanted.pagination ? page.pager : null}
           </div>
         );
       case "post-meta":
@@ -218,15 +229,19 @@ export async function ThemedPage({
           Number.isInteger(count) && count >= 1 && count <= 20 ? count : 5,
         );
         if (shown.length === 0) return null;
+        // A plain list of titles and dates, unless the layout asks for more.
         return (
-          <ul key={i} className="oks-latest-posts">
-            {shown.map((post) => (
-              <li key={post.path}>
-                <a href={post.path}>{post.title}</a>{" "}
-                <time dateTime={day(post.publishedAt)}>{day(post.publishedAt)}</time>
-              </li>
-            ))}
-          </ul>
+          <PostsList
+            key={i}
+            posts={shown}
+            className="oks-latest-posts"
+            heading="h3"
+            show={{
+              pictures: props["pictures"] === true,
+              categories: props["categories"] === true,
+              excerpts: props["excerpts"] === true,
+            }}
+          />
         );
       }
       case "search-form": {
@@ -277,6 +292,14 @@ export async function ThemedPage({
           </div>
         );
       }
+      case "pagination":
+        return page.pager ? <Fragment key={i}>{page.pager}</Fragment> : null;
+      case "post-featured-image":
+        return page.picture ? (
+          <div key={i} className="oks-featured-picture">
+            <EntryPictures pictures={[page.picture]} />
+          </div>
+        ) : null;
       case "linked-section":
         // A saved section placed by reference; public pages get its blocks in place already (like a copy), so this
         // is only reached in the site editor, where the whole section is one block to select.
@@ -284,7 +307,7 @@ export async function ThemedPage({
           <Fragment key={i}>{draw(node.children, depth, stack)}</Fragment>
         ) : null;
       default:
-        // Pagination and featured pictures are not drawn yet; unknown site blocks are kept as data and not drawn.
+        // Unknown site blocks are kept as data and not drawn.
         return null;
     }
   };

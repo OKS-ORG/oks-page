@@ -1,6 +1,7 @@
 // /preview/[id]: the saved version of an entry on the real site, for someone with a preview link or a signed-in member
 // who may edit it. Never cached and never indexed. Anyone else gets a plain "not found".
-import { getSiteMenu, getThemeLayouts } from "@data";
+import { getPicture, getSiteMenu, getThemeLayouts } from "@data";
+import { EntryPictures } from "./entry-pictures";
 import { enhanceImages, layoutCandidates, loadPreviewEntry, pickLayout } from "@oks-page/core";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -42,6 +43,7 @@ export default async function PreviewPage({ params, searchParams }: Props) {
       <p>{notice}</p>
     </aside>
   );
+  const featured = entry.picture ? await getPicture(entry.picture) : null;
   // The preview shows the page as the public will see it: with the theme's layout when there is one.
   const layouts = await getThemeLayouts();
   const layout = pickLayout(
@@ -56,6 +58,7 @@ export default async function PreviewPage({ params, searchParams }: Props) {
         before={aside}
         page={{
           title: entry.title,
+          picture: featured,
           content: <article dangerouslySetInnerHTML={{ __html: html }} />,
           meta: null,
           isFront: entry.slug === "home",
@@ -70,6 +73,7 @@ export default async function PreviewPage({ params, searchParams }: Props) {
         <h1>{entry.title}</h1>
         <Card>
           <CardBody>
+            {featured ? <EntryPictures pictures={[featured]} /> : null}
             <article dangerouslySetInnerHTML={{ __html: html }} />
           </CardBody>
         </Card>

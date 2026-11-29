@@ -1,6 +1,7 @@
 // Entries as the admin works with them (spec 03, sections 4 and 6; spec 02, sections 6 and 7): make a draft, load it, save it,
 // list them. Every save checks who may do it, repairs the blocks, writes the HTML and the plain text with our own writer,
 // and uses the revision rule, so two people editing the same entry cannot overwrite each other.
+import { PICTURE_FIELD, readEntryCard } from "./entry-card.js";
 import { newPostDefaults } from "./site-settings.js";
 import {
   checkBlocks,
@@ -169,6 +170,21 @@ export function uploadKeysIn(blocks: Block[]): string[] {
   };
   walk(blocks);
   return [...keys];
+}
+
+/** The featured picture, while it is still in the library. */
+async function featuredMedia(
+  runner: SqlRunner,
+  siteId: string,
+  meta: Record<string, unknown>,
+): Promise<{ mediaId: string; field: string }[]> {
+  const { picture } = readEntryCard(meta);
+  if (!picture) return [];
+  const found = await runner.all(
+    `select 1 as "found" from "media" where "site_id" = ? and "id" = ?`,
+    [siteId, picture],
+  );
+  return found.length > 0 ? [{ mediaId: picture, field: PICTURE_FIELD }] : [];
 }
 
 /** The library files these blocks use (an original or one of its sizes), for the "Used in" list of each file. */
@@ -566,7 +582,11 @@ export async function saveContent(
       ...(publishing && row["published_at"] == null ? { published_at: at } : {}),
     },
     // Which library files the page uses, so a file in use is not deleted by mistake.
-    media: [...(await usedMedia(runner, siteId, checked.body.blocks)), ...pictures.media],
+    media: [
+      ...(await usedMedia(runner, siteId, checked.body.blocks)),
+      ...pictures.media,
+      ...(await featuredMedia(runner, siteId, meta)),
+    ],
     // A full copy of this save, with a short summary of what changed.
     snapshot: {
       id: newId(),

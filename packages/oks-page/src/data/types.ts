@@ -23,6 +23,8 @@ export interface EntryView {
   layout: string;
   /** The pictures in the picture fields of a custom type's entry, with the field's name. */
   pictures: PictureView[];
+  /** The featured picture, drawn above the page's text. */
+  featured: PictureView | null;
   /** The entries a custom type's entry links to (only those that are published). */
   links: { id: string; label: string; title: string; slug: string }[];
 }
@@ -55,8 +57,10 @@ export interface PostSummary {
   slug: string;
   publishedAt: number;
   excerpt: string;
-  /** The first picture field of a custom type's entry, in lists of that type. */
+  /** The featured picture; in lists of a custom type without one, its first picture field. */
   picture?: PictureView;
+  /** The first category the post is in. */
+  category?: { name: string; slug: string };
 }
 
 /** One page of the list of the newest posts. */
@@ -104,7 +108,7 @@ export interface TermArchive {
   slug: string;
   description: string;
   /** The posts of the page asked for, newest first. */
-  posts: { title: string; slug: string; publishedAt: number }[];
+  posts: PostSummary[];
   /** The page asked for (from 1). */
   page: number;
   /** How many pages the archive has (at least 1). */

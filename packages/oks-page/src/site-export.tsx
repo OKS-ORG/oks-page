@@ -17,11 +17,12 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Card, CardBody } from "oks-ui/card";
-import { ArchiveContent, ArchiveView, archiveTitle } from "./archive-view";
+import { ArchiveContent, ArchivePager, ArchiveView, archiveTitle } from "./archive-view";
 import type { TermArchive } from "./data/types";
 import { EntryJsonLd, archiveMetadata, entryMetadata, postsMetadata } from "./page-meta";
 import { Pager } from "./pager";
 import { pagePath, pagingOf } from "./paging";
+import { EntryPictures } from "./entry-pictures";
 import { PostsList } from "./posts-list";
 import { PublicFrame } from "./public-frame";
 import { ThemedPage, type ThemedPageInfo } from "./theme-layout";
@@ -73,7 +74,13 @@ export default async function Page({ params }: Props) {
     { kind: "entry", type: entry.type, slug, chosen: entry.layout },
     {
       title: entry.title,
-      content: <article dangerouslySetInnerHTML={{ __html: entry.html }} />,
+      picture: entry.featured,
+      content: (
+        <>
+          <EntryPictures pictures={entry.pictures} />
+          <article dangerouslySetInnerHTML={{ __html: entry.html }} />
+        </>
+      ),
       meta:
         entry.type === "post"
           ? { publishedAt: entry.publishedAt, authorName: entry.authorName }
@@ -100,6 +107,9 @@ export default async function Page({ params }: Props) {
         <h1>{entry.title}</h1>
         <Card>
           <CardBody>
+            <EntryPictures
+              pictures={entry.featured ? [entry.featured, ...entry.pictures] : entry.pictures}
+            />
             <article dangerouslySetInnerHTML={{ __html: entry.html }} />
           </CardBody>
         </Card>
@@ -156,17 +166,20 @@ async function postsPage(
 ): Promise<ReactNode> {
   const result = await getPostsPage(perPage, page);
   if (page > result.pages) notFound();
+  const posts = <PostsList posts={result.posts} />;
+  const pager = <Pager base={base} page={page} pages={result.pages} />;
   const list = (
     <>
-      <PostsList posts={result.posts} />
-      <Pager base={base} page={page} pages={result.pages} />
+      {posts}
+      {pager}
     </>
   );
   const drawn = await themed(
     { kind: "posts" },
     {
       title,
-      content: list,
+      content: posts,
+      pager,
       meta: null,
       isFront,
     },
@@ -197,7 +210,8 @@ async function archiveNode(archive: TermArchive): Promise<ReactNode> {
     { kind: "archive", termKind: archive.kind },
     {
       title: archiveTitle(archive),
-      content: <ArchiveContent archive={archive} />,
+      content: <ArchiveContent archive={archive} pager={false} />,
+      pager: <ArchivePager archive={archive} />,
       meta: null,
       isFront: false,
       pagefind: true,

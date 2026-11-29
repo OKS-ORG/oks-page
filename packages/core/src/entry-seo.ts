@@ -1,5 +1,6 @@
 // The SEO box of a page or post (spec 08, section 9) and the posts of a feed (section 12). A page's description and its
 // "do not list this page" switch are kept in the entry's own `seo` value; the sitemap, the search and the feeds read them.
+import { readEntryCard } from "./entry-card.js";
 import type { SqlRunner } from "@oks-page/db";
 import { loadForEdit, type Actor } from "./content.js";
 import {
@@ -183,7 +184,7 @@ export async function loadFeedPosts(
     }
   }
   const rows = await runner.all(
-    `select distinct e."id", e."title", e."slug", e."html", e."plain_text", e."seo", e."published_at", e."updated_at", u."name" as "author"
+    `select distinct e."id", e."title", e."slug", e."html", e."plain_text", e."seo", e."meta", e."published_at", e."updated_at", u."name" as "author"
        from "entries" e left join "users" u on u."id" = e."author_id"
       ${ids.length > 0 ? `join "entry_terms" et on et."entry_id" = e."id"` : ""}
       where e."site_id" = ? and e."status" = 'published' and e."locale" = '' and e."type_key" = 'post'
@@ -199,7 +200,8 @@ export async function loadFeedPosts(
       title: String(r["title"]),
       path: `/${String(r["slug"])}`,
       html: String(r["html"]),
-      excerpt: seo.description || excerptOf(String(r["plain_text"])),
+      excerpt:
+        readEntryCard(r["meta"]).excerpt || seo.description || excerptOf(String(r["plain_text"])),
       publishedAt: toMs(r["published_at"]),
       modifiedAt: toMs(r["updated_at"]),
       authorName: r["author"] == null ? "" : String(r["author"]),

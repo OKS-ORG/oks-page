@@ -1,7 +1,7 @@
 // The data module for the server build: answers are kept in the Next.js cache, tagged so a publish can refresh
 // exactly the pages that changed. Pages import this as "@data"; the export build swaps in `export.ts`.
 import { cacheTag } from "next/cache";
-import type { FeedItem, PublicMenuItem, ThemeLayouts } from "@oks-page/core";
+import type { PublicMenuItem, ThemeLayouts } from "@oks-page/core";
 import { slugTag } from "../cache-tags";
 import {
   loadComments,
@@ -14,6 +14,7 @@ import {
   loadSiteMenu,
   loadTermArchive,
   loadThemeLayouts,
+  loadPicture,
   loadTypeList,
   slugOf,
 } from "./entries";
@@ -69,6 +70,11 @@ export async function getLook(): Promise<Look> {
 }
 
 /** The layouts of the theme in use. Tagged "theme": refreshed when a theme is used, updated or rolled back. */
+/** One picture of the library (the preview's featured picture). Never cached: the preview shows the saved state. */
+export async function getPicture(id: string) {
+  return loadPicture(id);
+}
+
 export async function getThemeLayouts(): Promise<ThemeLayouts | null> {
   "use cache";
   cacheTag("site", "theme");
@@ -76,7 +82,7 @@ export async function getThemeLayouts(): Promise<ThemeLayouts | null> {
 }
 
 /** The newest posts, for a theme's list of latest posts. Tagged "feed": every change to a post refreshes it. */
-export async function getLatestPosts(): Promise<FeedItem[]> {
+export async function getLatestPosts(): Promise<PostSummary[]> {
   "use cache";
   cacheTag("site", "feed");
   return loadLatestPosts();

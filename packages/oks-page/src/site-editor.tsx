@@ -1196,6 +1196,31 @@ export function SiteEditor({
                   />
                 </p>
               ) : null}
+              {chosen.type === "query-loop" ? (
+                <fieldset>
+                  <legend>Show with each post</legend>
+                  {(
+                    [
+                      ["pictures", "Its picture"],
+                      ["categories", "Its category"],
+                      ["excerpts", "Its excerpt"],
+                    ] as const
+                  ).map(([prop, label]) => (
+                    <p key={prop}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={chosen.props[prop] === true}
+                          onChange={(e) =>
+                            change(setProps(blocks, chosen.id, { [prop]: e.target.checked }))
+                          }
+                        />{" "}
+                        {label}
+                      </label>
+                    </p>
+                  ))}
+                </fieldset>
+              ) : null}
               {chosen.type === "section" ? (
                 <p>
                   <label htmlFor="se-section-tag">What this area is</label>

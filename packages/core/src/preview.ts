@@ -2,6 +2,7 @@
 // that expires, for someone without an account (a client, a colleague). The link is the entry's id, an expiry time and a
 // signature made with the site's secret, so it cannot be made up, cannot be moved to another entry and stops working
 // at its time. It shows the last saved version, never a version in the shared cache.
+import { readEntryCard } from "./entry-card.js";
 import type { SqlRunner } from "@oks-page/db";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { chosenLayout } from "./theme-layouts.js";
@@ -56,6 +57,8 @@ export interface PreviewEntry {
   updatedAt: number;
   /** The layout the entry chose in its settings ("" for its usual one). */
   layout: string;
+  /** The id of the featured picture in the library, or "". */
+  picture: string;
 }
 
 /** The saved version of an entry in any state except the trash, or null. Never cached: a draft must not be shared. */
@@ -81,5 +84,6 @@ export async function loadPreviewEntry(
     html: String(r["html"]),
     updatedAt: updated instanceof Date ? updated.getTime() : Number(updated),
     layout: chosenLayout(r["meta"]),
+    picture: readEntryCard(r["meta"]).picture,
   };
 }

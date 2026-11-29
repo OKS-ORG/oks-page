@@ -18,11 +18,10 @@ import {
   loadActiveThemeCssKey,
   loadThemeVersion,
   loadActiveThemeLayouts,
-  loadFeedPosts,
-  type FeedItem,
   type ThemeLayouts,
   loadThemeStyles,
   stylesToCss,
+  readEntryCard,
   readEntrySeo,
   type PublicMenuItem,
 } from "@oks-page/core";
@@ -37,6 +36,7 @@ import type {
   Look,
   PictureView,
   PostsPage,
+  PostSummary,
   SiteInfo,
   TermArchive,
   TypeList,
@@ -90,8 +90,8 @@ export async function loadThemeLayouts(): Promise<ThemeLayouts | null> {
 }
 
 /** The newest published posts (at most 20), for a theme's list of latest posts. */
-export async function loadLatestPosts(): Promise<FeedItem[]> {
-  return (await loadFeedPosts(getRunner(), await getSiteId(), null))?.items ?? [];
+export async function loadLatestPosts(): Promise<PostSummary[]> {
+  return (await loadPostsPage(20, 1)).posts;
 }
 
 /** The site's name and tagline (Settings, General). */
@@ -128,6 +128,79 @@ async function unlistedPostIds(siteId: string, typeKey = "post"): Promise<string
   return rows.filter((r) => readEntrySeo(r["seo"]).noindex).map((r) => String(r["id"]));
 }
 
+/** Pictures of the library by their id, in one question; one that is gone or not ready is left out. */
+async function libraryPictures(ids: string[]): Promise<Map<string, PictureView>> {
+  const out = new Map<string, PictureView>();
+  const wanted = [...new Set(ids.filter(Boolean))];
+  if (wanted.length === 0) return out;
+  const rows = await getRunner().all(
+    `select "id", "storage_key", "alt", "width", "height" from "media"
+      where "site_id" = ? and "status" = 'ready' and "mime_type" like 'image/%' and "id" in (${wanted.map(() => "?").join(", ")})`,
+    [await getSiteId(), ...wanted],
+  );
+  const storage = mediaContext().storage;
+  for (const r of rows)
+    out.set(String(r["id"]), {
+      label: "",
+      url: storage.publicUrl(String(r["storage_key"])),
+      alt: r["alt"] == null ? "" : String(r["alt"]),
+      width: r["width"] == null ? null : Number(r["width"]),
+      height: r["height"] == null ? null : Number(r["height"]),
+    });
+  return out;
+}
+
+/** One picture of the library, or null. */
+export async function loadPicture(id: string): Promise<PictureView | null> {
+  return (await libraryPictures([id])).get(id) ?? null;
+}
+
+/** The first category of each of these entries (in the order the writer put them). */
+async function firstCategories(
+  ids: string[],
+): Promise<Map<string, { name: string; slug: string }>> {
+  const out = new Map<string, { name: string; slug: string }>();
+  if (ids.length === 0) return out;
+  const rows = await getRunner().all(
+    `select et."entry_id", t."name", t."slug" from "entry_terms" et
+       join "terms" t on t."id" = et."term_id" join "taxonomies" x on x."id" = t."taxonomy_id"
+      where x."key" = 'category' and et."entry_id" in (${ids.map(() => "?").join(", ")})
+      order by et."position", t."name"`,
+    ids,
+  );
+  for (const r of rows) {
+    const id = String(r["entry_id"]);
+    if (!out.has(id)) out.set(id, { name: String(r["name"]), slug: String(r["slug"]) });
+  }
+  return out;
+}
+
+/**
+ * The lines of a list of entries, from their rows ("id", "title", "slug", "plain_text", "seo", "meta", "published_at"):
+ * the writer's excerpt, else the search description, else the first words; the featured picture and the first category.
+ */
+async function summaries(rows: Record<string, unknown>[]): Promise<PostSummary[]> {
+  const cards = rows.map((r) => readEntryCard(r["meta"]));
+  const pictures = await libraryPictures(cards.map((c) => c.picture));
+  const categories = await firstCategories(rows.map((r) => String(r["id"])));
+  return rows.map((r, i) => {
+    const picture = pictures.get(cards[i]!.picture);
+    const category = categories.get(String(r["id"]));
+    const published = r["published_at"];
+    return {
+      title: String(r["title"]),
+      slug: String(r["slug"]),
+      publishedAt: published instanceof Date ? published.getTime() : Number(published),
+      excerpt:
+        cards[i]!.excerpt ||
+        readEntrySeo(r["seo"]).description ||
+        excerptOf(String(r["plain_text"])),
+      ...(picture ? { picture } : {}),
+      ...(category ? { category } : {}),
+    };
+  });
+}
+
 /**
  * One page of the published posts that may be listed (not those set to stay out of lists), newest first, with how many
  * pages there are. Page 1 is the newest `perPage` posts.
@@ -144,24 +217,15 @@ export async function loadPostsPage(perPage: number, page: number): Promise<Post
     (await runner.all(`select count(*) as "n" from "entries" where ${where}`, args))[0]?.["n"] ?? 0,
   );
   const rows = await runner.all(
-    `select "title", "slug", "plain_text", "seo", "published_at" from "entries"
+    `select "id", "title", "slug", "plain_text", "seo", "meta", "published_at" from "entries"
       where ${where} order by "published_at" desc, "id" desc limit ? offset ?`,
     [...args, perPage, (Math.max(1, page) - 1) * perPage],
   );
-  const ms = (v: unknown) => (v instanceof Date ? v.getTime() : Number(v));
   return {
     page,
     pages: pageCount(total, perPage),
     total,
-    posts: rows.map((r) => {
-      const seo = readEntrySeo(r["seo"]);
-      return {
-        title: String(r["title"]),
-        slug: String(r["slug"]),
-        publishedAt: ms(r["published_at"]),
-        excerpt: seo.description || excerptOf(String(r["plain_text"])),
-      };
-    }),
+    posts: await summaries(rows),
   };
 }
 
@@ -217,6 +281,8 @@ export async function loadPublishedEntry(slug: string): Promise<EntryView | null
   const pageCss = pageCssOfBody(readBody(r["body"]), await loadScreenSizes(getRunner(), siteId));
   const styleUrl = pageStyleUrl(String(r["id"]), pageCss);
   const link = styleUrl ? `<link rel="stylesheet" href="${styleUrl}">` : "";
+  const card = readEntryCard(r["meta"]);
+  const featured = await loadPicture(card.picture);
   return {
     id: String(r["id"]),
     title: String(r["title"]),
@@ -235,9 +301,11 @@ export async function loadPublishedEntry(slug: string): Promise<EntryView | null
     updatedAt: ms(r["updated_at"]),
     publishedAt: r["published_at"] == null ? ms(r["updated_at"]) : ms(r["published_at"]),
     authorName: r["author"] == null ? "" : String(r["author"]),
-    description: seo.description || excerptOf(plain),
+    description: seo.description || card.excerpt || excerptOf(plain),
     noindex: seo.noindex,
-    image: firstImageOf(written),
+    // What a shared link shows: the featured picture, else the first picture of the text.
+    image: featured?.url ?? firstImageOf(written),
+    featured,
     layout: chosenLayout(r["meta"]),
     pictures: await picturesOf(String(r["type_key"]), r["fields"], false),
     links: await linksOf(String(r["type_key"]), r["fields"]),
@@ -450,23 +518,19 @@ export async function loadTermArchive(
   const marks = ids.map(() => "?").join(", ");
   const total = await countTermPosts(siteId, ids);
   const rows = await runner.all(
-    `select distinct e."id", e."title", e."slug", e."published_at" ${POSTS_OF_TERMS}
+    `select distinct e."id", e."title", e."slug", e."plain_text", cast(e."seo" as text) as "seo",
+        cast(e."meta" as text) as "meta", e."published_at" ${POSTS_OF_TERMS}
         and et."term_id" in (${marks})
       order by e."published_at" desc, e."id" limit ? offset ?`,
     [siteId, ...ids, perPage, (Math.max(1, page) - 1) * perPage],
   );
-  const time = (v: unknown) => (v instanceof Date ? v.getTime() : Number(v));
   return {
     id,
     kind: parts.kind,
     name: String(term["name"]),
     slug: String(term["slug"]),
     description: String(term["description"]),
-    posts: rows.map((r) => ({
-      title: String(r["title"]),
-      slug: String(r["slug"]),
-      publishedAt: time(r["published_at"]),
-    })),
+    posts: await summaries(rows),
     page,
     pages: pageCount(total, perPage),
     total,
@@ -543,21 +607,15 @@ export async function loadTypeList(base: string, perPage = 10, page = 1): Promis
   const siteId = await getSiteId();
   const { where, args, total } = await typeListWhere(siteId, type.key);
   const rows = await getRunner().all(
-    `select "title", "slug", "plain_text", "seo", "fields", "published_at" from "entries"
+    `select "id", "title", "slug", "plain_text", "seo", "meta", "fields", "published_at" from "entries"
       where ${where} order by "published_at" desc, "id" desc limit ? offset ?`,
     [...args, perPage, (Math.max(1, page) - 1) * perPage],
   );
-  const ms = (v: unknown) => (v instanceof Date ? v.getTime() : Number(v));
-  const posts = [];
-  for (const r of rows) {
-    const picture = (await picturesOf(type.key, r["fields"], true))[0];
-    posts.push({
-      title: String(r["title"]),
-      slug: String(r["slug"]),
-      publishedAt: ms(r["published_at"]),
-      excerpt: readEntrySeo(r["seo"]).description || excerptOf(String(r["plain_text"])),
-      ...(picture ? { picture } : {}),
-    });
+  const posts = await summaries(rows);
+  for (const [i, post] of posts.entries()) {
+    if (post.picture) continue;
+    const picture = (await picturesOf(type.key, rows[i]!["fields"], true))[0];
+    if (picture) post.picture = picture;
   }
   return {
     key: type.key,

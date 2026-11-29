@@ -3389,6 +3389,67 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.close();
   });
 
+  test("a post's featured picture and excerpt: chosen beside the writing, shown on the page, in the list and to link previews", async () => {
+    const file = await uploadVia("Featured loaf.png", "#a62");
+    const created = await ownerApi.post(site.base + "/api/admin/entries", {
+      data: { type: "post", editor: "writing", title: "Featured post" },
+    });
+    const id = ((await created.json()) as { id: string }).id;
+    const page = await ownerPage();
+    await page.goto(site.base + "/admin/categories");
+    await page.getByLabel(/^Name of the new category/).fill("Loaves");
+    await page.getByRole("button", { name: "Add new category" }).click();
+    await page.getByRole("row").filter({ hasText: "Loaves" }).first().waitFor();
+    await page.goto(site.base + `/admin/posts/${id}`);
+    await page.getByRole("checkbox", { name: "Loaves" }).check();
+    await page.getByRole("button", { name: "Save categories and tags" }).click();
+    await page.getByText(/saved/i).first().waitFor();
+    const card = page.getByRole("region", { name: "Picture and excerpt" });
+    await card.getByRole("button", { name: "Choose picture" }).click();
+    await page.getByRole("option", { name: /^Featured-loaf\.png/ }).click();
+    await page.getByRole("button", { name: "Use this picture" }).click();
+    await card.getByText("Featured picture saved.").waitFor();
+    await card.getByRole("button", { name: "Remove picture" }).waitFor();
+    await card.getByRole("textbox", { name: "Excerpt" }).fill("A loaf worth waiting for.");
+    await card.getByRole("button", { name: "Save excerpt" }).click();
+    await card.getByText("Excerpt saved.").waitFor();
+    expect(await violations(page), "the card").toEqual([]);
+    // Both are kept.
+    await page.reload();
+    await card.getByRole("button", { name: "Change picture" }).waitFor();
+    expect(await card.getByRole("textbox", { name: "Excerpt" }).inputValue()).toBe(
+      "A loaf worth waiting for.",
+    );
+    // A page with nothing written cannot go live.
+    await page.locator(".oks-entry-editor [contenteditable=true]").first().click();
+    await page.keyboard.type("The dough rests overnight.");
+    await page.getByRole("radio", { name: /Published/ }).check({ force: true });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Saved.").first().waitFor();
+
+    const shown = await (await fetch(site.base + "/blog/featured-post")).text();
+    expect(shown).toContain(`src="${file.url}"`);
+    expect(shown).toMatch(/property="og:image" content="[^"]*Featured-loaf/i);
+    expect(shown).toContain('content="A loaf worth waiting for."');
+    // The list of its category shows the picture and the excerpt.
+    const list = await (await fetch(site.base + "/category/loaves")).text();
+    expect(list).toContain(`src="${file.url}"`);
+    expect(list).toContain("A loaf worth waiting for.");
+    // The file is in use: it cannot be deleted.
+    expect((await ownerApi.delete(site.base + `/api/admin/media/${file.id}`)).status()).toBe(409);
+    // Taken away: gone from the page.
+    await page.reload();
+    await card.getByRole("button", { name: "Remove picture" }).click();
+    await card.getByText("Featured picture removed.").waitFor();
+    await expect
+      .poll(async () =>
+        (await (await fetch(site.base + "/blog/featured-post")).text()).includes(file.url),
+      )
+      .toBe(false);
+    await ownerApi.delete(site.base + `/api/admin/entries/${id}`);
+    await page.close();
+  });
+
   test("a public page uses the image sizes and the blur, as soon as the sizes exist, and every size can be fetched", async () => {
     const shot = await uploadVia("Responsive shot.png", "#a50");
     const created = await ownerApi.post(site.base + "/api/admin/entries", {
@@ -10916,12 +10977,18 @@ describe.skipIf(!findBrowser())(
             b("post-content"),
             b("heading", { level: 2 }, [], text("Latest posts")),
             b("query-loop", { count: 3 }),
+            b("query-loop", { count: 1, categories: true, excerpts: true }),
           ),
           b("part", { name: "footer" }),
         ),
         "templates/archive.json": layout(
           b("part", { name: "header" }),
-          main(b("paragraph", {}, [], text("Willow archive")), b("post-title"), b("post-content")),
+          main(
+            b("paragraph", {}, [], text("Willow archive")),
+            b("post-title"),
+            b("pagination"),
+            b("post-content"),
+          ),
           b("part", { name: "footer" }),
         ),
       });
@@ -10974,9 +11041,14 @@ describe.skipIf(!findBrowser())(
       expect(front).toMatch(
         /<main class="oks-section oks-section-content"><h1 class="oks-title">Home<\/h1>/,
       );
+      // A plain list of titles and dates, and one that asks for the category and the excerpt too.
       expect(front).toContain(
-        '<ul class="oks-latest-posts"><li><a href="/blog/hello-world">Hello world</a>',
+        '<ul class="oks-latest-posts"><li><h3><a href="/blog/hello-world">Hello world</a></h3>',
       );
+      expect(front).toContain(
+        '<ul class="oks-latest-posts"><li><p class="oks-post-category"><a href="/category/garden-notes">Garden notes</a></p>',
+      );
+      expect(front.match(/class="oks-post-excerpt"/g)).toHaveLength(1);
       expect(front).not.toContain('aria-label="Breadcrumb"');
       // A post uses "index": breadcrumbs, its date and author, its text.
       const post = await html("/blog/hello-world");

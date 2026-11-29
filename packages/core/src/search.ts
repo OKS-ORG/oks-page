@@ -3,6 +3,7 @@
 // of the last word typed ("bake" finds "bakery"), ranks a title match above a category or tag match above a text match
 // (equal ones: newest first), and helps with typos ("sourdogh" finds "sourdough"). The index keeps no texts; 10,000 entries
 // answer well under 200 ms (SEO-74).
+import { readEntryCard } from "./entry-card.js";
 import type { SqlRunner } from "@oks-page/db";
 import { formKeysOf, formsOf } from "./word-forms.js";
 
@@ -438,7 +439,9 @@ function searchRowsOf(
       publishedAt: toNumber(e["at"]),
       text: String(e["plain_text"]),
       terms: byEntry.get(id) ?? [],
-      excerpt: String(asObject(e["seo"])["description"] ?? ""),
+      excerpt: [readEntryCard(e["meta"]).excerpt, String(asObject(e["seo"])["description"] ?? "")]
+        .filter(Boolean)
+        .join(" "),
     });
   }
   return rows;
