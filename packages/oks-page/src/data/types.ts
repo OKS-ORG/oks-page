@@ -1,3 +1,4 @@
+import type { TextPart } from "@oks-page/core";
 import type { BusinessInfo } from "@oks-page/core";
 export interface EntryView {
   id: string;
@@ -23,6 +24,10 @@ export interface EntryView {
   layout: string;
   /** The pictures in the picture fields of a custom type's entry, with the field's name. */
   pictures: PictureView[];
+  /** How long the text takes to read. */
+  readingMinutes: number;
+  /** The text's second-level headings, and its HTML with an anchor on each (for "On this page"). */
+  parts: { html: string; list: TextPart[] };
   /** The featured picture, drawn above the page's text. */
   featured: PictureView | null;
   /** The entries a custom type's entry links to (only those that are published). */
@@ -61,6 +66,8 @@ export interface PostSummary {
   picture?: PictureView;
   /** The first category the post is in. */
   category?: { name: string; slug: string };
+  /** How long the text takes to read. */
+  readingMinutes: number;
 }
 
 /** One page of the list of the newest posts. */

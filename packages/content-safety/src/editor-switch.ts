@@ -26,6 +26,7 @@ export const LAYOUT_ONLY = new Set([
   "menu",
   "language-switch",
   "query-loop",
+  "table-of-contents",
   "pagination",
   "post-title",
   "post-content",

@@ -46,6 +46,7 @@ export function PostsList({
           </Heading>
           <p className="oks-post-date">
             <time dateTime={day(post.publishedAt)}>{day(post.publishedAt)}</time>
+            <span className="oks-reading-time">{` · ${post.readingMinutes} min read`}</span>
           </p>
           {show.excerpts && post.excerpt ? (
             <p className="oks-post-excerpt">{post.excerpt}</p>

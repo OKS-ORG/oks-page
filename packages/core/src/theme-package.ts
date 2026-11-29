@@ -28,6 +28,7 @@ export const SITE_BLOCKS = [
   "pagination",
   "search-form",
   "breadcrumbs",
+  "table-of-contents",
   "part",
   "section",
   // A saved section of the site, placed by reference (spec 05, 17.10); a theme package has none of its own.

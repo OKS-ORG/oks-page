@@ -35,21 +35,14 @@ export function PictureField({
     };
   }, [value]);
   return (
-    <span style={{ display: "block" }}>
+    <div className="oks-stack">
       {value && shown ? (
-        <img
-          src={shown.url}
-          alt={shown.alt}
-          style={{
-            display: "block",
-            maxInlineSize: "12rem",
-            blockSize: "auto",
-            margin: "0.25rem 0",
-          }}
-        />
+        <img src={shown.url} alt={shown.alt} className="oks-picture-preview" />
       ) : null}
-      <Button onPress={() => setOpen(true)}>{value ? "Change picture" : "Choose picture"}</Button>{" "}
-      {value ? <Button onPress={() => onChange("")}>Remove picture</Button> : null}
+      <div className="oks-row">
+        <Button onPress={() => setOpen(true)}>{value ? "Change picture" : "Choose picture"}</Button>
+        {value ? <Button onPress={() => onChange("")}>Remove picture</Button> : null}
+      </div>
       <MediaPicker
         isOpen={open}
         onClose={() => setOpen(false)}
@@ -60,6 +53,6 @@ export function PictureField({
         title={`Choose a picture for ${label}`}
         pickLabel="Use this picture"
       />
-    </span>
+    </div>
   );
 }

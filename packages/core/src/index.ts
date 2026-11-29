@@ -78,6 +78,7 @@ export * from "./passkey-audit.js";
 export * from "./page-css.js";
 export * from "./entry-editor.js";
 export * from "./entry-card.js";
+export * from "./reading.js";
 export * from "./publish.js";
 export * from "./publish-targets.js";
 export * from "./sftp.js";

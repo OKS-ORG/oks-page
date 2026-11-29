@@ -10967,7 +10967,13 @@ describe.skipIf(!findBrowser())(
         ),
         "templates/index.json": layout(
           b("part", { name: "header" }),
-          main(b("breadcrumbs"), b("post-title"), b("post-meta"), b("post-content")),
+          main(
+            b("breadcrumbs"),
+            b("post-title"),
+            b("post-meta", { readingTime: true }),
+            b("table-of-contents"),
+            b("post-content"),
+          ),
           b("part", { name: "footer" }),
         ),
         "templates/front-page.json": layout(
@@ -11056,6 +11062,31 @@ describe.skipIf(!findBrowser())(
       expect(post).toMatch(/<p class="oks-post-meta"><time dateTime="\d{4}-\d\d-\d\d">/);
       expect(post).toContain('<h1 class="oks-title">Hello world</h1>');
       expect(post).toContain("Made with Willow");
+      expect(post).toContain("· 1 min read</p>");
+      // One part is no list; two are listed, each linking to its heading.
+      expect(post).not.toContain('aria-label="On this page"');
+      const long = await call(page, "POST", "/api/admin/entries", {
+        type: "post",
+        title: "Two parts",
+      });
+      const longId = String(long.json!["id"]);
+      const written = await call(page, "PUT", `/api/admin/entries/${longId}`, {
+        title: "Two parts",
+        slugPart: "two-parts",
+        status: "published",
+        blocks: [
+          b("heading", { level: 2 }, [], text("Why rye")),
+          b("paragraph", {}, [], text("Because it keeps.")),
+          b("heading", { level: 2 }, [], text("What you need")),
+        ],
+        revision: long.json!["revision"],
+      });
+      expect(written.status, JSON.stringify(written.json)).toBe(200);
+      const parts = await html("/blog/two-parts");
+      expect(parts).toContain('aria-label="On this page"');
+      expect(parts).toContain('href="#why-rye"');
+      expect(parts).toContain('<h2 id="what-you-need">What you need</h2>');
+      await call(page, "DELETE", `/api/admin/entries/${longId}`);
       // A page has no post details.
       expect(await html("/about")).not.toContain("oks-post-meta");
       // A category page uses "archive", with the list of posts as its content.

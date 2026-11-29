@@ -16,6 +16,7 @@ Guidance for Claude (and anyone) working in this repository. This repository hol
 - **Document before code.** A change that contradicts an approved spec is written as a spec change and approved first.
 - **Research before any conclusion. Never assume.** Check primary sources (official docs, package source and types) and test. Label recommendations as recommendations.
 - **oks-ui is the founder's own library.** Check the installed package before saying what it has or lacks. Fix problems at the source (oks-ui) and keep our own checks as well (ADR 0019). Do not fork it.
+- **Screens use oks-ui and the spacing scale** (docs repository, `docs/20-ui-rules.md`; ADR 0003). No plain button, input, select, textarea or table in the admin; gaps, margins and padding only 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 px. What oks-ui lacks is written in `docs/handoff/oks-ui-requests.md` first; no one-off of our own without the founder's agreement. `pnpm check:repo` counts it, and a count may only go down.
 - **Tests come from the specs.** Use the acceptance-test IDs (DM-, AU-, EC-, PB-, AD-, SEO-, MD-, ST-, AG-, RTL-) in test names. A spike is small and may be thrown away, but **its tests are kept**.
 - **Plain, simple English** in documents and messages. The founder's first language is not English.
 

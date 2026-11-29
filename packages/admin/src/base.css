@@ -536,7 +536,7 @@ main [role="note"] {
   margin-inline: -24px;
   width: calc(100% + 48px);
 }
-.oks-shell-body > main [class*="oksCard"] {
+.oks-shell-body > main .oksCard {
   border-radius: var(--adm-radius-card);
   border-color: var(--adm-line);
   box-shadow: var(--adm-shadow);
@@ -3750,4 +3750,34 @@ button.oks-type-row:focus-visible {
 .oks-account-menu a:hover,
 .oks-account-menu button:hover {
   background: var(--adm-hover);
+}
+
+/* ---- two ways to space parts (docs/20-ui-rules.md): one under the other, and side by side ---- */
+.oks-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-shell-body > main .oks-stack > * {
+  margin: 0;
+}
+fieldset.oks-stack {
+  border: 0;
+  padding: 0;
+}
+fieldset.oks-stack > legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+.oks-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-picture-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--adm-radius);
 }

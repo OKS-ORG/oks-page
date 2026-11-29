@@ -25,12 +25,14 @@ export interface ThemedPageInfo {
   title: string;
   /** The page's own content (the entry's text, a list of posts, search results). */
   content: ReactNode;
+  /** The parts of the text, and the text with an anchor on each: used when the layout lists them ("On this page"). */
+  parts?: { list: { id: string; title: string }[]; content: ReactNode };
   /** The page numbers of a list; drawn by the layout's page-number block, or after the content without one. */
   pager?: ReactNode;
   /** The featured picture of the entry; drawn by the layout's picture block, or above the content without one. */
   picture?: PictureView | null;
-  /** For a post: when it was published and by whom. */
-  meta: { publishedAt: number; authorName: string } | null;
+  /** For a post: when it was published, by whom, and how long it takes to read. */
+  meta: { publishedAt: number; authorName: string; readingMinutes?: number } | null;
   /** True on the front page (no breadcrumbs there). */
   isFront: boolean;
   /** The static export marks the content for its search index. */
@@ -62,6 +64,7 @@ const EMPTY_LABELS: Record<string, string> = {
   "site-logo": "Logo",
   menu: "Menu",
   "post-meta": "Date and author",
+  "table-of-contents": "On this page",
   "query-loop": "Latest posts",
   breadcrumbs: "Breadcrumbs",
   "post-featured-image": "Featured picture",
@@ -76,6 +79,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
   let posts = false;
   let picture = false;
   let pagination = false;
+  let contents = false;
   let seen = 0;
   const walk = (list: DrawNode[], depth: number) => {
     for (const node of list) {
@@ -84,6 +88,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
       if (node.type === "query-loop") posts = true;
       if (node.type === "post-featured-image") picture = true;
       if (node.type === "pagination") pagination = true;
+      if (node.type === "table-of-contents") contents = true;
       if (node.type === "section" || node.type === "linked-section") walk(node.children, depth);
       if (node.type === "part" && depth < MAX_PART_DEPTH) {
         const name = node.props["name"];
@@ -92,7 +97,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
     }
   };
   walk(nodes, 0);
-  return { places: [...places], posts, picture, pagination };
+  return { places: [...places], posts, picture, pagination, contents };
 }
 
 export async function ThemedPage({
@@ -211,7 +216,9 @@ export async function ThemedPage({
             {...(page.pagefind ? { "data-pagefind-body": "" } : {})}
           >
             {!wanted.picture && page.picture ? <EntryPictures pictures={[page.picture]} /> : null}
-            {page.content}
+            {wanted.contents && page.parts && page.parts.list.length > 1
+              ? page.parts.content
+              : page.content}
             {!wanted.pagination ? page.pager : null}
           </div>
         );
@@ -220,6 +227,9 @@ export async function ThemedPage({
           <p key={i} className="oks-post-meta">
             <time dateTime={day(page.meta.publishedAt)}>{day(page.meta.publishedAt)}</time>
             {page.meta.authorName ? ` · ${page.meta.authorName}` : null}
+            {props["readingTime"] === true && page.meta.readingMinutes
+              ? ` · ${page.meta.readingMinutes} min read`
+              : null}
           </p>
         ) : null;
       case "query-loop": {
@@ -292,6 +302,22 @@ export async function ThemedPage({
           </div>
         );
       }
+      case "table-of-contents":
+        // A list of one part helps nobody.
+        return page.parts && page.parts.list.length > 1 ? (
+          <nav key={i} aria-label="On this page" className="oks-contents">
+            <p>On this page</p>
+            <ul>
+              {page.parts.list.map((part) => (
+                <li key={part.id}>
+                  <a href={`#${part.id}`} style={LINK}>
+                    {part.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null;
       case "pagination":
         return page.pager ? <Fragment key={i}>{page.pager}</Fragment> : null;
       case "post-featured-image":

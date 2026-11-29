@@ -1,3 +1,4 @@
+import { compare, countScreen, countSpacing } from "./ui-rules.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -81,4 +82,20 @@ test("DM-19: a raw JSON operator outside the field builder fails; inside it, and
     "packages/core/src/list.ts": "export const a = 1;\n",
   });
   expect(checkFieldQueries(ok)).toEqual([]);
+});
+
+test("the rules for screens: plain controls and inline styles are counted, not oks-ui parts", () => {
+  expect(countScreen('<Button>Go</Button><TextField label="A" />')).toBe(0);
+  expect(
+    countScreen('<button type="button">Go</button><input /><div style={{ margin: 4 }} />'),
+  ).toBe(3);
+});
+test("the rules for screens: only spacing off the scale is counted", () => {
+  expect(countSpacing(".a { padding: 8px 16px; margin: 0 auto; gap: 1rem; width: 13px; }")).toBe(0);
+  expect(countSpacing(".a { padding: 10px 14px; margin-top: 0.35rem; /* gap: 7px */ }")).toBe(3);
+});
+test("the rules for screens: a count may go down but never up, and a new file starts at zero", () => {
+  expect(compare({ "a.tsx": 2 }, { "a.tsx": 2 })).toEqual([]);
+  expect(compare({ "a.tsx": 3, "new.tsx": 1 }, { "a.tsx": 2 })).toHaveLength(2);
+  expect(compare({}, { "a.tsx": 2 })[0]).toContain("fewer than before");
 });

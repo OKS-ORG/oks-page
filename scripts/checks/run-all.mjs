@@ -5,6 +5,7 @@ import { checkFieldQueries } from "./field-queries.mjs";
 import { checkFirstPartyPlugins } from "./first-party-plugins.mjs";
 import { checkNoBlocksToHtml } from "./no-blocks-to-html.mjs";
 import { checkOneReact } from "./one-react.mjs";
+import { checkUiRules } from "./ui-rules.mjs";
 
 export const checks = {
   "one copy of React (AD-47)": checkOneReact,
@@ -12,6 +13,7 @@ export const checks = {
   "product name only in brand.json (D84)": checkBrandName,
   "custom field queries only through the builder (DM-19)": checkFieldQueries,
   "shipped plugin files match their source (spec 16)": checkFirstPartyPlugins,
+  "oks-ui parts and the spacing scale in the admin": checkUiRules,
   // The schema parity check (DM-16) is added in S2, when the two schemas exist.
 };
 

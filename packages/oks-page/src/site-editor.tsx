@@ -13,7 +13,7 @@ import type {
   SavedSectionInfo,
   SectionPlace,
 } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, Checkbox } from "oks-ui";
 import type { Block } from "oks-ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -180,6 +180,11 @@ const ADDABLE: { value: string; label: string; make: () => Omit<LayoutBlock, "id
     value: "post-meta",
     label: "Date and author",
     make: () => ({ type: "post-meta", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "table-of-contents",
+    label: "On this page",
+    make: () => ({ type: "table-of-contents", props: {}, content: null, children: [] }),
   },
   {
     value: "query-loop",
@@ -1197,7 +1202,7 @@ export function SiteEditor({
                 </p>
               ) : null}
               {chosen.type === "query-loop" ? (
-                <fieldset>
+                <fieldset className="oks-stack">
                   <legend>Show with each post</legend>
                   {(
                     [
@@ -1206,18 +1211,14 @@ export function SiteEditor({
                       ["excerpts", "Its excerpt"],
                     ] as const
                   ).map(([prop, label]) => (
-                    <p key={prop}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={chosen.props[prop] === true}
-                          onChange={(e) =>
-                            change(setProps(blocks, chosen.id, { [prop]: e.target.checked }))
-                          }
-                        />{" "}
-                        {label}
-                      </label>
-                    </p>
+                    <Checkbox
+                      key={prop}
+                      label={label}
+                      isSelected={chosen.props[prop] === true}
+                      onSelectedChange={(on: boolean) =>
+                        change(setProps(blocks, chosen.id, { [prop]: on }))
+                      }
+                    />
                   ))}
                 </fieldset>
               ) : null}

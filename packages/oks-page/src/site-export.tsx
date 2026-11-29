@@ -81,9 +81,22 @@ export default async function Page({ params }: Props) {
           <article dangerouslySetInnerHTML={{ __html: entry.html }} />
         </>
       ),
+      parts: {
+        list: entry.parts.list,
+        content: (
+          <>
+            <EntryPictures pictures={entry.pictures} />
+            <article dangerouslySetInnerHTML={{ __html: entry.parts.html }} />
+          </>
+        ),
+      },
       meta:
         entry.type === "post"
-          ? { publishedAt: entry.publishedAt, authorName: entry.authorName }
+          ? {
+              publishedAt: entry.publishedAt,
+              authorName: entry.authorName,
+              readingMinutes: entry.readingMinutes,
+            }
           : null,
       isFront: asked === "home",
       pagefind: true,

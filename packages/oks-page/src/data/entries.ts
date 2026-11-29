@@ -21,8 +21,10 @@ import {
   type ThemeLayouts,
   loadThemeStyles,
   stylesToCss,
+  pageParts,
   readEntryCard,
   readEntrySeo,
+  readingMinutes,
   type PublicMenuItem,
 } from "@oks-page/core";
 import { loadBusinessInfo } from "../business-info";
@@ -197,6 +199,7 @@ async function summaries(rows: Record<string, unknown>[]): Promise<PostSummary[]
         excerptOf(String(r["plain_text"])),
       ...(picture ? { picture } : {}),
       ...(category ? { category } : {}),
+      readingMinutes: readingMinutes(String(r["plain_text"])),
     };
   });
 }
@@ -283,19 +286,23 @@ export async function loadPublishedEntry(slug: string): Promise<EntryView | null
   const link = styleUrl ? `<link rel="stylesheet" href="${styleUrl}">` : "";
   const card = readEntryCard(r["meta"]);
   const featured = await loadPicture(card.picture);
+  const html =
+    link +
+    (await enhanceImages(
+      getRunner(),
+      siteId,
+      await drawPluginBlocks(written, readBody(r["body"])),
+      mediaContext().storage,
+    ));
+  const parts = pageParts(html);
   return {
     id: String(r["id"]),
     title: String(r["title"]),
     slug: String(r["slug"]),
     type: String(r["type_key"]),
-    html:
-      link +
-      (await enhanceImages(
-        getRunner(),
-        siteId,
-        await drawPluginBlocks(written, readBody(r["body"])),
-        mediaContext().storage,
-      )),
+    html,
+    readingMinutes: readingMinutes(plain),
+    parts: { html: parts.html, list: parts.parts },
     pageStyle: { css: pageCss, link },
     plainText: plain,
     updatedAt: ms(r["updated_at"]),

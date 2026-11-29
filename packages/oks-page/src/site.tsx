@@ -90,9 +90,24 @@ export default async function Page({ params }: Props) {
           {entry.type === "post" ? <CommentsSection entryId={entry.id} slug={slug} /> : null}
         </>
       ),
+      parts: {
+        list: entry.parts.list,
+        content: (
+          <>
+            <EntryPictures pictures={entry.pictures} />
+            <EntryLinks links={entry.links} />
+            <article dangerouslySetInnerHTML={{ __html: entry.parts.html }} />
+            {entry.type === "post" ? <CommentsSection entryId={entry.id} slug={slug} /> : null}
+          </>
+        ),
+      },
       meta:
         entry.type === "post"
-          ? { publishedAt: entry.publishedAt, authorName: entry.authorName }
+          ? {
+              publishedAt: entry.publishedAt,
+              authorName: entry.authorName,
+              readingMinutes: entry.readingMinutes,
+            }
           : null,
       isFront: asked === "home",
     },

@@ -1,7 +1,7 @@
 "use client";
 // The "Featured picture" box on the edit screen, and for a post the excerpt (spec 03, "Settings panel"). A picture is
 // saved as soon as it is chosen or removed; the excerpt has its own button. Neither makes a new copy of the text.
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, TextAreaField } from "oks-ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { PictureField } from "./picture-field";
 
@@ -70,7 +70,7 @@ export function EntryCardPanel({ id, withExcerpt }: { id: string; withExcerpt: b
   const title = withExcerpt ? "Picture and excerpt" : "Featured picture";
   if (!loaded && !problem) return <p role="status">Loading the featured picture…</p>;
   return (
-    <section className="oks-side-card" aria-labelledby="card-heading">
+    <section className="oks-side-card oks-stack" aria-labelledby="card-heading">
       <h2 id="card-heading">{title}</h2>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
       {loaded ? (
@@ -87,26 +87,19 @@ export function EntryCardPanel({ id, withExcerpt }: { id: string; withExcerpt: b
             }
           />
           {withExcerpt ? (
-            <form aria-label="Excerpt" onSubmit={submit}>
-              <p>
-                <label htmlFor="entry-excerpt">Excerpt</label>
-                <br />
-                <textarea
-                  id="entry-excerpt"
-                  rows={3}
-                  maxLength={MAX}
-                  aria-describedby="entry-excerpt-hint"
-                  style={{ width: "100%", paddingInline: "0.5rem" }}
-                  value={excerpt}
-                  onChange={(event) => setExcerpt(event.target.value)}
-                />
-              </p>
-              <p id="entry-excerpt-hint">
-                A summary for lists. Empty: the first words of the text are shown.
-              </p>
-              <p>
+            <form aria-label="Excerpt" className="oks-stack" onSubmit={submit}>
+              <TextAreaField
+                name="excerpt"
+                label="Excerpt"
+                description="A summary for lists. Empty: the first words of the text are shown."
+                rows={3}
+                maxLength={MAX}
+                value={excerpt}
+                onChange={setExcerpt}
+              />
+              <div className="oks-row">
                 <Button type="submit">Save excerpt</Button>
-              </p>
+              </div>
             </form>
           ) : null}
         </>
