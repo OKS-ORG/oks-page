@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Actor } from "./content.js";
 import { DEFAULT_ROLES } from "./roles.js";
 import { runSetup, type CreateAccount } from "./setup.js";
+import { createDraft } from "./content.js";
 import {
   INVITES_MAX_PENDING,
   PASSWORD_MIN,
@@ -11,6 +12,7 @@ import {
   changeMemberRole,
   createInvitation,
   listInvitations,
+  listMemberEntries,
   listMembers,
   listRoles,
   readInvitation,
@@ -98,6 +100,40 @@ for (const { kind, open, skip } of openers) {
           "editor",
           "subscriber",
         ]);
+      });
+
+      test("each person with their last sign-in, what they wrote, and what their role lets them do", async () => {
+        const sue = await addMember("Sue", "sue@example.com", "subscriber");
+        await db.run(
+          "insert into known_devices (user_id, device_hash, description, created_at, last_seen_at) values (?, 'a', 'Firefox', ?, ?), (?, 'b', 'Chrome', ?, ?)",
+          [annaId, T, new Date(NOW - DAY), annaId, T, new Date(NOW)],
+        );
+        for (const [title, status] of [
+          ["One", "draft"],
+          ["Two", "published"],
+          ["Gone", "trash"],
+        ] as const) {
+          const made = await createDraft(db.runner, anna, siteId, { type: "page", title });
+          if (!made.ok) throw new Error("setup");
+          await db.run("update entries set status = ? where id = ?", [status, made.id]);
+        }
+        const members = await listMembers(db.runner, siteId);
+        expect(members.find((m) => m.userId === annaId)).toMatchObject({
+          lastSignedInAt: NOW,
+          usesAdmin: true,
+          writes: true,
+        });
+        expect(members.find((m) => m.userId === sue)).toMatchObject({
+          lastSignedInAt: null,
+          entries: 0,
+          usesAdmin: false,
+          writes: false,
+        });
+        const written = await listMemberEntries(db.runner, siteId, annaId);
+        expect(written.map((e) => e.title)).not.toContain("Gone");
+        expect(written.map((e) => e.title)).toEqual(expect.arrayContaining(["One", "Two"]));
+        expect(members.find((m) => m.userId === annaId)!.entries).toBe(written.length);
+        expect(await listMemberEntries(db.runner, siteId, sue)).toEqual([]);
       });
 
       test("changing a role, and who may", async () => {

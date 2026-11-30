@@ -3686,22 +3686,30 @@ fieldset.oks-stack > legend {
   flex-wrap: wrap;
   gap: 8px;
 }
-.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) :is(.oksTablist) {
+.oks-admin
+  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
+  :is(.oksTablist) {
   gap: 8px;
   border: 0;
   padding: 0;
   background: transparent;
 }
-.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsCursor {
+.oks-admin
+  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
+  .oksTabsCursor {
   display: none;
 }
-.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsTab {
+.oks-admin
+  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
+  .oksTabsTab {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--adm-control);
   border-radius: 20px;
 }
-.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsTab[data-selected="true"] {
+.oks-admin
+  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
+  .oksTabsTab[data-selected="true"] {
   border-color: var(--adm-soft);
   background: var(--adm-soft);
   color: var(--adm-on-soft);
@@ -3774,9 +3782,7 @@ fieldset.oks-stack > legend {
   flex-direction: column;
   gap: 16px;
 }
-.oks-shell-body > main .oks-comments-screen > .oks-status-line:empty {
-  display: none;
-}
+
 .oks-moderate {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -3938,4 +3944,144 @@ fieldset.oks-stack > legend {
 }
 .oks-admin .oksButton[data-variant="bordered"][data-color="danger"]:hover {
   background: var(--adm-err-bg);
+}
+/* ---- Users: the roles as pills with the search at the end of their line; one person's own page. ---- */
+.oks-shell-body > main .oks-list-filter[data-kind="people"] {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  column-gap: 16px;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oksTabsRoot > :not(.oksTabsPanels) {
+  grid-area: 1 / 1;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search {
+  grid-area: 1 / 2;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search > * {
+  margin: 0;
+  width: 100%;
+}
+.oks-people {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.oks-shell-body > main .oks-people > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-person-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.oks-shell-body > main .oks-person-page > .oks-person-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 24px;
+}
+.oks-shell-body > main .oks-person-card > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-person-card h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.oks-shell-body > main .oks-facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: 12px 24px;
+  margin: 0;
+}
+.oks-shell-body > main .oks-facts dt {
+  color: var(--adm-muted);
+}
+.oks-shell-body > main .oks-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.oks-person-card .oksSelectField {
+  max-width: 420px;
+}
+.oks-person-card > .oksButton {
+  align-self: flex-start;
+}
+.oks-shell-body > main .oks-written {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-shell-body > main .oks-written li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0;
+}
+.oks-shell-body > main .oks-written li + li {
+  border-top: 1px solid var(--adm-line);
+}
+.oks-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 20px;
+  text-decoration: none;
+}
+@media (max-width: 900px) {
+  .oks-shell-body > main .oks-list-filter[data-kind="people"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search {
+    grid-area: 2 / 1;
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="people"] .oksTabsPanels {
+    grid-area: 3 / 1;
+  }
+  .oks-shell-body > main .oks-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+/* A status line with nothing to say takes no room, and still hears what is written into it. */
+.oks-shell-body > main .oks-status-line:empty {
+  position: absolute;
+  min-height: 0;
+}
+.oks-admin .oks-list th[data-align="end"],
+.oks-admin .oks-list th[data-align="end"] > button {
+  justify-content: flex-end;
+  text-align: end;
+}
+.oks-admin .oksModal a {
+  color: var(--adm-link);
+}
+/* "Add a person", laid out as its board: the name beside the email, and the buttons at the end of the last line. */
+.oks-add-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.oks-admin .oksModal form.oks-add-person > .oks-add-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .oks-add-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A link inside a note takes the note's own words' colour, and is underlined so it is seen to be a link. */
+.oks-admin .oksModal .oksAlert a {
+  color: inherit;
+  text-decoration: underline;
+}
+.oks-admin .oksModal form.oks-add-person .oks-add-pair > .oksTextField.oksTextField {
+  margin: 0;
 }

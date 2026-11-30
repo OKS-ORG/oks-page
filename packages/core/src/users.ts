@@ -37,6 +37,14 @@ export interface Member {
   roleLabel: string;
   twoFactor: boolean;
   joinedAt: number;
+  /** The last time they signed in, or null when they have not (or not for a long time). */
+  lastSignedInAt: number | null;
+  /** The pages, posts and other entries they wrote that are not in the trash. */
+  entries: number;
+  /** Their role lets them do something in the admin (a subscriber's does not). */
+  usesAdmin: boolean;
+  /** Their role lets them write. */
+  writes: boolean;
 }
 
 export interface RoleChoice {
@@ -47,7 +55,11 @@ export interface RoleChoice {
 /** Everyone who belongs to the site, with their role, in the order they joined. */
 export async function listMembers(runner: SqlRunner, siteId: string): Promise<Member[]> {
   const rows = await runner.all(
-    `select u."id", u."name", u."email", u."two_factor_enabled", m."created_at", r."key" as "role_key", r."label" as "role_label"
+    `select u."id", u."name", u."email", u."two_factor_enabled", m."created_at", r."key" as "role_key", r."label" as "role_label",
+            (select max(d."last_seen_at") from "known_devices" d where d."user_id" = u."id") as "seen",
+            (select count(*) from "entries" e where e."site_id" = m."site_id" and e."author_id" = u."id" and e."status" <> 'trash') as "written",
+            (select count(*) from "role_capabilities" c where c."role_id" = r."id" and c."capability" <> 'content.read_members') as "admin_rights",
+            (select count(*) from "role_capabilities" w where w."role_id" = r."id" and w."capability" = 'content.create') as "write_rights"
        from "site_members" m join "users" u on u."id" = m."user_id" join "roles" r on r."id" = m."role_id"
       where m."site_id" = ? order by m."created_at", u."email"`,
     [siteId],
@@ -60,6 +72,41 @@ export async function listMembers(runner: SqlRunner, siteId: string): Promise<Me
     roleLabel: String(r["role_label"]),
     twoFactor: isOn(r["two_factor_enabled"]),
     joinedAt: toMs(r["created_at"]),
+    lastSignedInAt: r["seen"] == null ? null : toMs(r["seen"]),
+    entries: Number(r["written"]),
+    usesAdmin: Number(r["admin_rights"]) > 0,
+    writes: Number(r["write_rights"]) > 0,
+  }));
+}
+
+export interface MemberEntry {
+  id: string;
+  title: string;
+  /** "page", "post" or the key of a content type of the site's own. */
+  type: string;
+  status: string;
+  updatedAt: number;
+}
+
+/** What one person wrote, newest changes first (not what is in the trash). */
+export async function listMemberEntries(
+  runner: SqlRunner,
+  siteId: string,
+  userId: string,
+  limit = 100,
+): Promise<MemberEntry[]> {
+  const rows = await runner.all(
+    `select "id", "title", "type_key", "status", "updated_at" from "entries"
+      where "site_id" = ? and "author_id" = ? and "status" <> 'trash'
+      order by "updated_at" desc, "id" limit ${Math.min(Math.max(Math.trunc(limit), 1), 500)}`,
+    [siteId, userId],
+  );
+  return rows.map((r) => ({
+    id: String(r["id"]),
+    title: String(r["title"]),
+    type: String(r["type_key"]),
+    status: String(r["status"]),
+    updatedAt: toMs(r["updated_at"]),
   }));
 }
 

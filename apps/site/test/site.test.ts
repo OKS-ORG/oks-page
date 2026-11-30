@@ -5909,11 +5909,13 @@ describe.skipIf(!findBrowser())(
       await page.reload();
       const row = page.getByRole("row", { name: /Eli Stone/ });
       await row.waitFor();
-      await row.getByLabel("Role of Eli Stone").selectOption("author");
-      await page
-        .getByRole("row", { name: /Eli Stone/ })
-        .getByLabel("Role of Eli Stone")
-        .waitFor();
+      // The row opens the person's own page, where the role is chosen.
+      await row.getByRole("link", { name: "Eli Stone", exact: true }).click();
+      await page.getByRole("heading", { name: "Eli Stone", level: 1 }).waitFor();
+      await page.getByText("Eli's notes", { exact: true }).waitFor();
+      await axeOf(page, "a person's page");
+      await page.getByLabel("Role of Eli Stone").selectOption("author");
+      await page.getByText("Eli Stone is now: Author.").waitFor();
       await expect
         .poll(
           async () =>
@@ -5967,7 +5969,7 @@ describe.skipIf(!findBrowser())(
           })
         ).status,
       ).toBe(409);
-      await page.reload();
+      await page.goto(`${site.base}/admin/users`);
       await page.getByRole("button", { name: "Cancel the invitation for Zed" }).click();
       await page
         .getByRole("alertdialog")
@@ -5981,12 +5983,14 @@ describe.skipIf(!findBrowser())(
       expect((await call(page, "DELETE", `/api/admin/invitations/${zedId}`)).status).toBe(404);
 
       // Removing Eli ends their access at once, and keeps what they wrote.
-      await page.reload();
+      await page.getByRole("link", { name: "Eli Stone", exact: true }).click();
       await page.getByRole("button", { name: "Remove Eli Stone" }).click();
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: "Remove", exact: true })
         .click();
+      await page.waitForURL(`${site.base}/admin/users`);
+      await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
       await page.getByRole("row", { name: /Eli Stone/ }).waitFor({ state: "detached" });
       await eli.goto(`${site.base}/admin`);
       await eli.waitForURL("**/admin/login");

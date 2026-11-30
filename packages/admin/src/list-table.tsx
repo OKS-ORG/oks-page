@@ -16,6 +16,8 @@ export interface ListTableProps<Row extends Record<string, unknown>> {
   /** Set `sort` to let the screen own the order (a "sort by" box beside the table); the column buttons then change it too. */
   sort?: ListSort | null;
   onSortChange?: (next: ListSort | null) => void;
+  /** Whether rows can be ticked (they can unless a list has nothing to do with ticked rows). */
+  selectable?: boolean;
 }
 
 const compare = (a: unknown, b: unknown): number => {
@@ -33,6 +35,7 @@ export function ListTable<Row extends Record<string, unknown>>({
   onSelectionChange,
   sort: givenSort,
   onSortChange,
+  selectable = true,
 }: ListTableProps<Row>) {
   const [page, setPage] = useState(1);
   const [ownSort, setOwnSort] = useState<ListSort | null>(null);
@@ -64,7 +67,7 @@ export function ListTable<Row extends Record<string, unknown>>({
             onSortChange?.(next);
             setPage(1);
           }}
-          selectionMode="multiple"
+          selectionMode={selectable ? "multiple" : "none"}
           // The card around the list is the box: the table brings no second one.
           removeWrapper
           {...(onSelectionChange ? { onSelectionChange } : {})}
