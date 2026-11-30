@@ -2591,6 +2591,11 @@ button.oks-type-row:focus-visible {
   font: inherit;
   font-size: 15px;
 }
+/* A choice box from oks-ui keeps its arrow inside it. */
+.oks-set-control .oksSelectField {
+  width: 100%;
+  max-width: 420px;
+}
 /* The row already shows the name of a group of choices; its own label stays for screen readers. */
 .oks-set-control .oksRadioGroupFieldLabel {
   position: absolute;
@@ -2600,7 +2605,7 @@ button.oks-type-row:focus-visible {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.oks-set-control .oksRadioGroupFieldControl {
+.oks-set-control :is(.oksRadioGroupFieldControl, .oksRadioGroupFieldItems) {
   flex-direction: column;
   gap: 12px;
 }

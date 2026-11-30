@@ -1,4 +1,5 @@
-// POST /api/comments: a visitor's comment on a published post. The comment waits until someone approves it.
+// POST /api/comments: a visitor's comment on a published post, or a reply ({ replyTo }). Whether it waits for approval
+// follows the site's rule.
 // A plain form (no script needed) or JSON. A hidden field a person never fills in catches simple spam robots, and each
 // visitor address may send only a few comments an hour (counted in memory only: nothing about the visitor is stored).
 import { addComment, loadGeneralSettings, sendCommentWaitingEmails } from "@oks-page/core";
@@ -6,6 +7,7 @@ import { NextResponse } from "next/server";
 import { isSameOrigin } from "./api-entries";
 import { getRunner, getSiteId } from "./db";
 import { kickEmailJobs, siteSecrets } from "./mail";
+import { refreshEntry } from "./refresh-cache";
 import { siteOrigin } from "./site-origin";
 
 const LIMIT = 5;
@@ -61,12 +63,14 @@ export async function POST(request: Request) {
       : page("Not sent", "The request was not understood.", "/", 400);
   }
   const back = safeBack(input["back"]);
-  const thanks = () =>
+  const thanks = (shows = false) =>
     json
       ? NextResponse.json({ ok: true })
       : page(
           "Thank you",
-          "Your comment is saved. It shows on the post after someone has looked at it.",
+          shows
+            ? "Your comment is saved and shows on the post."
+            : "Your comment is saved. It shows on the post after someone has looked at it.",
           back,
           200,
         );
@@ -89,6 +93,7 @@ export async function POST(request: Request) {
     entryId: String(input["entryId"] ?? ""),
     name: input["name"],
     content: input["content"],
+    parentId: input["replyTo"],
   });
   if (!result.ok)
     return json
@@ -97,6 +102,15 @@ export async function POST(request: Request) {
           { status: 400 },
         )
       : page("Not sent", result.message, back, 400);
+  // A comment that shows at once makes the post's page fresh; nobody has to look at it first.
+  if (result.status === "approved") {
+    const entryId = String(input["entryId"] ?? "");
+    const post = (
+      await getRunner().all(`select "slug" from "entries" where "id" = ?`, [entryId])
+    )[0];
+    if (post) refreshEntry(entryId, String(post["slug"]));
+    return thanks(true);
+  }
   // The people who moderate are told (at most one email an hour each). A failure here never stops the comment.
   try {
     const runner = getRunner();

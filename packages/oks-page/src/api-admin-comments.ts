@@ -1,10 +1,12 @@
-// /api/admin/comments: GET the comments with one status (and whether comments are on); PUT { enabled } to turn them on or
-// off; PATCH { id, action } to approve, mark as spam, trash, restore or delete one. Only people who may moderate.
+// /api/admin/comments: GET the comments with one status (and whether comments are on); PUT { enabled, hold } to turn
+// them on or off and to choose when they appear (people who manage the settings); PATCH { id, action } to approve, mark as
+// spam, trash, restore or delete one, and { id, action: "reply", content } to reply to one. Only people who may moderate.
 import {
   commentsEnabled,
   listComments,
   moderateComment,
-  saveCommentsEnabled,
+  replyToComment,
+  saveCommentSettings,
 } from "@oks-page/core";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
@@ -34,22 +36,20 @@ export async function PUT(request: Request) {
     return reply({ code: "forbidden", message: "This request came from another address." }, 403);
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
-  let input: { enabled?: unknown };
+  let input: { enabled?: unknown; hold?: unknown };
   try {
-    input = (await request.json()) as { enabled?: unknown };
+    input = (await request.json()) as { enabled?: unknown; hold?: unknown };
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
   }
-  const result = await saveCommentsEnabled(
-    getRunner(),
-    await actorOf(member),
-    member.siteId,
-    input.enabled,
-  );
+  const result = await saveCommentSettings(getRunner(), await actorOf(member), member.siteId, {
+    enabled: input.enabled,
+    hold: input.hold,
+  });
   if (!result.ok) return reply(result, STATUS[result.code]);
   // Posts show the comment form and the comments (or not) from the settings.
   revalidateTag("settings", { expire: 0 });
-  return NextResponse.json({ ok: true, enabled: result.enabled });
+  return NextResponse.json({ ok: true, enabled: result.enabled, hold: result.hold });
 }
 
 export async function PATCH(request: Request) {
@@ -57,11 +57,23 @@ export async function PATCH(request: Request) {
     return reply({ code: "forbidden", message: "This request came from another address." }, 403);
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
-  let input: { id?: unknown; action?: unknown };
+  let input: { id?: unknown; action?: unknown; content?: unknown };
   try {
-    input = (await request.json()) as { id?: unknown; action?: unknown };
+    input = (await request.json()) as { id?: unknown; action?: unknown; content?: unknown };
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
+  }
+  if (input.action === "reply") {
+    const answered = await replyToComment(
+      getRunner(),
+      await actorOf(member),
+      member.siteId,
+      String(input.id ?? ""),
+      input.content,
+    );
+    if (!answered.ok) return reply(answered, STATUS[answered.code]);
+    refreshEntry(answered.entryId, answered.entrySlug);
+    return NextResponse.json({ ok: true, id: answered.id });
   }
   const result = await moderateComment(
     getRunner(),

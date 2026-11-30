@@ -1,6 +1,7 @@
-// Comments on posts (spec 04, comments). A visitor leaves a name and a text; the comment waits until someone who may
-// moderate approves it. Nothing is stored that identifies the visitor (no email, no address). Comments are off until
-// a person who manages the settings turns them on. A comment is plain text: it is shown with its line breaks and never as HTML.
+// Comments on posts (spec 15). A visitor leaves a name and a text, or replies to a comment (three levels). The owner
+// chooses when a comment appears: at once, held when it has several links, or always held until someone who may moderate
+// approves it (the default). Nothing is stored that identifies a visitor (no email, no address). Comments are off until a
+// person who manages the settings turns them on. A comment is plain text: shown with its line breaks, never as HTML.
 import type { SqlRunner } from "@oks-page/db";
 import { newId } from "@oks-page/db";
 import type { Actor } from "./content.js";
@@ -10,7 +11,31 @@ export const COMMENT_STATUSES = ["pending", "approved", "spam", "trash"] as cons
 export type CommentStatus = (typeof COMMENT_STATUSES)[number];
 
 export const MAX_COMMENT_LENGTH = 2000;
-const MAX_LINKS = 2;
+/** A comment with more links than this waits for a person, whatever the rule says (spec 15, section 4). */
+const MANY_LINKS = 2;
+/** More links than this is not a comment: it is refused. */
+const MAX_LINKS = 10;
+/** A comment, a reply to it, and a reply to that (spec 15, section 5). */
+export const COMMENT_DEPTH = 3;
+
+/** When a visitor's comment appears: at once, held if it has two links or more, or always held. */
+export const COMMENT_HOLDS = ["none", "links", "all"] as const;
+export type CommentHold = (typeof COMMENT_HOLDS)[number];
+
+export interface CommentSettings {
+  enabled: boolean;
+  hold: CommentHold;
+}
+
+/** How many links a text has. An address that starts "https://www." is one. */
+export const countLinks = (content: string): number =>
+  content.match(/(?:https?:\/\/|www\.)\S*/gi)?.length ?? 0;
+
+/** Whether a comment waits for a person under this rule. */
+export function needsReview(hold: CommentHold, content: string): boolean {
+  const links = countLinks(content);
+  return hold === "all" || links > MANY_LINKS || (hold === "links" && links >= 2);
+}
 
 const decode = (runner: SqlRunner, raw: unknown): unknown => {
   if (typeof raw !== "string" || runner.dialect === "postgres") return raw;
@@ -34,14 +59,52 @@ const fail = (code: Fail["code"], message: string, field?: string): Fail => ({
   ...(field ? { field } : {}),
 });
 
-/** True when visitors may comment on posts. Off for a new site. */
-export async function commentsEnabled(runner: SqlRunner, siteId: string): Promise<boolean> {
+/** Whether visitors may comment (off for a new site), and when their comments appear (held, until chosen otherwise). */
+export async function commentSettings(runner: SqlRunner, siteId: string): Promise<CommentSettings> {
   const rows = await runner.all(
     `select "value" from "settings" where "site_id" = ? and "key" = ?`,
     [siteId, COMMENTS_KEY],
   );
-  const value = decode(runner, rows[0]?.["value"]) as { enabled?: unknown } | null;
-  return value?.enabled === true;
+  const value = decode(runner, rows[0]?.["value"]) as {
+    enabled?: unknown;
+    hold?: unknown;
+  } | null;
+  const hold = COMMENT_HOLDS.find((h) => h === value?.hold) ?? "all";
+  return { enabled: value?.enabled === true, hold };
+}
+
+/** True when visitors may comment on posts. */
+export async function commentsEnabled(runner: SqlRunner, siteId: string): Promise<boolean> {
+  return (await commentSettings(runner, siteId)).enabled;
+}
+
+/** Saves the switch, the rule or both; what is not given stays. */
+export async function saveCommentSettings(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  input: { enabled?: unknown; hold?: unknown },
+): Promise<({ ok: true } & CommentSettings) | Fail> {
+  if (!actor.can("settings.manage"))
+    return fail("forbidden", "You may not change the site settings.");
+  const next = await commentSettings(runner, siteId);
+  if (input.enabled === undefined && input.hold === undefined)
+    return fail("invalid", "Choose on or off.", "enabled");
+  if (input.enabled !== undefined) {
+    if (typeof input.enabled !== "boolean") return fail("invalid", "Choose on or off.", "enabled");
+    next.enabled = input.enabled;
+  }
+  if (input.hold !== undefined) {
+    const hold = COMMENT_HOLDS.find((h) => h === input.hold);
+    if (!hold) return fail("invalid", "Choose when a comment appears.", "hold");
+    next.hold = hold;
+  }
+  await runner.all(
+    `insert into "settings" ("site_id", "key", "value", "revision", "updated_at") values (?, ?, ?, 1, ?)
+     on conflict ("site_id", "key") do update set "value" = excluded."value", "revision" = "settings"."revision" + 1, "updated_at" = excluded."updated_at"`,
+    [siteId, COMMENTS_KEY, JSON.stringify(next), new Date()],
+  );
+  return { ok: true, ...next };
 }
 
 export async function saveCommentsEnabled(
@@ -50,15 +113,8 @@ export async function saveCommentsEnabled(
   siteId: string,
   enabled: unknown,
 ): Promise<{ ok: true; enabled: boolean } | Fail> {
-  if (!actor.can("settings.manage"))
-    return fail("forbidden", "You may not change the site settings.");
-  if (typeof enabled !== "boolean") return fail("invalid", "Choose on or off.", "enabled");
-  await runner.all(
-    `insert into "settings" ("site_id", "key", "value", "revision", "updated_at") values (?, ?, ?, 1, ?)
-     on conflict ("site_id", "key") do update set "value" = excluded."value", "revision" = "settings"."revision" + 1, "updated_at" = excluded."updated_at"`,
-    [siteId, COMMENTS_KEY, JSON.stringify({ enabled }), new Date()],
-  );
-  return { ok: true, enabled };
+  const saved = await saveCommentSettings(runner, actor, siteId, { enabled });
+  return saved.ok ? { ok: true, enabled: saved.enabled } : saved;
 }
 
 /** What a visitor sent, checked: a name, a text, not too many links. Returns the cleaned values or a plain message. */
@@ -78,21 +134,41 @@ export function checkCommentInput(input: {
       `The comment can be at most ${MAX_COMMENT_LENGTH} characters.`,
       "content",
     );
-  const links = content.match(/https?:\/\/|www\./gi)?.length ?? 0;
-  if (links > MAX_LINKS)
+  if (countLinks(content) > MAX_LINKS)
     return fail("invalid", `A comment can have at most ${MAX_LINKS} links.`, "content");
   return { ok: true, name, content };
 }
 
-/** A visitor's comment on a published post. It starts as "pending". */
+/** How deep a comment sits: 1 for a comment on the post, 2 for a reply to it. */
+async function depthOf(runner: SqlRunner, siteId: string, id: string): Promise<number> {
+  let depth = 0;
+  let next: string | null = id;
+  while (next && depth <= COMMENT_DEPTH) {
+    const row: Record<string, unknown> | undefined = (
+      await runner.all(`select "parent_id" from "comments" where "id" = ? and "site_id" = ?`, [
+        next,
+        siteId,
+      ])
+    )[0];
+    if (!row) break;
+    depth++;
+    next = row["parent_id"] == null ? null : String(row["parent_id"]);
+  }
+  return depth;
+}
+
+/**
+ * A visitor's comment on a published post, or a reply to one of its approved comments. Whether it appears at once follows
+ * the site's rule.
+ */
 export async function addComment(
   runner: SqlRunner,
   siteId: string,
-  input: { entryId: string; name?: unknown; content?: unknown },
+  input: { entryId: string; name?: unknown; content?: unknown; parentId?: unknown },
   now: () => number = Date.now,
-): Promise<{ ok: true; id: string } | Fail> {
-  if (!(await commentsEnabled(runner, siteId)))
-    return fail("closed", "Comments are turned off on this site.");
+): Promise<{ ok: true; id: string; status: "pending" | "approved" } | Fail> {
+  const settings = await commentSettings(runner, siteId);
+  if (!settings.enabled) return fail("closed", "Comments are turned off on this site.");
   const entry = (
     await runner.all(
       `select "id" from "entries" where "id" = ? and "site_id" = ? and "type_key" = 'post' and "status" = 'published'`,
@@ -102,48 +178,126 @@ export async function addComment(
   if (!entry) return fail("not_found", "You can only comment on a published post.");
   const checked = checkCommentInput(input);
   if (!checked.ok) return checked;
+  const parentId = typeof input.parentId === "string" && input.parentId ? input.parentId : null;
+  if (parentId) {
+    const parent = (
+      await runner.all(
+        `select 1 as "found" from "comments" where "id" = ? and "site_id" = ? and "entry_id" = ? and "status" = 'approved'`,
+        [parentId, siteId, input.entryId],
+      )
+    )[0];
+    if (!parent) return fail("invalid", "The comment you reply to is not there any more.");
+    if ((await depthOf(runner, siteId, parentId)) >= COMMENT_DEPTH)
+      return fail("invalid", "Replies go three levels deep. Write a new comment instead.");
+  }
+  const status = needsReview(settings.hold, checked.content) ? "pending" : "approved";
   const id = newId();
   await runner.all(
-    `insert into "comments" ("id", "site_id", "entry_id", "author_name", "content", "status", "created_at") values (?, ?, ?, ?, ?, 'pending', ?)`,
-    [id, siteId, input.entryId, checked.name, checked.content, new Date(now())],
+    `insert into "comments" ("id", "site_id", "entry_id", "parent_id", "author_name", "content", "status", "created_at") values (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, siteId, input.entryId, parentId, checked.name, checked.content, status, new Date(now())],
   );
-  return { ok: true, id };
+  return { ok: true, id, status };
+}
+
+/**
+ * A reply from someone who may moderate, under their own name, shown at once. A comment that still waits is approved
+ * with it. A reply to the deepest comment sits beside it.
+ */
+export async function replyToComment(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  id: string,
+  content: unknown,
+  now: () => number = Date.now,
+): Promise<{ ok: true; id: string; entryId: string; entrySlug: string } | Fail> {
+  if (!actor.can("comments.moderate")) return fail("forbidden", "You may not moderate comments.");
+  const parent = (
+    await runner.all(
+      `select c."status", c."entry_id", c."parent_id", e."slug" from "comments" c join "entries" e on e."id" = c."entry_id"
+        where c."id" = ? and c."site_id" = ?`,
+      [id, siteId],
+    )
+  )[0];
+  if (!parent) return fail("not_found", "This comment does not exist.");
+  if (parent["status"] !== "pending" && parent["status"] !== "approved")
+    return fail("invalid", "Restore the comment before you reply to it.");
+  const user = (await runner.all(`select "name" from "users" where "id" = ?`, [actor.userId]))[0];
+  const name = String(user?.["name"] ?? "")
+    .trim()
+    .slice(0, 80);
+  const text = typeof content === "string" ? content.replace(/\r\n?/g, "\n").trim() : "";
+  if (!text) return fail("invalid", "Write your reply.", "content");
+  if (text.length > MAX_COMMENT_LENGTH)
+    return fail("invalid", `The reply can be at most ${MAX_COMMENT_LENGTH} characters.`, "content");
+  const entryId = String(parent["entry_id"]);
+  const under =
+    (await depthOf(runner, siteId, id)) >= COMMENT_DEPTH ? String(parent["parent_id"]) : id;
+  const reply = newId();
+  await runner.transaction(async (tx) => {
+    await tx.all(`update "comments" set "status" = 'approved' where "id" = ?`, [id]);
+    await tx.all(
+      `insert into "comments" ("id", "site_id", "entry_id", "parent_id", "author_user_id", "author_name", "content", "status", "created_at") values (?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
+      [reply, siteId, entryId, under, actor.userId, name || "The site", text, new Date(now())],
+    );
+  });
+  return { ok: true, id: reply, entryId, entrySlug: String(parent["slug"]) };
 }
 
 export interface PublicComment {
   id: string;
+  /** The comment this one replies to, or null. */
+  parentId: string | null;
   name: string;
   content: string;
   createdAt: string;
+  /** Written by the person who wrote the post. */
+  byAuthor: boolean;
 }
 
 const toIso = (value: unknown): string =>
   (value instanceof Date ? value : new Date(Number(value))).toISOString();
 
-/** The approved comments of a post, oldest first, for the public page. Empty while comments are off. */
+/**
+ * The approved comments of a post, oldest first, for the public page. A reply shows only while the comment it replies to
+ * shows. Empty while comments are off.
+ */
 export async function approvedComments(
   runner: SqlRunner,
   siteId: string,
   entryId: string,
-): Promise<{ enabled: boolean; comments: PublicComment[] }> {
-  if (!(await commentsEnabled(runner, siteId))) return { enabled: false, comments: [] };
+): Promise<CommentSettings & { comments: PublicComment[] }> {
+  const settings = await commentSettings(runner, siteId);
+  if (!settings.enabled) return { ...settings, comments: [] };
   const rows = await runner.all(
-    `select "id", "author_name", "content", "created_at" from "comments"
-      where "site_id" = ? and "entry_id" = ? and "status" = 'approved' order by "created_at", "id" limit 500`,
+    `select c."id", c."parent_id", c."author_name", c."author_user_id", c."content", c."created_at", e."author_id" as "post_author"
+       from "comments" c join "entries" e on e."id" = c."entry_id"
+      where c."site_id" = ? and c."entry_id" = ? and c."status" = 'approved' order by c."created_at", c."id" limit 500`,
     [siteId, entryId],
   );
-  return {
-    enabled: true,
-    comments: rows.map((r) => ({
+  const shown = new Set<string>();
+  const comments: PublicComment[] = [];
+  for (const r of rows) {
+    const parentId = r["parent_id"] == null ? null : String(r["parent_id"]);
+    if (parentId && !shown.has(parentId)) continue;
+    shown.add(String(r["id"]));
+    comments.push({
       id: String(r["id"]),
+      parentId,
       name: String(r["author_name"]),
       content: String(r["content"]),
       createdAt: toIso(r["created_at"]),
-    })),
-  };
+      byAuthor: r["author_user_id"] != null && r["author_user_id"] === r["post_author"],
+    });
+  }
+  return { ...settings, comments };
 }
 
-export interface ListedComment extends PublicComment {
+export interface ListedComment {
+  id: string;
+  name: string;
+  content: string;
+  createdAt: string;
   status: CommentStatus;
   entryId: string;
   entryTitle: string;
@@ -214,6 +368,11 @@ export async function moderateComment(
   if (action === "delete") {
     if (String(row["status"]) !== "trash")
       return fail("invalid", "Move the comment to the trash first.");
+    // Replies to it move up to where it was.
+    await runner.all(
+      `update "comments" set "parent_id" = (select "parent_id" from "comments" where "id" = ?) where "parent_id" = ?`,
+      [id, id],
+    );
     await runner.all(`delete from "comments" where "id" = ?`, [id]);
     return { ok: true, entryId, entrySlug };
   }

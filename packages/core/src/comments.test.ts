@@ -6,10 +6,15 @@ import {
   addComment,
   approvedComments,
   checkCommentInput,
+  commentSettings,
   commentsEnabled,
+  countLinks,
   listComments,
   moderateComment,
+  needsReview,
   pendingCommentCount,
+  replyToComment,
+  saveCommentSettings,
   saveCommentsEnabled,
 } from "./comments.js";
 import { createDraft, saveContent, type Actor } from "./content.js";
@@ -41,16 +46,31 @@ describe("what a visitor may send", () => {
       field: "content",
     });
     expect(
-      checkCommentInput({
-        name: "Ann",
-        content: "see http://a.example http://b.example https://c.example",
-      }),
+      checkCommentInput({ name: "Ann", content: "see http://a.example ".repeat(11) }),
     ).toMatchObject({ ok: false, field: "content" });
     expect(checkCommentInput({ name: " Ann ", content: "Nice\r\npost " })).toEqual({
       ok: true,
       name: "Ann",
       content: "Nice\npost",
     });
+  });
+});
+
+describe("when a comment waits", () => {
+  const one = "see https://www.a.example";
+  const two = `${one} and www.b.example`;
+  const three = `${two} and http://c.example`;
+
+  test("an address is one link, however it starts", () => {
+    expect(countLinks("no link here")).toBe(0);
+    expect(countLinks(one)).toBe(1);
+    expect(countLinks(three)).toBe(3);
+  });
+
+  test("each rule holds what it says, and more than two links always waits", () => {
+    expect([one, two, three].map((c) => needsReview("none", c))).toEqual([false, false, true]);
+    expect([one, two, three].map((c) => needsReview("links", c))).toEqual([false, true, true]);
+    expect([one, two, three].map((c) => needsReview("all", c))).toEqual([true, true, true]);
   });
 });
 
@@ -183,7 +203,7 @@ for (const { kind, open, skip } of openers) {
       });
       await moderateComment(db.runner, anna, siteId, sent.id, "approve");
       await saveCommentsEnabled(db.runner, anna, siteId, false);
-      expect(await approvedComments(db.runner, siteId, postId)).toEqual({
+      expect(await approvedComments(db.runner, siteId, postId)).toMatchObject({
         enabled: false,
         comments: [],
       });
@@ -194,6 +214,116 @@ for (const { kind, open, skip } of openers) {
       expect(await moderateComment(db.runner, anna, siteId, sent.id, "approve")).toMatchObject({
         ok: false,
         code: "not_found",
+      });
+    });
+
+    const send = (extra: Record<string, unknown> = {}, content = "Hi") =>
+      addComment(db.runner, siteId, { entryId: postId, name: "Ann", content, ...extra });
+    const shown = async () =>
+      (await approvedComments(db.runner, siteId, postId)).comments.map((c) => c.content);
+
+    test("the rule decides whether a comment appears at once; every comment waits until it is chosen otherwise", async () => {
+      await saveCommentsEnabled(db.runner, anna, siteId, true);
+      expect(await commentSettings(db.runner, siteId)).toEqual({ enabled: true, hold: "all" });
+      expect(await send()).toMatchObject({ ok: true, status: "pending" });
+      expect(await saveCommentSettings(db.runner, writer, siteId, { hold: "none" })).toMatchObject({
+        ok: false,
+        code: "forbidden",
+      });
+      for (const bad of [{}, { hold: "later" }, { enabled: 1 }])
+        expect(await saveCommentSettings(db.runner, anna, siteId, bad)).toMatchObject({
+          ok: false,
+          code: "invalid",
+        });
+      // The rule is saved by itself: the switch stays.
+      expect(await saveCommentSettings(db.runner, anna, siteId, { hold: "links" })).toEqual({
+        ok: true,
+        enabled: true,
+        hold: "links",
+      });
+      expect(await send({}, "One www.a.example")).toMatchObject({ status: "approved" });
+      expect(await send({}, "Two www.a.example www.b.example")).toMatchObject({
+        status: "pending",
+      });
+      await saveCommentsEnabled(db.runner, anna, siteId, false);
+      expect(await commentSettings(db.runner, siteId)).toEqual({ enabled: false, hold: "links" });
+    });
+
+    test("replies go three levels deep, under an approved comment of the same post", async () => {
+      await saveCommentSettings(db.runner, anna, siteId, { enabled: true, hold: "all" });
+      const first = await send({}, "First");
+      if (!first.ok) throw new Error("setup");
+      // Nobody replies to a comment that does not show yet.
+      expect(await send({ parentId: first.id })).toMatchObject({ ok: false, code: "invalid" });
+      expect(await send({ parentId: newId() })).toMatchObject({ ok: false, code: "invalid" });
+      await moderateComment(db.runner, anna, siteId, first.id, "approve");
+      await saveCommentSettings(db.runner, anna, siteId, { hold: "none" });
+      const second = await send({ parentId: first.id }, "Second");
+      if (!second.ok) throw new Error("setup");
+      const third = await send({ parentId: second.id }, "Third");
+      if (!third.ok) throw new Error("setup");
+      expect(await send({ parentId: third.id })).toMatchObject({ ok: false, code: "invalid" });
+      const all = (await approvedComments(db.runner, siteId, postId)).comments;
+      expect(all.map((c) => [c.content, c.parentId, c.byAuthor])).toEqual([
+        ["First", null, false],
+        ["Second", first.id, false],
+        ["Third", second.id, false],
+      ]);
+      // A reply shows only while the comment above it shows.
+      await moderateComment(db.runner, anna, siteId, second.id, "trash");
+      expect(await shown()).toEqual(["First"]);
+      // Deleted for good, its replies move up to where it was.
+      await moderateComment(db.runner, anna, siteId, second.id, "delete");
+      expect(
+        (await approvedComments(db.runner, siteId, postId)).comments.map((c) => [
+          c.content,
+          c.parentId,
+        ]),
+      ).toEqual([
+        ["First", null],
+        ["Third", first.id],
+      ]);
+    });
+
+    test("a moderator replies under their own name; a waiting comment is approved with the reply", async () => {
+      await saveCommentSettings(db.runner, anna, siteId, { enabled: true, hold: "all" });
+      const asked = await send({}, "A question");
+      if (!asked.ok) throw new Error("setup");
+      expect(await replyToComment(db.runner, writer, siteId, asked.id, "No")).toMatchObject({
+        ok: false,
+        code: "forbidden",
+      });
+      expect(await replyToComment(db.runner, anna, siteId, asked.id, "  ")).toMatchObject({
+        ok: false,
+        code: "invalid",
+        field: "content",
+      });
+      const answer = await replyToComment(db.runner, anna, siteId, asked.id, "An answer");
+      expect(answer).toMatchObject({ ok: true, entryId: postId, entrySlug: "blog/hello" });
+      if (!answer.ok) return;
+      expect(
+        (await approvedComments(db.runner, siteId, postId)).comments.map((c) => [
+          c.name,
+          c.content,
+          c.byAuthor,
+        ]),
+      ).toEqual([
+        ["Ann", "A question", false],
+        ["Anna", "An answer", true],
+      ]);
+      // A reply to the deepest comment sits beside it.
+      const deep = await replyToComment(db.runner, anna, siteId, answer.id, "Deeper");
+      if (!deep.ok) throw new Error("setup");
+      const deepest = await replyToComment(db.runner, anna, siteId, deep.id, "Beside");
+      expect(deepest.ok).toBe(true);
+      const beside = (await approvedComments(db.runner, siteId, postId)).comments.find(
+        (c) => c.content === "Beside",
+      )!;
+      expect(beside.parentId).toBe(answer.id);
+      await moderateComment(db.runner, anna, siteId, asked.id, "spam");
+      expect(await replyToComment(db.runner, anna, siteId, asked.id, "Late")).toMatchObject({
+        ok: false,
+        code: "invalid",
       });
     });
 

@@ -1,5 +1,6 @@
 // Settings > Writing (design batch 5), for a signed-in member who may manage the settings.
 import {
+  commentSettings,
   isSetupDone,
   layoutChoices,
   listCategoryChoices,
@@ -40,6 +41,7 @@ export default async function WritingSettingsPage() {
         initial={await loadWritingSettings(getRunner(), member.siteId)}
         categories={await listCategoryChoices(getRunner(), member.siteId)}
         layouts={await layoutChoices(getRunner(), member.siteId)}
+        comments={await commentSettings(getRunner(), member.siteId)}
       />
     </AdminFrame>
   );

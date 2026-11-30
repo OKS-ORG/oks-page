@@ -69,6 +69,5 @@
   "packages/oks-page/src/updates-screen.tsx": 4,
   "packages/oks-page/src/users-screen.tsx": 15,
   "packages/oks-page/src/wizard-parts.tsx": 7,
-  "packages/oks-page/src/wizard.tsx": 3,
-  "packages/oks-page/src/writing-settings-screen.tsx": 2
+  "packages/oks-page/src/wizard.tsx": 3
 }

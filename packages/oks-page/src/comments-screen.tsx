@@ -108,8 +108,9 @@ export function CommentsScreen({
           Let visitors comment on posts
         </label>
         <small>
-          Every comment waits here until you approve it. Visitors give a name and a text; no email
-          is asked for and nothing else about them is stored.
+          When a comment appears is chosen under <a href="/admin/settings/writing">Writing</a>.
+          Visitors give a name and a text; no email is asked for and nothing else about them is
+          stored.
         </small>
       </div>
       <p className="oks-status-line" role="status">

@@ -10246,13 +10246,53 @@ describe.skipIf(!findBrowser())(
         ).toBe(true);
         expect(await reader.locator("#comments b").count()).toBe(0);
 
+        // The owner lets comments appear at once, in Settings, Writing.
+        await page.goto(site.base + "/admin/settings/writing");
+        await page.getByRole("radio", { name: "It appears at once" }).check({ force: true });
+        await page.getByRole("button", { name: "Save changes" }).click();
+        await page.getByText("Comments saved.").waitFor();
+        expect(await axeViolations(page)).toEqual([]);
+        const says = (words: string) =>
+          onPost(() =>
+            reader
+              .getByText(words, { exact: true })
+              .waitFor({ timeout: 2000 })
+              .then(
+                () => true,
+                () => false,
+              ),
+          );
+        // A visitor replies, with the plain form that opens under the comment; it shows at once, under that comment.
+        await reader.getByText("Reply to Ann", { exact: true }).click();
+        const answer = reader.getByRole("form", { name: "Reply to Ann" });
+        await answer.getByLabel("Name", { exact: true }).fill("Ben");
+        await answer.getByLabel("Reply", { exact: true }).fill("I agree.");
+        await answer.getByRole("button", { name: "Send reply" }).click();
+        await reader.getByText("Your comment is saved and shows on the post.").waitFor();
+        expect(await says("I agree.")).toBe(true);
+        expect(
+          await reader.locator('article[aria-label="Comment by Ann"] .oks-replies article').count(),
+        ).toBe(1);
+        // The post's writer replies from the admin; the post marks it.
+        const first = String(
+          (await db.run("select id from comments where author_name = 'Ann'"))[0]!["id"],
+        );
+        const replied = await call(page, "PATCH", "/api/admin/comments", {
+          id: first,
+          action: "reply",
+          content: "Thank you both.",
+        });
+        expect(replied.status, JSON.stringify(replied.json)).toBe(200);
+        expect(await says("Thank you both.")).toBe(true);
+        expect(await reader.getByText("(Author)").count()).toBe(1);
+
         // Switched off again, the post shows no comments.
         await call(page, "PUT", "/api/admin/comments", { enabled: false });
         expect(await onPost(async () => (await reader.locator("#comments").count()) === 0)).toBe(
           true,
         );
       } finally {
-        await call(page, "PUT", "/api/admin/comments", { enabled: false });
+        await call(page, "PUT", "/api/admin/comments", { enabled: false, hold: "all" });
         await call(page, "DELETE", `/api/admin/entries/${id}`);
         await visitor.close();
       }

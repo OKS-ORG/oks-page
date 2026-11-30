@@ -66,7 +66,15 @@ export async function getComments(entryId: string) {
   void entryId;
   return {
     enabled: false,
-    comments: [] as { id: string; name: string; content: string; createdAt: string }[],
+    hold: "all" as "none" | "links" | "all",
+    comments: [] as {
+      id: string;
+      parentId: string | null;
+      name: string;
+      content: string;
+      createdAt: string;
+      byAuthor: boolean;
+    }[],
   };
 }
 
