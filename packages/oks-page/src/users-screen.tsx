@@ -275,16 +275,21 @@ export function UsersScreen({
         title="Users"
         subtitle="People who can sign in to this site, and what each of them may do."
         actions={
-          <Button
-            color="primary"
-            onPress={() => {
-              setMade(null);
-              setInviteProblem(null);
-              setAdding(true);
-            }}
-          >
-            Add a person
-          </Button>
+          <>
+            <Button variant="bordered" href="/admin/users?view=roles">
+              Roles
+            </Button>
+            <Button
+              color="primary"
+              onPress={() => {
+                setMade(null);
+                setInviteProblem(null);
+                setAdding(true);
+              }}
+            >
+              Add a person
+            </Button>
+          </>
         }
       />
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}

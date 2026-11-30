@@ -4085,3 +4085,37 @@ fieldset.oks-stack > legend {
 .oks-admin .oksModal form.oks-add-person .oks-add-pair > .oksTextField.oksTextField {
   margin: 0;
 }
+/* ---- The Roles table: a role's name over the number who have it; a tick in the "yes" colour. ---- */
+.oks-role-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.oks-role-head > span {
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+.oks-admin .oks-list [data-has="yes"] {
+  color: var(--adm-ok-fg);
+  font-weight: 700;
+}
+.oks-admin .oks-list th[data-align="center"] {
+  text-align: center;
+}
+.oks-person-card > .oksCheckbox {
+  margin: 0;
+}
+/* On a phone the rights stay in sight while the roles slide past them. */
+@media (max-width: 700px) {
+  .oks-admin .oks-roles :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    width: 9rem;
+    min-width: 9rem;
+    max-width: 9rem;
+    background: var(--adm-card);
+    white-space: normal;
+  }
+}

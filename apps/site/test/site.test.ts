@@ -5930,6 +5930,34 @@ describe.skipIf(!findBrowser())(
       await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       expect(await menuHrefs(eli)).toEqual(["/admin/pages", "/admin/posts", "/admin/media"]);
 
+      // The Roles screen: what each role may do; a role of the site's own is made from a copy, given, and kept while
+      // someone has it.
+      await page.goto(`${site.base}/admin/users?view=roles`);
+      await page.getByRole("table", { name: "What each role may do" }).waitFor();
+      await axeOf(page, "roles");
+      await page.getByRole("link", { name: "Copy the role Author" }).click();
+      await page.getByRole("heading", { name: "New role", level: 1 }).waitFor();
+      await page.getByLabel(/^Name of the role/).fill("Post writer");
+      await page.getByLabel("These rights are for").selectOption({ label: "Posts only" });
+      await axeOf(page, "new role");
+      await page.getByRole("button", { name: "Make the role" }).click();
+      await page.getByRole("link", { name: "Change the role Post writer" }).waitFor();
+      await page.getByText("yours · 0").waitFor();
+      await page.getByRole("link", { name: "Change the role Post writer" }).click();
+      await page.getByRole("button", { name: "Delete this role" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("table", { name: "What each role may do" }).waitFor();
+      await page
+        .getByRole("link", { name: "Change the role Post writer" })
+        .waitFor({ state: "detached" });
+      expect(
+        (
+          await call(eli, "POST", "/api/admin/users", {
+            role: { name: "Mine", rights: ["manage"] },
+          })
+        ).status,
+      ).toBe(403);
+
       // The last administrator is protected: the owner cannot step down or be removed.
       const miraId = String(
         (await db.run("select id from users where email = ?", [owner.email]))[0]!["id"],

@@ -6,7 +6,7 @@
 import type { SqlRunner } from "@oks-page/db";
 import { createHash, randomBytes } from "node:crypto";
 import type { Actor } from "./content.js";
-import { ensureDefaultRoles } from "./roles.js";
+import { ensureDefaultRoles, mayHandleRole } from "./roles.js";
 import type { CreateAccount } from "./setup.js";
 
 export const INVITE_DEFAULT_DAYS = 7;
@@ -163,6 +163,9 @@ export async function changeMemberRole(
   if (current === null) return fail("not_found", "This person is not a member of the site.");
   const id = await roleId(runner, siteId, String(newRoleKey));
   if (id === null) return fail("invalid", "Choose a role from the list.", "role");
+  for (const key of [current, String(newRoleKey)])
+    if (!(await mayHandleRole(runner, actor, siteId, key)))
+      return fail("forbidden", "That role has rights you do not have yourself.", "role");
   if (current === ADMINISTRATOR && newRoleKey !== ADMINISTRATOR) {
     const admins = await administrators(runner, siteId);
     if (admins.length <= 1)
@@ -193,6 +196,8 @@ export async function removeMember(
     return fail("conflict", "You cannot remove yourself. Ask another administrator.");
   const current = await roleOf(runner, siteId, userId);
   if (current === null) return fail("not_found", "This person is not a member of the site.");
+  if (!(await mayHandleRole(runner, actor, siteId, current)))
+    return fail("forbidden", "This person has rights you do not have yourself.");
   if (current === ADMINISTRATOR && (await administrators(runner, siteId)).length <= 1)
     return fail("conflict", "This is the last administrator. It cannot be removed.");
   await runner.all(`delete from "site_members" where "site_id" = ? and "user_id" = ?`, [
@@ -341,6 +346,8 @@ export async function createInvitation(
     return fail("invalid", `A link may last 1 to ${INVITE_MAX_DAYS} days.`, "days");
   if ((await roleId(runner, siteId, String(input.roleKey))) === null)
     return fail("invalid", "Choose a role from the list.", "role");
+  if (!(await mayHandleRole(runner, actor, siteId, String(input.roleKey))))
+    return fail("forbidden", "That role has rights you do not have yourself.", "role");
   const known = await runner.all(`select 1 as found from "users" where lower("email") = ?`, [
     email,
   ]);

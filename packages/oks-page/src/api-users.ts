@@ -1,15 +1,20 @@
-// /api/admin/users: GET the people of the site with the roles and the waiting invitations, POST to invite someone. Only
-// people who manage users. /api/admin/users/[id] (api-user.ts) changes a role or removes a person; /api/admin/invitations/[id]
+// /api/admin/users: GET the people of the site with the roles and the waiting invitations, POST to invite someone, or
+// { role } to make or change a role of the site's own and { deleteRole } to delete one (here, so installed sites need no
+// new route). Only people who manage users. /api/admin/users/[id] (api-user.ts) changes a role or removes a person; /api/admin/invitations/[id]
 // (api-invitation.ts) cancels an invitation.
 import {
   createInvitation,
+  createRole,
+  deleteRole,
   emailWorks,
   loadGeneralSettings,
   sendInvitationEmail,
   listInvitations,
   listMembers,
   listRoles,
+  updateRole,
   type InviteInput,
+  type RoleInput,
   type UserErrorCode,
 } from "@oks-page/core";
 import { NextResponse } from "next/server";
@@ -52,6 +57,29 @@ export async function POST(request: Request) {
     input = (await request.json()) as Record<string, unknown>;
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
+  }
+  if (input["role"] !== undefined || input["deleteRole"] !== undefined) {
+    const runner = getRunner();
+    const actor = await actorOf(member);
+    if (input["deleteRole"] !== undefined) {
+      const invited = (await listInvitations(runner, member.siteId)).map((i) => i.roleKey);
+      const gone = await deleteRole(
+        runner,
+        actor,
+        member.siteId,
+        String(input["deleteRole"]),
+        invited,
+      );
+      if (!gone.ok) return reply(gone, USER_STATUS[gone.code]);
+      return NextResponse.json({ ok: true });
+    }
+    const role = (input["role"] ?? {}) as RoleInput & { key?: unknown };
+    const saved =
+      typeof role.key === "string"
+        ? await updateRole(runner, actor, member.siteId, role.key, role)
+        : await createRole(runner, actor, member.siteId, role);
+    if (!saved.ok) return reply(saved, USER_STATUS[saved.code]);
+    return NextResponse.json({ ok: true, key: saved.key }, { status: 201 });
   }
   const invite: InviteInput = {
     name: input["name"] as string,
