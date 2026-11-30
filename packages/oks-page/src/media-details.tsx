@@ -1,31 +1,32 @@
 "use client";
-// The panel next to the library grid: a preview, the description fields, where the file is used, and delete.
-import { Alert, Button, TextField } from "oks-ui";
+// The panel on the right of the library, shown when a file is pressed (the founder chose a side panel, 30 November
+// 2026): a preview, the description fields, its folder, where it is used, replace and delete.
+import { Alert, Button, Card, FileField, SelectField, TextField } from "oks-ui";
 import { Modal } from "@oks-page/admin";
 import { useEffect, useState } from "react";
 import {
   deleteFile,
   editAddress,
+  folderWork,
   loadFile,
   replaceFile,
   saveFile,
   type MediaItem,
+  type MediaSummary,
   type UsedBy,
 } from "./media-client";
-
-const size = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+import { isPicture, sizeWords, typeName } from "./media-words";
 
 export interface MediaDetailsProps {
   id: string;
   canDelete: boolean;
-  /** Called after a save or a delete so the grid can refresh. */
+  folders: MediaSummary["folders"];
+  onClose: () => void;
+  /** Called after a save, a move or a delete so the library can refresh. */
   onChanged: (deleted: boolean) => void;
 }
 
-export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
+export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: MediaDetailsProps) {
   const [item, setItem] = useState<MediaItem | null>(null);
   const [usedIn, setUsedIn] = useState<UsedBy[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -80,11 +81,24 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
   // Another file was picked: start from the beginning.
   useEffect(() => setVersion(0), [id]);
 
-  if (problem)
-    return <Alert color="danger" title="Could not open the file" description={problem} />;
-  if (!item) return <p role="status">Loading…</p>;
+  const close = (
+    <Button variant="ghost" size="sm" onPress={onClose}>
+      Close
+    </Button>
+  );
+  if (problem || !item)
+    return (
+      <Card as="section" className="oks-library-panel" aria-label="File details">
+        {problem ? (
+          <Alert color="danger" title="Could not open the file" description={problem} />
+        ) : (
+          <p role="status">Loading…</p>
+        )}
+        {close}
+      </Card>
+    );
 
-  const isImage = item.mimeType.startsWith("image/");
+  const isImage = isPicture(item);
 
   async function save() {
     setNote("Saving…");
@@ -94,6 +108,18 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
       onChanged(false);
     } catch (error) {
       setNote(`Could not save: ${(error as Error).message}`);
+    }
+  }
+
+  async function move(folderId: string) {
+    setNote("Moving…");
+    try {
+      await folderWork({ move: { ids: [id], folderId: folderId || null } });
+      setItem((now) => (now ? { ...now, folderId: folderId || null } : now));
+      setNote(folderId ? "Moved to the folder." : "Taken out of its folder.");
+      onChanged(false);
+    } catch (error) {
+      setNote(`Could not move the file: ${(error as Error).message}`);
     }
   }
 
@@ -122,19 +148,31 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
   }
 
   return (
-    <section className="oks-media-details" aria-label="File details">
-      <h2>{item.fileName}</h2>
+    <Card as="section" className="oks-library-panel" aria-label="File details">
+      <div className="oks-library-panel-head">
+        <h2>{item.fileName}</h2>
+        {close}
+      </div>
       {isImage ? (
         <img
-          className="oks-media-preview"
+          className="oks-library-preview"
           src={version > 0 ? `${item.url}?v=${version}` : item.url}
           alt={item.alt || `Preview of ${item.fileName}`}
           {...(item.width ? { width: item.width } : {})}
         />
       ) : null}
-      <p>
-        {item.mimeType} · {size(item.sizeBytes)}
-        {item.width && item.height ? ` · ${item.width} × ${item.height}` : ""}
+      <p className="oks-library-facts">
+        {[
+          typeName(item.mimeType),
+          sizeWords(item.sizeBytes),
+          item.width && item.height ? `${item.width} × ${item.height}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        {" · "}
+        <a href={item.url} target="_blank" rel="noreferrer">
+          Open the file
+        </a>
       </p>
       {item.status === "processing" ? <p role="status">Making the smaller sizes…</p> : null}
       {item.status === "failed" ? (
@@ -144,11 +182,6 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
           description="The original file still works. Upload it again if the problem stays."
         />
       ) : null}
-      <p>
-        <a href={item.url} target="_blank" rel="noreferrer">
-          Open the file
-        </a>
-      </p>
       {isImage ? (
         <TextField
           name="alt"
@@ -175,38 +208,16 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
         disabled={!canEdit}
       />
       {canEdit ? (
-        <p>
+        <div className="oks-library-panel-actions">
           <Button color="primary" onPress={() => void save()}>
             Save details
-          </Button>{" "}
+          </Button>
           {canDelete ? (
-            <Button color="danger" onPress={() => setConfirming(true)}>
+            <Button variant="bordered" color="danger" onPress={() => setConfirming(true)}>
               Delete
             </Button>
           ) : null}
-        </p>
-      ) : null}
-      {canEdit ? (
-        <p>
-          <label>
-            Replace file{" "}
-            <input
-              type="file"
-              name="replacement"
-              accept={item.mimeType}
-              onChange={(event) => {
-                const input = event.currentTarget;
-                void replace(input.files?.[0]).finally(() => {
-                  input.value = "";
-                });
-              }}
-            />
-          </label>
-          <br />
-          <small>
-            The address and the pages that use it stay the same. It must be the same kind of file.
-          </small>
-        </p>
+        </div>
       ) : null}
       <p role="status">{note}</p>
       {blockedBy && blockedBy.length > 0 ? (
@@ -214,6 +225,29 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
           color="warning"
           title="This file is in use"
           description="Take it out of these pages first, then delete it."
+        />
+      ) : null}
+      {canEdit && folders.length > 0 ? (
+        <SelectField
+          native
+          placeholderOption={null}
+          id="media-folder"
+          label="Folder"
+          value={item.folderId ?? ""}
+          onChange={(value) => void move(String(value))}
+          options={[
+            { value: "", label: "No folder" },
+            ...folders.map((f) => ({ value: f.id, label: f.name })),
+          ]}
+        />
+      ) : null}
+      {canEdit ? (
+        <FileField
+          key={version}
+          name="replacement"
+          label="Replace file"
+          description="The address and the pages that use it stay the same. It must be the same kind of file."
+          onChange={(files) => void replace(files[0])}
         />
       ) : null}
       <h3>Used in</h3>
@@ -244,6 +278,6 @@ export function MediaDetails({ id, canDelete, onChanged }: MediaDetailsProps) {
       >
         <p>{item.fileName} and its smaller sizes will be removed. This cannot be undone.</p>
       </Modal>
-    </section>
+    </Card>
   );
 }

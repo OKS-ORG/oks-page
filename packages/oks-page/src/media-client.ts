@@ -1,10 +1,10 @@
 "use client";
 // What the browser side of the library uses: uploading with progress, loading a page of the list, and the shape of a
 // file as the screens show it. The server rules (who may, what is allowed) live in the core; this only calls the API.
-import type { MediaItem } from "@oks-page/core";
+import type { MediaItem, MediaSummary } from "@oks-page/core";
 import type { MediaItem as LibraryItem, MediaKind } from "oks-ui";
 
-export type { MediaItem };
+export type { MediaItem, MediaSummary };
 
 /** The reason an API call failed, in plain words. */
 const failure = (body: unknown, fallback: string): string =>
@@ -13,7 +13,12 @@ const failure = (body: unknown, fallback: string): string =>
 /** Uploads one file to the library and says how far it is. Resolves with the new file. */
 export function uploadFile(
   file: File,
-  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+  options: {
+    onProgress?: (fraction: number) => void;
+    signal?: AbortSignal;
+    /** The folder it goes into. */
+    folder?: string;
+  } = {},
 ): Promise<{ id: string; status: string; url: string; fileName: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -42,6 +47,7 @@ export function uploadFile(
     });
     const form = new FormData();
     form.set("file", file);
+    if (options.folder) form.set("folder", options.folder);
     xhr.send(form);
   });
 }
@@ -62,22 +68,63 @@ const API_KIND: Record<MediaKind, string> = {
   document: "pdf",
 };
 
-export async function loadLibrary(options: {
+export interface LibraryQuery {
   search?: string;
   kind?: LibraryKind;
-  offset?: number;
-  limit?: number;
-  signal?: AbortSignal;
-}): Promise<{ items: MediaItem[]; total: number }> {
+  /** Only pictures without a description. */
+  noDescription?: boolean;
+  folder?: string;
+}
+
+export async function loadLibrary(
+  options: LibraryQuery & {
+    offset?: number;
+    limit?: number;
+    signal?: AbortSignal;
+    /** Also the pages that use each file, and the library's counts and folders. */
+    full?: boolean;
+  },
+): Promise<{ items: MediaItem[]; total: number; summary?: MediaSummary }> {
   const q = new URLSearchParams();
   if (options.search?.trim()) q.set("search", options.search.trim());
   if (options.kind && options.kind !== "all") q.set("kind", API_KIND[options.kind]);
+  if (options.noDescription) q.set("nodesc", "1");
+  if (options.folder) q.set("folder", options.folder);
+  if (options.full) {
+    q.set("uses", "1");
+    q.set("summary", "1");
+  }
   if (options.offset) q.set("offset", String(options.offset));
   q.set("limit", String(options.limit ?? 40));
   const response = await fetch(`/api/admin/media?${q}`, { signal: options.signal ?? null });
-  const body = (await response.json()) as { items?: MediaItem[]; total?: number };
+  const body = (await response.json()) as {
+    items?: MediaItem[];
+    total?: number;
+    summary?: MediaSummary;
+  };
   if (!response.ok) throw new Error(failure(body, "The library could not be loaded."));
-  return { items: body.items ?? [], total: body.total ?? 0 };
+  return {
+    items: body.items ?? [],
+    total: body.total ?? 0,
+    ...(body.summary ? { summary: body.summary } : {}),
+  };
+}
+
+/** Folder work: make or rename one, delete one, or move files. Returns the new folder's id when one was made. */
+export async function folderWork(
+  work:
+    | { folder: { id?: string; name: string } }
+    | { deleteFolder: string }
+    | { move: { ids: string[]; folderId: string | null } },
+): Promise<{ id?: string }> {
+  const response = await fetch("/api/admin/media", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(work),
+  });
+  const body = (await response.json()) as { id?: string };
+  if (!response.ok) throw new Error(failure(body, "It could not be done. Try again."));
+  return body.id ? { id: body.id } : {};
 }
 
 export interface UsedBy {

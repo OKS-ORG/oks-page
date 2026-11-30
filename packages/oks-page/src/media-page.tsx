@@ -1,5 +1,5 @@
 // The media library screen, for a signed-in member who may use the library.
-import { isSetupDone, listMedia } from "@oks-page/core";
+import { isSetupDone, listMedia, loadGeneralSettings, mediaSummary } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -19,8 +19,13 @@ export default async function MediaPage() {
   const member = await signedInMember();
   if (!member) redirect("/admin/login");
   const actor = await actorOf(member);
-  const list = await listMedia(getRunner(), mediaContext(), actor, member.siteId, { limit: 40 });
-  if (!list.ok) redirect("/admin");
+  const list = await listMedia(getRunner(), mediaContext(), actor, member.siteId, {
+    limit: 40,
+    withUses: true,
+  });
+  const counted = await mediaSummary(getRunner(), actor, member.siteId);
+  if (!list.ok || !counted.ok) redirect("/admin");
+  const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
   return (
     <AdminFrame
       nav={navFor((c) => actor.can(c))}
@@ -30,12 +35,14 @@ export default async function MediaPage() {
       selectedKey="media"
       title="Media"
       breadcrumbs={[{ label: "Media" }]}
+      ownHead
     >
       <MediaLibraryScreen
-        initial={{ items: list.items, total: list.total }}
+        initial={{ items: list.items, total: list.total, summary: counted.summary }}
         canUpload={actor.can("media.upload")}
         canDelete={actor.can("media.delete_any")}
-        canManageSettings={actor.can("settings.manage")}
+        canManageFolders={actor.can("media.edit_any")}
+        timeZone={timeZone ?? undefined}
       />
     </AdminFrame>
   );

@@ -79,6 +79,8 @@ export interface MediaItem {
   folderId: string | null;
   url: string;
   variants: MediaVariantInfo[];
+  /** The pages and posts that use it, when the list was asked for them. */
+  usedIn?: MediaUse[];
 }
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
@@ -306,6 +308,10 @@ export interface ListOptions {
   search?: string;
   kind?: "image" | "pdf" | "video" | "audio" | "other";
   unused?: boolean;
+  /** Only pictures that have no description for people who cannot see them. */
+  noDescription?: boolean;
+  /** Also say which pages and posts use each file. */
+  withUses?: boolean;
   folderId?: string | null;
   limit?: number;
   offset?: number;
@@ -340,11 +346,12 @@ export async function listMedia(
       .toLowerCase()
       .replace(/[\\%_]/g, (c) => "\\" + c)}%`;
     where.push(
-      `(lower("filename") like ? escape '\\' or lower("alt") like ? escape '\\' or lower("title") like ? escape '\\')`,
+      `(lower("filename") like ? escape '\\' or lower("alt") like ? escape '\\' or lower("title") like ? escape '\\' or lower("description") like ? escape '\\')`,
     );
-    params.push(like, like, like);
+    params.push(like, like, like, like);
   }
   if (options.kind) where.push(KIND_SQL[options.kind]);
+  if (options.noDescription) where.push(`${KIND_SQL.image} and trim("alt") = ''`);
   if (options.unused)
     where.push(`not exists (select 1 from "entry_media" em where em."media_id" = "media"."id")`);
   if (options.folderId !== undefined) {
@@ -368,11 +375,32 @@ export async function listMedia(
     ctx.storage,
     rows.map((r) => String(r["id"])),
   );
-  return {
-    ok: true,
-    total,
-    items: rows.map((r) => toItem(r, ctx.storage, variants.get(String(r["id"])) ?? [])),
-  };
+  const items = rows.map((r) => toItem(r, ctx.storage, variants.get(String(r["id"])) ?? []));
+  if (options.withUses) {
+    const uses = await usesOfMany(
+      runner,
+      items.map((i) => i.id),
+    );
+    for (const item of items) item.usedIn = uses.get(item.id) ?? [];
+  }
+  return { ok: true, total, items };
+}
+
+async function usesOfMany(runner: SqlRunner, ids: string[]): Promise<Map<string, MediaUse[]>> {
+  const out = new Map<string, MediaUse[]>();
+  if (ids.length === 0) return out;
+  const rows = await runner.all(
+    `select distinct em."media_id", e."id", e."title", e."type_key" from "entry_media" em
+     join "entries" e on e."id" = em."entry_id"
+     where em."media_id" in (${ids.map(() => "?").join(", ")}) and e."status" <> 'trash' order by e."title"`,
+    ids,
+  );
+  for (const r of rows) {
+    const list = out.get(String(r["media_id"])) ?? [];
+    list.push({ id: String(r["id"]), title: String(r["title"]), type: String(r["type_key"]) });
+    out.set(String(r["media_id"]), list);
+  }
+  return out;
 }
 
 async function usesOf(runner: SqlRunner, mediaId: string): Promise<MediaUse[]> {

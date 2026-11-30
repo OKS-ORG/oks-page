@@ -3171,6 +3171,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await ready(made.id);
     return made;
   };
+  // A file's tile in the library's grid.
+  const tile = (page: Awaited<ReturnType<typeof ownerPage>>, name: RegExp) =>
+    page.getByRole("list", { name: "Files" }).getByRole("button", { name });
   const openLibrary = async (page: Awaited<ReturnType<typeof ownerPage>>) => {
     await page.goto(site.base + "/admin/media");
     await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
@@ -3195,22 +3198,18 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const page = await ownerPage();
     await openLibrary(page);
     await page.getByRole("link", { name: "Media", exact: true }).first().waitFor(); // the menu has the new entry
-    await page.getByRole("option", { name: /^Sunset-beach\.png/ }).waitFor();
-    await page.getByRole("option", { name: /^Report\.pdf/ }).waitFor();
+    await tile(page, /^Sunset-beach\.png/).waitFor();
+    await tile(page, /^Report\.pdf/).waitFor();
 
     await page.getByRole("searchbox", { name: "Search media" }).fill("report");
     // The search asks the server after a short pause, which can take over a second on a busy machine.
-    await expect
-      .poll(() => page.getByRole("option", { name: /^Sunset-beach/ }).count(), { timeout: 15_000 })
-      .toBe(0);
-    await page.getByRole("option", { name: /^Report\.pdf/ }).waitFor();
+    await expect.poll(() => tile(page, /^Sunset-beach/).count(), { timeout: 15_000 }).toBe(0);
+    await tile(page, /^Report\.pdf/).waitFor();
     await page.getByRole("searchbox", { name: "Search media" }).fill("");
-    await page.getByRole("button", { name: "Images", exact: true }).click();
-    await expect
-      .poll(() => page.getByRole("option", { name: /^Report/ }).count(), { timeout: 15_000 })
-      .toBe(0);
-    await page.getByRole("button", { name: "All", exact: true }).click();
-    await page.getByRole("option", { name: /^Report\.pdf/ }).waitFor();
+    await page.getByRole("button", { name: /^Images \d+$/ }).click();
+    await expect.poll(() => tile(page, /^Report/).count(), { timeout: 15_000 }).toBe(0);
+    await page.getByRole("button", { name: /^All \d+$/ }).click();
+    await tile(page, /^Report\.pdf/).waitFor();
 
     // Upload with the button: the file shows, is picked, and its panel opens.
     await page
@@ -3222,7 +3221,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
         buffer: await png("#0a0"),
       });
     await page.getByText("Uploaded Fresh upload.png.").waitFor();
-    await page.getByRole("option", { name: /^Fresh-upload\.png/ }).waitFor();
+    await tile(page, /^Fresh-upload\.png/).waitFor();
     await page.getByRole("heading", { name: "Fresh-upload.png", level: 2 }).waitFor();
     // Making the sizes can take a while when the whole suite runs at once.
     await expect
@@ -3233,7 +3232,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.getByRole("button", { name: "Save details" }).click();
     await page.getByRole("status").filter({ hasText: "Saved." }).waitFor();
     await openLibrary(page);
-    await page.getByRole("option", { name: /^Fresh-upload\.png/ }).click();
+    await tile(page, /^Fresh-upload\.png/).click();
     await expect
       .poll(() => page.getByRole("textbox", { name: "Alt text" }).inputValue())
       .toBe("A green square");
@@ -3244,8 +3243,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const pdf = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(1_500_000)]);
     const page = await ownerPage();
     try {
-      await openLibrary(page);
-      await page.getByRole("link", { name: "Media settings" }).click();
+      // Reached through Settings (the Media board has no button for it).
+      await page.goto(site.base + "/admin/settings/general");
+      await page.getByRole("link", { name: "Media", exact: true }).last().click();
       await page.getByRole("heading", { name: "Media settings", level: 1 }).waitFor();
       expect(await page.getByRole("textbox", { name: /Biggest file/ }).inputValue()).toBe("25");
       await page.getByRole("textbox", { name: /Biggest file/ }).fill("0");
@@ -3275,7 +3275,8 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
   test("a refused file shows the reason in words, and nothing is added", async () => {
     const page = await ownerPage();
     await openLibrary(page);
-    const before = await page.getByRole("option").count();
+    await tile(page, /\.p/).first().waitFor();
+    const before = await tile(page, /\.p/).count();
     await page
       .locator("input[type=file]")
       .first()
@@ -3288,7 +3289,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     expect(await page.getByRole("alert").first().innerText()).toContain(
       "This kind of file is not allowed.",
     );
-    expect(await page.getByRole("option").count()).toBe(before);
+    expect(await tile(page, /\.p/).count()).toBe(before);
     await page.getByRole("button", { name: "Dismiss" }).click();
     expect(await page.getByRole("alert").filter({ hasText: "fake.png" }).count()).toBe(0);
     await page.close();
@@ -3309,24 +3310,104 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
 
     const page = await ownerPage();
     await openLibrary(page);
-    await page.getByRole("option", { name: /^Doomed\.png/ }).click();
+    await tile(page, /^Doomed\.png/).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await page.getByRole("alertdialog", { name: "Delete this file?" }).waitFor();
     await page.getByRole("button", { name: "Cancel" }).click();
     expect((await fetch(site.base + doomed.url)).status).toBe(200);
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await page.getByRole("button", { name: "Delete file" }).click();
-    await expect.poll(() => page.getByRole("option", { name: /^Doomed\.png/ }).count()).toBe(0);
+    await expect.poll(() => tile(page, /^Doomed\.png/).count()).toBe(0);
     await expect.poll(async () => (await fetch(site.base + doomed.url)).status).toBe(404);
 
-    await page.getByRole("option", { name: /^Busy\.png/ }).click();
+    await tile(page, /^Busy\.png/).click();
     await page.getByRole("link", { name: "Uses Busy" }).waitFor(); // the Used-in list
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await page.getByRole("button", { name: "Delete file" }).click();
     await page.getByText("This file is in use").waitFor();
-    expect(await page.getByRole("option", { name: /^Busy\.png/ }).count()).toBe(1);
+    expect(await tile(page, /^Busy\.png/).count()).toBe(1);
     expect((await fetch(site.base + busy.url)).status).toBe(200);
     await page.close();
+  });
+
+  test("folders, the No description view and the list: a folder is made, filled, renamed and deleted, and its file stays", async () => {
+    const loaf = await uploadVia("Loaf in folder.png", "#963");
+    const page = await ownerPage();
+    try {
+      await openLibrary(page);
+      const subtitle = page.getByText(/^\d+ files?, \d+ folders?, [\d.]+ [KMG]B used\.$/);
+      await subtitle.waitFor();
+      await page.getByRole("button", { name: "New folder" }).click();
+      const dialog = page.getByRole("dialog", { name: "New folder" });
+      await dialog.getByLabel("Folder name").fill("Bakery");
+      expect(await violations(page), "new folder window").toEqual([]);
+      await dialog.getByRole("button", { name: "Make the folder" }).click();
+      // The new folder is open, and empty.
+      await page.getByRole("button", { name: "Bakery 0", exact: true }).waitFor();
+      await page.getByText("No files match").waitFor();
+
+      // What is uploaded now goes into it.
+      await page
+        .locator("input[type=file]")
+        .first()
+        .setInputFiles({
+          name: "In the folder.png",
+          mimeType: "image/png",
+          buffer: await png("#630"),
+        });
+      await page.getByRole("button", { name: "Bakery 1", exact: true }).waitFor();
+      await tile(page, /^In-the-folder\.png.*No description/).waitFor();
+      expect(await tile(page, /^Loaf-in-folder/).count()).toBe(0);
+
+      // Another file is moved in from its panel.
+      await page.getByRole("button", { name: "Bakery 1", exact: true }).click();
+      await tile(page, /^Loaf-in-folder\.png/).click();
+      await page.getByLabel("Folder", { exact: true }).selectOption({ label: "Bakery" });
+      await page.getByText("Moved to the folder.").waitFor();
+      await page.getByRole("button", { name: "Bakery 2", exact: true }).waitFor();
+      expect(await violations(page), "library with the panel open").toEqual([]);
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+
+      // Described, it leaves the "No description" view.
+      await page.getByRole("button", { name: /^No description \d+$/ }).click();
+      await tile(page, /^Loaf-in-folder/).click();
+      await page.getByRole("textbox", { name: "Alt text" }).fill("A rye loaf");
+      await page.getByRole("button", { name: "Save details" }).click();
+      await expect.poll(() => tile(page, /^Loaf-in-folder/).count()).toBe(0);
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await page.getByRole("button", { name: /^All \d+$/ }).click();
+
+      // The list view: ticked files are taken out of the folder together, and the view is remembered.
+      await page.getByRole("button", { name: "List view" }).click();
+      const table = page.getByRole("table", { name: "Files" });
+      await table.getByText("A rye loaf").waitFor();
+      await openLibrary(page);
+      await table.waitFor();
+      await page.getByRole("button", { name: "Bakery 2", exact: true }).click();
+      await expect.poll(() => table.getByRole("row").count()).toBe(3);
+      await table.getByRole("checkbox").first().check({ force: true });
+      await page.getByText("2 files chosen").waitFor();
+      expect(await violations(page), "list view with ticked files").toEqual([]);
+      await page.getByRole("button", { name: "Rename folder" }).click();
+      const rename = page.getByRole("dialog", { name: "Rename the folder" });
+      await rename.getByLabel("Folder name").fill("Shop");
+      await rename.getByRole("button", { name: "Save the name" }).click();
+      await page.getByRole("button", { name: "Shop 2", exact: true }).waitFor();
+      await page.getByLabel("Move the chosen files to").selectOption({ label: "No folder" });
+      await page.getByRole("button", { name: "Shop 0", exact: true }).waitFor();
+
+      await page.getByRole("button", { name: "Delete folder" }).click();
+      await page
+        .getByRole("alertdialog", { name: "Delete the folder Shop?" })
+        .getByRole("button", { name: "Delete folder" })
+        .click();
+      await expect.poll(() => page.getByRole("button", { name: /^Shop \d/ }).count()).toBe(0);
+      await table.getByText("A rye loaf").waitFor();
+      expect((await fetch(site.base + loaf.url)).status).toBe(200);
+      await page.getByRole("button", { name: "Grid view" }).click();
+    } finally {
+      await page.close();
+    }
   });
 
   test("replace file: the address and the typed description stay, the picture and its sizes are new, a wrong kind is refused", async () => {
@@ -3334,7 +3415,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const oldBytes = Buffer.from(await (await fetch(site.base + old.url)).arrayBuffer());
     const page = await ownerPage();
     await openLibrary(page);
-    await page.getByRole("option", { name: /^Swap\.png/ }).click();
+    await tile(page, /^Swap\.png/).click();
     await page.getByRole("textbox", { name: "Alt text" }).waitFor();
     await page.getByRole("textbox", { name: "Alt text" }).fill("Typed, not saved yet");
 
@@ -3588,7 +3669,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     for (const width of [1280, 390]) {
       const page = await ownerPage(width);
       await openLibrary(page);
-      await page.getByRole("option", { name: /^Axe-check\.png/ }).click();
+      await tile(page, /^Axe-check\.png/).click();
       await page.getByRole("heading", { name: "Axe-check.png", level: 2 }).waitFor();
       // Making the sizes can take a while when the whole suite runs at once.
       await expect

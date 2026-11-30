@@ -8,6 +8,7 @@ export * from "./setup.js";
 export * from "./starter.js";
 export * from "./jobs.js";
 export * from "./media.js";
+export * from "./media-folders.js";
 export * from "./media-html.js";
 export * from "./media-settings.js";
 export * from "./security.js";
