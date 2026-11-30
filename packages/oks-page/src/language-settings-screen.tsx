@@ -1,10 +1,11 @@
 "use client";
-// Settings > Languages (design batch 5; spec 12): the language of the site's content and its writing direction. Public
-// pages declare them, so browsers, screen readers and search engines read the text right. Several languages on one
-// site come in a later release.
+// Settings > Languages (spec 12), on the settings screens' cards: the language of the site's content and its writing
+// direction. Public pages declare them, so browsers, screen readers and search engines read the text right. Several
+// languages on one site come in a later release.
 import type { SiteLanguage, SiteLanguageChoice } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, RadioGroupField, SelectField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function LanguageSettingsScreen({
   initial,
@@ -17,13 +18,22 @@ export function LanguageSettingsScreen({
   const [form, setForm] = useState(initial);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const changed = JSON.stringify(form) !== JSON.stringify(saved);
+  const [saving, setSaving] = useState(false);
+  const changes = (Object.keys(form) as (keyof SiteLanguage)[]).filter(
+    (key) => form[key] !== saved[key],
+  ).length;
+  const set = (next: Partial<SiteLanguage>) => {
+    setNote("");
+    setForm((now) => ({ ...now, ...next }));
+  };
+  useLeaveWarning(changes > 0);
   const chosen = languages.find((l) => l.tag === form.tag);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
     setNote("Saving…");
+    setSaving(true);
     const response = await fetch("/api/admin/settings/language", {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -33,6 +43,7 @@ export function LanguageSettingsScreen({
       language?: SiteLanguage;
       error?: { message?: string };
     } | null;
+    setSaving(false);
     if (!response.ok || !body?.language) {
       setNote("");
       setProblem(body?.error?.message ?? "The language could not be saved.");
@@ -44,76 +55,64 @@ export function LanguageSettingsScreen({
   }
 
   return (
-    <form aria-labelledby="language-heading" onSubmit={(event) => void save(event)}>
-      <h2 id="language-heading">Languages</h2>
-      <p>The language of your site.</p>
+    <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <p>
-        <label htmlFor="site-language">Language of your site</label>
-        <br />
-        <select
-          id="site-language"
-          value={form.tag}
-          onChange={(e) => setForm({ ...form, tag: e.target.value })}
-          aria-describedby="site-language-help"
-          style={{ minBlockSize: "32px", maxInlineSize: "28rem", inlineSize: "100%" }}
+      <SettingsCard
+        title="Language of your site"
+        line="One language per site for now. Pages and posts in several languages, with a language menu for visitors, come in a later release. The admin stays in English."
+      >
+        <SettingRow
+          label="Language"
+          htmlFor="site-language"
+          changed={form.tag !== saved.tag}
+          helpId="site-language-help"
+          help="Used by browsers, screen readers and search engines to read your pages."
         >
-          {languages.some((l) => l.tag === form.tag) ? null : (
-            <option value={form.tag}>{form.tag}</option>
-          )}
-          {languages.map((l) => (
-            <option key={l.tag} value={l.tag}>
-              {l.native === l.name ? `${l.name} · ${l.tag}` : `${l.name} (${l.native}) · ${l.tag}`}
-            </option>
-          ))}
-        </select>
-      </p>
-      <p id="site-language-help">
-        Used by browsers, screen readers and search engines to read your pages.
-      </p>
-      <fieldset style={{ border: 0, padding: 0, margin: "1rem 0" }}>
-        <legend>
-          <strong>Writing direction</strong>
-        </legend>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
+          <SelectField
+            native
+            placeholderOption={null}
+            id="site-language"
+            aria-describedby="site-language-help"
+            value={form.tag}
+            onChange={(value) => set({ tag: String(value) })}
+            options={[
+              ...(chosen ? [] : [{ value: form.tag, label: form.tag }]),
+              ...languages.map((l) => ({
+                value: l.tag,
+                label:
+                  l.native === l.name
+                    ? `${l.name} · ${l.tag}`
+                    : `${l.name} (${l.native}) · ${l.tag}`,
+              })),
+            ]}
+          />
+        </SettingRow>
+        <SettingRow label="Writing direction" changed={form.direction !== saved.direction}>
+          <RadioGroupField
+            label="Writing direction"
             name="direction"
-            checked={form.direction === "auto"}
-            onChange={() => setForm({ ...form, direction: "auto" })}
-          />{" "}
-          {`From the language (${chosen?.rtl ? "right to left" : "left to right"})`}
-        </label>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
-            name="direction"
-            checked={form.direction === "ltr"}
-            onChange={() => setForm({ ...form, direction: "ltr" })}
-          />{" "}
-          Always left to right
-        </label>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
-            name="direction"
-            checked={form.direction === "rtl"}
-            onChange={() => setForm({ ...form, direction: "rtl" })}
-          />{" "}
-          Always right to left
-        </label>
-      </fieldset>
-      <p>
-        One language per site for now. Pages and posts in several languages, with a language menu
-        for visitors, come in a later release. The admin stays in English.
-      </p>
-      <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-        <span>{changed ? "You have unsaved changes." : "No changes."}</span>
-        <Button type="submit" color="primary" isDisabled={!changed}>
-          Save changes
-        </Button>
-      </p>
-      <p role="status">{note}</p>
+            value={form.direction}
+            onChange={(value) => set({ direction: value as SiteLanguage["direction"] })}
+            options={[
+              {
+                value: "auto",
+                label: `From the language (${chosen?.rtl ? "right to left" : "left to right"})`,
+              },
+              { value: "ltr", label: "Always left to right" },
+              { value: "rtl", label: "Always right to left" },
+            ]}
+          />
+        </SettingRow>
+      </SettingsCard>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setForm(saved);
+          setProblem(null);
+        }}
+      />
     </form>
   );
 }

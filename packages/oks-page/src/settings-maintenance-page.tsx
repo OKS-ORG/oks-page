@@ -28,7 +28,8 @@ export default async function MaintenanceSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Maintenance settings"
+      title="Maintenance"
+      subtitle="Close the site to visitors while you work on it."
       breadcrumbs={[{ label: "Settings" }, { label: "Maintenance" }]}
     >
       <SettingsLinks current="maintenance" />

@@ -1,16 +1,10 @@
 "use client";
-// Settings > Reading (design batch 5): what the home page shows, the page that lists your posts, how many posts a list
-// shows, and what feeds carry. One Save button, enabled once something changed.
+// Settings > Reading, on the settings screens' cards: what the home page shows, the page that lists your posts, how many
+// posts a list shows, and what feeds carry. The bar at the foot saves.
 import type { PageChoice, ReadingSettings } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, RadioGroupField, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
-
-const ROW: React.CSSProperties = { margin: "0.75rem 0" };
-const FIELD: React.CSSProperties = {
-  minBlockSize: "32px",
-  maxInlineSize: "28rem",
-  inlineSize: "100%",
-};
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function ReadingSettingsScreen({
   initial,
@@ -23,14 +17,22 @@ export function ReadingSettingsScreen({
   const [form, setForm] = useState(initial);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const changed = JSON.stringify(form) !== JSON.stringify(saved);
-  const set = <K extends keyof ReadingSettings>(key: K, value: ReadingSettings[K]) =>
-    setForm({ ...form, [key]: value });
+  const [saving, setSaving] = useState(false);
+  const changes = (Object.keys(form) as (keyof ReadingSettings)[]).filter(
+    (key) => form[key] !== saved[key],
+  ).length;
+  const set = (next: Partial<ReadingSettings>) => {
+    setNote("");
+    setForm((now) => ({ ...now, ...next }));
+  };
+  useLeaveWarning(changes > 0);
+  const choices = pages.map((p) => ({ value: p.id, label: p.title || p.slug }));
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
     setNote("Saving…");
+    setSaving(true);
     const response = await fetch("/api/admin/settings/reading", {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -40,6 +42,7 @@ export function ReadingSettingsScreen({
       settings?: ReadingSettings;
       error?: { message?: string };
     } | null;
+    setSaving(false);
     if (!response.ok || !body?.settings) {
       setNote("");
       setProblem(body?.error?.message ?? "The settings could not be saved.");
@@ -51,123 +54,97 @@ export function ReadingSettingsScreen({
   }
 
   return (
-    <form aria-labelledby="reading-heading" onSubmit={(event) => void save(event)}>
-      <h2 id="reading-heading">Reading</h2>
-      <p>What visitors see first, and how lists and feeds show your posts.</p>
+    <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-
-      <fieldset style={{ border: 0, padding: 0, margin: "1rem 0" }}>
-        <legend>
-          <strong>Your home page shows</strong>
-        </legend>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
+      <SettingsCard title="What visitors see first">
+        <SettingRow label="Your home page shows" changed={form.homeShows !== saved.homeShows}>
+          <RadioGroupField
+            label="Your home page shows"
             name="home-shows"
-            checked={form.homeShows === "posts"}
-            onChange={() => set("homeShows", "posts")}
-          />{" "}
-          Your latest posts
-        </label>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
-            name="home-shows"
-            checked={form.homeShows === "page"}
-            onChange={() => set("homeShows", "page")}
-          />{" "}
-          A page you choose
-        </label>
-      </fieldset>
-      {form.homeShows === "page" ? (
-        <div style={ROW}>
-          <label htmlFor="reading-home">Home page</label>
-          <br />
-          <select
-            id="reading-home"
-            value={form.homePageId ?? ""}
-            onChange={(e) => set("homePageId", e.target.value || null)}
-            style={FIELD}
+            value={form.homeShows}
+            onChange={(value) => set({ homeShows: value as ReadingSettings["homeShows"] })}
+            options={[
+              { value: "posts", label: "Your latest posts" },
+              { value: "page", label: "A page you choose" },
+            ]}
+          />
+        </SettingRow>
+        {form.homeShows === "page" ? (
+          <SettingRow
+            label="Home page"
+            htmlFor="reading-home"
+            changed={form.homePageId !== saved.homePageId}
           >
-            <option value="">The page at the address &quot;home&quot;</option>
-            {pages.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title || p.slug}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <div style={ROW}>
-        <label htmlFor="reading-posts">Posts page</label>
-        <br />
-        <select
-          id="reading-posts"
-          value={form.postsPageId ?? ""}
-          onChange={(e) => set("postsPageId", e.target.value || null)}
-          aria-describedby="reading-posts-help"
-          style={FIELD}
+            <SelectField
+              native
+              placeholderOption={null}
+              id="reading-home"
+              value={form.homePageId ?? ""}
+              onChange={(value) => set({ homePageId: String(value) || null })}
+              options={[{ value: "", label: 'The page at the address "home"' }, ...choices]}
+            />
+          </SettingRow>
+        ) : null}
+        <SettingRow
+          label="Posts page"
+          htmlFor="reading-posts"
+          changed={form.postsPageId !== saved.postsPageId}
+          helpId="reading-posts-help"
+          help="Your posts are listed on this page, in place of its own text."
         >
-          <option value="">None</option>
-          {pages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title || p.slug}
-            </option>
-          ))}
-        </select>
-        <p id="reading-posts-help">Your posts are listed on this page, in place of its own text.</p>
-      </div>
-
-      <h3>Lists</h3>
-      <div style={ROW}>
-        <label htmlFor="reading-per-page">Posts per page</label>
-        <br />
-        <input
-          id="reading-per-page"
-          type="number"
-          min={1}
-          max={50}
-          value={form.perPage}
-          onChange={(e) => set("perPage", Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
-          aria-describedby="reading-per-page-help"
-          style={{ ...FIELD, maxInlineSize: "8rem" }}
-        />
-        <p id="reading-per-page-help">
-          For the newest posts and for the category and tag lists. Older posts are on the next pages
-          (“Older posts”, at addresses such as /page/2).
-        </p>
-      </div>
-      <fieldset style={{ border: 0, padding: 0, margin: "1rem 0" }}>
-        <legend>
-          <strong>Feeds show</strong>
-        </legend>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
+          <SelectField
+            native
+            placeholderOption={null}
+            id="reading-posts"
+            aria-describedby="reading-posts-help"
+            value={form.postsPageId ?? ""}
+            onChange={(value) => set({ postsPageId: String(value) || null })}
+            options={[{ value: "", label: "None" }, ...choices]}
+          />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Lists and feeds">
+        <SettingRow
+          label="Posts per page"
+          htmlFor="reading-per-page"
+          changed={form.perPage !== saved.perPage}
+          helpId="reading-per-page-help"
+          help="For the newest posts and for the category and tag lists. Older posts are on the next pages (“Older posts”, at addresses such as /page/2)."
+        >
+          <TextField
+            id="reading-per-page"
+            type="number"
+            min={1}
+            max={50}
+            aria-describedby="reading-per-page-help"
+            value={String(form.perPage)}
+            onChange={(value) =>
+              set({ perPage: Math.max(1, Math.min(50, Math.round(Number(value)) || 1)) })
+            }
+          />
+        </SettingRow>
+        <SettingRow label="Feeds show" changed={form.feedFullText !== saved.feedFullText}>
+          <RadioGroupField
+            label="Feeds show"
             name="feed-text"
-            checked={form.feedFullText}
-            onChange={() => set("feedFullText", true)}
-          />{" "}
-          The full text
-        </label>
-        <label style={{ display: "block", minBlockSize: "24px" }}>
-          <input
-            type="radio"
-            name="feed-text"
-            checked={!form.feedFullText}
-            onChange={() => set("feedFullText", false)}
-          />{" "}
-          A summary
-        </label>
-      </fieldset>
-
-      <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-        <span>{changed ? "You have unsaved changes." : "No changes."}</span>
-        <Button type="submit" color="primary" isDisabled={!changed}>
-          Save changes
-        </Button>
-      </p>
-      <p role="status">{note}</p>
+            value={form.feedFullText ? "full" : "summary"}
+            onChange={(value) => set({ feedFullText: value === "full" })}
+            options={[
+              { value: "full", label: "The full text" },
+              { value: "summary", label: "A summary" },
+            ]}
+          />
+        </SettingRow>
+      </SettingsCard>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setForm(saved);
+          setProblem(null);
+        }}
+      />
     </form>
   );
 }

@@ -39,18 +39,16 @@ export default async function AdvancedSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Advanced settings"
+      title="Advanced"
+      subtitle="Settings most sites never need."
       breadcrumbs={[{ label: "Settings" }, { label: "Advanced" }]}
     >
       <SettingsLinks current="advanced" />
-      <p>Settings most sites never need.</p>
-      <section aria-labelledby="advanced-maintenance">
-        <h2 id="advanced-maintenance">Maintenance mode</h2>
-        <MaintenanceSettingsFormScreen
-          initial={await loadMaintenanceSettings(getRunner(), member.siteId)}
-        />
-      </section>
-      <AdvancedSettingsScreen lastCleared={cleared ?? null} />
+      <MaintenanceSettingsFormScreen
+        initial={await loadMaintenanceSettings(getRunner(), member.siteId)}
+      >
+        <AdvancedSettingsScreen lastCleared={cleared ?? null} />
+      </MaintenanceSettingsFormScreen>
     </AdminFrame>
   );
 }

@@ -2846,7 +2846,7 @@ button.oks-type-row:focus-visible {
 }
 
 /* ---- Settings rows (step 8): cards with a title, a row for each setting (name and help left, control right), a save bar. ---- */
-.oks-shell-body > main > form.oks-set-form {
+.oks-shell-body > main > :is(form, div).oks-set-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -2855,7 +2855,7 @@ button.oks-type-row:focus-visible {
   border: 0;
   box-shadow: none;
 }
-.oks-shell-body > main > form.oks-set-form > * {
+.oks-shell-body > main > :is(form, div).oks-set-form > * {
   margin: 0;
 }
 .oks-set-card {
@@ -4163,6 +4163,18 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-list th * {
   text-transform: none;
   letter-spacing: normal;
+}
+/* A value that is shown, not changed. A card that is only its heading takes no line under it. */
+.oks-admin .oks-set-control > p.oks-set-value {
+  color: var(--adm-ink);
+  font-size: 15px;
+}
+.oks-admin .oks-set-head:last-child {
+  border-bottom: 0;
+}
+/* A number stands as wide as the lists around it. */
+.oks-admin .oks-set-control .oksTextField:has(input[type="number"]) {
+  max-width: 420px;
 }
 /* An oks-ui text area has its own edge: the plain field inside it takes none. */
 .oks-admin .oks-set-control .oksTextAreaField textarea {

@@ -27,7 +27,8 @@ export default async function LanguagesSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Languages settings"
+      title="Languages"
+      subtitle="The language of your site and the direction it is written in."
       breadcrumbs={[{ label: "Settings" }, { label: "Languages" }]}
     >
       <SettingsLinks current="languages" />

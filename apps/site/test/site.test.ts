@@ -4064,7 +4064,7 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     const page = await signedIn(owner);
     // The settings screen: the owner turns it on with a message.
     await page.goto(site.base + "/admin/settings/maintenance");
-    await page.getByRole("heading", { name: "Maintenance settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Maintenance", level: 1 }).waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -4075,9 +4075,10 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     expect(
       result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
     ).toEqual([]);
+    await interactive(page);
     await page.getByText(/^On: visitors see/).click();
     await page.getByLabel("Message for visitors").fill("Back at five.\nThank you <b>all</b>!");
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText(/Visitors now see the maintenance page/).waitFor();
 
     // Visitors: a real 503 for every kind of address, never cached, told not to index.
@@ -4124,8 +4125,9 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
 
     // Off again: open to everyone at once.
     await page.goto(site.base + "/admin/settings/maintenance");
+    await interactive(page);
     await page.getByText(/^Off: the site is open/).click();
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Saved. The site is open to everyone.").waitFor();
     const open = await visit("/about");
     expect(open.response.status).toBe(200);
@@ -13298,12 +13300,14 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     }
 
     await page.goto(site.base + "/admin/settings/reading");
-    await page.getByRole("heading", { name: "Reading settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Reading", level: 1 }).waitFor();
     expect(await page.getByRole("button", { name: "Save changes" }).isDisabled()).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByLabel("Your latest posts").check();
+    await interactive(page);
+    await page.getByText("Your latest posts", { exact: true }).click();
     await page.getByLabel("Posts per page").fill("2");
-    await page.getByLabel("A summary").check();
+    await page.getByText("A summary", { exact: true }).click();
+    await page.getByText("3 unsaved changes", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Reading settings saved. Your site shows the change now.").waitFor();
 
@@ -13318,9 +13322,9 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     expect(feed).toContain("<description>About Summer pots.</description>");
 
     // A page you choose as home, and About as the posts page; the chosen page's own address leads to "/".
-    await page.getByLabel("A page you choose").check();
-    await page.getByLabel("Home page").selectOption({ label: "Contact" });
-    await page.getByLabel("Posts page").selectOption({ label: "About" });
+    await page.getByText("A page you choose", { exact: true }).click();
+    await page.getByLabel("Home page", { exact: true }).selectOption({ label: "Contact" });
+    await page.getByLabel("Posts page", { exact: true }).selectOption({ label: "About" });
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Reading settings saved.", { exact: false }).waitFor();
     home = (await visible("/")).html;
@@ -13332,7 +13336,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     expect(contact.status).toBe(308);
     expect(contact.location).toMatch(/\/$/);
     // The same page cannot be both.
-    await page.getByLabel("Posts page").selectOption({ label: "Contact" });
+    await page.getByLabel("Posts page", { exact: true }).selectOption({ label: "Contact" });
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The home page and the posts page must be different pages.").waitFor();
     // Back to the start for the next test.
@@ -13366,10 +13370,11 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await page.goto(site.base + "/admin/settings/languages");
-    await page.getByRole("heading", { name: "Languages settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Languages", level: 1 }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByLabel("Language of your site").selectOption("ar");
-    await page.getByLabel("From the language (right to left)").waitFor();
+    await interactive(page);
+    await page.getByLabel("Language", { exact: true }).selectOption("ar");
+    await page.getByText("From the language (right to left)", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Language saved. Your site shows the change now.").waitFor();
     html = (await visible("/")).html;
@@ -13378,7 +13383,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     // The admin is not turned around.
     expect(await page.evaluate(() => document.querySelector('[dir="rtl"]'))).toBeNull();
     // Always left to right, whatever the language.
-    await page.getByLabel("Always left to right").check();
+    await page.getByText("Always left to right", { exact: true }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Language saved.", { exact: false }).waitFor();
     expect((await visible("/")).html).toContain('lang="ar" dir="ltr"');
@@ -13573,7 +13578,7 @@ describe.skipIf(!findBrowser())(
         .getByRole("navigation", { name: "Settings groups" })
         .getByRole("link", { name: "Advanced" })
         .click();
-      await page.getByRole("heading", { name: "Advanced settings", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Advanced", level: 1 }).waitFor();
       await page.getByRole("heading", { name: "Maintenance mode" }).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await page.getByText("Not cleared by hand yet.").waitFor();

@@ -27,7 +27,8 @@ export default async function ReadingSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Reading settings"
+      title="Reading"
+      subtitle="What visitors see first, and how lists and feeds show your posts."
       breadcrumbs={[{ label: "Settings" }, { label: "Reading" }]}
     >
       <SettingsLinks current="reading" />

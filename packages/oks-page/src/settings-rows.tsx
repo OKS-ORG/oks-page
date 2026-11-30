@@ -13,7 +13,8 @@ export function SettingsCard({
   title: string;
   titleId?: string;
   line?: string;
-  children: ReactNode;
+  /** The rows; a card may say something with its heading line alone. */
+  children?: ReactNode;
 }) {
   return (
     <div className="oks-set-card">

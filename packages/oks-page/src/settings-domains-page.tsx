@@ -11,6 +11,7 @@ import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SettingsLinks } from "./settings-links";
+import { SettingRow, SettingsCard } from "./settings-rows";
 
 export const metadata: Metadata = { title: "Domains", robots: { index: false } };
 
@@ -34,32 +35,35 @@ export default async function DomainsSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Domains"
+      subtitle="The address your site is reached at."
       breadcrumbs={[{ label: "Settings" }, { label: "Domains" }]}
     >
       <SettingsLinks current="domains" />
-      <section aria-labelledby="domains-main">
-        <h2 id="domains-main">Main address</h2>
-        <p>
-          <code>{address}</code>
-        </p>
-        <p>
-          {secure
-            ? "Visitors reach your site over a secure connection."
-            : "This address is not secure (no https). Before you share your site, give it an https address."}
-        </p>
-        <p>
-          {set
-            ? "The address is set where the site runs, in OKS_SITE_URL. To change it, change that setting and restart the site."
-            : "No address is set where the site runs, so the address of this request is shown. Set OKS_SITE_URL to your site's address so links in emails, feeds and the sitemap use it."}
-        </p>
-      </section>
-      <section aria-labelledby="domains-more">
-        <h2 id="domains-more">More domains</h2>
-        <p>
-          Connecting more domains to your site, and sending them to the main address, comes in a
-          later release.
-        </p>
-      </section>
+      <div className="oks-set-form">
+        <SettingsCard title="Main address">
+          <SettingRow
+            label="Address"
+            help={
+              set
+                ? "The address is set where the site runs, in OKS_SITE_URL. To change it, change that setting and restart the site."
+                : "No address is set where the site runs, so the address of this request is shown. Set OKS_SITE_URL to your site's address so links in emails, feeds and the sitemap use it."
+            }
+          >
+            <p className="oks-set-value">
+              <code>{address}</code>
+            </p>
+            <p>
+              {secure
+                ? "Visitors reach your site over a secure connection."
+                : "This address is not secure (no https). Before you share your site, give it an https address."}
+            </p>
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard
+          title="More domains"
+          line="Connecting more domains to your site, and sending them to the main address, comes in a later release."
+        />
+      </div>
     </AdminFrame>
   );
 }
