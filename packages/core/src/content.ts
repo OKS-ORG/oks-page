@@ -2,6 +2,7 @@
 // list them. Every save checks who may do it, repairs the blocks, writes the HTML and the plain text with our own writer,
 // and uses the revision rule, so two people editing the same entry cannot overwrite each other.
 import { PICTURE_FIELD, readEntryCard } from "./entry-card.js";
+import { countWords } from "./reading.js";
 import { newPostDefaults } from "./site-settings.js";
 import {
   checkBlocks,
@@ -217,6 +218,20 @@ async function usedMedia(
 }
 
 /** A new draft with a title and nothing else. The address is made from the title, with -2, -3 on a clash. */
+/** The part of an address made from a title that no other entry of this type has. */
+async function freeSlugPart(
+  runner: SqlRunner,
+  siteId: string,
+  type: string,
+  prefix: string,
+  title: string,
+): Promise<string> {
+  const base = slugFromTitle(title);
+  let part = RESERVED.has(base) ? `${base}-page` : base;
+  for (let n = 2; await slugTaken(runner, siteId, type, prefix + part); n++) part = `${base}-${n}`;
+  return part;
+}
+
 export async function createDraft(
   runner: SqlRunner,
   actor: Actor,
@@ -232,10 +247,7 @@ export async function createDraft(
     return fail("invalid", "The title can be at most 200 characters.", { field: "title" });
   const prefix = await addressPrefix(runner, siteId, input.type);
   if (prefix === null) return fail("no_such_type", "This kind of content does not exist.");
-  const base = slugFromTitle(title);
-  let part = RESERVED.has(base) ? `${base}-page` : base;
-  for (let n = 2; await slugTaken(runner, siteId, input.type, prefix + part); n++)
-    part = `${base}-${n}`;
+  const part = await freeSlugPart(runner, siteId, input.type, prefix, title);
   const at = new Date(now());
   const id = newId();
   // A new post starts in the default category, with the default layout (Settings > Writing).
@@ -269,6 +281,87 @@ export async function createDraft(
       [id, defaults.categoryId],
     );
   return { ok: true, id, slug: prefix + part, revision: 1 };
+}
+
+/**
+ * A copy of a page or post, as a new draft of the person who makes it: the same text, settings, categories, tags and
+ * pictures, at an address of its own. It was never published and nothing is scheduled. Only someone who may edit the
+ * original and may add this kind of content.
+ */
+export async function duplicateEntry(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  id: string,
+  now: () => number = Date.now,
+): Promise<ContentResult<{ id: string; slug: string }>> {
+  const row = (
+    await runner.all(
+      `select "type_key", "title", "author_id", "parent_id", "locale", "fields", "body", "plain_text", "html", "seo", "meta"
+         from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
+      [id, siteId],
+    )
+  )[0];
+  if (!row) return fail("not_found", "This entry does not exist.");
+  const type = String(row["type_key"]);
+  if (!mayEdit(actor, type, String(row["author_id"])) || !actor.can("content.create", type))
+    return fail("forbidden", "You may not copy this.");
+  const prefix = await addressPrefix(runner, siteId, type);
+  if (prefix === null) return fail("no_such_type", "This kind of content does not exist.");
+  const title = Array.from(`Copy of ${String(row["title"])}`)
+    .slice(0, 200)
+    .join("");
+  const slug = prefix + (await freeSlugPart(runner, siteId, type, prefix, title));
+  const meta = { ...((parseJson(row["meta"]) ?? {}) as Record<string, unknown>) };
+  // Who scheduled the original, and whether its checks were overruled, say nothing about the copy.
+  delete meta["scheduledBy"];
+  delete meta["publishAnyway"];
+  // SQLite hands JSON back as the text it keeps, PostgreSQL as a value: both are written as text.
+  const asJson = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+  const at = new Date(now());
+  const copy = newId();
+  await runner.transaction(async (tx) => {
+    await tx.all(
+      `insert into "entries" ("id", "site_id", "type_key", "status", "title", "slug", "author_id", "parent_id", "locale", "fields", "body", "plain_text", "html", "seo", "meta", "created_at", "updated_at")
+       values (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        copy,
+        siteId,
+        type,
+        title,
+        slug,
+        actor.userId,
+        row["parent_id"] ?? null,
+        String(row["locale"] ?? ""),
+        asJson(row["fields"]),
+        asJson(row["body"]),
+        String(row["plain_text"] ?? ""),
+        String(row["html"] ?? ""),
+        asJson(row["seo"]),
+        JSON.stringify(meta),
+        at,
+        at,
+      ],
+    );
+    for (const term of await tx.all(
+      `select "term_id", "position" from "entry_terms" where "entry_id" = ?`,
+      [id],
+    ))
+      await tx.all(
+        `insert into "entry_terms" ("entry_id", "term_id", "position") values (?, ?, ?)`,
+        [copy, term["term_id"], term["position"]],
+      );
+    for (const file of await tx.all(
+      `select "media_id", "field" from "entry_media" where "entry_id" = ?`,
+      [id],
+    ))
+      await tx.all(`insert into "entry_media" ("entry_id", "media_id", "field") values (?, ?, ?)`, [
+        copy,
+        file["media_id"],
+        file["field"],
+      ]);
+  });
+  return { ok: true, id: copy, slug };
 }
 
 export interface EntryForEdit {
@@ -682,7 +775,21 @@ export interface ListedEntry {
   status: string;
   authorName: string;
   updatedAt: string;
+  /** When it went live, or null when it never did. */
+  publishedAt: string | null;
+  /** When it goes live by itself, or null. */
+  scheduledAt: string | null;
+  words: number;
+  /** The names of its categories, in the order the writer put them. */
+  categories: string[];
+  /** The comments approved on it. */
+  comments: number;
+  /** The id of its featured picture in the library, or "". */
+  picture: string;
 }
+
+const isoOrNull = (value: unknown): string | null =>
+  value == null ? null : (value instanceof Date ? value : new Date(Number(value))).toISOString();
 
 /** The entries of one type, newest first. Someone who may only edit their own sees only theirs. */
 export async function listEntries(
@@ -695,21 +802,50 @@ export async function listEntries(
   const everyone = actor.can("content.edit_any", type);
   if (!everyone && !actor.can("content.edit_own", type)) return [];
   const rows = await runner.all(
-    `select e."id", e."title", e."slug", e."status", e."updated_at", u."name" as author_name
+    `select e."id", e."title", e."slug", e."status", e."updated_at", e."published_at", e."scheduled_at",
+            e."plain_text", e."meta", u."name" as author_name
        from "entries" e left join "users" u on u."id" = e."author_id"
       where e."site_id" = ? and e."type_key" = ? and e."status" <> 'trash' ${everyone ? "" : 'and e."author_id" = ?'}
       order by e."updated_at" desc, e."id" limit ${Math.min(Math.max(Math.trunc(limit), 1), 500)}`,
     everyone ? [siteId, type] : [siteId, type, actor.userId],
   );
-  return rows.map((r) => ({
-    id: String(r["id"]),
-    title: String(r["title"]),
-    slug: String(r["slug"]),
-    status: String(r["status"]),
-    authorName: String(r["author_name"] ?? ""),
-    updatedAt: (r["updated_at"] instanceof Date
-      ? r["updated_at"]
-      : new Date(Number(r["updated_at"]))
-    ).toISOString(),
-  }));
+  const ids = rows.map((r) => String(r["id"]));
+  const categories = new Map<string, string[]>();
+  const comments = new Map<string, number>();
+  if (ids.length > 0) {
+    const among = `in (${ids.map(() => "?").join(", ")})`;
+    for (const r of await runner.all(
+      `select et."entry_id", t."name" from "entry_terms" et
+         join "terms" t on t."id" = et."term_id" join "taxonomies" x on x."id" = t."taxonomy_id"
+        where x."key" = 'category' and et."entry_id" ${among}
+        order by et."position", t."name"`,
+      ids,
+    )) {
+      const id = String(r["entry_id"]);
+      categories.set(id, [...(categories.get(id) ?? []), String(r["name"])]);
+    }
+    for (const r of await runner.all(
+      `select "entry_id", count(*) as "n" from "comments"
+        where "status" = 'approved' and "entry_id" ${among} group by "entry_id"`,
+      ids,
+    ))
+      comments.set(String(r["entry_id"]), Number(r["n"]));
+  }
+  return rows.map((r) => {
+    const id = String(r["id"]);
+    return {
+      id,
+      title: String(r["title"]),
+      slug: String(r["slug"]),
+      status: String(r["status"]),
+      authorName: String(r["author_name"] ?? ""),
+      updatedAt: isoOrNull(r["updated_at"])!,
+      publishedAt: isoOrNull(r["published_at"]),
+      scheduledAt: isoOrNull(r["scheduled_at"]),
+      words: countWords(String(r["plain_text"] ?? "")),
+      categories: categories.get(id) ?? [],
+      comments: comments.get(id) ?? 0,
+      picture: readEntryCard(r["meta"]).picture,
+    };
+  });
 }

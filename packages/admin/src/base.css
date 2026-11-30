@@ -3717,3 +3717,108 @@ fieldset.oks-stack > legend {
   --oks-color-primary-100: var(--adm-soft);
   --oks-color-primary-700: var(--adm-on-soft);
 }
+/* ---- The Posts list (its board): the search, the views as pills and the filters on one line. ---- */
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] {
+  grid-template-columns: 280px minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search {
+  grid-area: 1 / 1;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oksTabsRoot > :not(.oksTabsPanels) {
+  grid-area: 1 / 2;
+}
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] .oksTabsPanels {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.oks-list-choosers {
+  grid-area: 1 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-list-filter[data-kind="posts"] :is(.oksTablist) {
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsCursor {
+  display: none;
+}
+.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsTab {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--adm-control);
+  border-radius: 20px;
+}
+.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsTab[data-selected="true"] {
+  border-color: var(--adm-soft);
+  background: var(--adm-soft);
+  color: var(--adm-on-soft);
+  font-weight: 700;
+}
+.oks-post-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-list-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-soft);
+  object-fit: cover;
+}
+.oks-list-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* Tick boxes are square, as the boards draw them. */
+.oks-admin .oksCheckbox {
+  --oks-checkbox-radius: 4px;
+}
+@media (max-width: 1100px) {
+  .oks-shell-body > main .oks-list-filter[data-kind="posts"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search {
+    grid-area: 1 / 1;
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oksTabsRoot > :not(.oksTabsPanels) {
+    grid-area: 2 / 1;
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-choosers {
+    grid-area: 3 / 1;
+  }
+  .oks-shell-body > main .oks-list-filter[data-kind="posts"] .oksTabsPanels {
+    grid-area: 4 / 1;
+  }
+}
+.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search > * {
+  width: 100%;
+}
+/* The author's initials in the look's soft pair, as the boards draw them. oks-ui writes the picture's colours on the
+   element, pointing at these tokens: so the tokens are what to set. */
+.oks-admin .oks-person .oksAvatar {
+  --oks-color-primary-700: var(--adm-soft);
+  --oks-palette-neutral-0: var(--adm-on-soft);
+}
+/* The count beside a menu item is a small round label. */
+.oks-admin .oks-menu-box .oksNavBadge {
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background: var(--adm-a1);
+  color: var(--adm-card);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}

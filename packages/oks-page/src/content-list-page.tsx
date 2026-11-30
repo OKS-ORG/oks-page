@@ -1,5 +1,11 @@
 // The server side of the list screens: only a signed-in member who may edit this kind of content sees them.
-import { isSetupDone, listEntries, listTrash, loadGeneralSettings } from "@oks-page/core";
+import {
+  isSetupDone,
+  listEntries,
+  listTrash,
+  loadGeneralSettings,
+  pendingCommentCount,
+} from "@oks-page/core";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
@@ -7,6 +13,7 @@ import { AdminFrame } from "./admin-frame";
 import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { ContentList } from "./content-list";
+import { libraryPictures } from "./data/entries";
 import { getRunner } from "./db";
 
 export interface ContentKind {
@@ -32,6 +39,13 @@ export async function ContentListPage({
   const trashed = await listTrash(getRunner(), actor, member.siteId, kind.type);
   const view = (await searchParams)?.view === "trash" ? "trash" : "all";
   const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
+  const found = await libraryPictures(entries.map((e) => e.picture));
+  const pictures = Object.fromEntries([...found].map(([id, picture]) => [id, picture.url]));
+  // Comments are on posts: the posts' own screen says how many wait, to those who may decide on them.
+  const waiting =
+    kind.type === "post" && actor.can("comments.moderate")
+      ? await pendingCommentCount(getRunner(), member.siteId)
+      : 0;
   return (
     <AdminFrame
       nav={navFor((c) => actor.can(c))}
@@ -53,6 +67,9 @@ export async function ContentListPage({
         view={view}
         canAdd={actor.can("content.create", kind.type)}
         timeZone={timeZone}
+        pictures={pictures}
+        waiting={waiting}
+        canManageTerms={kind.type === "post" && actor.can("content.publish_any")}
       />
     </AdminFrame>
   );

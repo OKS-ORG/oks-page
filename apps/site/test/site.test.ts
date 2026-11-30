@@ -2298,6 +2298,61 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   };
   const copies = (page: Page) => page.locator("#revisions-heading + ul > li");
 
+  test("the row menu copies a page as a draft and moves it to the trash after asking; posts show and filter their own columns", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await addPageNamed(page, "Menu me");
+    await page.goto(site.base + "/admin/pages");
+    await hydrated(page);
+    const open = async (title: string) => {
+      await page.getByRole("button", { name: `Actions for ${title}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Edit" }).waitFor();
+    };
+    // A draft is looked at as a preview; the menu opens the editor.
+    await open("Menu me");
+    expect((await page.getByRole("menuitem").allInnerTexts()).map((words) => words.trim())).toEqual(
+      ["Edit", "Preview", "Duplicate", "Move to trash"],
+    );
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await page.getByRole("link", { name: "Copy of Menu me", exact: true }).waitFor();
+    expect(
+      await db.run("select status, slug from entries where title = 'Copy of Menu me'"),
+    ).toEqual([{ status: "draft", slug: "copy-of-menu-me" }]);
+
+    await hydrated(page);
+    await open("Copy of Menu me");
+    await page.getByRole("menuitem", { name: "Move to trash" }).click();
+    const ask = page.getByRole("alertdialog", { name: "Move to trash?" });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await ask.waitFor({ state: "hidden" });
+    await open("Copy of Menu me");
+    await page.getByRole("menuitem", { name: "Move to trash" }).click();
+    await ask.getByRole("button", { name: "Move to trash" }).click();
+    await page
+      .getByRole("link", { name: "Copy of Menu me", exact: true })
+      .waitFor({ state: "detached" });
+    expect(await db.run("select status from entries where title = 'Copy of Menu me'")).toEqual([
+      { status: "trash" },
+    ]);
+
+    // The posts: words, categories and comments in their own columns; a filter writes its choice on its button.
+    await page.goto(site.base + "/admin/posts");
+    await hydrated(page);
+    for (const name of ["Title", "Author", "Categories", "Comments", "Status", "Date"])
+      await page.getByRole("columnheader", { name }).waitFor();
+    const rows = page.locator("tbody tr");
+    const all = await rows.count();
+    expect(await rows.first().textContent()).toMatch(/\d+ words?/);
+    await page.getByRole("button", { name: "Category", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Uncategorised" }).click();
+    await page.getByRole("button", { name: "Category: Uncategorised" }).waitFor();
+    expect(await rows.count()).toBeGreaterThan(0);
+    expect(await rows.count()).toBeLessThanOrEqual(all);
+    // Nothing of this test stays: the next one expects an empty trash.
+    await db.run("delete from entries where title in ('Menu me', 'Copy of Menu me')");
+    await page.close();
+  });
+
   test("trash: a published page leaves the site, can be restored as a draft, and can be deleted for good", async () => {
     const page = await browser.newPage();
     await signIn(page);
@@ -4729,9 +4784,15 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       (await db.run("select updated_at from entries where id = ?", [id]))[0]!["updated_at"],
     );
     await page.goto(`${site.base}/admin/posts`);
+    // A post's date in the list is when it goes live: short words, with the full time, in the site's zone, on them.
+    const goesLive = written(Date.parse("2091-03-10T04:00:00Z"), "Asia/Kolkata");
     await page
       .getByRole("row", { name: /Timed post/ })
-      .getByText(written(updated, "Asia/Kolkata"), { exact: false })
+      .locator(`time[title="${goesLive}"]`)
+      .waitFor();
+    await page
+      .getByRole("row", { name: /Timed post/ })
+      .getByText("10 Mar 2091, 09:30")
       .waitFor();
     await page.goto(`${site.base}/admin`);
     // The dashboard says how long ago; the full time, in the site's zone, is on the words.

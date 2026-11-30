@@ -14,9 +14,13 @@ import {
   Tab,
   Tabs,
   TextField,
+  type TableColumn,
 } from "oks-ui";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { useWhen } from "./time-format";
+import { ListFilter, type FilterChoice } from "./list-filter";
+import { RowMenu } from "./row-menu";
+import { listWhen, monthOf, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
+import { useInBrowser, useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
 
 export interface ContentListProps {
@@ -33,6 +37,12 @@ export interface ContentListProps {
   canAdd: boolean;
   /** The site time zone, or null for the browser own. */
   timeZone?: string | null;
+  /** The address of each featured picture, by its id in the library. */
+  pictures?: Record<string, string>;
+  /** The comments that wait for this person to decide on them. */
+  waiting?: number;
+  /** Whether the screen offers the way to categories and tags. */
+  canManageTerms?: boolean;
 }
 
 interface ImportReply {
@@ -49,6 +59,9 @@ interface ImportReply {
     note?: string;
   }[];
 }
+
+/** An entry as the table takes it. */
+type Row = ListedEntry & Record<string, unknown>;
 
 /** The words for a status, and the tab each one counts in. */
 const STATUS_WORDS: Record<string, string> = {
@@ -143,13 +156,24 @@ export function ContentList({
   view,
   canAdd,
   timeZone = null,
+  pictures = {},
+  waiting = 0,
+  canManageTerms = false,
 }: ContentListProps) {
   const when = useWhen(timeZone);
+  // Posts have their own columns and filters (the Posts board); every other kind is listed as pages are.
+  const posts = type === "post";
+  const inBrowser = useInBrowser();
+  const zone = timeZone ?? undefined;
+  const [category, setCategory] = useState("");
+  const [author, setAuthor] = useState("");
+  const [month, setMonth] = useState("");
   const [title, setTitle] = useState("");
   const [editor, setEditor] = useState("layout");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<TrashedEntry | null>(null);
+  const [trashing, setTrashing] = useState<ListedEntry | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [importProblem, setImportProblem] = useState<string | null>(null);
@@ -170,11 +194,34 @@ export function ContentList({
     return entries.filter(
       (e) =>
         (filter === "all" || e.status === filter) &&
+        (category === "" || e.categories.includes(category)) &&
+        (author === "" || e.authorName === author) &&
+        (month === "" || monthOf(postMoment(e), zone).value === month) &&
         (words === "" ||
           e.title.toLowerCase().includes(words) ||
           e.slug.toLowerCase().includes(words)),
     );
-  }, [entries, filter, search]);
+  }, [entries, filter, search, category, author, month, zone]);
+  // What the posts' filters offer: only what the posts themselves have.
+  const choices = useMemo(() => {
+    const named = (names: string[]): FilterChoice[] =>
+      [...new Set(names.filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ value: name, label: name }));
+    const months = new Map(
+      entries.map((e) => {
+        const m = monthOf(postMoment(e), zone);
+        return [m.value, m.label] as const;
+      }),
+    );
+    return {
+      categories: named(entries.flatMap((e) => e.categories)),
+      authors: named(entries.map((e) => e.authorName)),
+      months: [...months]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([value, label]) => ({ value, label })),
+    };
+  }, [entries, zone]);
   const sortKey = SORTS.find(
     (s) => s.sort.column === sort?.column && s.sort.direction === sort?.direction,
   )?.key;
@@ -241,6 +288,30 @@ export function ContentList({
     setDeleting(null);
   }
 
+  /** Copies an entry, or moves it to the trash, then shows the list again. */
+  async function onRow(entry: ListedEntry, what: "duplicate" | "trash") {
+    setProblem(null);
+    try {
+      const response =
+        what === "duplicate"
+          ? await fetch(`/api/admin/entries/${entry.id}`, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ action: "duplicate" }),
+            })
+          : await fetch(`/api/admin/entries/${entry.id}`, { method: "DELETE" });
+      if (response.ok) {
+        window.location.assign(`/admin/${segment}`);
+        return;
+      }
+      const body = (await response.json()) as { error?: { message: string } };
+      setProblem(body.error?.message ?? "It did not work. Try again.");
+    } catch {
+      setProblem("The site could not be reached. Check your connection and try again.");
+    }
+    setTrashing(null);
+  }
+
   async function add(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
@@ -264,14 +335,19 @@ export function ContentList({
   }
 
   const inTrashView = view === "trash";
-  const summary =
+  const counted =
     entries.length === 0
       ? `No ${segment} yet.`
       : `${entries.length} ${entries.length === 1 ? singular : segment}: ${
           FILTERS.filter((f) => counts[f.key])
-            .map((f) => `${counts[f.key]} ${f.label.toLowerCase()}`)
+            .map((f) => {
+              const words =
+                f.key === "draft" && counts[f.key] === 1 ? "draft" : f.label.toLowerCase();
+              return `${counts[f.key]} ${words}`;
+            })
             .join(", ") || "none shown"
         }.`;
+  const summary = [counted, waitingLine(waiting)].filter(Boolean).join(" ");
   const selected = inTrashView ? "trash" : filter;
   const views = [
     { key: "all", label: "All", count: entries.length },
@@ -333,6 +409,141 @@ export function ContentList({
       </>
     );
 
+  /** A date of the list: short words once the browser knows what time it is. */
+  const dated = (iso: string, words: (now: number) => string) => (
+    <time dateTime={iso} title={when(iso)}>
+      {inBrowser ? words(Date.now()) : ""}
+    </time>
+  );
+  const titleColumn: TableColumn<Row> = {
+    key: "title",
+    header: "Title",
+    sortable: true,
+    render: (row) => {
+      const words = (
+        <span>
+          <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
+            {row.title}
+          </a>
+          <span className="oks-list-path">{posts ? wordsLine(row.words) : `/${row.slug}`}</span>
+        </span>
+      );
+      if (!posts) return words;
+      return (
+        <span className="oks-post-cell">
+          {pictures[row.picture] ? (
+            // The title beside it names the post: the picture is not read out.
+            <img className="oks-list-thumb" src={pictures[row.picture]} alt="" loading="lazy" />
+          ) : (
+            <span className="oks-list-thumb" aria-hidden="true" />
+          )}
+          {words}
+        </span>
+      );
+    },
+  };
+  const statusColumn: TableColumn<Row> = {
+    key: "status",
+    header: "Status",
+    sortable: true,
+    render: (row) => (
+      <Chip size="sm" variant="soft" color={STATUS_COLOURS[row.status] ?? "primary"}>
+        {STATUS_WORDS[row.status] ?? row.status}
+      </Chip>
+    ),
+  };
+  const authorColumn: TableColumn<Row> = {
+    key: "authorName",
+    header: "Author",
+    sortable: true,
+    render: (row) => (
+      <span className="oks-person">
+        {/* The name beside it says who: the picture is not read out. */}
+        <span aria-hidden="true">
+          <Avatar size="sm" color="primary" name={row.authorName || "?"} />
+        </span>
+        {row.authorName}
+      </span>
+    ),
+  };
+  const none = (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="oks-sr-only">None</span>
+    </>
+  );
+  const menuColumn: TableColumn<Row> = {
+    key: "menu",
+    header: "",
+    ariaLabel: "Actions",
+    align: "end",
+    render: (row) => (
+      <RowMenu
+        title={row.title}
+        // The Pages board draws the three dots one above the other, the Posts board side by side.
+        upright={!posts}
+        editHref={`/admin/${segment}/${row.id}`}
+        {...(row.status === "published"
+          ? { view: { label: "View", href: `/${row.slug}` } }
+          : { view: { label: "Preview", href: `/preview/${row.id}` } })}
+        {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
+        onTrash={() => setTrashing(row)}
+      />
+    ),
+  };
+  const columns: TableColumn<Row>[] = posts
+    ? [
+        titleColumn,
+        authorColumn,
+        {
+          key: "categories",
+          header: "Categories",
+          sortable: true,
+          sortValue: (row) => row.categories.join(", "),
+          render: (row) =>
+            row.categories.length === 0 ? (
+              none
+            ) : (
+              <span className="oks-list-labels">
+                {row.categories.map((name) => (
+                  <Chip key={name} size="sm" variant="soft">
+                    {name}
+                  </Chip>
+                ))}
+              </span>
+            ),
+        },
+        {
+          key: "comments",
+          header: "Comments",
+          sortable: true,
+          render: (row) => (row.comments === 0 ? none : `${row.comments}`),
+        },
+        statusColumn,
+        {
+          key: "updated",
+          header: "Date",
+          sortable: true,
+          sortValue: (row) => postMoment(row),
+          render: (row) => dated(postMoment(row), (now) => postDate(row, now, zone)),
+        },
+        menuColumn,
+      ]
+    : [
+        titleColumn,
+        statusColumn,
+        authorColumn,
+        {
+          key: "updated",
+          header: "Changed",
+          sortable: true,
+          sortValue: (row) => row.updatedAt,
+          render: (row) =>
+            dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone)),
+        },
+        menuColumn,
+      ];
+
   const liveList: ReactNode =
     entries.length === 0 ? (
       <EmptyState title="Nothing here yet." />
@@ -340,64 +551,26 @@ export function ContentList({
       <>
         <ListTable
           label={segment}
-          rows={shownEntries.map((e) => ({ ...e, updated: when(e.updatedAt) }))}
+          rows={shownEntries as Row[]}
           getRowKey={(row) => row.id}
           sort={sort}
           onSortChange={setSort}
-          columns={[
-            {
-              key: "title",
-              header: "Title",
-              sortable: true,
-              render: (row) => (
-                <>
-                  <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
-                    {row.title}
-                  </a>
-                  <span className="oks-list-path">{`/${row.slug}`}</span>
-                </>
-              ),
-            },
-            {
-              key: "status",
-              header: "Status",
-              sortable: true,
-              render: (row) => (
-                <Chip size="sm" variant="soft" color={STATUS_COLOURS[row.status] ?? "primary"}>
-                  {STATUS_WORDS[row.status] ?? row.status}
-                </Chip>
-              ),
-            },
-            {
-              key: "authorName",
-              header: "Author",
-              sortable: true,
-              render: (row) => (
-                <span className="oks-person">
-                  {/* The name beside it says who: the picture is not read out. */}
-                  <span aria-hidden="true">
-                    <Avatar
-                      size="sm"
-                      color="primary"
-
-                      name={row.authorName || "?"}
-                    />
-                  </span>
-                  {row.authorName}
-                </span>
-              ),
-            },
-            {
-              key: "updated",
-              header: "Changed",
-              sortValue: (row) => row.updatedAt,
-              sortable: true,
-            },
-          ]}
+          columns={columns}
         />
         {shownEntries.length === 0 ? <p role="status">{`No ${segment} match that.`}</p> : null}
       </>
     );
+
+  const find = (
+    <TextField
+      type="search"
+      aria-label={`Search ${segment}`}
+      placeholder={`Search ${segment}`}
+      startIcon={searchIcon}
+      value={search}
+      onChange={setSearch}
+    />
+  );
 
   return (
     <>
@@ -407,6 +580,11 @@ export function ContentList({
         actions={
           canAdd && !inTrashView ? (
             <>
+              {canManageTerms ? (
+                <Button variant="bordered" href="/admin/categories">
+                  Categories and tags
+                </Button>
+              ) : null}
               <Button onPress={() => setImportOpen(true)}>Import</Button>
               <Button color="primary" onPress={() => setAdding(true)}>
                 {`New ${singular}`}
@@ -415,16 +593,36 @@ export function ContentList({
           ) : undefined
         }
       />
-      {problem && inTrashView ? (
-        <Alert color="danger" title="Not done" description={problem} />
-      ) : null}
-      <div className="oks-list-filter">
+      {problem && !adding ? <Alert color="danger" title="Not done" description={problem} /> : null}
+      <Modal
+        isOpen={trashing !== null}
+        onClose={() => setTrashing(null)}
+        role="alertdialog"
+        title="Move to trash?"
+        actions={
+          <>
+            <Button onPress={() => setTrashing(null)}>Cancel</Button>
+            <Button color="danger" onPress={() => trashing && void onRow(trashing, "trash")}>
+              Move to trash
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {trashing?.title} moves to the trash and stays there for 30 days, where you can restore
+          it.
+        </p>
+      </Modal>
+      <div className="oks-list-filter" data-kind={posts ? "posts" : "pages"}>
+        {/* On the Posts board the search comes first, then the views, then the filters. */}
+        {posts && !inTrashView ? <div className="oks-list-search">{find}</div> : null}
         <Tabs
           aria-label={`${segment} views`}
-          variant="underlined"
+          variant={posts ? "light" : "underlined"}
           color="primary"
           keyboardActivation="manual"
           shouldSelectOnPressUp
+          {...(posts ? { disableCursorAnimation: true } : {})}
           selectedKey={selected}
           onSelectionChange={(key) => show(String(key))}
         >
@@ -433,12 +631,20 @@ export function ContentList({
               key={v.key}
               titleValue={`${v.label} ${v.count}`}
               title={
-                <span className="oks-tab-name">
-                  {v.label}
-                  <Chip size="sm" variant="soft" color={selected === v.key ? "primary" : "default"}>
-                    {v.count}
-                  </Chip>
-                </span>
+                posts ? (
+                  `${v.label} ${v.count}`
+                ) : (
+                  <span className="oks-tab-name">
+                    {v.label}
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      color={selected === v.key ? "primary" : "default"}
+                    >
+                      {v.count}
+                    </Chip>
+                  </span>
+                )
               }
             >
               {/* Only the view in use holds the list. */}
@@ -446,16 +652,33 @@ export function ContentList({
             </Tab>
           ))}
         </Tabs>
-        {inTrashView ? null : (
-          <div className="oks-list-find">
-            <TextField
-              type="search"
-              aria-label={`Search ${segment}`}
-              placeholder={`Search ${segment}`}
-              startIcon={searchIcon}
-              value={search}
-              onChange={setSearch}
+        {inTrashView ? null : posts ? (
+          <div className="oks-list-choosers">
+            <ListFilter
+              label="Category"
+              all="All categories"
+              choices={choices.categories}
+              value={category}
+              onChange={setCategory}
             />
+            <ListFilter
+              label="Author"
+              all="All authors"
+              choices={choices.authors}
+              value={author}
+              onChange={setAuthor}
+            />
+            <ListFilter
+              label="Date"
+              all="Any date"
+              choices={choices.months}
+              value={month}
+              onChange={setMonth}
+            />
+          </div>
+        ) : (
+          <div className="oks-list-find">
+            {find}
             <SelectField
               native
               placeholderOption={null}

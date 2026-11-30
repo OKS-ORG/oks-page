@@ -3,12 +3,17 @@
 
 const WORDS_A_MINUTE = 200;
 
-/** The minutes a text takes to read, at least 1. Words are counted as the language writes them (also without spaces). */
-export function readingMinutes(text: string): number {
+/** How many words a text has, counted as the language writes them (also without spaces). */
+export function countWords(text: string): number {
   let words = 0;
   for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text))
     if (part.isWordLike) words++;
-  return Math.max(1, Math.round(words / WORDS_A_MINUTE));
+  return words;
+}
+
+/** The minutes a text takes to read, at least 1. */
+export function readingMinutes(text: string): number {
+  return Math.max(1, Math.round(countWords(text) / WORDS_A_MINUTE));
 }
 
 export interface TextPart {

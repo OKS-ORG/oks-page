@@ -1,9 +1,11 @@
 // PUT /api/admin/entries/[id]: save an entry. The core checks who may, repairs the blocks, writes the HTML and uses the
 // revision rule; then the cached public page is refreshed. DELETE moves an entry to the trash (or, with ?forever=1,
-// deletes one that is already in the trash); PATCH with {"action": "restore"} brings it back as a draft.
+// deletes one that is already in the trash); PATCH with {"action": "restore"} brings it back as a draft, and with
+// {"action": "duplicate"} makes a copy of it, as a new draft.
 import { hooksFor } from "./plugin-hooks";
 import {
   deleteForever,
+  duplicateEntry,
   ensureRestorePoint,
   loadGeneralSettings,
   mayPublishAnyway,
@@ -219,6 +221,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     input = (await request.json()) as Record<string, unknown>;
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
+  }
+  if (input["action"] === "duplicate") {
+    const copy = await duplicateEntry(
+      getRunner(),
+      await actorOf(who.member),
+      who.member.siteId,
+      id,
+    );
+    if (!copy.ok) return reply(copy, STATUS_OF[copy.code]);
+    return NextResponse.json({ ok: true, id: copy.id });
   }
   if (input["action"] !== "restore")
     return reply({ code: "invalid", message: "This action is not known." }, 400);

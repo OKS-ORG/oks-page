@@ -131,7 +131,7 @@ async function unlistedPostIds(siteId: string, typeKey = "post"): Promise<string
 }
 
 /** Pictures of the library by their id, in one question; one that is gone or not ready is left out. */
-async function libraryPictures(ids: string[]): Promise<Map<string, PictureView>> {
+export async function libraryPictures(ids: string[]): Promise<Map<string, PictureView>> {
   const out = new Map<string, PictureView>();
   const wanted = [...new Set(ids.filter(Boolean))];
   if (wanted.length === 0) return out;
