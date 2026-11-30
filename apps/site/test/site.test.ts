@@ -290,8 +290,9 @@ for (const { kind, skip } of openers) {
       await refresh({ tag: `entry:${ids["about"]}`, mode: "max" });
       const first = await text("/about");
       expect(first).toContain("About us"); // stale-while-revalidate: the old page is served while the new one is made
-      await new Promise((r) => setTimeout(r, 300));
-      expect(await text("/about")).toContain("About v2");
+      // The new page is made in the background; the next test must not start before it is there (on a slow machine a
+      // fixed wait was too short, and the late page then overwrote the next test's).
+      await expect.poll(() => text("/about"), { timeout: 15_000 }).toContain("About v2");
     });
 
     test("SEO-04 revalidateTag with expire 0 makes the next visit fresh", async () => {
@@ -1196,9 +1197,10 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     expect(new URL(page.url()).pathname).toBe("/admin");
     expect(await page.locator(".oks-header").innerText()).toContain("Anna's Garden");
     expect(await page.getByRole("link", { name: "View site" }).getAttribute("href")).toBe("/");
-    expect(await page.getByRole("button", { name: "Account: Anna, Administrator" }).count()).toBe(
-      1,
-    );
+    // The menu, with the account at its foot, is drawn in the browser a moment after the heading.
+    const account = page.getByRole("button", { name: "Account: Anna, Administrator" });
+    await account.waitFor();
+    expect(await account.count()).toBe(1);
     expect(await page.getByRole("list", { name: "Recent edits" }).innerText()).toContain(
       "Hello world",
     );
@@ -3790,7 +3792,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     ]);
     // The settings screen marks Settings as the place you are in.
     await owner.goto(site.base + "/admin/settings/general");
-    await owner.getByRole("heading", { name: "General settings", level: 1 }).waitFor();
+    await owner.getByRole("heading", { name: "General", level: 1 }).waitFor();
     expect(
       await owner.locator('a[href="/admin/settings/general"][aria-current]').count(),
     ).toBeGreaterThan(0);
@@ -4858,7 +4860,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     // The settings menu item leads to General first.
     await openMenu(page, "Settings");
     await page.getByRole("link", { name: "General", exact: true }).first().click();
-    await page.getByRole("heading", { name: "General settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Garden");
     expect(await page.getByLabel("Tagline").inputValue()).toBe("Plants and pots");
     expect(await page.locator("#general-zone").inputValue()).toBe("Pacific/Auckland");
@@ -4890,7 +4892,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.getByLabel("Tagline").fill("Everything under glass");
     await page.locator("#general-zone").selectOption("Asia/Kolkata");
     await page.getByText(/there now\./).waitFor();
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Saved.", { exact: true }).waitFor();
     expect((await db.run("select name from sites"))[0]!["name"]).toBe("Anna's Greenhouse");
     expect(JSON.parse(String(await settingValue("title")))).toBe("Anna's Greenhouse");
@@ -5327,10 +5329,10 @@ describe.skipIf(!findBrowser())(
 
     test("5. (the part that exists) set the site title and tagline", async () => {
       await page.goto(`${site.base}/admin/settings/general`);
-      await page.getByRole("heading", { name: "General settings", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
       await page.getByLabel("Site name").fill("Maple Street Bakery & Café");
       await page.getByLabel("Tagline").fill("Bread, baked slowly, every morning");
-      await page.getByRole("button", { name: "Save settings" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved.", { exact: true }).waitFor();
       await page.goto(`${site.base}/admin`);
       await page.getByText("Maple Street Bakery & Café").first().waitFor();
@@ -13486,11 +13488,10 @@ describe.skipIf(!findBrowser())(
         )
         .toBe("ready");
       await page.goto(site.base + "/admin/settings/general");
-      await page.getByRole("heading", { name: "Site icon" }).waitFor();
-      await page.getByRole("heading", { name: "Site address" }).waitFor();
-      expect(
-        await page.getByText(site.base.replace(/^http:\/\//, ""), { exact: false }).count(),
-      ).toBeGreaterThan(0);
+      await page.getByRole("button", { name: "Choose a site icon" }).waitFor();
+      expect(await page.getByLabel("Site address").inputValue()).toContain(
+        site.base.replace(/^http:\/\//, ""),
+      );
       // A picture that is not square is refused with a plain message.
       const wide = await page.request.post(site.base + "/api/admin/media", {
         headers: { origin: site.base },
@@ -14812,6 +14813,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     ).toBe(false);
     expect(await owners.getByRole("button", { name: "Look now" }).isDisabled()).toBe(true);
     expect(await axeViolations(owners)).toEqual([]);
+    await interactive(owners); // a press before the reloaded page is awake is lost
     await owners.getByLabel(/Look for updates and security warnings once a day/).check();
     await owners.getByText("Update checks are on.", { exact: true }).waitFor();
     // Someone who is not signed in gets nothing, and a request from another address is refused.
@@ -16392,7 +16394,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     // The settings links are one row there, opened at the current screen.
     await page.goto(site.base + "/admin/settings/security");
     await hydrated(page);
-    const links = page.locator(".oks-settings-links ul");
+    const links = page.locator(".oks-settings-links > ul");
     expect((await links.boundingBox())!.height).toBeLessThan(60);
     await expect
       .poll(async () => (await links.locator('[aria-current="page"]').boundingBox())!.x)

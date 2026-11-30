@@ -1,7 +1,6 @@
 // Settings > General, for a signed-in member who may manage the settings.
 import { isSetupDone, loadGeneralSettings, loadSiteIcon, timeZoneNames } from "@oks-page/core";
 import { headers } from "next/headers";
-import { SiteIconScreen } from "./site-icon-screen";
 import { mediaContext } from "./uploads";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -36,26 +35,19 @@ export default async function GeneralSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="general"
-      title="General settings"
+      title="General"
+      subtitle="Your site's name, icon, address and time zone."
       breadcrumbs={[{ label: "Settings" }, { label: "General" }]}
     >
       <SettingsLinks current="general" />
-      <GeneralSettingsFormScreen initial={settings} zones={timeZoneNames()} />
-      <SiteIconScreen
-        initial={
+      <GeneralSettingsFormScreen
+        initial={settings}
+        zones={timeZoneNames()}
+        initialIcon={
           icon ? { url: mediaContext().storage.publicUrl(icon.key), width: icon.width } : null
         }
+        address={address}
       />
-      <section aria-labelledby="general-address">
-        <h2 id="general-address">Site address</h2>
-        <p>
-          <code>{address}</code>
-        </p>
-        <p>
-          The address of your site. <a href="/admin/settings/domains">Domains</a> says how it is
-          set.
-        </p>
-      </section>
     </AdminFrame>
   );
 }

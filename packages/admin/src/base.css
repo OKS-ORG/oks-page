@@ -2959,6 +2959,142 @@ button.oks-type-row:focus-visible {
   font-size: 14px;
 }
 
+/* ---- The settings list at the left, and the save bar at the foot (the settings boards). ---- */
+.oks-shell-body > main .oks-settings-links > p {
+  margin: 0 0 8px;
+  padding-inline: 12px;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.oks-shell-body > main .oks-settings-links ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-settings-links li {
+  margin: 0;
+}
+.oks-shell-body > main .oks-settings-links a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--adm-radius);
+  color: var(--adm-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.oks-shell-body > main .oks-settings-links a:hover {
+  background: var(--adm-hover);
+}
+.oks-shell-body > main .oks-settings-links a[aria-current="page"] {
+  background: var(--adm-soft);
+  color: var(--adm-on-soft);
+  font-weight: 700;
+}
+.oks-settings-sub > span {
+  display: block;
+  padding: 16px 12px 4px;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@media (min-width: 901px) {
+  .oks-shell-body > main:has(> .oks-settings-links) {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 32px;
+    row-gap: 0;
+  }
+  .oks-shell-body > main:has(> .oks-settings-links) > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .oks-shell-body > main:has(> .oks-settings-links) > * ~ * {
+    margin-top: 24px;
+  }
+  .oks-shell-body > main:has(> .oks-settings-links) > .oks-settings-links {
+    grid-column: 1;
+    grid-row: 1 / span 40;
+    align-self: start;
+    margin-top: 0;
+  }
+}
+@media (max-width: 900px) {
+  .oks-shell-body > main .oks-settings-links > p,
+  .oks-settings-sub > span {
+    display: none;
+  }
+  .oks-shell-body > main .oks-settings-links ul {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .oks-shell-body > main .oks-settings-links .oks-settings-sub,
+  .oks-shell-body > main .oks-settings-links .oks-settings-sub > ul {
+    display: contents;
+  }
+  .oks-settings-links li {
+    flex: none;
+  }
+}
+/* The bar stays in sight at the foot of the window while the settings scroll past it. */
+.oks-shell-body > main > form.oks-set-form > .oks-save-bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  margin-top: auto;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.oks-admin .oks-save-bar .oksButton {
+  margin: 0;
+}
+.oks-admin .oks-save-bar .oksButton:disabled {
+  background: var(--adm-line);
+  color: var(--adm-muted);
+}
+.oks-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.oks-set-icon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.oks-set-icon img,
+.oks-set-icon-none {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-soft);
+  object-fit: contain;
+}
+.oks-set-icon-words {
+  flex: 1;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-set-control .oksTextField {
+  width: 100%;
+  margin: 0;
+}
+
 /* ---- Your account (step 8): a small menu on the left, the cards of the chosen part on the right. ---- */
 .oks-me {
   display: grid;
@@ -3385,14 +3521,6 @@ button.oks-type-row:focus-visible {
   color: var(--adm-ink);
 }
 @media (max-width: 600px) {
-  .oks-shell-body > main .oks-settings-links ul {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 8px;
-  }
-  .oks-settings-links li {
-    flex: none;
-  }
   /* The people table: the name and the role fit a phone without scrolling sideways. */
   [aria-labelledby="people-heading"] .oks-person-mark {
     display: none;

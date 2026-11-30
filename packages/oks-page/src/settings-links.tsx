@@ -1,28 +1,60 @@
 "use client";
-// The small menu between the settings groups (General, Media, Security, Maintenance, Redirects, Search engines). On a phone it
-// is one row that scrolls sideways, opened at the current screen.
+// The list of the settings screens, at the left of each of them (the settings boards). The boards' eight come first; the
+// founder chose (30 November 2026) that all the others follow, in groups. On a narrow screen it is one row that slides
+// sideways, opened at the current screen.
 import { useEffect, useRef } from "react";
 
-const GROUPS = [
-  { key: "general", label: "General", href: "/admin/settings/general" },
-  { key: "reading", label: "Reading", href: "/admin/settings/reading" },
-  { key: "writing", label: "Writing", href: "/admin/settings/writing" },
-  { key: "languages", label: "Languages", href: "/admin/settings/languages" },
-  { key: "content-types", label: "Content types", href: "/admin/settings/content-types" },
-  { key: "screens", label: "Screen sizes", href: "/admin/settings/screens" },
-  { key: "email", label: "Email", href: "/admin/settings/email" },
-  { key: "privacy", label: "Privacy", href: "/admin/settings/privacy" },
-  { key: "domains", label: "Domains", href: "/admin/settings/domains" },
-  { key: "look", label: "Look", href: "/admin/settings/look" },
-  { key: "themes", label: "Themes", href: "/admin/settings/themes" },
-  { key: "site-editor", label: "Site editor", href: "/admin/settings/site-editor" },
-  { key: "media", label: "Media", href: "/admin/settings/media" },
-  { key: "security", label: "Security", href: "/admin/settings/security" },
-  { key: "branding", label: "Branding", href: "/admin/settings/branding" },
-  { key: "licences", label: "Licence keys", href: "/admin/settings/licences" },
-  { key: "advanced", label: "Advanced", href: "/admin/settings/advanced" },
-  { key: "redirects", label: "Redirects", href: "/admin/settings/redirects" },
-  { key: "seo", label: "Search engines", href: "/admin/settings/search-engines" },
+interface Screen {
+  key: string;
+  label: string;
+  href: string;
+}
+
+const screen = (key: string, label: string, path = key): Screen => ({
+  key,
+  label,
+  href: `/admin/settings/${path}`,
+});
+
+const FIRST: Screen[] = [
+  screen("general", "General"),
+  screen("reading", "Reading"),
+  screen("writing", "Writing"),
+  screen("privacy", "Privacy"),
+  screen("security", "Security"),
+  screen("languages", "Languages"),
+  screen("domains", "Domains"),
+  screen("advanced", "Advanced"),
+];
+
+const GROUPS: { title: string; screens: Screen[] }[] = [
+  {
+    title: "Content",
+    screens: [
+      screen("media", "Media"),
+      screen("content-types", "Content types"),
+      screen("redirects", "Redirects"),
+      screen("seo", "Search engines", "search-engines"),
+    ],
+  },
+  {
+    title: "Design",
+    screens: [
+      screen("look", "Look"),
+      screen("themes", "Themes"),
+      screen("site-editor", "Site editor"),
+      screen("screens", "Screen sizes"),
+    ],
+  },
+  {
+    title: "System",
+    screens: [
+      screen("email", "Email"),
+      screen("maintenance", "Maintenance"),
+      screen("branding", "Branding"),
+      screen("licences", "Licence keys"),
+    ],
+  },
 ];
 
 export function SettingsLinks({ current }: { current: string }) {
@@ -35,14 +67,22 @@ export function SettingsLinks({ current }: { current: string }) {
     list.scrollLeft +=
       here.getBoundingClientRect().left - list.getBoundingClientRect().left - list.clientWidth / 3;
   }, [current]);
+  const item = (s: Screen) => (
+    <li key={s.key}>
+      <a href={s.href} {...(s.key === current ? { "aria-current": "page" as const } : {})}>
+        {s.label}
+      </a>
+    </li>
+  );
   return (
     <nav aria-label="Settings groups" className="oks-settings-links">
-      <ul ref={row} style={{ display: "flex", gap: "1rem", listStyle: "none", padding: 0 }}>
+      <p aria-hidden="true">Settings</p>
+      <ul ref={row}>
+        {FIRST.map(item)}
         {GROUPS.map((g) => (
-          <li key={g.key}>
-            <a href={g.href} {...(g.key === current ? { "aria-current": "page" as const } : {})}>
-              {g.label}
-            </a>
+          <li key={g.title} className="oks-settings-sub">
+            <span id={`settings-${g.title}`}>{g.title}</span>
+            <ul aria-labelledby={`settings-${g.title}`}>{g.screens.map(item)}</ul>
           </li>
         ))}
       </ul>
