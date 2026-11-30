@@ -55,6 +55,8 @@ export interface EntryEditScreenProps {
   updatedAt: string;
   /** The name of the list this entry belongs to ("Pages"). */
   listLabel: string;
+  /** Whether the accessibility check is offered while writing (Settings > Writing). */
+  checkAccessibility: boolean;
   /** The site's host ("mysite.com"), shown before the address. */
   siteHost: string;
   /** The name of the person looking. */
@@ -506,14 +508,16 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         </>
       ) : null}
       <EntryFields defs={defs} values={values} onChange={setValues} />
-      <EntryAccessibility
-        blocks={blocksNow.current}
-        onMarkDecorative={(blockId) =>
-          replaceBlocksNow.current?.(
-            markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
-          )
-        }
-      />
+      {props.checkAccessibility ? (
+        <EntryAccessibility
+          blocks={blocksNow.current}
+          onMarkDecorative={(blockId) =>
+            replaceBlocksNow.current?.(
+              markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
+            )
+          }
+        />
+      ) : null}
       <EntryPreview id={props.id} />
       <ClosedSection title="Editor">
         <p>

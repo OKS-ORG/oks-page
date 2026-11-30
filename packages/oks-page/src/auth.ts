@@ -3,6 +3,7 @@ import { createAuth, type OksAuth } from "@oks-page/auth";
 import {
   emailWorks,
   loadGeneralSettings,
+  loadSecuritySettings,
   recordPasskeyChange,
   sendAccountChangeEmail,
   sendAddressLinkEmail,
@@ -49,6 +50,13 @@ export function getAuth(origin: string): OksAuth {
     secret,
     baseUrl,
     ...(passkeyOptions(baseUrl) ? { passkey: passkeyOptions(baseUrl)! } : {}),
+    passwordMinNow: async () => {
+      try {
+        return (await loadSecuritySettings(getRunner(), await getSiteId())).passwordMinLength;
+      } catch {
+        return 10; // a site that is not set up yet: the built-in shortest length
+      }
+    },
     onPasskeyChange: async ({ userId, change, name }) => {
       await recordPasskeyChange(getRunner(), await getSiteId(), userId, change, name);
     },

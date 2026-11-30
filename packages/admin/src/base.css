@@ -3095,6 +3095,49 @@ button.oks-type-row:focus-visible {
   margin: 0;
 }
 
+/* A changed setting is marked beside its name. */
+.oks-admin .oks-set-changed {
+  display: inline-flex;
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}
+.oks-shell-body > main ul.oks-set-people {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-set-people li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.oks-set-who {
+  flex: 1;
+  min-width: 0;
+}
+.oks-set-who > * {
+  display: block;
+}
+.oks-set-who > span {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-set-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-set-blocked > * {
+  margin: 0;
+}
+
 /* ---- Your account (step 8): a small menu on the left, the cards of the chosen part on the right. ---- */
 .oks-me {
   display: grid;
@@ -4120,6 +4163,11 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-list th * {
   text-transform: none;
   letter-spacing: normal;
+}
+/* An oks-ui text area has its own edge: the plain field inside it takes none. */
+.oks-admin .oks-set-control .oksTextAreaField textarea {
+  max-width: none;
+  border: 0;
 }
 .oks-admin .oks-list td {
   padding-block: 12px;

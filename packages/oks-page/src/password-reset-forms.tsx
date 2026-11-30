@@ -80,7 +80,14 @@ export function ForgotPasswordForm() {
   );
 }
 
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({
+  token,
+  shortest,
+}: {
+  token: string;
+  /** The shortest password the site accepts (Settings > Security). */
+  shortest: number;
+}) {
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [done, setDone] = useState(false);
@@ -107,7 +114,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       } | null;
       if (response.ok) setDone(true);
       else if (body?.code === "PASSWORD_TOO_SHORT")
-        setProblem("The password is too short: use at least 10 characters.");
+        setProblem(body.message ?? "The password is too short.");
       else if (body?.code === "INVALID_TOKEN" || response.status === 400)
         setProblem(
           "This link no longer works (it was used, or 1 hour has passed). Ask for a new one.",
@@ -139,6 +146,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <PasswordField
         name="password"
         label="New password"
+        description={`At least ${shortest} characters.`}
         required
         value={password}
         onChange={setPassword}

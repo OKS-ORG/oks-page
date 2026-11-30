@@ -118,15 +118,22 @@ export interface WritingSettings {
   defaultCategoryId: string | null;
   /** The named layout a new post starts with ("custom-…"), or "" for the usual one. */
   defaultLayout: string;
+  /** Whether the editors point out, while writing, what makes a page hard to read (the Writing board). */
+  checkAccessibility: boolean;
 }
 
-export const DEFAULT_WRITING: WritingSettings = { defaultCategoryId: null, defaultLayout: "" };
+export const DEFAULT_WRITING: WritingSettings = {
+  defaultCategoryId: null,
+  defaultLayout: "",
+  checkAccessibility: true,
+};
 
 export function readWritingSettings(raw: unknown): WritingSettings {
   const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const category = v["defaultCategoryId"];
   const layout = v["defaultLayout"];
   return {
+    checkAccessibility: v["checkAccessibility"] !== false,
     defaultCategoryId: typeof category === "string" && ID.test(category) ? category : null,
     defaultLayout:
       typeof layout === "string" && /^custom-[a-z0-9-]{1,60}$/.test(layout) ? layout : "",
@@ -157,7 +164,7 @@ export async function saveWritingSettings(
   runner: SqlRunner,
   actor: Actor,
   siteId: string,
-  input: { defaultCategoryId?: unknown; defaultLayout?: unknown },
+  input: { defaultCategoryId?: unknown; defaultLayout?: unknown; checkAccessibility?: unknown },
 ): Promise<{ ok: true; settings: WritingSettings } | Fail> {
   if (!actor.can("settings.manage")) return forbidden;
   const next = await loadWritingSettings(runner, siteId);
@@ -191,6 +198,16 @@ export async function saveWritingSettings(
         message: "Choose a layout of the theme in use.",
         field: "defaultLayout",
       };
+  }
+  if (input.checkAccessibility !== undefined) {
+    if (typeof input.checkAccessibility !== "boolean")
+      return {
+        ok: false,
+        code: "invalid",
+        message: "The accessibility check must be on or off.",
+        field: "checkAccessibility",
+      };
+    next.checkAccessibility = input.checkAccessibility;
   }
   await writeSetting(runner, siteId, WRITING_SETTINGS_KEY, next);
   return { ok: true, settings: next };

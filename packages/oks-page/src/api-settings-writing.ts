@@ -38,6 +38,7 @@ export async function PUT(request: Request) {
   const result = await saveWritingSettings(getRunner(), await actorOf(member), member.siteId, {
     defaultCategoryId: input["defaultCategoryId"],
     defaultLayout: input["defaultLayout"],
+    checkAccessibility: input["checkAccessibility"],
   });
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
   return NextResponse.json({ ok: true, settings: result.settings });

@@ -48,11 +48,16 @@ export async function PUT(request: Request) {
       blocked: await listBlockedStyles(getRunner(), member.siteId),
     });
   }
-  const patch: { requireTwoFactorForAdmins?: boolean; styleHosts?: string[] } = {};
+  const patch: {
+    requireTwoFactorForAdmins?: boolean;
+    styleHosts?: string[];
+    passwordMinLength?: number;
+  } = {};
   if ("requireTwoFactorForAdmins" in input)
     patch.requireTwoFactorForAdmins = input["requireTwoFactorForAdmins"] as boolean;
   // Checked in the core (a wildcard, http, a port or a path is refused with the reason).
   if ("styleHosts" in input) patch.styleHosts = input["styleHosts"] as string[];
+  if ("passwordMinLength" in input) patch.passwordMinLength = input["passwordMinLength"] as number;
   const result = await saveSecuritySettings(
     getRunner(),
     await actorOf(member),

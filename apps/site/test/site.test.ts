@@ -3964,17 +3964,19 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     // The rule "two-factor for administrators" (AU-37). It cannot be turned on by an administrator who has no
     // two-factor herself.
     await fifth.goto(site.base + "/admin/settings/security");
-    await fifth.getByRole("heading", { name: "Security settings", level: 1 }).waitFor();
+    await fifth.getByRole("heading", { name: "Security", level: 1 }).waitFor();
     expect(await violations(fifth), "security settings").toEqual([]);
-    await fifth.getByLabel(/^Required/).check({ force: true });
-    await fifth.getByRole("button", { name: "Save settings" }).click();
+    await interactive(fifth);
+    // The row's name belongs to the switch: a press on it turns it, as for a person.
+    await fifth.getByText("Require two-factor for administrators", { exact: true }).click();
+    await fifth.getByRole("button", { name: "Save changes" }).click();
     await fifth
       .getByRole("alert")
       .filter({ hasText: "Turn on two-factor sign-in for your own account first" })
       .waitFor();
     // With two-factor on for her (the flag is set directly here; the real set-up was tested above) it is saved.
     await db.run("update users set two_factor_enabled = 1");
-    await fifth.getByRole("button", { name: "Save settings" }).click();
+    await fifth.getByRole("button", { name: "Save changes" }).click();
     await fifth.getByText(/^Saved\. Administrators without two-factor/).waitFor();
     expect(
       String((await db.run("select value from settings where key = 'security'"))[0]!["value"]),
@@ -10501,6 +10503,7 @@ describe.skipIf(!findBrowser())(
 
         // The owner lets comments appear at once, in Settings, Writing.
         await page.goto(site.base + "/admin/settings/writing");
+        await interactive(page);
         await page.getByRole("radio", { name: "It appears at once" }).check({ force: true });
         await page.getByRole("button", { name: "Save changes" }).click();
         await page.getByText("Comments saved.").waitFor();
@@ -13454,9 +13457,10 @@ describe.skipIf(!findBrowser())(
         201,
       );
       await page.goto(site.base + "/admin/settings/writing");
-      await page.getByRole("heading", { name: "Writing settings", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Writing", level: 1 }).waitFor();
       expect(await page.getByRole("button", { name: "Save changes" }).isDisabled()).toBe(true);
       expect(await axeViolations(page)).toEqual([]);
+      await interactive(page);
       await page.getByLabel("Default category").selectOption({ label: "News" });
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Writing settings saved. New posts start with them.").waitFor();
@@ -13469,6 +13473,50 @@ describe.skipIf(!findBrowser())(
         [String(made.json!["id"])],
       );
       expect(terms).toEqual([{ name: "News" }]);
+
+      // The accessibility check while writing can be switched off: the editor then has no such panel.
+      const editor = `${site.base}/admin/posts/${String(made.json!["id"])}`;
+      const checkPanel = () => page.getByText("Accessibility check", { exact: true }).count();
+      await page.goto(editor);
+      await page.getByText("Accessibility check", { exact: true }).waitFor();
+      await page.goto(site.base + "/admin/settings/writing");
+      await interactive(page);
+      await page.getByText("Check accessibility while writing", { exact: true }).click();
+      await page.getByText("1 unsaved change", { exact: true }).waitFor();
+      await page.getByText("Changed", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Writing settings saved. New posts start with them.").waitFor();
+      await page.goto(editor);
+      await page.getByRole("heading", { name: /Spring planting/, level: 1 }).waitFor();
+      expect(await checkPanel()).toBe(0);
+
+      // Security: a longer shortest password counts for the next password chosen; the change is in the audit log.
+      await page.goto(site.base + "/admin/settings/security");
+      await page.getByRole("list", { name: "Administrators" }).getByText("Anna").waitFor();
+      await page.getByText("Not set up yet", { exact: true }).waitFor();
+      await interactive(page);
+      await page.getByLabel("Shortest password allowed").selectOption("14");
+      await page.getByRole("button", { name: "Discard changes" }).click();
+      expect(await page.getByLabel("Shortest password allowed").inputValue()).toBe("10");
+      await page.getByLabel("Shortest password allowed").selectOption("14");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Saved.", { exact: true }).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      const short = await call("POST", "/api/auth/change-password", {
+        currentPassword: owner.password,
+        newPassword: "thirteen-char",
+      });
+      expect(short.status).toBe(400);
+      expect(JSON.stringify(short.json)).toContain("at least 14 characters");
+      expect(
+        await db.run("select action from audit_log where action = 'security.changed'"),
+      ).toHaveLength(1);
+      expect(
+        (await call("PUT", "/api/admin/settings/security", { passwordMinLength: 9 })).status,
+      ).toBe(400);
+      expect(
+        (await call("PUT", "/api/admin/settings/security", { passwordMinLength: 10 })).status,
+      ).toBe(200);
 
       // General: the site icon from the library (a 512 × 512 picture); public pages link it; the address is shown.
       const png = await sharp({

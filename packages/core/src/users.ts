@@ -3,6 +3,7 @@
 // once the mail adapter exists), and the invited person opens it and chooses their own password, so the administrator never knows
 // it. An invitation can be used once, expires, can be listed and can be cancelled. Pending invitations are kept in the site's
 // `settings` table under the key `invitations`, with only a hash of each link, so reading the database does not give out a link.
+import { loadSecuritySettings } from "./security.js";
 import type { SqlRunner } from "@oks-page/db";
 import { createHash, randomBytes } from "node:crypto";
 import type { Actor } from "./content.js";
@@ -435,8 +436,9 @@ export async function acceptInvitation(
   input: { name?: string; password: string },
   now: number = Date.now(),
 ): Promise<UserResult<{ userId: string; email: string; roleKey: string }>> {
-  if (typeof input.password !== "string" || input.password.length < PASSWORD_MIN)
-    return fail("invalid", `The password needs at least ${PASSWORD_MIN} characters.`, "password");
+  const shortest = (await loadSecuritySettings(runner, siteId)).passwordMinLength;
+  if (typeof input.password !== "string" || input.password.length < shortest)
+    return fail("invalid", `The password needs at least ${shortest} characters.`, "password");
   const hash =
     typeof token === "string" && token.length >= 20 && token.length <= 100 ? hashOf(token) : "";
   if (!hash) return fail("not_found", "This invitation link does not work.");

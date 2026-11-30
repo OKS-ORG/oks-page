@@ -47,7 +47,6 @@
   "packages/oks-page/src/relation-field.tsx": 1,
   "packages/oks-page/src/restore-screen.tsx": 3,
   "packages/oks-page/src/screen-sizes-screen.tsx": 4,
-  "packages/oks-page/src/security-settings-form.tsx": 1,
   "packages/oks-page/src/sign-in-link-form.tsx": 2,
   "packages/oks-page/src/site-editor.tsx": 69,
   "packages/oks-page/src/taxonomy-screen.tsx": 1,

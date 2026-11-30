@@ -4,13 +4,14 @@ import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { PasswordStrength } from "./password-strength";
 
-const MIN = 10;
-
 export function InviteForm({
   token,
   name: invited,
   email,
+  shortest,
 }: {
+  /** The shortest password the site accepts (Settings > Security). */
+  shortest: number;
   token: string;
   name: string;
   email: string;
@@ -23,7 +24,8 @@ export function InviteForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
-    if (password.length < MIN) return setProblem(`The password needs at least ${MIN} characters.`);
+    if (password.length < shortest)
+      return setProblem(`The password needs at least ${shortest} characters.`);
     setBusy(true);
     try {
       const response = await fetch("/api/invite/accept", {
@@ -54,12 +56,12 @@ export function InviteForm({
         <PasswordField
           name="password"
           label="Choose a password"
-          description={`At least ${MIN} characters.`}
+          description={`At least ${shortest} characters.`}
           required
           value={password}
           onChange={setPassword}
         />
-        <PasswordStrength password={password} />
+        <PasswordStrength password={password} shortest={shortest} />
       </div>
       <Button type="submit" color="primary" isDisabled={busy}>
         Create my account

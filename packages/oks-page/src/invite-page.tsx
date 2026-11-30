@@ -1,6 +1,11 @@
 // /admin/invite/[token]: where an invited person lands from their link. Not behind a sign-in. A link that is wrong, used,
 // cancelled or expired gets one plain message, so nobody can tell which it was.
-import { isSetupDone, loadGeneralSettings, readInvitation } from "@oks-page/core";
+import {
+  isSetupDone,
+  loadGeneralSettings,
+  loadSecuritySettings,
+  readInvitation,
+} from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -42,7 +47,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <p>
         You are invited to join {siteName} as {invitation.roleLabel}. Choose a password to start.
       </p>
-      <InviteForm token={token} name={invitation.name} email={invitation.email} />
+      <InviteForm
+        token={token}
+        name={invitation.name}
+        email={invitation.email}
+        shortest={(await loadSecuritySettings(getRunner(), siteId)).passwordMinLength}
+      />
     </main>
   );
 }

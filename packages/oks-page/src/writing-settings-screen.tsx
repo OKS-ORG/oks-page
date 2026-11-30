@@ -1,10 +1,10 @@
 "use client";
-// Settings > Writing (its board): what a new post starts with, and the comments: whether visitors may write them and when
-// one appears. The accessibility check while writing comes with the editor work.
+// Settings > Writing (its board): what a new post starts with, the accessibility check while writing, and the comments:
+// whether visitors may write them and when one appears. The bar at the foot saves.
 import type { CommentSettings, LayoutChoice, WritingSettings } from "@oks-page/core";
-import { Alert, Button, RadioGroupField, SelectField, SwitchField } from "oks-ui";
+import { Alert, RadioGroupField, SelectField, SwitchField } from "oks-ui";
 import { useState, type FormEvent } from "react";
-import { SaveBar, SettingRow, SettingsCard } from "./settings-rows";
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 type Reply = {
   settings?: WritingSettings;
@@ -22,6 +22,9 @@ async function put(url: string, body: unknown): Promise<{ ok: boolean; body: Rep
   return { ok: response.ok, body: (await response.json().catch(() => null)) as Reply };
 }
 
+const differences = <T extends object>(now: T, saved: T): number =>
+  (Object.keys(now) as (keyof T)[]).filter((key) => now[key] !== saved[key]).length;
+
 export function WritingSettingsScreen({
   initial,
   categories,
@@ -35,59 +38,68 @@ export function WritingSettingsScreen({
 }) {
   const [saved, setSaved] = useState(initial);
   const [form, setForm] = useState(initial);
-  const [savedComments, setSavedComments] = useState(comments);
+  const [savedTalk, setSavedTalk] = useState(comments);
   const [talk, setTalk] = useState(comments);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const writingChanged = JSON.stringify(form) !== JSON.stringify(saved);
-  const talkChanged = JSON.stringify(talk) !== JSON.stringify(savedComments);
-  const changed = writingChanged || talkChanged;
+  const [saving, setSaving] = useState(false);
+  const writingChanges = differences(form, saved);
+  const talkChanges = differences(talk, savedTalk);
+  const changes = writingChanges + talkChanges;
+  const write = (next: Partial<WritingSettings>) => {
+    setNote("");
+    setForm((now) => ({ ...now, ...next }));
+  };
+  const comment = (next: Partial<CommentSettings>) => {
+    setNote("");
+    setTalk((now) => ({ ...now, ...next }));
+  };
+  useLeaveWarning(changes > 0);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
     setNote("Saving…");
+    setSaving(true);
     const failed = (body: Reply) => {
       setNote("");
       setProblem(body?.error?.message ?? "The settings could not be saved.");
+      setSaving(false);
     };
-    if (writingChanged) {
+    if (writingChanges > 0) {
       const { ok, body } = await put("/api/admin/settings/writing", form);
       if (!ok || !body?.settings) return failed(body);
       setSaved(body.settings);
       setForm(body.settings);
     }
-    if (talkChanged) {
+    if (talkChanges > 0) {
       const { ok, body } = await put("/api/admin/comments", talk);
       if (!ok || body?.enabled === undefined || !body.hold) return failed(body);
       const next = { enabled: body.enabled, hold: body.hold };
-      setSavedComments(next);
+      setSavedTalk(next);
       setTalk(next);
     }
+    setSaving(false);
     setNote(
-      writingChanged ? "Writing settings saved. New posts start with them." : "Comments saved.",
+      writingChanges > 0 ? "Writing settings saved. New posts start with them." : "Comments saved.",
     );
   }
 
   return (
-    <form
-      className="oks-set-form"
-      aria-labelledby="writing-heading"
-      onSubmit={(event) => void save(event)}
-    >
+    <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <SettingsCard
-        title="New posts"
-        titleId="writing-heading"
-        line="Defaults for new posts. A post can always be changed on its own edit screen."
-      >
-        <SettingRow label="Default category" htmlFor="writing-category">
+      <SettingsCard title="New posts">
+        <SettingRow
+          label="Default category"
+          htmlFor="writing-category"
+          changed={form.defaultCategoryId !== saved.defaultCategoryId}
+        >
           <SelectField
             native
             placeholderOption={null}
             id="writing-category"
             value={form.defaultCategoryId ?? ""}
-            onChange={(value) => setForm({ ...form, defaultCategoryId: String(value) || null })}
+            onChange={(value) => write({ defaultCategoryId: String(value) || null })}
             options={[
               { value: "", label: "None" },
               ...categories.map((c) => ({ value: c.id, label: c.name })),
@@ -95,8 +107,9 @@ export function WritingSettingsScreen({
           />
         </SettingRow>
         <SettingRow
-          label="Default layout"
+          label="Default template"
           htmlFor="writing-layout"
+          changed={form.defaultLayout !== saved.defaultLayout}
           helpId="writing-layout-help"
           help={
             layouts.length === 0
@@ -109,7 +122,7 @@ export function WritingSettingsScreen({
             placeholderOption={null}
             id="writing-layout"
             value={form.defaultLayout}
-            onChange={(value) => setForm({ ...form, defaultLayout: String(value) })}
+            onChange={(value) => write({ defaultLayout: String(value) })}
             aria-describedby="writing-layout-help"
             options={[
               { value: "", label: "Post (the usual layout)" },
@@ -117,18 +130,38 @@ export function WritingSettingsScreen({
             ]}
           />
         </SettingRow>
+        <SettingRow
+          label="Check accessibility while writing"
+          htmlFor="writing-check"
+          changed={form.checkAccessibility !== saved.checkAccessibility}
+          helpId="writing-check-help"
+          help="Points out missing image descriptions and other things that make a page hard to read, while you write."
+        >
+          <SwitchField
+            id="writing-check"
+            aria-describedby="writing-check-help"
+            checked={form.checkAccessibility}
+            onChange={(checkAccessibility) => write({ checkAccessibility })}
+            showStateText
+          />
+        </SettingRow>
       </SettingsCard>
-      <SettingsCard title="Comments" line="What visitors may write under your posts.">
-        <SettingRow label="Let visitors comment on posts" htmlFor="writing-comments">
+      <SettingsCard title="Comments">
+        <SettingRow
+          label="Let visitors comment on posts"
+          htmlFor="writing-comments"
+          changed={talk.enabled !== savedTalk.enabled}
+        >
           <SwitchField
             id="writing-comments"
             checked={talk.enabled}
-            onChange={(enabled) => setTalk({ ...talk, enabled })}
+            onChange={(enabled) => comment({ enabled })}
             showStateText
           />
         </SettingRow>
         <SettingRow
           label="Before a comment appears"
+          changed={talk.hold !== savedTalk.hold}
           helpId="writing-hold-help"
           help="A comment with more than two links always waits for you."
         >
@@ -138,7 +171,7 @@ export function WritingSettingsScreen({
             aria-describedby="writing-hold-help"
             name="writing-hold"
             value={talk.hold}
-            onChange={(hold) => setTalk({ ...talk, hold: hold as CommentSettings["hold"] })}
+            onChange={(hold) => comment({ hold: hold as CommentSettings["hold"] })}
             options={[
               { value: "none", label: "It appears at once" },
               { value: "links", label: "Hold it for review if it has 2 or more links" },
@@ -147,11 +180,16 @@ export function WritingSettingsScreen({
           />
         </SettingRow>
       </SettingsCard>
-      <SaveBar note={changed ? "You have unsaved changes." : note || "No changes."}>
-        <Button type="submit" color="primary" isDisabled={!changed}>
-          Save changes
-        </Button>
-      </SaveBar>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setForm(saved);
+          setTalk(savedTalk);
+          setProblem(null);
+        }}
+      />
     </form>
   );
 }

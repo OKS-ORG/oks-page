@@ -1,6 +1,6 @@
 // The security settings of a site (spec 02, section 3 and AU-37): "require two-factor for administrators". They are kept
 // in the site's `settings` table under the key `security`.
-import type { SqlRunner } from "@oks-page/db";
+import { newId, type SqlRunner } from "@oks-page/db";
 import type { Actor } from "./content.js";
 
 export const SECURITY_SETTINGS_KEY = "security";
@@ -13,11 +13,17 @@ export interface SecuritySettings {
    * names such as "assets.example.com", checked by `normalizeStyleHost`. Empty unless an administrator adds one.
    */
   styleHosts: string[];
+  /** The shortest password a person may choose from now on (one of `PASSWORD_LENGTHS`). */
+  passwordMinLength: number;
 }
+
+/** The choices for the shortest password. Never below ten characters. */
+export const PASSWORD_LENGTHS: readonly number[] = [10, 12, 14, 16];
 
 export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   requireTwoFactorForAdmins: false,
   styleHosts: [],
+  passwordMinLength: 10,
 };
 
 /** At most this many extra hosts: a short list is easier to trust. */
@@ -123,6 +129,9 @@ export function readSecuritySettings(raw: unknown): SecuritySettings {
   return {
     requireTwoFactorForAdmins: saved["requireTwoFactorForAdmins"] === true,
     styleHosts: [...new Set(hosts)].slice(0, MAX_STYLE_HOSTS),
+    passwordMinLength: PASSWORD_LENGTHS.includes(saved["passwordMinLength"] as number)
+      ? (saved["passwordMinLength"] as number)
+      : DEFAULT_SECURITY_SETTINGS.passwordMinLength,
   };
 }
 
@@ -155,9 +164,16 @@ export async function saveSecuritySettings(
   const next: SecuritySettings = {
     requireTwoFactorForAdmins: input.requireTwoFactorForAdmins ?? current.requireTwoFactorForAdmins,
     styleHosts,
+    passwordMinLength: input.passwordMinLength ?? current.passwordMinLength,
   };
   if (typeof next.requireTwoFactorForAdmins !== "boolean")
     return { ok: false, code: "invalid", message: "The rule must be on or off." };
+  if (!PASSWORD_LENGTHS.includes(next.passwordMinLength))
+    return {
+      ok: false,
+      code: "invalid",
+      message: `The shortest password must be one of ${PASSWORD_LENGTHS.join(", ")} characters.`,
+    };
   // The lock-out check is only for turning the rule on now, not for saving the hosts of a site where it is already on.
   if (
     input.requireTwoFactorForAdmins === true &&
@@ -174,7 +190,48 @@ export async function saveSecuritySettings(
      on conflict ("site_id", "key") do update set "value" = excluded."value", "revision" = "settings"."revision" + 1, "updated_at" = excluded."updated_at"`,
     [siteId, SECURITY_SETTINGS_KEY, JSON.stringify(next), new Date()],
   );
+  if (JSON.stringify(next) !== JSON.stringify(current))
+    await runner.all(
+      `insert into "audit_log" ("id", "site_id", "actor_type", "actor_id", "action", "target_type", "target_id",
+        "detail", "created_at") values (?, ?, 'user', ?, 'security.changed', 'settings', ?, ?, ?)`,
+      [
+        newId(),
+        siteId,
+        actor.userId,
+        SECURITY_SETTINGS_KEY,
+        JSON.stringify({ before: current, after: next }),
+        new Date(),
+      ],
+    );
   return { ok: true, settings: next };
+}
+
+export interface Administrator {
+  userId: string;
+  name: string;
+  /** Two-factor sign-in with an authenticator app is on. */
+  twoFactor: boolean;
+  passkeys: number;
+}
+
+/** The site's administrators and how each signs in, by name. */
+export async function listAdministrators(
+  runner: SqlRunner,
+  siteId: string,
+): Promise<Administrator[]> {
+  const rows = await runner.all(
+    `select u."id", u."name", u."two_factor_enabled",
+            (select count(*) from "passkeys" p where p."user_id" = u."id") as "passkeys"
+       from "site_members" m join "roles" r on r."id" = m."role_id" join "users" u on u."id" = m."user_id"
+      where m."site_id" = ? and r."key" = 'administrator' order by u."name", u."id"`,
+    [siteId],
+  );
+  return rows.map((row) => ({
+    userId: String(row["id"]),
+    name: String(row["name"]),
+    twoFactor: isOn(row["two_factor_enabled"]),
+    passkeys: Number(row["passkeys"]),
+  }));
 }
 
 /**

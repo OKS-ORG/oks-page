@@ -33,7 +33,8 @@ export default async function WritingSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Writing settings"
+      title="Writing"
+      subtitle="Defaults for new posts and for comments."
       breadcrumbs={[{ label: "Settings" }, { label: "Writing" }]}
     >
       <SettingsLinks current="writing" />

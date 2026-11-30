@@ -121,11 +121,12 @@ for (const { kind, open, skip } of openers) {
         await saveWritingSettings(db.runner, admin, siteId, { defaultCategoryId: newsId }),
       ).toEqual({
         ok: true,
-        settings: { defaultCategoryId: newsId, defaultLayout: "" },
+        settings: { defaultCategoryId: newsId, defaultLayout: "", checkAccessibility: true },
       });
       expect(await loadWritingSettings(db.runner, siteId)).toEqual({
         defaultCategoryId: newsId,
         defaultLayout: "",
+        checkAccessibility: true,
       });
 
       const post = await createDraft(db.runner, admin, siteId, { type: "post", title: "Spring" });

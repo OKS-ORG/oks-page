@@ -4,9 +4,9 @@
 import type { GeneralSettings } from "@oks-page/core";
 import { formatInZone } from "@oks-page/core/timezone";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { MediaPicker } from "./media-picker";
-import { SaveBar, SettingRow, SettingsCard } from "./settings-rows";
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 import { useInBrowser } from "./time-format";
 
 const failure = (body: unknown, fallback: string): string =>
@@ -73,13 +73,7 @@ export function GeneralSettingsFormScreen({
     setForm((now) => ({ ...now, ...next }));
   };
 
-  // Leaving with changes that were not saved asks first.
-  useEffect(() => {
-    if (changes === 0) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [changes]);
+  useLeaveWarning(changes > 0);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -124,6 +118,7 @@ export function GeneralSettingsFormScreen({
       <SettingsCard title="Your site">
         <SettingRow
           label="Site name"
+          changed={form.siteName !== saved.siteName}
           htmlFor="general-name"
           helpId="general-name-help"
           help="Shown in the browser tab and in search results."
@@ -140,6 +135,7 @@ export function GeneralSettingsFormScreen({
         </SettingRow>
         <SettingRow
           label="Tagline"
+          changed={form.tagline !== saved.tagline}
           htmlFor="general-tagline"
           helpId="general-tagline-help"
           help="A short line about the site. Some themes show it."
@@ -155,6 +151,7 @@ export function GeneralSettingsFormScreen({
         </SettingRow>
         <SettingRow
           label="Site icon"
+          changed={Boolean(iconChange)}
           help="The small picture in the browser tab. Square, at least 512 × 512."
         >
           <div className="oks-set-icon">
@@ -208,6 +205,7 @@ export function GeneralSettingsFormScreen({
       <SettingsCard title="Date and time">
         <SettingRow
           label="Time zone"
+          changed={form.zone !== saved.zone}
           htmlFor="general-zone"
           helpId="general-zone-help"
           help="The time to publish a page, and the dates the admin shows, use this time zone."
@@ -229,31 +227,16 @@ export function GeneralSettingsFormScreen({
           ) : null}
         </SettingRow>
       </SettingsCard>
-      <SaveBar
-        note={
-          changes > 0
-            ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}`
-            : note || "No changes"
-        }
-      >
-        <div className="oks-save-actions">
-          {changes > 0 ? (
-            <Button
-              variant="bordered"
-              onPress={() => {
-                setForm(saved);
-                setIconChange(undefined);
-                setProblem(null);
-              }}
-            >
-              Discard changes
-            </Button>
-          ) : null}
-          <Button color="primary" type="submit" isDisabled={changes === 0 || saving}>
-            Save changes
-          </Button>
-        </div>
-      </SaveBar>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setForm(saved);
+          setIconChange(undefined);
+          setProblem(null);
+        }}
+      />
       <MediaPicker
         isOpen={picking}
         onClose={() => setPicking(false)}

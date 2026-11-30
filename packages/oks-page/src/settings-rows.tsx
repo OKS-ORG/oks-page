@@ -1,7 +1,8 @@
 "use client";
 // The rows of a settings screen, drawn as the boards show: a card with a title, one row for each setting (its name and help on
 // the left, the control on the right), and a bar at the foot that says whether anything is unsaved.
-import type { ReactNode } from "react";
+import { Button, Chip } from "oks-ui";
+import { useEffect, type ReactNode } from "react";
 
 export function SettingsCard({
   title,
@@ -30,8 +31,11 @@ export function SettingRow({
   htmlFor,
   help,
   helpId,
+  changed,
   children,
 }: {
+  /** The setting differs from what is saved: it is marked "Changed". */
+  changed?: boolean;
   label: string;
   /** The control the name belongs to; leave out for a group, which names itself. */
   htmlFor?: string;
@@ -47,6 +51,11 @@ export function SettingRow({
         ) : (
           <span aria-hidden="true">{label}</span>
         )}
+        {changed ? (
+          <Chip size="sm" variant="soft" color="warning" className="oks-set-changed">
+            Changed
+          </Chip>
+        ) : null}
         {help ? <p {...(helpId ? { id: helpId } : {})}>{help}</p> : null}
       </div>
       <div className="oks-set-control">{children}</div>
@@ -61,4 +70,49 @@ export function SaveBar({ note, children }: { note: string; children: ReactNode 
       {children}
     </div>
   );
+}
+
+/** The foot of a settings screen: how much is unsaved, and the buttons that save it or throw it away. */
+export function ChangesBar({
+  changes,
+  note,
+  saving,
+  onDiscard,
+}: {
+  changes: number;
+  /** What the last save said; shown while nothing is unsaved. */
+  note: string;
+  saving: boolean;
+  onDiscard: () => void;
+}) {
+  return (
+    <SaveBar
+      note={
+        changes > 0
+          ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}`
+          : note || "No changes"
+      }
+    >
+      <div className="oks-save-actions">
+        {changes > 0 ? (
+          <Button variant="bordered" onPress={onDiscard}>
+            Discard changes
+          </Button>
+        ) : null}
+        <Button color="primary" type="submit" isDisabled={changes === 0 || saving}>
+          Save changes
+        </Button>
+      </div>
+    </SaveBar>
+  );
+}
+
+/** Leaving with changes that were not saved asks first. */
+export function useLeaveWarning(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
 }

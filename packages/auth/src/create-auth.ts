@@ -29,6 +29,8 @@ export interface CreateAuthOptions {
   /** Reverse proxies whose forwarding headers may be believed (addresses or ranges such as 10.0.0.0/8). */
   trustedProxies?: TrustedProxies;
   passwordMinLength?: number;
+  /** The shortest password the site asks for now (Settings > Security); looked up when a password is chosen. */
+  passwordMinNow?: () => Promise<number>;
   /** Passkeys need the site's domain. Leave out to switch them off. */
   passkey?: { rpID: string; rpName: string; origin: string };
   accountLimit?: AccountLimitConfig;
@@ -418,6 +420,20 @@ export function createAuth(options: CreateAuthOptions): OksAuth {
               });
           }
         }
+        // A password chosen now obeys the site's shortest length, which may be longer than the built-in one.
+        if (
+          options.passwordMinNow &&
+          ["/sign-up/email", "/reset-password", "/change-password"].includes(ctx.path)
+        ) {
+          const body = (ctx.body ?? {}) as { password?: unknown; newPassword?: unknown };
+          const chosen = ctx.path === "/sign-up/email" ? body.password : body.newPassword;
+          const shortest = await options.passwordMinNow();
+          if (typeof chosen === "string" && chosen.length < shortest)
+            throw new APIError("BAD_REQUEST", {
+              code: "PASSWORD_TOO_SHORT",
+              message: `The password needs at least ${shortest} characters.`,
+            });
+        }
         // A password change signs out every other session (spec 02, section 4).
         if (ctx.path === "/change-password" && ctx.body && typeof ctx.body === "object") {
           (ctx.body as Record<string, unknown>)["revokeOtherSessions"] = true;
@@ -573,7 +589,10 @@ export function createAuth(options: CreateAuthOptions): OksAuth {
     const real = Buffer.from(options.secret);
     if (given.length !== real.length || !timingSafeEqual(given, real))
       throw new Error("The secret key is wrong. Nothing was changed.");
-    const minLength = options.passwordMinLength ?? 10;
+    const minLength = Math.max(
+      options.passwordMinLength ?? 10,
+      options.passwordMinNow ? await options.passwordMinNow() : 0,
+    );
     if (input.newPassword.length < minLength)
       throw new Error(`The new password must have at least ${minLength} characters.`);
     const context = await (auth as unknown as AuthInstance).$context;

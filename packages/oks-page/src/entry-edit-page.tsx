@@ -7,6 +7,7 @@ import {
   loadForEdit,
   loadGeneralSettings,
   loadScreenSizes,
+  loadWritingSettings,
 } from "@oks-page/core";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -81,6 +82,9 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         updatedAt={entry.updatedAt}
         listLabel={listLabel}
         siteHost={siteHost()}
+        checkAccessibility={
+          (await loadWritingSettings(getRunner(), member.siteId)).checkAccessibility
+        }
         me={member.user.name}
         // The stored blocks passed the block checks; oks-ui's own type is stricter than the checks' type.
         blocks={entry.blocks as unknown as EntryEditScreenProps["blocks"]}
