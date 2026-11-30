@@ -4172,6 +4172,24 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-set-head:last-child {
   border-bottom: 0;
 }
+/* The checks of a sender domain, one to a row. */
+.oks-shell-body > main ul.oks-set-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-set-checks li {
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-set-checks li:first-child {
+  border-top: 0;
+}
+.oks-set-checks li p {
+  margin: 8px 0 0;
+  color: var(--adm-muted);
+}
 /* A card that writes a draft: its own small form, with the button at its foot. */
 .oks-shell-body > main .oks-set-form > form.oks-set-draft {
   margin: 0;

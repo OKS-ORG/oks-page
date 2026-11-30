@@ -3311,15 +3311,16 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       // Reached through Settings (the Media board has no button for it).
       await page.goto(site.base + "/admin/settings/general");
       await page.getByRole("link", { name: "Media", exact: true }).last().click();
-      await page.getByRole("heading", { name: "Media settings", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
+      await interactive(page);
       expect(await page.getByRole("textbox", { name: /Biggest file/ }).inputValue()).toBe("25");
       await page.getByRole("textbox", { name: /Biggest file/ }).fill("0");
-      await page.getByRole("button", { name: "Save settings" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByRole("alert").filter({ hasText: "from 1 to 200 MB" }).waitFor();
       expect(await violations(page), "media settings with an error").toEqual([]);
 
       await page.getByRole("textbox", { name: /Biggest file/ }).fill("1");
-      await page.getByRole("button", { name: "Save settings" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved. The new limits count from the next upload.").waitFor();
 
       const refused = await send(ownerApi, "big.pdf", pdf, "application/pdf");
@@ -12433,9 +12434,10 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     expect(api).toBe(403);
 
     await page.getByRole("link", { name: "Set up email" }).click();
-    await page.getByRole("heading", { name: "Email settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Email", level: 1 }).waitFor();
     await page.getByText("Password reset and invitations by email are off.").first().waitFor();
     expect(await axeViolations(page)).toEqual([]);
+    await interactive(page);
     // A preset fills in the server and the port.
     await page.getByLabel("Email provider").selectOption("postmark");
     expect(await page.getByLabel("Mail server (SMTP)").inputValue()).toBe("smtp.postmarkapp.com");
@@ -12444,7 +12446,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.getByLabel("Email provider").selectOption("other");
     await page.getByLabel("Mail server (SMTP)").fill("localhost");
     await page.getByLabel("Port", { exact: true }).fill(String(smtpPort));
-    await page.getByRole("radio", { name: /STARTTLS/ }).check();
+    await page.getByText(/^STARTTLS \(/).click();
     await page.getByLabel("User name").fill("anna");
     await page.getByLabel("Password or API key").fill("wrong-password");
     await page.getByLabel("Sender name").fill("Anna's Garden");
@@ -12487,6 +12489,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
 
     // Saved again with the password left empty: the saved one is used.
     await page.reload();
+    await interactive(page);
     await page.getByLabel("Sender name").fill("Anna");
     await page.getByRole("button", { name: "Send a test email and save" }).click();
     await page.getByText("The test email was accepted.", { exact: false }).waitFor();
@@ -12497,6 +12500,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(await page.getByText("Email is not set up").count()).toBe(0);
     await page.goto(site.base + "/admin/settings/email");
+    await interactive(page);
     await page.getByRole("button", { name: "Turn email off" }).click();
     await page
       .getByText("Email is off. Password reset and invitations by email are off too.")
@@ -12688,6 +12692,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.goto(site.base + "/admin/settings/email");
     const section = page.getByRole("region", { name: "Will your emails reach the inbox?" });
     await section.waitFor();
+    await interactive(page);
     // The sender is on a .example domain, which has no records (or, offline, cannot be looked up): never an error.
     await section.getByRole("button", { name: "Check again" }).click();
     await section.getByRole("button", { name: "Check again" }).waitFor();

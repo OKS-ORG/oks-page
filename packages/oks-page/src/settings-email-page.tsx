@@ -36,7 +36,8 @@ export default async function EmailSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Email settings"
+      title="Email"
+      subtitle="How your site sends password resets, invitations and other emails."
       breadcrumbs={[{ label: "Settings" }, { label: "Email" }]}
     >
       <SettingsLinks current="email" />

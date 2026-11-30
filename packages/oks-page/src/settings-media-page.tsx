@@ -28,7 +28,8 @@ export default async function MediaSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Media settings"
+      title="Media"
+      subtitle="What may be uploaded, and what is kept from photos."
       breadcrumbs={[{ label: "Settings" }, { label: "Media" }]}
     >
       <SettingsLinks current="media" />
