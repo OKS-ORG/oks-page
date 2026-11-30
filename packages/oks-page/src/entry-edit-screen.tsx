@@ -30,7 +30,7 @@ import {
 } from "./entry-panel-sections";
 import { ClosedSection } from "./panel-section";
 import { EntryStatusPanel } from "./entry-status-panel";
-import { EditorBar } from "./editor-bar";
+import { EditorBar, type PaperSize } from "./editor-bar";
 import {
   asStatus,
   editorButtons,
@@ -319,6 +319,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const defs = props.fieldDefs ?? [];
   const [values, setValues] = useState<Record<string, unknown>>(props.fieldValues ?? {});
   const extras = useEntryExtras(props.id, props.showTerms === true);
+  const [paperSize, setPaperSize] = useState<PaperSize>("desktop");
   const revision = useRef(props.revision);
   const [revisionNo, setRevisionNo] = useState(props.revision);
   const [trashing, setTrashing] = useState(false);
@@ -548,6 +549,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         timeZone={props.timeZone ?? undefined}
         buttons={buttons}
         saving={saving}
+        {...(props.editor === "layout" ? {} : { size: paperSize, onSize: setPaperSize })}
         onAction={(action) => (action.confirm ? setLeaving(action) : void act(action))}
       />
       <EditingNotice name={otherEditor} />
@@ -585,7 +587,10 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       {note ? <p role="status">{note}</p> : null}
       <div className="oks-edit" data-editor={props.editor === "layout" ? "layout" : "writing"}>
         <div className="oks-edit-main">
-          <div className={props.editor === "layout" ? "oks-layout-wrap" : "oks-paper"}>
+          <div
+            className={props.editor === "layout" ? "oks-layout-wrap" : "oks-paper"}
+            data-size={paperSize}
+          >
             <TextField
               className="oks-title-field"
               name="title"

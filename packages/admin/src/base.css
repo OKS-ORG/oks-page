@@ -1810,10 +1810,10 @@ main .oks-list-tabs > a[aria-current="page"] {
 }
 /* The room before a line is 12 + the handle's 24 + 4 = 40, and the writing is pulled back by it. */
 @media (min-width: 601px) {
-  .oks-admin .oks-paper .text-editor-row {
+  .oks-admin .oks-paper:not([data-size="phone"]) .text-editor-row {
     padding-inline: 12px 0;
   }
-  .oks-admin .oks-paper .text-editor-blocks {
+  .oks-admin .oks-paper:not([data-size="phone"]) .text-editor-blocks {
     margin-inline-start: -40px;
   }
 }
@@ -1954,17 +1954,37 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-side-ticks [data-depth="3"] {
   padding-inline-start: 64px;
 }
-.oks-shell-body > main ul.oks-side-tags {
+.oks-side-tagbox {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--adm-control);
+  border-radius: var(--adm-radius);
+}
+.oks-side-tagbox:focus-within {
+  border-color: var(--adm-a1);
+}
+.oks-shell-body > main ul.oks-side-tags {
+  display: contents;
   list-style: none;
 }
 .oks-side-tags li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  margin: 0;
+}
+.oks-admin .oks-side-tagbox > .oksTextField {
+  flex: 1 1 4rem;
+  width: auto;
+  min-width: 4rem;
+}
+.oks-admin .oks-side-tagbox .oksTextFieldControl {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+}
+.oks-admin .oks-side-tagbox .oksTextFieldInputSlot {
+  padding-inline: 0;
 }
 .oks-side-image {
   display: flex;
@@ -2034,6 +2054,40 @@ main .oks-list-tabs > a[aria-current="page"] {
   margin: 0;
 }
 
+/* ---- the width of the writing (the editors' boards) ---- */
+.oks-paper[data-size="tablet"] {
+  max-width: 600px;
+}
+.oks-paper[data-size="phone"] {
+  max-width: 390px;
+  padding: 24px 16px;
+}
+/* As narrow as a phone the editor shows no handle before a line, so the lines start with the title. */
+.oks-admin .oks-paper[data-size="phone"] .text-editor .text-editor-blocks .text-editor-row {
+  gap: 0;
+  padding-inline: 0;
+}
+.oks-admin .oks-paper[data-size="phone"] .text-editor-blocks {
+  margin-inline-start: -16px;
+}
+/* The switch as the boards draw it: three words, the chosen one in the look's soft pair. */
+.oks-admin .oks-editbar .oks-editbar-sizes {
+  border-color: transparent;
+  background: transparent;
+}
+.oks-admin .oks-editbar .oks-editbar-sizes .oksSegmentedThumb {
+  background: var(--adm-soft);
+  box-shadow: none;
+}
+.oks-admin .oks-editbar .oks-editbar-sizes .oksSegmentedOption[aria-checked="true"] {
+  color: var(--adm-on-soft);
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .oks-admin .oks-editbar .oks-editbar-sizes {
+    display: none;
+  }
+}
 /* An editor takes the whole right side: no panel with round corners around it. */
 @media (min-width: 1025px) {
   .oks-admin .oks-shell[data-bar="own"] .oks-shell-body {

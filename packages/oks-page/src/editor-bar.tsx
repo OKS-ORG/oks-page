@@ -1,7 +1,7 @@
 "use client";
 // The top bar of the page and post editors (their boards): the way back, the title, the status, when it was saved,
 // "Preview" and the two buttons that save. The title is the screen's one h1; "Edit:" is read out before it.
-import { Button, Chip } from "oks-ui";
+import { Button, Chip, SegmentedControl } from "oks-ui";
 import { ago } from "./dashboard-words";
 import {
   statusWord,
@@ -10,6 +10,14 @@ import {
   type EntryStatus,
 } from "./editor-words";
 import { useInBrowser } from "./time-format";
+
+/** How wide the writing is drawn: as on a computer, a tablet or a phone. */
+export type PaperSize = "desktop" | "tablet" | "phone";
+const SIZES: { value: PaperSize; label: string }[] = [
+  { value: "desktop", label: "Desktop" },
+  { value: "tablet", label: "Tablet" },
+  { value: "phone", label: "Phone" },
+];
 
 const COLOURS: Record<EntryStatus, "success" | "warning" | "primary"> = {
   draft: "warning",
@@ -29,6 +37,8 @@ export function EditorBar({
   buttons,
   saving,
   onAction,
+  size,
+  onSize,
 }: {
   back: { href: string; label: string };
   previewHref: string;
@@ -40,6 +50,9 @@ export function EditorBar({
   buttons: EditorButtons;
   saving: boolean;
   onAction: (action: EditorAction) => void;
+  /** The writing's width; left out where the editor has sizes of its own (the layout editor). */
+  size?: PaperSize;
+  onSize?: (size: PaperSize) => void;
 }) {
   const inBrowser = useInBrowser();
   const { primary, secondary } = buttons;
@@ -60,6 +73,15 @@ export function EditorBar({
         {inBrowser ? `Saved ${ago(savedAt, Date.now(), timeZone)}` : ""}
       </span>
       <div className="oks-editbar-end">
+        {size && onSize ? (
+          <SegmentedControl
+            className="oks-editbar-sizes"
+            aria-label="Width of the writing"
+            options={SIZES}
+            value={size}
+            onChange={onSize}
+          />
+        ) : null}
         <Button variant="bordered" href={previewHref} target="_blank">
           Preview
         </Button>

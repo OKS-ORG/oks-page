@@ -61,44 +61,43 @@ export function TagsSection({ extras }: { extras: EntryExtras }) {
     <PanelSection title="Tags">
       {terms ? (
         <>
-          {terms.tags.length > 0 ? (
-            <ul className="oks-side-tags" aria-label="Chosen tags">
-              {terms.tags.map((tag) => (
-                <li key={tag}>
-                  <Chip size="sm" variant="soft">
-                    {tag}
-                  </Chip>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    isIconOnly
-                    aria-label={`Remove the tag ${tag}`}
-                    onPress={() => setTerms({ tags: terms.tags.filter((t) => t !== tag) })}
-                  >
-                    <span aria-hidden="true">×</span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <TextField
-            className="oks-side-unlabelled"
-            name="tags"
-            label="Add a tag"
-            placeholder="Add a tag"
-            value={terms.draft}
-            onChange={(draft) =>
-              // A comma ends a tag.
-              draft.endsWith(",")
-                ? setTerms({ tags: tagsToSave({ ...terms, draft }), draft: "" })
-                : setTerms({ draft })
-            }
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              add();
-            }}
-          />
+          {/* The tags and the box to add one are drawn as one field, as the board does. */}
+          <div className="oks-side-tagbox">
+            {terms.tags.length > 0 ? (
+              <ul className="oks-side-tags" aria-label="Chosen tags">
+                {terms.tags.map((tag) => (
+                  <li key={tag}>
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      onClose={() => setTerms({ tags: terms.tags.filter((t) => t !== tag) })}
+                      labels={{ close: `Remove the tag ${tag}` }}
+                    >
+                      {tag}
+                    </Chip>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <TextField
+              className="oks-side-unlabelled"
+              name="tags"
+              label="Add a tag"
+              placeholder="Add a tag"
+              value={terms.draft}
+              onChange={(draft) =>
+                // A comma ends a tag.
+                draft.endsWith(",")
+                  ? setTerms({ tags: tagsToSave({ ...terms, draft }), draft: "" })
+                  : setTerms({ draft })
+              }
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                add();
+              }}
+            />
+          </div>
         </>
       ) : (
         <Waiting problem={problems.terms} what="tags" />

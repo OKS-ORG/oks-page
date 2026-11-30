@@ -325,10 +325,11 @@ for (const { kind, skip } of openers) {
           await page.goto(base + "/test-form");
           await page.getByLabel("id").fill(ids["contact"]!);
           await page.getByLabel("title").fill("Contact (saved by the action)");
-          // The browser is closed only when the action has answered: "network idle" is already true before the press.
+          // The browser is closed only when the action has answered: "network idle" is already true before the press. Its
+          // answer begins once the action has run; waiting for the answer to end can wait for ever.
           const answered = page.waitForResponse((r) => r.request().method() === "POST");
           await page.getByRole("button", { name: "Save" }).click();
-          await (await answered).finished();
+          await answered;
         } finally {
           await browser.close();
         }
@@ -1370,6 +1371,14 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("heading", { name: "Edit: My new page", level: 1 }).waitFor();
     expect(await page.getByLabel(/^Address/).inputValue()).toBe("my-new-page");
     expect((await text("/my-new-page")).status).toBe(404); // a draft is not public
+    // The writing can be drawn as narrow as a phone, and back.
+    const paper = () =>
+      page.locator(".oks-paper").evaluate((el) => el.getBoundingClientRect().width);
+    const wide = await paper();
+    await page.getByText("Phone", { exact: true }).click();
+    await expect.poll(paper).toBeLessThanOrEqual(390);
+    await page.getByText("Desktop", { exact: true }).click();
+    await expect.poll(paper).toBe(wide);
 
     await page.locator("[contenteditable=true]").first().click();
     await page.keyboard.type("Brand new words");
@@ -16182,11 +16191,13 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await axeViolations(page)).toEqual([]);
 
     // A look: it shows at once, and is still there after a reload.
+    await interactive(page); // a press before the page is awake is lost
     await page.getByLabel("Pine").check({ force: true });
     await page.getByText("Saved.").waitFor();
     expect(await wrapper(page)).toMatchObject({ look: "pine", accent: "#0f6b5c" });
     await page.reload();
     expect(await wrapper(page)).toMatchObject({ look: "pine", accent: "#0f6b5c" });
+    await interactive(page);
 
     // Dark: the dark ground of the look, in the page and after a reload; the screen is readable in it.
     await page.getByRole("radio", { name: /^Dark/ }).check({ force: true });
