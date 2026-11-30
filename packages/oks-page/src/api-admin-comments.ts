@@ -2,7 +2,7 @@
 // them on or off and to choose when they appear (people who manage the settings); PATCH { id, action } to approve, mark as
 // spam, trash, restore or delete one, and { id, action: "reply", content } to reply to one. Only people who may moderate.
 import {
-  commentsEnabled,
+  commentSettings,
   listComments,
   moderateComment,
   replyToComment,
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const listed = await listComments(getRunner(), await actorOf(member), member.siteId, status);
   if (!listed.ok) return reply(listed, STATUS[listed.code]);
   return NextResponse.json({
-    enabled: await commentsEnabled(getRunner(), member.siteId),
+    ...(await commentSettings(getRunner(), member.siteId)),
     comments: listed.comments,
     counts: listed.counts,
   });

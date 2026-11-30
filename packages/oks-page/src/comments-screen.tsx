@@ -1,43 +1,129 @@
 "use client";
-// Comments: the on / off switch (for people who manage the settings) and the list to approve, mark as spam, or trash. Drawn as
-// the design shows: a line under the title, tabs with their counts, and a card with one block for each comment.
-import type { CommentStatus, ListedComment } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
-import { useState } from "react";
+// Comments (their board): the views as pills, the comments on the left with a box to tick each, and the one chosen on
+// the right with its whole text, why it waits, and what can be done with it. Ticked comments are decided on together.
+import type { CommentHold, CommentStatus, ListedComment } from "@oks-page/core";
+import { Modal } from "@oks-page/admin";
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  EmptyState,
+  Tab,
+  Tabs,
+  TextAreaField,
+} from "oks-ui";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { whenSent, whyHeld } from "./comment-words";
+import { useInBrowser, useWhen } from "./time-format";
 
-const TABS: { status: CommentStatus; label: string }[] = [
-  { status: "pending", label: "Waiting" },
-  { status: "approved", label: "Approved" },
-  { status: "spam", label: "Spam" },
-  { status: "trash", label: "Trash" },
+const VIEWS: { status: CommentStatus; label: string; word: string }[] = [
+  { status: "pending", label: "Waiting", word: "waiting" },
+  { status: "approved", label: "Approved", word: "approved" },
+  { status: "spam", label: "Spam", word: "marked as spam" },
+  { status: "trash", label: "Trash", word: "in the trash" },
 ];
 
-const CHIPS: Record<CommentStatus, { word: string; kind: string }> = {
-  pending: { word: "Waiting", kind: "scheduled" },
-  approved: { word: "Approved", kind: "published" },
-  spam: { word: "Spam", kind: "draft" },
-  trash: { word: "Trash", kind: "scheduled" },
+type Action = "approve" | "spam" | "trash" | "restore" | "delete";
+
+/** What is said once it is done, for one comment and for several. */
+const DONE: Record<Action, [string, (n: number) => string]> = {
+  approve: ["The comment is approved and shows on the post.", (n) => `${n} comments approved.`],
+  spam: ["Marked as spam.", (n) => `${n} comments marked as spam.`],
+  trash: ["Moved to the trash.", (n) => `${n} comments moved to the trash.`],
+  restore: ["Back in the waiting list.", (n) => `${n} comments back in the waiting list.`],
+  delete: ["Deleted for good.", (n) => `${n} comments deleted for good.`],
 };
 
-interface Listing {
+/** What can be done with a comment in each view: the button's words and how it looks. */
+const OFFERED: Record<CommentStatus, { action: Action; label: string; danger?: boolean }[]> = {
+  pending: [
+    { action: "approve", label: "Approve" },
+    { action: "spam", label: "Spam" },
+    { action: "trash", label: "Trash", danger: true },
+  ],
+  approved: [
+    { action: "spam", label: "Spam" },
+    { action: "trash", label: "Trash", danger: true },
+  ],
+  spam: [
+    { action: "restore", label: "Not spam" },
+    { action: "trash", label: "Trash", danger: true },
+  ],
+  trash: [
+    { action: "restore", label: "Restore" },
+    { action: "delete", label: "Delete for good", danger: true },
+  ],
+};
+
+export interface Listing {
   comments: ListedComment[];
   counts: Record<CommentStatus, number>;
 }
 
+const face = (name: string) => (
+  // The name beside it says who: the picture is not read out.
+  <span className="oks-person" aria-hidden="true">
+    <Avatar size="sm" color="primary" name={name || "?"} />
+  </span>
+);
+
+function Marks({ comment }: { comment: ListedComment }) {
+  return (
+    <>
+      {comment.links >= 2 ? (
+        <Chip size="sm" variant="soft" color="danger">{`Has ${comment.links} links`}</Chip>
+      ) : comment.status === "pending" ? (
+        <Chip size="sm" variant="soft" color="primary">
+          Held for review
+        </Chip>
+      ) : null}
+      {comment.byAuthor ? (
+        <Chip size="sm" variant="soft">
+          Author
+        </Chip>
+      ) : null}
+    </>
+  );
+}
+
 export function CommentsScreen({
-  initialEnabled,
+  enabled,
+  hold,
   initial,
   canSwitch,
+  timeZone = null,
 }: {
-  initialEnabled: boolean;
+  enabled: boolean;
+  hold: CommentHold;
   initial: Listing;
   canSwitch: boolean;
+  /** The site time zone, or null for the browser own. */
+  timeZone?: string | null;
 }) {
-  const [enabled, setEnabled] = useState(initialEnabled);
   const [status, setStatus] = useState<CommentStatus>("pending");
   const [listing, setListing] = useState(initial);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [reply, setReply] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const inBrowser = useInBrowser();
+  const when = useWhen(timeZone);
+  const sent = (iso: string) => (
+    <time dateTime={iso} title={when(iso)}>
+      {inBrowser ? whenSent(Date.parse(iso), Date.now(), timeZone ?? undefined) : ""}
+    </time>
+  );
+  const view = VIEWS.find((v) => v.status === status)!;
+  const current = listing.comments.find((c) => c.id === chosen) ?? listing.comments[0];
+  const marked = ticked.filter((id) => listing.comments.some((c) => c.id === id));
 
   async function show(next: CommentStatus) {
     const response = await fetch(`/api/admin/comments?status=${next}`);
@@ -49,144 +135,266 @@ export function CommentsScreen({
     }
     setStatus(next);
     setListing({ comments: body.comments, counts: body.counts });
+    setTicked([]);
+    setReply(null);
   }
 
-  async function act(id: string, action: string, said: string) {
-    setProblem(null);
+  async function send(body: Record<string, unknown>): Promise<boolean> {
     const response = await fetch("/api/admin/comments", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, action }),
+      body: JSON.stringify(body),
     });
-    const body = (await response.json().catch(() => null)) as {
+    if (response.ok) return true;
+    const answer = (await response.json().catch(() => null)) as {
       error?: { message?: string };
     } | null;
-    if (!response.ok) {
-      setProblem(body?.error?.message ?? "That did not work.");
-      return;
-    }
-    setNote(said);
-    await show(status);
+    setProblem(answer?.error?.message ?? "That did not work.");
+    return false;
   }
 
-  async function switchTo(value: boolean) {
+  /** Does one thing to each of these comments, then shows the list again. */
+  async function act(ids: string[], action: Action) {
     setProblem(null);
-    const response = await fetch("/api/admin/comments", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled: value }),
-    });
-    const body = (await response.json().catch(() => null)) as {
-      enabled?: boolean;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || body?.enabled === undefined) {
-      setProblem(body?.error?.message ?? "The setting could not be saved.");
-      return;
+    setNote("");
+    setBusy(true);
+    let done = 0;
+    for (const id of ids) {
+      if (!(await send({ id, action }))) break;
+      done++;
     }
-    setEnabled(body.enabled);
-    setNote(body.enabled ? "Comments are on for posts." : "Comments are off. Posts show none.");
+    setDeleting(null);
+    if (done > 0) setNote(done === 1 ? DONE[action][0] : DONE[action][1](done));
+    await show(status);
+    // The menu's count of waiting comments is drawn with the page: ask for it again.
+    router.refresh();
+    setBusy(false);
   }
+
+  async function sendReply(id: string) {
+    setProblem(null);
+    setNote("");
+    setBusy(true);
+    if (await send({ id, action: "reply", content: reply ?? "" })) {
+      setNote(
+        status === "pending"
+          ? "The comment is approved and your reply shows under it."
+          : "Your reply shows under the comment.",
+      );
+      await show(status);
+      router.refresh();
+    }
+    setBusy(false);
+  }
+
+  const press = (ids: string[], action: Action) =>
+    action === "delete" ? setDeleting(ids) : void act(ids, action);
+
+  const list: ReactNode =
+    listing.comments.length === 0 ? (
+      <EmptyState title="No comments here." />
+    ) : (
+      <div className="oks-moderate">
+        <Card className="oks-moderate-list">
+          <div className="oks-moderate-all">
+            <Checkbox
+              label="Select all"
+              checked={marked.length === listing.comments.length}
+              isIndeterminate={marked.length > 0 && marked.length < listing.comments.length}
+              onChange={(all) => setTicked(all ? listing.comments.map((c) => c.id) : [])}
+            />
+            <span className="oks-list-count">
+              {marked.length > 0
+                ? `${marked.length} selected`
+                : `${listing.counts[status]} ${view.word}`}
+            </span>
+          </div>
+          {marked.length > 0 ? (
+            <div className="oks-moderate-bulk" role="group" aria-label="The selected comments">
+              {OFFERED[status].map((o) => (
+                <Button
+                  key={o.action}
+                  size="sm"
+                  variant="bordered"
+                  {...(o.danger ? { color: "danger" as const } : {})}
+                  isDisabled={busy}
+                  onPress={() => press(marked, o.action)}
+                >
+                  {`${o.label} selected`}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <ul aria-label="Comments">
+            {listing.comments.map((c) => (
+              <li key={c.id} data-current={c.id === current?.id}>
+                <Checkbox
+                  aria-label={`Select the comment by ${c.name}`}
+                  checked={marked.includes(c.id)}
+                  onChange={(on) =>
+                    setTicked(on ? [...marked, c.id] : marked.filter((id) => id !== c.id))
+                  }
+                />
+                {face(c.name)}
+                <div className="oks-moderate-line">
+                  <Button
+                    variant="ghost"
+                    className="oks-moderate-pick"
+                    aria-current={c.id === current?.id}
+                    onPress={() => {
+                      setChosen(c.id);
+                      setReply(null);
+                    }}
+                  >
+                    <span className="oks-moderate-words">
+                      <span>
+                        <b>{c.name}</b> {sent(c.createdAt)}
+                      </span>
+                      <span className="oks-list-path">{`On ${c.entryTitle}`}</span>
+                      <span className="oks-moderate-start">{c.content}</span>
+                    </span>
+                  </Button>
+                  <span className="oks-list-labels">
+                    <Marks comment={c} />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        {current ? (
+          <Card as="section" aria-label="The chosen comment" className="oks-moderate-one">
+            <div className="oks-moderate-head">
+              {face(current.name)}
+              <div>
+                <h2>{current.name}</h2>
+                {current.replyTo ? (
+                  <span className="oks-list-path">{`Reply to ${current.replyTo}`}</span>
+                ) : null}
+              </div>
+              <span className="oks-list-count">{sent(current.createdAt)}</span>
+            </div>
+            <p className="oks-list-path">
+              On <a href={`/admin/posts/${current.entryId}`}>{current.entryTitle}</a>
+            </p>
+            <p className="oks-moderate-text">{current.content}</p>
+            {current.status === "pending" ? (
+              <p className="oks-moderate-why">{whyHeld(hold, current.links)}</p>
+            ) : null}
+            {reply !== null ? (
+              <div className="oks-moderate-reply">
+                <TextAreaField
+                  label="Your reply"
+                  value={reply}
+                  onChange={setReply}
+                  rows={4}
+                  maxLength={2000}
+                />
+                <div className="oks-moderate-actions">
+                  <Button
+                    color="primary"
+                    isDisabled={busy || reply.trim() === ""}
+                    onPress={() => void sendReply(current.id)}
+                  >
+                    {current.status === "pending" ? "Approve and send" : "Send reply"}
+                  </Button>
+                  <Button variant="bordered" onPress={() => setReply(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            <div className="oks-moderate-actions">
+              {OFFERED[current.status].map((o, i) => (
+                <Button
+                  key={o.action}
+                  {...(i === 0 && o.action === "approve"
+                    ? { color: "primary" as const }
+                    : { variant: "bordered" as const })}
+                  {...(o.danger ? { color: "danger" as const } : {})}
+                  {...(o.action === "spam" ? { className: "oks-moderate-end" } : {})}
+                  isDisabled={busy}
+                  onPress={() => press([current.id], o.action)}
+                >
+                  {o.label}
+                </Button>
+              ))}
+              {reply === null && (current.status === "pending" || current.status === "approved") ? (
+                <Button
+                  variant="bordered"
+                  className="oks-moderate-answer"
+                  onPress={() => setReply("")}
+                >
+                  {current.status === "pending" ? "Approve and reply" : "Reply"}
+                </Button>
+              ) : null}
+            </div>
+          </Card>
+        ) : null}
+      </div>
+    );
 
   return (
-    <section aria-labelledby="comments-admin-heading" className="oks-bare">
-      <h2 id="comments-admin-heading" className="oks-sr-only">
-        Comments
-      </h2>
-      <div className="oks-list-head">
-        <p className="oks-list-summary">Comments that wait for you appear here first.</p>
-      </div>
+    <div className="oks-comments-screen">
+      {enabled ? null : (
+        <div className="oks-comments-off">
+          <Alert
+            color="warning"
+            title="Comments are off"
+            description="Posts show no comments and no form."
+          />
+          {canSwitch ? (
+            <Button variant="bordered" href="/admin/settings/writing">
+              Turn them on
+            </Button>
+          ) : null}
+        </div>
+      )}
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <div className="oks-switch-card">
-        <label>
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={!canSwitch}
-            onChange={(event) => void switchTo(event.target.checked)}
-          />{" "}
-          Let visitors comment on posts
-        </label>
-        <small>
-          When a comment appears is chosen under <a href="/admin/settings/writing">Writing</a>.
-          Visitors give a name and a text; no email is asked for and nothing else about them is
-          stored.
-        </small>
-      </div>
       <p className="oks-status-line" role="status">
         {note}
       </p>
-      <div className="oks-list-tabs" role="group" aria-label="Show comments that are">
-        {TABS.map((t) => (
-          <button
-            key={t.status}
-            type="button"
-            className="oks-list-tab"
-            onClick={() => void show(t.status)}
-            aria-pressed={status === t.status}
-          >
-            {t.label} <span>{listing.counts[t.status]}</span>
-          </button>
-        ))}
-      </div>
-      {listing.comments.length === 0 ? (
-        <p>No comments here.</p>
-      ) : (
-        <ul aria-label="Comments" className="oks-comments">
-          {listing.comments.map((c) => (
-            <li key={c.id} className="oks-comment">
-              <span className="oks-person-mark" aria-hidden="true">
-                {(c.name || "?").charAt(0).toUpperCase()}
-              </span>
-              <div className="oks-comment-body">
-                <p className="oks-comment-head">
-                  <strong>{c.name}</strong>
-                  <span className="oks-list-path">{c.createdAt.slice(0, 10)}</span>
-                  <span className="oks-chip" data-status={CHIPS[c.status].kind}>
-                    {CHIPS[c.status].word}
-                  </span>
-                </p>
-                <p className="oks-list-path">
-                  on <a href={`/admin/posts/${c.entryId}`}>{c.entryTitle}</a>
-                </p>
-                <p className="oks-comment-text">{c.content}</p>
-                <div className="oks-comment-actions">
-                  {c.status !== "approved" && c.status !== "trash" ? (
-                    <Button
-                      color="primary"
-                      onPress={() =>
-                        void act(c.id, "approve", "The comment is approved and shows on the post.")
-                      }
-                    >
-                      Approve
-                    </Button>
-                  ) : null}
-                  {c.status === "pending" ? (
-                    <Button onPress={() => void act(c.id, "spam", "Marked as spam.")}>Spam</Button>
-                  ) : null}
-                  {c.status === "spam" || c.status === "trash" ? (
-                    <Button onPress={() => void act(c.id, "restore", "Back in the waiting list.")}>
-                      Not spam, restore
-                    </Button>
-                  ) : null}
-                  {c.status !== "trash" ? (
-                    <Button onPress={() => void act(c.id, "trash", "Moved to the trash.")}>
-                      Trash
-                    </Button>
-                  ) : (
-                    <Button
-                      color="danger"
-                      onPress={() => void act(c.id, "delete", "Deleted for good.")}
-                    >
-                      Delete for good
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </li>
+      <div className="oks-pills">
+        <Tabs
+          aria-label="Show comments that are"
+          variant="light"
+          color="primary"
+          keyboardActivation="manual"
+          shouldSelectOnPressUp
+          disableCursorAnimation
+          selectedKey={status}
+          onSelectionChange={(key) => void show(String(key) as CommentStatus)}
+        >
+          {VIEWS.map((v) => (
+            <Tab
+              key={v.status}
+              titleValue={`${v.label} ${listing.counts[v.status]}`}
+              title={`${v.label} ${listing.counts[v.status]}`}
+            >
+              {v.status === status ? list : null}
+            </Tab>
           ))}
-        </ul>
-      )}
-    </section>
+        </Tabs>
+      </div>
+      <Modal
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        role="alertdialog"
+        title="Delete for good?"
+        actions={
+          <>
+            <Button onPress={() => setDeleting(null)}>Cancel</Button>
+            <Button color="danger" onPress={() => deleting && void act(deleting, "delete")}>
+              Delete for good
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {deleting && deleting.length > 1 ? `${deleting.length} comments` : "The comment"} will be
+          removed. This cannot be undone.
+        </p>
+      </Modal>
+    </div>
   );
 }

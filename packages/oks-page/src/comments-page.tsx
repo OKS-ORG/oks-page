@@ -1,5 +1,5 @@
 // /admin/comments, for a signed-in member who may moderate comments.
-import { commentsEnabled, isSetupDone, listComments } from "@oks-page/core";
+import { commentSettings, isSetupDone, listComments, loadGeneralSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -20,6 +20,8 @@ export default async function CommentsPage() {
   const actor = await actorOf(member);
   const listed = await listComments(getRunner(), actor, member.siteId, "pending");
   if (!listed.ok) redirect("/admin");
+  const { enabled, hold } = await commentSettings(getRunner(), member.siteId);
+  const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
   return (
     <AdminFrame
       nav={navFor((c) => actor.can(c))}
@@ -28,12 +30,15 @@ export default async function CommentsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="comments"
       title="Comments"
+      subtitle="Comments that wait for you appear here first."
       breadcrumbs={[{ label: "Comments" }]}
     >
       <CommentsScreen
-        initialEnabled={await commentsEnabled(getRunner(), member.siteId)}
+        enabled={enabled}
+        hold={hold}
         initial={{ comments: listed.comments, counts: listed.counts }}
         canSwitch={actor.can("settings.manage")}
+        timeZone={timeZone}
       />
     </AdminFrame>
   );

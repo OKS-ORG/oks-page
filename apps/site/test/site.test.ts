@@ -10203,9 +10203,13 @@ describe.skipIf(!findBrowser())(
 
         // Switch them on in the admin.
         await page.goto(site.base + "/admin/comments");
-        // The box changes after the server has saved it, so it is clicked, not "checked".
-        await page.getByRole("checkbox", { name: /Let visitors comment/ }).click();
-        await page.getByText("Comments are on for posts.").waitFor();
+        await page.getByText("Comments are off", { exact: true }).waitFor();
+        await page.getByRole("link", { name: "Turn them on" }).click();
+        // The row's name belongs to the switch: a press on it turns it, as for a person.
+        await page.getByText("Let visitors comment on posts", { exact: true }).click();
+        expect(await page.getByLabel("Let visitors comment on posts").isChecked()).toBe(true);
+        await page.getByRole("button", { name: "Save changes" }).click();
+        await page.getByText("Comments saved.").waitFor();
 
         // The visitor writes a comment with the plain form; it waits.
         expect(await onPost(formShown)).toBe(true);
@@ -10229,8 +10233,14 @@ describe.skipIf(!findBrowser())(
         await item.first().waitFor();
         expect(await item.count()).toBe(1);
         expect(await item.first().innerText()).toContain("Ann");
-        await item.first().getByRole("button", { name: "Approve" }).click();
+        const one = page.getByRole("region", { name: "The chosen comment" });
+        await one.getByText(/It waits because “Hold every comment for review” is on/).waitFor();
+        expect(await axeViolations(page)).toEqual([]);
+        await one.getByRole("button", { name: "Approve", exact: true }).click();
         await page.getByText("The comment is approved and shows on the post.").waitFor();
+        await page.getByText("No comments here.").waitFor();
+        // The menu no longer counts it.
+        await page.getByRole("link", { name: "Comments", exact: true }).waitFor();
 
         // The post shows it, as text (the tags are not drawn as HTML).
         expect(
@@ -10286,6 +10296,37 @@ describe.skipIf(!findBrowser())(
         expect(await says("Thank you both.")).toBe(true);
         expect(await reader.getByText("(Author)").count()).toBe(1);
 
+        // The screen answers a waiting comment: approved and replied to in one go; ticked ones are decided together.
+        await call(page, "PUT", "/api/admin/comments", { hold: "all" });
+        for (const name of ["Cleo", "Dev", "Eve"]) {
+          const waits = await fetch(site.base + "/api/comments", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-forwarded-for": name },
+            body: JSON.stringify({ entryId: id, name, content: `A question from ${name}` }),
+          });
+          expect(waits.status).toBe(200);
+        }
+        await page.goto(site.base + "/admin/comments");
+        await page.getByRole("button", { name: /A question from Cleo/ }).click();
+        await one.getByRole("button", { name: "Approve and reply" }).click();
+        await one.getByLabel("Your reply").fill("Yes, on Saturday.");
+        await one.getByRole("button", { name: "Approve and send" }).click();
+        await page.getByText("The comment is approved and your reply shows under it.").waitFor();
+        expect(await says("Yes, on Saturday.")).toBe(true);
+        await page.getByRole("tab", { name: "Waiting 2" }).waitFor();
+        await page.getByRole("checkbox", { name: "Select all" }).check({ force: true });
+        await page.getByRole("button", { name: "Spam selected" }).click();
+        await page.getByText("2 comments marked as spam.").waitFor();
+        // Deleting for good asks first.
+        await page.getByRole("tab", { name: "Spam 2" }).click();
+        await one.getByRole("button", { name: "Trash", exact: true }).click();
+        await page.getByRole("tab", { name: "Trash 1" }).click();
+        await one.getByRole("button", { name: "Delete for good" }).click();
+        const sure = page.getByRole("alertdialog", { name: "Delete for good?" });
+        await sure.getByRole("button", { name: "Delete for good" }).click();
+        await page.getByText("Deleted for good.").waitFor();
+        expect(await db.run("select id from comments where status = 'trash'")).toEqual([]);
+
         // Switched off again, the post shows no comments.
         await call(page, "PUT", "/api/admin/comments", { enabled: false });
         expect(await onPost(async () => (await reader.locator("#comments").count()) === 0)).toBe(
@@ -10293,6 +10334,7 @@ describe.skipIf(!findBrowser())(
         );
       } finally {
         await call(page, "PUT", "/api/admin/comments", { enabled: false, hold: "all" });
+        await db.run("delete from comments where entry_id = ?", [id]);
         await call(page, "DELETE", `/api/admin/entries/${id}`);
         await visitor.close();
       }

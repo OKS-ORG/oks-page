@@ -1629,72 +1629,12 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-link-button:hover {
   background: var(--adm-row-hover);
 }
-.oks-switch-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius);
-  background: var(--adm-card);
-}
-.oks-switch-card > small {
-  color: var(--adm-muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
 .oks-status-line {
   min-height: 20px;
   margin: 0;
   color: var(--adm-ok-fg);
   font-size: 14px;
   font-weight: 600;
-}
-.oks-comments {
-  margin: 0;
-  padding: 12px;
-  list-style: none;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-  background: var(--adm-card);
-  box-shadow: var(--adm-shadow);
-}
-.oks-comment {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 12px;
-}
-.oks-comment + .oks-comment {
-  border-top: 1px solid var(--adm-line);
-}
-.oks-comment-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.oks-comment-body > p {
-  max-width: none;
-  margin: 0;
-}
-.oks-comment-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
-}
-.oks-comment-text {
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-.oks-comment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 8px;
 }
 .oks-chip[data-status="scheduled"] {
   background: var(--adm-info-bg);
@@ -3667,6 +3607,7 @@ fieldset.oks-stack > legend {
    should use the font tokens"). Remove when oks-ui does this itself. */
 .oks-admin .oksTabsTab,
 .oks-admin .oksTextField :is(input, button),
+.oks-admin textarea,
 .oks-admin .oksSelectField :is(select, button) {
   font-family: inherit;
 }
@@ -3684,11 +3625,11 @@ fieldset.oks-stack > legend {
 /* On a narrow screen the row of tabs slides sideways; a name is never broken. */
 /* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 16: "Tabs on a narrow screen"). Remove when oks-ui does
    this itself. */
-.oks-admin .oks-list-filter .oksTabsRoot > :not(.oksTabsPanels) {
+.oks-admin :is(.oks-list-filter, .oks-pills) .oksTabsRoot > :not(.oksTabsPanels) {
   max-width: 100%;
   overflow-x: auto;
 }
-.oks-admin .oks-list-filter .oksTabsTab {
+.oks-admin :is(.oks-list-filter, .oks-pills) .oksTabsTab {
   white-space: nowrap;
 }
 /* The card's own foot line is the only line under the last row. */
@@ -3745,22 +3686,22 @@ fieldset.oks-stack > legend {
   flex-wrap: wrap;
   gap: 8px;
 }
-.oks-admin .oks-list-filter[data-kind="posts"] :is(.oksTablist) {
+.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) :is(.oksTablist) {
   gap: 8px;
   border: 0;
   padding: 0;
   background: transparent;
 }
-.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsCursor {
+.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsCursor {
   display: none;
 }
-.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsTab {
+.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsTab {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--adm-control);
   border-radius: 20px;
 }
-.oks-admin .oks-list-filter[data-kind="posts"] .oksTabsTab[data-selected="true"] {
+.oks-admin :is(.oks-list-filter[data-kind="posts"], .oks-pills) .oksTabsTab[data-selected="true"] {
   border-color: var(--adm-soft);
   background: var(--adm-soft);
   color: var(--adm-on-soft);
@@ -3826,4 +3767,175 @@ fieldset.oks-stack > legend {
   font-weight: 700;
   line-height: 20px;
   text-align: center;
+}
+/* ---- The Comments screen (its board): the list on the left, the chosen comment on the right. ---- */
+.oks-shell-body > main .oks-comments-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.oks-shell-body > main .oks-comments-screen > .oks-status-line:empty {
+  display: none;
+}
+.oks-moderate {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 16px;
+}
+.oks-shell-body > main .oks-moderate > .oks-moderate-list {
+  padding: 0;
+  overflow: hidden;
+}
+.oks-moderate-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-moderate-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-moderate-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-shell-body > main .oks-moderate-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border-inline-start: 4px solid transparent;
+}
+.oks-shell-body > main .oks-moderate-list li + li {
+  border-top: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-moderate-list li[data-current="true"] {
+  border-inline-start-color: var(--adm-a1);
+  background: var(--adm-row-hover);
+}
+.oks-moderate-line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-moderate-line > .oks-moderate-pick {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  color: var(--adm-ink);
+  text-align: start;
+  white-space: normal;
+}
+.oks-admin .oks-moderate-pick .oksButtonLabel {
+  flex: 1;
+}
+.oks-moderate-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 400;
+}
+.oks-moderate-words .oks-list-path {
+  margin: 0;
+}
+.oks-moderate-start {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.oks-shell-body > main .oks-moderate > .oks-moderate-one {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+.oks-shell-body > main .oks-moderate-one > * {
+  margin: 0;
+}
+.oks-moderate-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-moderate-head > .oks-list-count {
+  margin-inline-start: auto;
+}
+.oks-shell-body > main .oks-moderate-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.oks-moderate-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.oks-shell-body > main .oks-moderate-why {
+  padding: 12px 16px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-ground);
+  color: var(--adm-muted);
+  font-size: 14px;
+}
+.oks-moderate-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-moderate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* "Approve and reply" stands beside "Approve"; spam and the trash stand at the end of the line. */
+.oks-moderate-actions > .oks-moderate-answer {
+  order: 1;
+}
+.oks-moderate-actions > .oks-moderate-end {
+  order: 2;
+  margin-inline-start: auto;
+}
+.oks-moderate-actions > .oks-moderate-end ~ [data-color="danger"] {
+  order: 3;
+}
+@media (max-width: 900px) {
+  .oks-moderate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-moderate-actions > .oks-moderate-end {
+    margin-inline-start: 0;
+  }
+}
+.oks-comments-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.oks-comments-off > :first-child {
+  flex: 1 1 240px;
+}
+/* A button with an outline that destroys is drawn in the error colour, as the boards draw it. */
+.oks-admin .oksButton[data-variant="bordered"][data-color="danger"] {
+  border-color: var(--adm-err-fg);
+  color: var(--adm-err-fg);
+}
+.oks-admin .oksButton[data-variant="bordered"][data-color="danger"]:hover {
+  background: var(--adm-err-bg);
 }

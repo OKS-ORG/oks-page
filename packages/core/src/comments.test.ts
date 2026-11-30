@@ -311,6 +311,16 @@ for (const { kind, open, skip } of openers) {
         ["Ann", "A question", false],
         ["Anna", "An answer", true],
       ]);
+      const listed = await listComments(db.runner, anna, siteId, "approved");
+      expect(
+        listed.ok &&
+          listed.comments
+            .map((c) => [c.content, c.replyTo, c.byAuthor, c.links])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      ).toEqual([
+        ["A question", null, false, 0],
+        ["An answer", "Ann", true, 0],
+      ]);
       // A reply to the deepest comment sits beside it.
       const deep = await replyToComment(db.runner, anna, siteId, answer.id, "Deeper");
       if (!deep.ok) throw new Error("setup");

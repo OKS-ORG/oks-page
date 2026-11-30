@@ -302,6 +302,12 @@ export interface ListedComment {
   entryId: string;
   entryTitle: string;
   entrySlug: string;
+  /** Whom it replies to, or null. */
+  replyTo: string | null;
+  /** Written by the person who wrote the post. */
+  byAuthor: boolean;
+  /** How many links its text has. */
+  links: number;
 }
 
 /** The comments with one status, newest first, for the moderation screen. */
@@ -314,8 +320,8 @@ export async function listComments(
   if (!actor.can("comments.moderate")) return fail("forbidden", "You may not moderate comments.");
   const wanted = (COMMENT_STATUSES as readonly string[]).includes(status) ? status : "pending";
   const rows = await runner.all(
-    `select c."id", c."author_name", c."content", c."created_at", c."status", c."entry_id", e."title", e."slug"
-       from "comments" c join "entries" e on e."id" = c."entry_id"
+    `select c."id", c."author_name", c."author_user_id", c."content", c."created_at", c."status", c."entry_id", e."title", e."slug", e."author_id" as "post_author", p."author_name" as "parent_name"
+       from "comments" c join "entries" e on e."id" = c."entry_id" left join "comments" p on p."id" = c."parent_id"
       where c."site_id" = ? and c."status" = ? order by c."created_at" desc, c."id" limit 200`,
     [siteId, wanted],
   );
@@ -337,6 +343,9 @@ export async function listComments(
       entryId: String(r["entry_id"]),
       entryTitle: String(r["title"]),
       entrySlug: String(r["slug"]),
+      replyTo: r["parent_name"] == null ? null : String(r["parent_name"]),
+      byAuthor: r["author_user_id"] != null && r["author_user_id"] === r["post_author"],
+      links: countLinks(String(r["content"])),
     })),
   };
 }

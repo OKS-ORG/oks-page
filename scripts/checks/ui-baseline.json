@@ -17,7 +17,6 @@
   "packages/oks-page/src/collect-form.tsx": 9,
   "packages/oks-page/src/collect-page.tsx": 3,
   "packages/oks-page/src/collect-screen.tsx": 27,
-  "packages/oks-page/src/comments-screen.tsx": 2,
   "packages/oks-page/src/connector-screen.tsx": 5,
   "packages/oks-page/src/content-types-screen.tsx": 11,
   "packages/oks-page/src/email-settings-screen.tsx": 31,
