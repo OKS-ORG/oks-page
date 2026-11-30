@@ -391,6 +391,8 @@ export interface EntryForEdit {
   /** When a scheduled entry goes live (ISO time), or null. */
   scheduledAt: string | null;
   revision: number;
+  /** When it was last saved (ISO time). */
+  updatedAt: string;
   blocks: Block[];
   authorId: string;
   /** Which editor opens it: the writing editor, or the layout editor (spec 06, section 13). */
@@ -427,7 +429,7 @@ export async function loadForEdit(
 ): Promise<ContentResult<{ entry: EntryForEdit }>> {
   const row = (
     await runner.all(
-      `select "id", "type_key", "title", "slug", "status", "revision", "body", "meta", "author_id", "scheduled_at", "fields" from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
+      `select "id", "type_key", "title", "slug", "status", "revision", "body", "meta", "author_id", "scheduled_at", "fields", "updated_at" from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
       [id, siteId],
     )
   )[0];
@@ -452,6 +454,7 @@ export async function loadForEdit(
       status: String(row["status"]),
       scheduledAt: row["scheduled_at"] == null ? null : toDate(row["scheduled_at"]).toISOString(),
       revision: Number(row["revision"]),
+      updatedAt: toDate(row["updated_at"]).toISOString(),
       blocks,
       authorId,
       editor: editorOf(parseJson(row["meta"]), blocks),

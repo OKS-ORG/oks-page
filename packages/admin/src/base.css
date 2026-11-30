@@ -1676,41 +1676,157 @@ main .oks-list-tabs > a[aria-current="page"] {
   font-weight: 700;
 }
 
-/* ---- The page and post editor (step 8): the writing on the left, the settings of the page in a panel on the right. ---- */
+/* ---- The page and post editors (their boards): a bar on top, the page like paper, the settings in a panel. ---- */
+.oks-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.oks-editor > :not(.oks-editbar, .oks-edit) {
+  margin: 16px 24px 0;
+}
+.oks-editor > p:empty {
+  margin: 0;
+}
+.oks-editbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 24px;
+  background: var(--adm-card);
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-editbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.oks-admin .oks-editbar h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.oks-editbar-saved {
+  color: var(--adm-muted);
+  font-size: 0.75rem;
+}
+.oks-editbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-inline-start: auto;
+}
 .oks-edit {
   display: grid;
+  flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
-  align-items: start;
-}
-@media (max-width: 1100px) {
-  .oks-edit {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  align-items: stretch;
 }
 .oks-edit-main {
+  min-width: 0;
+  padding: 32px 24px;
+}
+.oks-paper {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  min-width: 0;
+  width: 100%;
+  max-width: 760px;
+  min-height: 640px;
+  margin-inline: auto;
+  padding: 48px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
 }
-.oks-edit-main > * {
-  margin-top: 0;
-  margin-bottom: 0;
+.oks-layout-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-paper > *,
+.oks-layout-wrap > * {
+  margin-block: 0;
+}
+/* The title is written on the page itself. Its name is read out, not drawn. */
+.oks-admin .oks-title-field .oksTextFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-title-field .oksTextFieldControl {
+  height: auto;
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+}
+.oks-admin .oks-title-field .oksTextFieldControl:focus-within {
+  border-color: var(--adm-a1);
+}
+/* The title starts where the writing starts. */
+.oks-admin .oks-paper .oks-title-field input.oksTextFieldInput[type] {
+  padding-inline: 0;
+}
+.oks-admin .oks-title-field .oksTextFieldInput {
+  height: auto;
+  min-height: 56px;
+  padding-inline: 0;
+  font-family: var(--adm-font-heading);
+  font-size: 2rem;
+  font-weight: 700;
+}
+/* The writing sits on the paper itself: no box of its own, the page's font, and its words in line with the title.
+   The room at the start of each line holds the editor's handle for moving a block. */
+.oks-admin .oks-paper :is(.text-editor-field, .text-editor) {
+  font-family: inherit;
+}
+.oks-admin .oks-paper .text-editor-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-paper .text-editor {
+  border-color: transparent;
+}
+.oks-admin .oks-paper .text-editor-toolbar {
+  padding-inline: 0;
+  border-radius: 0;
+}
+/* The room before a line is 12 + the handle's 24 + 4 = 40, and the writing is pulled back by it. */
+@media (min-width: 601px) {
+  .oks-admin .oks-paper .text-editor-row {
+    padding-inline: 12px 0;
+  }
+  .oks-admin .oks-paper .text-editor-blocks {
+    margin-inline-start: -40px;
+  }
 }
 .oks-edit-side {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-width: 0;
+  background: var(--adm-card);
+  border-inline-start: 1px solid var(--adm-line);
 }
 .oks-edit-side > * {
   box-sizing: border-box;
   margin: 0;
   padding: 16px 20px;
-  background: var(--adm-card);
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
+  border: 0;
+  border-bottom: 1px solid var(--adm-line);
 }
 .oks-edit-side > * > * + * {
   margin-top: 12px;
@@ -1730,6 +1846,65 @@ main .oks-list-tabs > a[aria-current="page"] {
 }
 .oks-edit-side :is(input[type="text"], input[type="datetime-local"], textarea, select) {
   max-width: 100%;
+}
+.oks-shell-body > main dl.oks-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-inline: 0;
+  margin-bottom: 0;
+}
+.oks-shell-body > main dl.oks-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-shell-body > main dl.oks-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+.oks-admin .oks-facts .oksButton {
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  font-weight: 700;
+}
+/* An editor takes the whole right side: no panel with round corners around it. */
+@media (min-width: 1025px) {
+  .oks-admin .oks-shell[data-bar="own"] .oks-shell-body {
+    margin: 0;
+    min-height: 100vh;
+    border-radius: 0;
+  }
+}
+.oks-shell[data-bar="own"] .oks-shell-body > main {
+  gap: 0;
+  padding: 0;
+}
+@media (max-width: 1100px) {
+  .oks-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-edit-side {
+    border-inline-start: 0;
+    border-top: 1px solid var(--adm-line);
+  }
+}
+@media (max-width: 600px) {
+  .oks-edit-main {
+    padding: 16px 12px;
+  }
+  .oks-paper {
+    min-height: 0;
+    padding: 20px 16px;
+  }
+  .oks-admin .oks-title-field .oksTextFieldInput {
+    padding-inline: 0;
+  }
+  .oks-editbar {
+    padding-inline: 16px;
+  }
 }
 
 /* ---- The dashboard (step 8): the quick buttons, four count tiles, cards side by side, the recent edits as rows. ---- */

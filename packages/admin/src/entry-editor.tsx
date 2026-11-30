@@ -89,6 +89,8 @@ export interface EntryEditorProps {
   onVideoUpload?: UploadHandler;
   /** Buttons above the editor, with the tools they may use (for example "Insert image from the library"). */
   toolbar?: (tools: EditorTools) => ReactNode;
+  /** The screen saves with buttons of its own: it is handed the save, and no Save button is drawn here. */
+  registerSave?: (save: () => Promise<void>) => void;
 }
 
 export interface EditorTools {
@@ -118,6 +120,7 @@ export function EntryEditor({
   onFileUpload,
   onVideoUpload,
   toolbar,
+  registerSave,
 }: EntryEditorProps) {
   linkable = savedSections ?? [];
   const editor = useRef<TextEditorHandle>(null);
@@ -139,6 +142,7 @@ export function EntryEditor({
       setStatus({ kind: "error", message: error instanceof Error ? error.message : "" });
     }
   };
+  registerSave?.(save);
   const tools: EditorTools = {
     replaceBlocks: (next) => {
       editor.current?.setBlocks(next);
@@ -181,9 +185,11 @@ export function EntryEditor({
         }}
       />
       <div className="oks-entry-actions">
-        <Button color="primary" isDisabled={status.kind === "saving"} onPress={() => void save()}>
-          Save
-        </Button>
+        {registerSave ? null : (
+          <Button color="primary" isDisabled={status.kind === "saving"} onPress={() => void save()}>
+            Save
+          </Button>
+        )}
         <span role="status">
           {status.kind === "saving" ? "Saving…" : null}
           {status.kind === "saved"

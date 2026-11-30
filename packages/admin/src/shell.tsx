@@ -41,6 +41,8 @@ export interface ShellProps {
   actions?: ReactNode;
   /** The screen draws its own head (`ScreenHead`), because its line or buttons change in the browser. */
   ownHead?: boolean;
+  /** The screen draws its own top bar (an editor): on a wide screen the shell's header and footer are left out. */
+  ownBar?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
   /** What Ctrl+K (or ⌘K) can jump to. */
   searchItems?: CommandPaletteItem[];
@@ -77,6 +79,7 @@ export function Shell({
   subtitle,
   actions,
   ownHead = false,
+  ownBar = false,
   breadcrumbs = [],
   searchItems = [],
   onSearch,
@@ -153,7 +156,7 @@ export function Shell({
     </>
   );
   return (
-    <div className="oks-shell" dir={dir} ref={setRoot}>
+    <div className="oks-shell" dir={dir} ref={setRoot} {...(ownBar ? { "data-bar": "own" } : {})}>
       <a className="oks-skip" href="#main">
         Skip to content
       </a>
@@ -169,42 +172,46 @@ export function Shell({
         />
       ) : null}
       <div className="oks-shell-body">
-        <header className="oks-header">
-          {wide ? null : (
-            <Button ref={menuButton} onPress={() => setDrawerOpen(true)}>
-              Menu
-            </Button>
-          )}
-          {brand && (brand.name || brand.logoUrl) ? (
-            <a className="oks-brand" href="/admin">
-              {brand.logoUrl ? <img src={brand.logoUrl} alt="" className="oks-brand-logo" /> : null}
-              {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
-            </a>
-          ) : null}
-          <span className="oks-header-dot" aria-hidden="true" />
-          <Breadcrumbs>
-            {breadcrumbs.map((b) => (
-              <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
-                {b.label}
-              </BreadcrumbItem>
-            ))}
-          </Breadcrumbs>
-          <div className="oks-header-tools">
-            <Button
-              variant="bordered"
-              className="oks-header-search"
-              aria-keyshortcuts="Control+K"
-              onPress={palette.open}
-            >
-              Search or jump to...
-            </Button>
-            {siteLink ? (
-              <Button variant="bordered" className="oks-header-site" href={siteLink.href}>
-                {siteLink.label}
+        {ownBar && wide ? null : (
+          <header className="oks-header">
+            {wide ? null : (
+              <Button ref={menuButton} onPress={() => setDrawerOpen(true)}>
+                Menu
               </Button>
+            )}
+            {brand && (brand.name || brand.logoUrl) ? (
+              <a className="oks-brand" href="/admin">
+                {brand.logoUrl ? (
+                  <img src={brand.logoUrl} alt="" className="oks-brand-logo" />
+                ) : null}
+                {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
+              </a>
             ) : null}
-          </div>
-        </header>
+            <span className="oks-header-dot" aria-hidden="true" />
+            <Breadcrumbs>
+              {breadcrumbs.map((b) => (
+                <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
+                  {b.label}
+                </BreadcrumbItem>
+              ))}
+            </Breadcrumbs>
+            <div className="oks-header-tools">
+              <Button
+                variant="bordered"
+                className="oks-header-search"
+                aria-keyshortcuts="Control+K"
+                onPress={palette.open}
+              >
+                Search or jump to...
+              </Button>
+              {siteLink ? (
+                <Button variant="bordered" className="oks-header-site" href={siteLink.href}>
+                  {siteLink.label}
+                </Button>
+              ) : null}
+            </div>
+          </header>
+        )}
         {tabs ? <TabStrip {...tabs} /> : null}
         <main id="main" tabIndex={-1}>
           {ownHead ? null : subtitle || actions ? (
@@ -214,7 +221,7 @@ export function Shell({
           )}
           {children}
         </main>
-        {footer ? <ShellFooter info={footer} /> : null}
+        {footer && !ownBar ? <ShellFooter info={footer} /> : null}
       </div>
       {wide ? null : (
         <Drawer

@@ -285,6 +285,8 @@ export interface LayoutEditorProps {
   side?: ReactNode;
   /** A way to bring blocks back from outside (an unsaved copy), kept by the screen. */
   registerReplace?: (replace: (blocks: Block[]) => void) => void;
+  /** The screen saves with buttons of its own: it is handed the save, and no Save button is drawn here. */
+  registerSave?: (save: () => Promise<void>) => void;
 }
 
 export function LayoutEditor(props: LayoutEditorProps) {
@@ -583,6 +585,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     }
     setSaving(false);
   }
+
+  props.registerSave?.(save);
 
   const style = place ? readStyle(place.block, sizes) : {};
   const hiddenOn = (key: string) => style[key as keyof Style]?.["display"] === "none";
@@ -1165,9 +1169,11 @@ export function LayoutEditor(props: LayoutEditorProps) {
           <Button isDisabled={future.length === 0} onPress={redo}>
             Redo
           </Button>
-          <Button color="primary" isDisabled={saving} onPress={() => void save()}>
-            Save
-          </Button>
+          {props.registerSave ? null : (
+            <Button color="primary" isDisabled={saving} onPress={() => void save()}>
+              Save
+            </Button>
+          )}
         </div>
       </div>
       {message ? (

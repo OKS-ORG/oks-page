@@ -3,7 +3,7 @@
 import { EntryEditor, LayoutEditor, Modal } from "@oks-page/admin";
 import type { FieldDef, InsertableSection } from "@oks-page/core";
 import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
-import { Alert, Button, RadioGroupField, TextField } from "oks-ui";
+import { Alert, Button, TextField } from "oks-ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Block } from "oks-ui";
 import {
@@ -21,7 +21,16 @@ import { EntryPreview } from "./entry-preview";
 import { EntryLayoutPanel } from "./entry-layout-panel";
 import { EntryCardPanel } from "./entry-card-panel";
 import { EntrySeoPanel } from "./entry-seo-panel";
+import { EntryStatusPanel } from "./entry-status-panel";
 import { EntryTermsPanel } from "./entry-terms-panel";
+import { EditorBar } from "./editor-bar";
+import {
+  asStatus,
+  editorButtons,
+  type EditorAction,
+  type EntryStatus,
+  type Visibility,
+} from "./editor-words";
 import { uploadForEditor } from "./media-client";
 import { MediaPicker } from "./media-picker";
 import { PictureField } from "./picture-field";
@@ -37,6 +46,10 @@ export interface EntryEditScreenProps {
   /** When a scheduled entry goes live (ISO time), or null. */
   scheduledAt: string | null;
   revision: number;
+  /** When it was last saved (ISO time). */
+  updatedAt: string;
+  /** The name of the list this entry belongs to ("Pages"). */
+  listLabel: string;
   blocks: Block[];
   /** The saved sections that page content can hold. */
   savedSections?: InsertableSection[];
@@ -65,6 +78,7 @@ export interface EntryEditScreenProps {
 
 interface SaveReply {
   revision?: number;
+  status?: string;
   repairs?: string[];
   slug?: string;
   error?: {
@@ -275,11 +289,17 @@ function EditorSwitch({
 export function EntryEditScreen(props: EntryEditScreenProps) {
   const [title, setTitle] = useState(props.title);
   const [slugPart, setSlugPart] = useState(props.slugPart);
-  const [status, setStatus] = useState(
-    ["published", "scheduled", "pending", "private"].includes(props.status)
-      ? props.status
-      : "draft",
+  // The status as it is saved, and the one the next save asks for.
+  const [saved, setSaved] = useState<EntryStatus>(() => asStatus(props.status));
+  const target = useRef<EntryStatus>(saved);
+  const [visibility, setVisibility] = useState<Visibility>(
+    props.status === "private" ? "private" : "public",
   );
+  const [savedAt, setSavedAt] = useState(() => Date.parse(props.updatedAt));
+  const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState<EditorAction | null>(null);
+  // The save of the editor on the screen (it shows its own words about how it went).
+  const saveNow = useRef<(() => Promise<void>) | null>(null);
   // What the person typed; until then the box shows the saved time. Without a zone of the site that time is only known in
   // the browser.
   const [typedAt, setScheduledAt] = useState<string | null>(null);
@@ -340,6 +360,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
 
   async function send(blocks: Block[], publishAnyway: boolean) {
     setProblem(null);
+    const status = target.current;
     const response = await fetch(`/api/admin/entries/${props.id}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -371,69 +392,51 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     setCheck(null);
     revision.current = body.revision ?? revision.current;
     setRevisionNo(revision.current);
+    const now = asStatus(body.status ?? status);
+    target.current = now;
+    setSaved(now);
+    setVisibility(now === "private" ? "private" : "public");
+    if (now !== "scheduled") setScheduledAt("");
+    setSavedAt(Date.now());
     return { repairs: body.repairs ?? [] };
   }
+
+  const buttons = editorButtons({
+    saved,
+    canPublish: props.canPublish,
+    liveEdit: props.liveEdit === true,
+    visibility,
+    scheduled: scheduledAt !== "",
+  });
+  async function act(action: EditorAction) {
+    setLeaving(null);
+    target.current = action.target;
+    setSaving(true);
+    try {
+      await saveNow.current?.();
+    } finally {
+      setSaving(false);
+    }
+  }
+  /** Saves the page as it stands, without changing its status (before switching editors). */
+  const saveAsIs = () => {
+    target.current = saved;
+    return send(blocksNow.current, false);
+  };
 
   // The settings of the page beside the writing; in the layout editor they sit under the settings of the block.
   const side = (
     <aside className="oks-edit-side" aria-label="Settings for this page">
-      <section className="oks-side-card">
-        <h2>Status and visibility</h2>
-        {props.liveEdit ? (
-          <p>
-            <strong>This page is live.</strong> When you save, your changes go live at once, and the
-            people who look after the site are told. They can put the earlier version back.
-          </p>
-        ) : props.canPublish ? (
-          <RadioGroupField
-            name="status"
-            label="Status"
-            options={[
-              { label: "Draft (only you see it)", value: "draft" },
-              { label: "Waiting for review (an editor looks at it)", value: "pending" },
-              { label: "Scheduled (goes live at the time you choose)", value: "scheduled" },
-              { label: "Published (everyone sees it)", value: "published" },
-              { label: "Private (only your team sees it)", value: "private" },
-            ]}
-            value={status}
-            onChange={(value: string) => setStatus(value)}
-          />
-        ) : (
-          <RadioGroupField
-            name="status"
-            label="Status"
-            options={[
-              { label: "Draft (only you see it)", value: "draft" },
-              {
-                label: "Waiting for review (an editor looks at it, and publishes it)",
-                value: "pending",
-              },
-            ]}
-            value={status === "pending" ? "pending" : "draft"}
-            onChange={(value: string) => setStatus(value)}
-          />
-        )}
-        {props.canPublish && status === "scheduled" ? (
-          <div>
-            <label htmlFor="scheduled-at">Publish at</label>
-            <input
-              id="scheduled-at"
-              name="scheduledAt"
-              type="datetime-local"
-              required
-              value={scheduledAt}
-              onChange={(event) => setScheduledAt(event.target.value)}
-              aria-describedby="scheduled-at-help"
-            />
-            <p id="scheduled-at-help">
-              {props.timeZone
-                ? `The time in ${props.timeZone.replace(/_/g, " ")}.`
-                : "The time on your own clock."}{" "}
-              The page goes live then, with your permission.
-            </p>
-          </div>
-        ) : null}
-      </section>
+      <EntryStatusPanel
+        saved={saved}
+        canPublish={props.canPublish}
+        liveEdit={props.liveEdit === true}
+        visibility={visibility}
+        onVisibility={setVisibility}
+        publishAt={scheduledAt}
+        onPublishAt={setScheduledAt}
+        timeZone={props.timeZone ?? null}
+      />
       <section className="oks-side-card">
         <h2>Address</h2>
         <TextField
@@ -451,6 +454,97 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       <EntrySeoPanel id={props.id} />
       <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
       <EntryRevisions id={props.id} revision={revisionNo} timeZone={props.timeZone ?? null} />
+      {defs.length > 0 ? (
+        <fieldset aria-label="Details" style={{ margin: "1rem 0" }}>
+          <legend>
+            <strong>Details</strong>
+          </legend>
+          {defs.map((d) => (
+            <p key={d.key}>
+              {d.type === "true / false" ? (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={values[d.key] === true}
+                    onChange={(event) => setValues({ ...values, [d.key]: event.target.checked })}
+                  />{" "}
+                  {d.label}
+                </label>
+              ) : d.type === "relation" ? (
+                <span role="group" aria-label={d.label}>
+                  {d.label}
+                  {d.required ? " (required)" : ""}
+                  <br />
+                  <RelationField
+                    label={d.label}
+                    target={d.target ?? ""}
+                    value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
+                    onChange={(id) => setValues({ ...values, [d.key]: id })}
+                  />
+                </span>
+              ) : d.type === "picture" ? (
+                <span role="group" aria-label={d.label}>
+                  {d.label}
+                  {d.required ? " (required)" : ""}
+                  <br />
+                  <PictureField
+                    label={d.label}
+                    value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
+                    onChange={(id) => setValues({ ...values, [d.key]: id })}
+                  />
+                </span>
+              ) : (
+                <label>
+                  {d.label}
+                  {d.required ? " (required)" : ""}
+                  <br />
+                  {d.type === "long text" ? (
+                    <textarea
+                      rows={4}
+                      style={{ inlineSize: "100%", maxInlineSize: "40rem" }}
+                      value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
+                      onChange={(event) => setValues({ ...values, [d.key]: event.target.value })}
+                    />
+                  ) : (
+                    <input
+                      type={d.type === "number" ? "number" : d.type === "date" ? "date" : "text"}
+                      step={d.type === "number" ? "any" : undefined}
+                      value={
+                        typeof values[d.key] === "string" || typeof values[d.key] === "number"
+                          ? String(values[d.key])
+                          : ""
+                      }
+                      onChange={(event) => setValues({ ...values, [d.key]: event.target.value })}
+                    />
+                  )}
+                </label>
+              )}
+            </p>
+          ))}
+        </fieldset>
+      ) : null}
+      <EntryAccessibility
+        blocks={blocksNow.current}
+        onMarkDecorative={(blockId) =>
+          replaceBlocksNow.current?.(
+            markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
+          )
+        }
+      />
+      <EntryPreview id={props.id} />
+      <section className="oks-side-card" aria-labelledby="editor-heading">
+        <h2 id="editor-heading">Editor</h2>
+        <p>
+          {props.editor === "layout"
+            ? "Designed in the layout editor."
+            : "Simple page: written in the writing editor."}
+        </p>
+        <EditorSwitch
+          id={props.id}
+          to={props.editor === "layout" ? "writing" : "layout"}
+          save={saveAsIs}
+        />
+      </section>
       {props.canTrash ? (
         <p>
           <Button color="danger" onPress={() => setTrashing(true)}>
@@ -462,7 +556,18 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   );
 
   return (
-    <>
+    <div className="oks-editor">
+      <EditorBar
+        back={{ href: props.listHref, label: props.listLabel }}
+        previewHref={`/preview/${props.id}`}
+        title={title}
+        status={saved}
+        savedAt={savedAt}
+        timeZone={props.timeZone ?? undefined}
+        buttons={buttons}
+        saving={saving}
+        onAction={(action) => (action.confirm ? setLeaving(action) : void act(action))}
+      />
       <EditingNotice name={otherEditor} />
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
       {check ? (
@@ -498,188 +603,126 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       {note ? <p role="status">{note}</p> : null}
       <div className="oks-edit" data-editor={props.editor === "layout" ? "layout" : "writing"}>
         <div className="oks-edit-main">
-          <TextField name="title" label="Title" required value={title} onChange={setTitle} />
-          {props.editor === "layout" ? (
-            <LayoutEditor
-              label="Content"
-              side={side}
-              initialBlocks={props.blocks as unknown as LayoutBlocks}
-              canLock={props.canLock === true}
-              {...(props.screens ? { screens: props.screens } : {})}
-              {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
-              onChange={(next) => {
-                blocksNow.current = next as unknown as Block[];
-                setChanges((n) => n + 1);
-              }}
-              registerReplace={(replace) => {
-                replaceBlocksNow.current = (blocks) => replace(blocks as unknown as LayoutBlocks);
-              }}
-              onSave={(blocks) => send(blocks as unknown as Block[], false)}
-              toolbar={
-                <>
-                  <EditorSwitch
-                    id={props.id}
-                    to="writing"
-                    save={() => send(blocksNow.current, false)}
-                  />
-                  <UnsavedCopyBanner
-                    copy={unsaved}
-                    timeZone={props.timeZone ?? null}
-                    onBringBack={(copy) => {
-                      setTitle(copy.title);
-                      replaceBlocksNow.current?.(copy.blocks);
-                      blocksNow.current = copy.blocks;
-                      forgetUnsaved();
-                    }}
-                    onThrowAway={() => {
-                      forgetUnsaved();
-                      void fetch(`/api/admin/entries/${props.id}/autosave`, { method: "DELETE" });
-                    }}
-                  />
-                </>
-              }
+          <div className={props.editor === "layout" ? "oks-layout-wrap" : "oks-paper"}>
+            <TextField
+              className="oks-title-field"
+              name="title"
+              label="Title"
+              required
+              value={title}
+              onChange={setTitle}
             />
-          ) : (
-            <>
-              <p>
-                <small>Simple page: written in the writing editor. </small>
-                <EditorSwitch
-                  id={props.id}
-                  to="layout"
-                  save={() => send(blocksNow.current, false)}
-                />
-              </p>
-              <EntryEditor
+            {props.editor === "layout" ? (
+              <LayoutEditor
                 label="Content"
-                initialBlocks={props.blocks}
-                onImageUpload={uploadForEditor}
-                onFileUpload={uploadForEditor}
-                onVideoUpload={uploadForEditor}
-                onBlocksChange={(next) => {
-                  blocksNow.current = next;
+                side={side}
+                initialBlocks={props.blocks as unknown as LayoutBlocks}
+                canLock={props.canLock === true}
+                {...(props.screens ? { screens: props.screens } : {})}
+                {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
+                onChange={(next) => {
+                  blocksNow.current = next as unknown as Block[];
                   setChanges((n) => n + 1);
                 }}
-                savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
-                toolbar={({ insertImage, insertBlocks, replaceBlocks }) => {
-                  replaceBlocksNow.current = replaceBlocks;
-                  return (
-                    <>
-                      <InsertFromLibrary insertImage={insertImage} />
-                      <InsertSection
-                        sections={props.savedSections ?? []}
-                        insertBlocks={insertBlocks}
-                      />
-                      <UnsavedCopyBanner
-                        copy={unsaved}
-                        timeZone={props.timeZone ?? null}
-                        onBringBack={(copy) => {
-                          setTitle(copy.title);
-                          replaceBlocks(copy.blocks);
-                          forgetUnsaved();
-                        }}
-                        onThrowAway={() => {
-                          forgetUnsaved();
-                          void fetch(`/api/admin/entries/${props.id}/autosave`, {
-                            method: "DELETE",
-                          });
-                        }}
-                      />
-                    </>
-                  );
+                registerReplace={(replace) => {
+                  replaceBlocksNow.current = (blocks) => replace(blocks as unknown as LayoutBlocks);
                 }}
-                onSave={(blocks) => send(blocks, false)}
+                onSave={(blocks) => send(blocks as unknown as Block[], false)}
+                registerSave={(save) => {
+                  saveNow.current = save;
+                }}
+                toolbar={
+                  <>
+                    <UnsavedCopyBanner
+                      copy={unsaved}
+                      timeZone={props.timeZone ?? null}
+                      onBringBack={(copy) => {
+                        setTitle(copy.title);
+                        replaceBlocksNow.current?.(copy.blocks);
+                        blocksNow.current = copy.blocks;
+                        forgetUnsaved();
+                      }}
+                      onThrowAway={() => {
+                        forgetUnsaved();
+                        void fetch(`/api/admin/entries/${props.id}/autosave`, { method: "DELETE" });
+                      }}
+                    />
+                  </>
+                }
               />
-            </>
-          )}
-          {defs.length > 0 ? (
-            <fieldset aria-label="Details" style={{ margin: "1rem 0" }}>
-              <legend>
-                <strong>Details</strong>
-              </legend>
-              {defs.map((d) => (
-                <p key={d.key}>
-                  {d.type === "true / false" ? (
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={values[d.key] === true}
-                        onChange={(event) =>
-                          setValues({ ...values, [d.key]: event.target.checked })
-                        }
-                      />{" "}
-                      {d.label}
-                    </label>
-                  ) : d.type === "relation" ? (
-                    <span role="group" aria-label={d.label}>
-                      {d.label}
-                      {d.required ? " (required)" : ""}
-                      <br />
-                      <RelationField
-                        label={d.label}
-                        target={d.target ?? ""}
-                        value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                        onChange={(id) => setValues({ ...values, [d.key]: id })}
-                      />
-                    </span>
-                  ) : d.type === "picture" ? (
-                    <span role="group" aria-label={d.label}>
-                      {d.label}
-                      {d.required ? " (required)" : ""}
-                      <br />
-                      <PictureField
-                        label={d.label}
-                        value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                        onChange={(id) => setValues({ ...values, [d.key]: id })}
-                      />
-                    </span>
-                  ) : (
-                    <label>
-                      {d.label}
-                      {d.required ? " (required)" : ""}
-                      <br />
-                      {d.type === "long text" ? (
-                        <textarea
-                          rows={4}
-                          style={{ inlineSize: "100%", maxInlineSize: "40rem" }}
-                          value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                          onChange={(event) =>
-                            setValues({ ...values, [d.key]: event.target.value })
-                          }
+            ) : (
+              <>
+                <EntryEditor
+                  label="Content"
+                  initialBlocks={props.blocks}
+                  onImageUpload={uploadForEditor}
+                  onFileUpload={uploadForEditor}
+                  onVideoUpload={uploadForEditor}
+                  onBlocksChange={(next) => {
+                    blocksNow.current = next;
+                    setChanges((n) => n + 1);
+                  }}
+                  savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
+                  toolbar={({ insertImage, insertBlocks, replaceBlocks }) => {
+                    replaceBlocksNow.current = replaceBlocks;
+                    return (
+                      <>
+                        <InsertFromLibrary insertImage={insertImage} />
+                        <InsertSection
+                          sections={props.savedSections ?? []}
+                          insertBlocks={insertBlocks}
                         />
-                      ) : (
-                        <input
-                          type={
-                            d.type === "number" ? "number" : d.type === "date" ? "date" : "text"
-                          }
-                          step={d.type === "number" ? "any" : undefined}
-                          value={
-                            typeof values[d.key] === "string" || typeof values[d.key] === "number"
-                              ? String(values[d.key])
-                              : ""
-                          }
-                          onChange={(event) =>
-                            setValues({ ...values, [d.key]: event.target.value })
-                          }
+                        <UnsavedCopyBanner
+                          copy={unsaved}
+                          timeZone={props.timeZone ?? null}
+                          onBringBack={(copy) => {
+                            setTitle(copy.title);
+                            replaceBlocks(copy.blocks);
+                            forgetUnsaved();
+                          }}
+                          onThrowAway={() => {
+                            forgetUnsaved();
+                            void fetch(`/api/admin/entries/${props.id}/autosave`, {
+                              method: "DELETE",
+                            });
+                          }}
                         />
-                      )}
-                    </label>
-                  )}
-                </p>
-              ))}
-            </fieldset>
-          ) : null}
-          <EntryAccessibility
-            blocks={blocksNow.current}
-            onMarkDecorative={(blockId) =>
-              replaceBlocksNow.current?.(
-                markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
-              )
-            }
-          />
-          <EntryPreview id={props.id} />
+                      </>
+                    );
+                  }}
+                  onSave={(blocks) => send(blocks, false)}
+                  registerSave={(save) => {
+                    saveNow.current = save;
+                  }}
+                />
+              </>
+            )}
+          </div>
         </div>
         {props.editor === "layout" ? null : side}
       </div>
+      <Modal
+        isOpen={leaving !== null}
+        onClose={() => setLeaving(null)}
+        role="alertdialog"
+        title="Switch to a draft?"
+        actions={
+          <>
+            <Button onPress={() => setLeaving(null)}>Cancel</Button>
+            <Button color="danger" onPress={() => leaving && void act(leaving)}>
+              Switch to draft
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {saved === "published"
+            ? `“${title}” leaves the site until you publish it again. Your changes are saved.`
+            : saved === "scheduled"
+              ? `“${title}” will not be published at the chosen time. Your changes are saved.`
+              : `“${title}” is no longer shown to your team at its address. Your changes are saved.`}
+        </p>
+      </Modal>
       <Modal
         isOpen={trashing}
         onClose={() => setTrashing(false)}
@@ -699,6 +742,6 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
           it from there.
         </p>
       </Modal>
-    </>
+    </div>
   );
 }

@@ -22,7 +22,7 @@
   "packages/oks-page/src/email-settings-screen.tsx": 31,
   "packages/oks-page/src/email-texts-screen.tsx": 13,
   "packages/oks-page/src/entry-accessibility.tsx": 1,
-  "packages/oks-page/src/entry-edit-screen.tsx": 7,
+  "packages/oks-page/src/entry-edit-screen.tsx": 6,
   "packages/oks-page/src/entry-layout-panel.tsx": 2,
   "packages/oks-page/src/entry-preview.tsx": 6,
   "packages/oks-page/src/entry-seo-panel.tsx": 7,

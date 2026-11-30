@@ -58,7 +58,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
       selectedKey={custom ? "content" : segment}
       title={`Edit: ${entry.title}`}
       breadcrumbs={[{ label: listLabel, href: `/admin/${segment}` }, { label: entry.title }]}
-      rail={entry.editor === "layout"}
+      rail
+      ownBar
     >
       <EntryEditScreen
         id={entry.id}
@@ -68,6 +69,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         status={entry.status}
         scheduledAt={entry.scheduledAt}
         revision={entry.revision}
+        updatedAt={entry.updatedAt}
+        listLabel={listLabel}
         // The stored blocks passed the block checks; oks-ui's own type is stricter than the checks' type.
         blocks={entry.blocks as unknown as EntryEditScreenProps["blocks"]}
         savedSections={savedSections}

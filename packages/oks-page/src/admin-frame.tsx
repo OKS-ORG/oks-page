@@ -121,6 +121,8 @@ export interface AdminFrameProps {
   breadcrumbs?: { label: string; href?: string }[];
   /** An editor needs the width: the menu starts as the icon rail there, and unfolding it there is not remembered. */
   rail?: boolean;
+  /** The screen draws its own top bar (the page and post editors). */
+  ownBar?: boolean;
   children: ReactNode;
 }
 
@@ -136,6 +138,7 @@ export function AdminFrame({
   ownHead = false,
   breadcrumbs,
   rail = false,
+  ownBar = false,
   children,
 }: AdminFrameProps) {
   const brand = useAdminBrand();
@@ -189,7 +192,8 @@ export function AdminFrame({
       title={title}
       {...(subtitle ? { subtitle } : {})}
       {...(actions ? { actions } : {})}
-      ownHead={ownHead}
+      ownHead={ownHead || ownBar}
+      ownBar={ownBar}
       {...(breadcrumbs ? { breadcrumbs } : {})}
       footer={{
         product: brand.name || product,
