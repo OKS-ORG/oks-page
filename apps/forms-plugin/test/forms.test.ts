@@ -645,11 +645,14 @@ for (const { kind, open, skip } of openers) {
     });
 
     test("one form takes at most 30 messages an hour; the rest are dropped without telling the sender", async () => {
+      // The limit counts clock hours: start well inside one, so the messages do not cross into the next.
+      const left = 3_600_000 - (Date.now() % 3_600_000);
+      if (left < 30_000) await new Promise((done) => setTimeout(done, left + 100));
       const results = [];
       for (let i = 0; i < 33; i++) results.push(await send(forms["rate"]!, { name: `N${i}` }));
       expect(results.every((r) => (r as { status: number }).status === 200)).toBe(true);
       const busy = (await stored()).filter((m) => m.title === "Busy");
       expect(busy.length).toBe(30);
-    }, 60_000);
+    }, 90_000);
   });
 }

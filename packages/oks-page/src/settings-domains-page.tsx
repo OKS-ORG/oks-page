@@ -42,6 +42,7 @@ export default async function DomainsSettingsPage() {
       <div className="oks-set-form">
         <SettingsCard title="Main address">
           <SettingRow
+            read
             label="Address"
             help={
               set

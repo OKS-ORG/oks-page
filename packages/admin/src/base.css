@@ -3051,7 +3051,7 @@ button.oks-type-row:focus-visible {
   }
 }
 /* The bar stays in sight at the foot of the window while the settings scroll past it. */
-.oks-shell-body > main > form.oks-set-form > .oks-save-bar {
+.oks-shell-body > main > :is(form, div).oks-set-form > .oks-save-bar {
   position: sticky;
   z-index: 5;
   bottom: 0;
@@ -4171,6 +4171,30 @@ fieldset.oks-stack > legend {
 }
 .oks-admin .oks-set-head:last-child {
   border-bottom: 0;
+}
+/* A card that writes a draft: its own small form, with the button at its foot. */
+.oks-shell-body > main .oks-set-form > form.oks-set-draft {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.oks-set-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-admin .oks-set-actions > p {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-set-actions > p:empty {
+  display: none;
 }
 /* A number stands as wide as the lists around it. */
 .oks-admin .oks-set-control .oksTextField:has(input[type="number"]) {

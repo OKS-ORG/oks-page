@@ -438,6 +438,17 @@ for (const { kind, open, skip } of openers) {
         expect(r.sites[1]!.last?.error).toMatch(/no time left/);
       });
 
+      test("a site is not asked in the last moments of the time budget: it says there was no time, not that it is down", async () => {
+        for (let n = 1; n <= 2; n++)
+          await addAgencySite(db.runner, anna, siteId, secrets, { code: site(n) }, ctx());
+        const r = await checkAgencySites(db.runner, anna, siteId, secrets, {
+          ...ctx(),
+          budgetMs: 20,
+        });
+        if (!r.ok) throw new Error(r.message);
+        expect(r.sites.map((s) => s.last?.code)).toEqual(["late", "late"]);
+      });
+
       test("a clock that is off is said in words (AG-06)", async () => {
         await addAgencySite(db.runner, anna, siteId, secrets, { code: site(1) }, ctx());
         offset = 10 * 60 * 1000;

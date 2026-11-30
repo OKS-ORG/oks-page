@@ -379,6 +379,9 @@ export async function removeAgencySite(
   return { ok: true };
 }
 
+/** A site is not asked with less than this left of the time budget: it could only seem to be unreachable. */
+const LEAST_CALL_MS = 50;
+
 /**
  * Asks every site for its status, up to `concurrency` at a time. A site that does not answer in time is marked so; sites not
  * reached before `budgetMs` has run out keep their last state and are marked "late". The new states are saved in one step.
@@ -401,7 +404,7 @@ export async function checkAgencySites(
     for (;;) {
       const mine = sites[next++];
       if (!mine) return;
-      if (ctx.now() - started >= ctx.budgetMs) {
+      if (ctx.budgetMs - (ctx.now() - started) < LEAST_CALL_MS) {
         results.set(mine.id, {
           at: ctx.now(),
           ok: false,

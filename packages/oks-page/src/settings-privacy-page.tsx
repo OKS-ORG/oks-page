@@ -42,7 +42,8 @@ export default async function PrivacySettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Privacy settings"
+      title="Privacy"
+      subtitle="What your site collects from visitors, and what it tells them."
       breadcrumbs={[{ label: "Settings" }, { label: "Privacy" }]}
     >
       <SettingsLinks current="privacy" />

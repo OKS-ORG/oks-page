@@ -38,7 +38,6 @@
   "packages/oks-page/src/privacy-request-form.tsx": 8,
   "packages/oks-page/src/privacy-request-page.tsx": 1,
   "packages/oks-page/src/privacy-requests-screen.tsx": 7,
-  "packages/oks-page/src/privacy-settings-screen.tsx": 24,
   "packages/oks-page/src/publish-screen.tsx": 15,
   "packages/oks-page/src/redirects-screen.tsx": 1,
   "packages/oks-page/src/relation-field.tsx": 1,

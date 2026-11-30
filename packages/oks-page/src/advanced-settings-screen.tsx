@@ -41,6 +41,7 @@ export function AdvancedSettingsScreen({
   return (
     <SettingsCard title="Speed">
       <SettingRow
+        read
         label="Saved copies of pages"
         help="Your site keeps ready copies of pages so they open fast, and refreshes them by itself when something changes. Clear them if a change does not show."
       >

@@ -13673,11 +13673,11 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .getByRole("navigation", { name: "Settings groups" })
       .getByRole("link", { name: "Privacy" })
       .click();
-    await page.getByRole("heading", { name: "Privacy settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
     await page
       .getByText("Your site sets no cookies for visitors, so it does not need a cookie banner.")
       .waitFor();
-    await page.getByRole("rowheader", { name: "Sign-in cookie" }).waitFor();
+    await page.getByText("Sign-in cookie", { exact: true }).waitFor();
     await page.getByText("Your site has no privacy page yet.").waitFor();
     expect(await axeViolations(page)).toEqual([]);
 
@@ -13691,11 +13691,12 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await page.getByText("(not published yet).", { exact: false }).waitFor();
     expect(await page.getByLabel("Page", { exact: true }).inputValue()).toBe(id);
     // Choosing none, then the page again.
+    await interactive(page);
     await page.getByLabel("Page", { exact: true }).selectOption("");
-    await page.getByRole("button", { name: "Save privacy page" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The site has no privacy page now.").waitFor();
     await page.getByLabel("Page", { exact: true }).selectOption(id);
-    await page.getByRole("button", { name: "Save privacy page" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Privacy page saved.").waitFor();
 
     await page
@@ -13737,6 +13738,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
 
     // A longer time is refused in words and nothing changes; a shorter one is saved and shown after a reload.
     // The field itself says 30 is the most (the browser stops the form), and the site refuses it too if it is sent anyway.
+    await interactive(page);
     await email.fill("60");
     expect(await email.evaluate((el) => (el as HTMLInputElement).validity.rangeOverflow)).toBe(
       true,
@@ -13751,7 +13753,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     );
     expect((await db.run("select value from settings where key = 'keeping'")).length).toBe(0);
     await email.fill("7");
-    await page.getByRole("button", { name: "Save keeping times" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The keeping times are saved.", { exact: false }).waitFor();
     await page.reload();
     expect(await page.getByLabel("Days to keep: Record of emails sent").inputValue()).toBe("7");
@@ -13845,9 +13847,11 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     );
     await page.reload();
     await page.getByText("Something on your site needs visitors to agree first").waitFor();
-    await page.getByRole("rowheader", { name: "vc_seen" }).waitFor();
-    await page.getByText("maps.example.com (plugin visit-counter): Shows the map.").waitFor();
-    await page.getByText("youtube.com: a video on").waitFor();
+    await page.getByText("vc_seen", { exact: true }).waitFor();
+    await page.getByText("maps.example.com", { exact: true }).waitFor();
+    await page.getByText("Plugin visit-counter: Shows the map.").waitFor();
+    await page.getByText("youtube.com", { exact: true }).waitFor();
+    await page.getByText(/^A video on .* loads when the page opens\./).waitFor();
     expect(await page.getByText("No cookie banner needed").count()).toBe(0);
     expect(await axeViolations(page)).toEqual([]);
 
@@ -14042,10 +14046,11 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(tooLong.status()).toBe(400);
     expect(JSON.stringify(await tooLong.json())).toContain("Heading: use at most 60 characters.");
 
+    await interactive(page);
     await heading.fill("Cookies and you");
     await page.getByLabel("Button: accept everything").fill("Yes, please");
     await page.getByLabel("Button: refuse everything").fill("No, thanks");
-    await page.getByRole("button", { name: "Save notice texts" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The notice texts are saved.").waitFor();
     await page.reload();
     expect(await page.getByLabel("Heading", { exact: true }).inputValue()).toBe("Cookies and you");
@@ -14074,8 +14079,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await visitor.close();
 
     // Empty goes back to the standard words.
+    await interactive(page);
     await page.getByLabel("Heading", { exact: true }).fill("");
-    await page.getByRole("button", { name: "Save notice texts" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The notice texts are saved.").waitFor();
     expect(await page.getByLabel("Heading", { exact: true }).inputValue()).toBe(
       "Your privacy choices",
@@ -14184,13 +14190,16 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await page.goto(site.base + "/admin/settings/privacy");
     const box = page.getByLabel("Count visitors");
     expect(await box.isChecked()).toBe(true);
-    await box.uncheck();
+    await interactive(page);
+    await page.getByText("Count visitors", { exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Visitors are not counted.").waitFor();
     await visit({ "user-agent": FIREFOX, "x-forwarded-for": "203.0.113.90" });
     await new Promise((r) => setTimeout(r, 2500));
     expect(n(await totals(), "views:")).toBe(viewsNow);
     await page.getByText("Visitor statistics", { exact: false }).first().waitFor();
-    await box.check();
+    await page.getByText("Count visitors", { exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Visitors are counted.").waitFor();
     await visit({ "user-agent": FIREFOX, "x-forwarded-for": "203.0.113.91" });
     await expect
@@ -14237,6 +14246,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(refused.status()).toBe(400);
     expect(JSON.stringify(await refused.json())).toContain("Email address: write an address");
     expect((await db.run("select id from entries where title = 'Imprint'")).length).toBe(0);
+    await interactive(page);
     await page.getByLabel(/^Who runs the site/).fill("Anna Weber, Weber Garden");
     await page.getByLabel(/^Address/).fill("Lindenstrasse 4\n10115 Berlin");
     await page.getByLabel(/^Email address \(needed\)/).fill("anna@garden.example");
@@ -14258,6 +14268,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
 
     // The accessibility statement: built from what the checker finds, and it claims nothing more.
     await page.goto(site.base + "/admin/settings/privacy");
+    await interactive(page);
     await page.getByLabel(/^Where visitors can report a problem/).fill("access@garden.example");
     await page.getByRole("button", { name: "Write an accessibility statement draft" }).click();
     await page.waitForURL(/\/admin\/pages\//);

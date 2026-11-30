@@ -33,8 +33,11 @@ export function SettingRow({
   help,
   helpId,
   changed,
+  read,
   children,
 }: {
+  /** The name is something to read (a cookie, a value that is only shown), not the name of a group. */
+  read?: boolean;
   /** The setting differs from what is saved: it is marked "Changed". */
   changed?: boolean;
   label: string;
@@ -50,7 +53,7 @@ export function SettingRow({
         {htmlFor ? (
           <label htmlFor={htmlFor}>{label}</label>
         ) : (
-          <span aria-hidden="true">{label}</span>
+          <span {...(read ? {} : { "aria-hidden": true })}>{label}</span>
         )}
         {changed ? (
           <Chip size="sm" variant="soft" color="warning" className="oks-set-changed">
@@ -78,8 +81,11 @@ export function ChangesBar({
   changes,
   note,
   saving,
+  onSave,
   onDiscard,
 }: {
+  /** What saves, on a screen that is not one form; without it the button submits the form around it. */
+  onSave?: () => void;
   changes: number;
   /** What the last save said; shown while nothing is unsaved. */
   note: string;
@@ -100,7 +106,12 @@ export function ChangesBar({
             Discard changes
           </Button>
         ) : null}
-        <Button color="primary" type="submit" isDisabled={changes === 0 || saving}>
+        <Button
+          color="primary"
+          type={onSave ? "button" : "submit"}
+          {...(onSave ? { onPress: onSave } : {})}
+          isDisabled={changes === 0 || saving}
+        >
           Save changes
         </Button>
       </div>
