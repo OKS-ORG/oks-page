@@ -4,7 +4,13 @@
 import type { Block } from "@oks-page/content-safety";
 import type { SqlRunner } from "@oks-page/db";
 import { writeBlocks } from "@oks-page/renderer";
-import { saveContent, type Actor, type ContentResult, type SavedContent } from "./content.js";
+import {
+  mayReadPrivate,
+  saveContent,
+  type Actor,
+  type ContentResult,
+  type SavedContent,
+} from "./content.js";
 import { diffLines, type DiffLine, type Snapshot } from "./revision-parts.js";
 
 const fail = (
@@ -28,8 +34,9 @@ async function entryFor(runner: SqlRunner, actor: Actor, siteId: string, id: str
   const type = String(row["type_key"]);
   const authorId = String(row["author_id"]);
   const allowed =
-    actor.can("content.edit_any", type) ||
-    (actor.can("content.edit_own", type) && authorId === actor.userId);
+    (actor.can("content.edit_any", type) ||
+      (actor.can("content.edit_own", type) && authorId === actor.userId)) &&
+    mayReadPrivate(actor, type, authorId, String(row["status"]));
   if (!allowed) return fail("forbidden", "You may not see the revisions of this.");
   return { ok: true as const, row };
 }

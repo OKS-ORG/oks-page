@@ -1,6 +1,6 @@
 // The admin's quick search (Ctrl+K): pages and posts by title. A person finds only what they may edit.
 import type { SqlRunner } from "@oks-page/db";
-import type { Actor } from "./content.js";
+import { mayReadPrivate, type Actor } from "./content.js";
 
 export interface AdminSearchHit {
   id: string;
@@ -42,6 +42,7 @@ export async function searchAdminEntries(
     const mine = String(r["author_id"]) === actor.userId;
     if (!(actor.can("content.edit_any", type) || (mine && actor.can("content.edit_own", type))))
       continue;
+    if (!mayReadPrivate(actor, type, String(r["author_id"]), String(r["status"]))) continue;
     hits.push({
       id: String(r["id"]),
       type,

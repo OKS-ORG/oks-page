@@ -1,11 +1,14 @@
-// Who may open the preview of an entry: someone with a valid, unexpired link made for that entry, or a signed-in member who
-// may edit it. Anyone else, and any error, means "no" (the answer is then a plain 404, so nobody learns that a draft exists).
+// Who may open the preview of an entry: someone with a valid, unexpired link made for that entry, a signed-in member who
+// may edit it, or, for a private entry, one who may read it. Anyone else, and any error, means "no" (the answer is then a
+// plain 404, so nobody learns that a draft exists).
 import { capabilitiesOf } from "@oks-page/auth";
 import {
   checkPreviewToken,
   loadForEdit,
   loadPreviewEntry,
+  maySeePrivateEntry,
   mustSetUpTwoFactor,
+  privateEntryAt,
 } from "@oks-page/core";
 import { getAuth } from "./auth";
 import { getRunner, getSiteId } from "./db";
@@ -32,8 +35,21 @@ export async function mayPreview(
       userId,
       can: (capability: string, typeKey?: string) => caps.can(capability, typeKey),
     };
-    return (await loadForEdit(getRunner(), actor, siteId, id)).ok;
+    return (
+      (await loadForEdit(getRunner(), actor, siteId, id)).ok ||
+      (await maySeePrivateEntry(getRunner(), actor, siteId, id))
+    );
   } catch {
     return false;
+  }
+}
+
+/** The private entry at this address that this visitor may read, or null. */
+export async function privateEntryFor(headers: Headers, slug: string): Promise<string | null> {
+  try {
+    const id = await privateEntryAt(getRunner(), await getSiteId(), slug);
+    return id && (await mayPreview(headers, id, null)) ? id : null;
+  } catch {
+    return null;
   }
 }

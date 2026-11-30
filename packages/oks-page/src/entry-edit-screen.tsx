@@ -276,7 +276,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const [title, setTitle] = useState(props.title);
   const [slugPart, setSlugPart] = useState(props.slugPart);
   const [status, setStatus] = useState(
-    props.status === "published" || props.status === "scheduled" || props.status === "pending"
+    ["published", "scheduled", "pending", "private"].includes(props.status)
       ? props.status
       : "draft",
   );
@@ -393,6 +393,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
               { label: "Waiting for review (an editor looks at it)", value: "pending" },
               { label: "Scheduled (goes live at the time you choose)", value: "scheduled" },
               { label: "Published (everyone sees it)", value: "published" },
+              { label: "Private (only your team sees it)", value: "private" },
             ]}
             value={status}
             onChange={(value: string) => setStatus(value)}

@@ -80,7 +80,7 @@ for (const { kind, open, skip } of openers) {
     test("an unknown status is still refused", async () => {
       const made = await createDraft(db.runner, writer, siteId, { type: "post", title: "Idea" });
       if (!made.ok) throw new Error("setup");
-      expect(await save(writer, made.id, "private", 1)).toMatchObject({
+      expect(await save(writer, made.id, "archived", 1)).toMatchObject({
         ok: false,
         code: "invalid",
       });

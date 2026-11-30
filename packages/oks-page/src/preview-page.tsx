@@ -34,7 +34,9 @@ export default async function PreviewPage({ params, searchParams }: Props) {
   const notice =
     entry.status === "published"
       ? "Preview: this is the saved version of a published page."
-      : "Preview: this page is not published. The public cannot see it.";
+      : entry.status === "private"
+        ? "Private: visitors cannot see this page. Only its writer and people whose role may read private content can."
+        : "Preview: this page is not published. The public cannot see it.";
   const aside = (
     <aside
       aria-label="Preview notice"

@@ -58,6 +58,8 @@ export interface DashboardViewer {
   canModerate: boolean;
   /** May open and publish anyone's entries. */
   canEditAny: boolean;
+  /** May read other people's private entries. */
+  canReadPrivate: boolean;
 }
 
 const toDate = (value: unknown): Date => (value instanceof Date ? value : new Date(Number(value)));
@@ -157,8 +159,9 @@ export async function loadDashboard(
   const recent = await runner.all(
     `select e."id", e."title", e."type_key", e."status", e."updated_at", ${editor} as editor
        from "entries" e where e."site_id" = ? and e."status" <> 'trash'
+        ${viewer.canReadPrivate ? "" : `and (e."status" <> 'private' or e."author_id" = ?)`}
       order by e."updated_at" desc, e."id" limit 4`,
-    [siteId],
+    viewer.canReadPrivate ? [siteId] : [siteId, viewer.userId],
   );
 
   const draft = (

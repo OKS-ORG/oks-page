@@ -1,7 +1,7 @@
 // The trash (spec 03, section 6; spec 01): an entry is moved to the trash first, can be restored as a draft, and is
 // deleted for good by hand or by itself after 30 days. Nothing here changes an entry's text.
 import type { SqlRunner } from "@oks-page/db";
-import type { Actor, ContentResult } from "./content.js";
+import { mayReadPrivate, type Actor, type ContentResult } from "./content.js";
 
 export const TRASH_DAYS = 30;
 
@@ -42,7 +42,10 @@ export async function trashEntry(
 ): Promise<ContentResult<{ type: string; wasPublished: boolean }>> {
   const row = await load(runner, siteId, id);
   if (!row || row.status === "trash") return fail("not_found", "This entry does not exist.");
-  if (!mayDelete(actor, row.type, row.authorId))
+  if (
+    !mayDelete(actor, row.type, row.authorId) ||
+    !mayReadPrivate(actor, row.type, row.authorId, row.status)
+  )
     return fail("forbidden", "You may not delete this.");
   const at = new Date(now());
   await runner.all(

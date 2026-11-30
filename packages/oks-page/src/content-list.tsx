@@ -69,6 +69,7 @@ const STATUS_WORDS: Record<string, string> = {
   draft: "Draft",
   scheduled: "Scheduled",
   pending: "Waiting for review",
+  private: "Private",
 };
 /** The colour of a status label. */
 const STATUS_COLOURS: Record<string, "success" | "warning" | "primary"> = {
@@ -80,6 +81,7 @@ const FILTERS: { key: string; label: string }[] = [
   { key: "draft", label: "Drafts" },
   { key: "scheduled", label: "Scheduled" },
   { key: "pending", label: "Waiting for review" },
+  { key: "private", label: "Private" },
 ];
 const SORTS: { key: string; label: string; sort: ListSort }[] = [
   {
@@ -351,7 +353,10 @@ export function ContentList({
   const selected = inTrashView ? "trash" : filter;
   const views = [
     { key: "all", label: "All", count: entries.length },
-    ...FILTERS.filter((f) => f.key !== "pending" || counts["pending"]).map((f) => ({
+    // "Waiting for review" and "Private" are offered only when something is in them.
+    ...FILTERS.filter(
+      (f) => (f.key !== "pending" && f.key !== "private") || counts[f.key] || filter === f.key,
+    ).map((f) => ({
       ...f,
       count: counts[f.key] ?? 0,
     })),

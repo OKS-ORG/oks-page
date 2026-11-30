@@ -33,8 +33,20 @@ export interface Actor {
 }
 
 /** "pending" is "waiting for review": a writer who may not publish hands the entry to an editor (spec 04, workflow). */
-export type ContentStatus = "draft" | "pending" | "scheduled" | "published";
-export const STATUSES: ContentStatus[] = ["draft", "pending", "scheduled", "published"];
+export type ContentStatus = "draft" | "pending" | "scheduled" | "published" | "private";
+export const STATUSES: ContentStatus[] = ["draft", "pending", "scheduled", "published", "private"];
+
+/**
+ * A private page or post is for the team: its writer, and people whose role may read private content. Visitors never
+ * get it (every public question asks for published entries only).
+ */
+export const mayReadPrivate = (
+  actor: Actor,
+  type: string,
+  authorId: string,
+  status: string,
+): boolean =>
+  status !== "private" || authorId === actor.userId || actor.can("content.read_private", type);
 
 /** Addresses the site keeps for itself (spec 03, "Slugs"). */
 const RESERVED = new Set([
@@ -297,14 +309,17 @@ export async function duplicateEntry(
 ): Promise<ContentResult<{ id: string; slug: string }>> {
   const row = (
     await runner.all(
-      `select "type_key", "title", "author_id", "parent_id", "locale", "fields", "body", "plain_text", "html", "seo", "meta"
+      `select "type_key", "title", "author_id", "status", "parent_id", "locale", "fields", "body", "plain_text", "html", "seo", "meta"
          from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
       [id, siteId],
     )
   )[0];
   if (!row) return fail("not_found", "This entry does not exist.");
   const type = String(row["type_key"]);
-  if (!mayEdit(actor, type, String(row["author_id"])) || !actor.can("content.create", type))
+  if (
+    !mayEdit(actor, type, String(row["author_id"]), String(row["status"])) ||
+    !actor.can("content.create", type)
+  )
     return fail("forbidden", "You may not copy this.");
   const prefix = await addressPrefix(runner, siteId, type);
   if (prefix === null) return fail("no_such_type", "This kind of content does not exist.");
@@ -385,9 +400,10 @@ export interface EntryForEdit {
   fieldValues: Record<string, unknown>;
 }
 
-const mayEdit = (actor: Actor, type: string, authorId: string): boolean =>
-  actor.can("content.edit_any", type) ||
-  (actor.can("content.edit_own", type) && authorId === actor.userId);
+const mayEdit = (actor: Actor, type: string, authorId: string, status: string): boolean =>
+  (actor.can("content.edit_any", type) ||
+    (actor.can("content.edit_own", type) && authorId === actor.userId)) &&
+  mayReadPrivate(actor, type, authorId, status);
 
 const toDate = (value: unknown): Date => (value instanceof Date ? value : new Date(Number(value)));
 
@@ -418,7 +434,8 @@ export async function loadForEdit(
   if (!row) return fail("not_found", "This entry does not exist.");
   const type = String(row["type_key"]);
   const authorId = String(row["author_id"]);
-  if (!mayEdit(actor, type, authorId)) return fail("forbidden", "You may not edit this.");
+  if (!mayEdit(actor, type, authorId, String(row["status"])))
+    return fail("forbidden", "You may not edit this.");
   const prefix = (await addressPrefix(runner, siteId, type)) ?? "";
   const slug = String(row["slug"]);
   const body = parseJson(row["body"]) as { blocks?: Block[] } | Block[] | null;
@@ -514,7 +531,8 @@ export async function saveContent(
   if (!row) return fail("not_found", "This entry does not exist.");
   const type = String(row["type_key"]);
   const authorId = String(row["author_id"]);
-  if (!mayEdit(actor, type, authorId)) return fail("forbidden", "You may not edit this.");
+  if (!mayEdit(actor, type, authorId, String(row["status"])))
+    return fail("forbidden", "You may not edit this.");
   // Locked parts of a page (spec 06, section 5): only a designer may change them, and the server decides, not the screen.
   if (!actor.can("themes.manage")) {
     const old = parseJson(row["body"]) as { blocks?: Block[] } | Block[] | null;
@@ -547,7 +565,7 @@ export async function saveContent(
   if (RESERVED.has(slugPart))
     return fail("invalid", "This address is kept for the site itself.", { field: "slug" });
   if (!(STATUSES as string[]).includes(input.status))
-    return fail("invalid", "Choose draft, waiting for review, scheduled or published.", {
+    return fail("invalid", "Choose draft, waiting for review, scheduled, published or private.", {
       field: "status",
     });
   const publishing = input.status === "published";
@@ -563,6 +581,11 @@ export async function saveContent(
   // cannot make it a draft, or hand it in for review, and so lose it from the site.
   if (String(row["status"]) === "published" && input.status !== "published" && !mayPublish)
     return fail("forbidden", "Only someone who may publish can take a live page offline.", {
+      field: "status",
+    });
+  // A private page was made private by someone who may publish; only they change that.
+  if (String(row["status"]) === "private" && input.status !== "private" && !mayPublish)
+    return fail("forbidden", "Only someone who may publish can change a private page's status.", {
       field: "status",
     });
   if (input.status !== "draft" && input.status !== "pending" && !mayPublish && !staysLive)
@@ -802,8 +825,8 @@ export async function listEntries(
   const everyone = actor.can("content.edit_any", type);
   if (!everyone && !actor.can("content.edit_own", type)) return [];
   const rows = await runner.all(
-    `select e."id", e."title", e."slug", e."status", e."updated_at", e."published_at", e."scheduled_at",
-            e."plain_text", e."meta", u."name" as author_name
+    `select e."id", e."title", e."slug", e."status", e."author_id", e."updated_at", e."published_at",
+            e."scheduled_at", e."plain_text", e."meta", u."name" as author_name
        from "entries" e left join "users" u on u."id" = e."author_id"
       where e."site_id" = ? and e."type_key" = ? and e."status" <> 'trash' ${everyone ? "" : 'and e."author_id" = ?'}
       order by e."updated_at" desc, e."id" limit ${Math.min(Math.max(Math.trunc(limit), 1), 500)}`,
@@ -831,7 +854,10 @@ export async function listEntries(
     ))
       comments.set(String(r["entry_id"]), Number(r["n"]));
   }
-  return rows.map((r) => {
+  const readable = rows.filter((r) =>
+    mayReadPrivate(actor, type, String(r["author_id"]), String(r["status"])),
+  );
+  return readable.map((r) => {
     const id = String(r["id"]);
     return {
       id,

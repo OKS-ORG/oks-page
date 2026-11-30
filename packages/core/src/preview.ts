@@ -2,6 +2,7 @@
 // that expires, for someone without an account (a client, a colleague). The link is the entry's id, an expiry time and a
 // signature made with the site's secret, so it cannot be made up, cannot be moved to another entry and stops working
 // at its time. It shows the last saved version, never a version in the shared cache.
+import { mayReadPrivate, type Actor } from "./content.js";
 import { readEntryCard } from "./entry-card.js";
 import type { SqlRunner } from "@oks-page/db";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -86,4 +87,37 @@ export async function loadPreviewEntry(
     layout: chosenLayout(r["meta"]),
     picture: readEntryCard(r["meta"]).picture,
   };
+}
+
+/** The private entry at an address, or null. Used to show it, at its own address, to someone who may read it. */
+export async function privateEntryAt(
+  runner: SqlRunner,
+  siteId: string,
+  slug: string,
+): Promise<string | null> {
+  const row = (
+    await runner.all(
+      `select "id" from "entries" where "site_id" = ? and "slug" = ? and "status" = 'private' and "locale" = '' limit 1`,
+      [siteId, slug],
+    )
+  )[0];
+  return row ? String(row["id"]) : null;
+}
+
+/** Whether this person may read this private entry (its writer, or a role that reads private content). */
+export async function maySeePrivateEntry(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  id: string,
+): Promise<boolean> {
+  const row = (
+    await runner.all(
+      `select "type_key", "author_id", "status" from "entries" where "id" = ? and "site_id" = ? and "status" = 'private'`,
+      [id, siteId],
+    )
+  )[0];
+  return row
+    ? mayReadPrivate(actor, String(row["type_key"]), String(row["author_id"]), "private")
+    : false;
 }

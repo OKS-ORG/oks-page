@@ -4473,6 +4473,57 @@ describe.skipIf(!findBrowser())("previews", { timeout: 120_000 }, () => {
   const token = (id: string, expiresAt: number) =>
     `${expiresAt}.${createHmac("sha256", SECRET).update(`oks-preview:${id}:${expiresAt}`).digest("base64url")}`;
 
+  test("a private page: visitors get a plain 404 even after it was live; its team reads it at its own address; others do not", async () => {
+    const page = await signedIn(owner);
+    const notes = await draft(page, "Team notes", "The code of the back door.", "page");
+    const save = (status: string, revision: number) =>
+      call(page, "PUT", `/api/admin/entries/${notes.id}`, {
+        title: "Team notes",
+        slugPart: notes.slug,
+        status,
+        blocks: blocks("The code of the back door."),
+        revision,
+      });
+    const live = await save("published", notes.revision);
+    expect(live.status).toBe(200);
+    expect((await get(`/${notes.slug}`)).body).toContain("The code of the back door.");
+    const hidden = await save("private", Number(live.json!["revision"]));
+    expect(hidden.status).toBe(200);
+
+    // The public: gone at once, from the address, the sitemap and the search.
+    const stranger = await get(`/${notes.slug}`);
+    expect(stranger.response.status).toBe(404);
+    expect(stranger.body).not.toContain("back door");
+    expect((await get("/sitemap.xml")).body).not.toContain(`/${notes.slug}<`);
+    expect((await get("/search?q=back+door")).body).not.toContain("Team notes");
+    // A made-up session cookie is not a session.
+    const faked = await fetch(`${site.base}/${notes.slug}`, {
+      headers: { cookie: "better-auth.session_token=made-up" },
+    });
+    expect(faked.status).toBe(404);
+
+    // The owner reads it at its own address, marked private, never cached or indexed.
+    const opened = await page.goto(`${site.base}/${notes.slug}`);
+    expect(opened!.status()).toBe(200);
+    await page.getByRole("heading", { name: "Team notes", level: 1 }).waitFor();
+    await page.getByText("The code of the back door.").waitFor();
+    await page.getByText("Private: visitors cannot see this page.").waitFor();
+    expect(opened!.headers()["cache-control"]).toContain("no-store");
+    expect(opened!.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+
+    // A contributor, who did not write it, gets the 404.
+    const other = await signedIn(cara);
+    expect((await other.goto(`${site.base}/${notes.slug}`))!.status()).toBe(404);
+    expect((await other.goto(`${site.base}/preview/${notes.id}`))!.status()).toBe(404);
+
+    // The list of pages shows it under "Private".
+    await page.goto(`${site.base}/admin/pages`);
+    await page.getByRole("tab", { name: /^Private ?1$/ }).click();
+    await page.getByRole("link", { name: "Team notes", exact: true }).waitFor();
+    await other.close();
+    await page.close();
+  });
+
   test("a draft is private; a signed link and the editor show the saved version, never cached; bad, expired and altered links are plain 404s", async () => {
     const page = await signedIn(owner);
     const secret = await draft(page, "Secret plans", "The launch is on Friday.");

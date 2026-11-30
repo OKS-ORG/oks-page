@@ -46,6 +46,7 @@ const CHIP: Record<string, "success" | "warning" | "primary"> = {
   draft: "warning",
   scheduled: "primary",
   pending: "primary",
+  private: "primary",
 };
 const DAY = 86_400_000;
 

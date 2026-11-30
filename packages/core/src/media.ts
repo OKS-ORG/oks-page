@@ -14,7 +14,7 @@ import {
 } from "@oks-page/media";
 import { newId, type SqlRunner } from "@oks-page/db";
 import { enqueueJob, PermanentJobError, type Job, type JobHandler } from "./jobs.js";
-import type { Actor } from "./content.js";
+import { mayReadPrivate, type Actor } from "./content.js";
 
 export const MEDIA_JOB = "media.variants";
 
@@ -379,6 +379,7 @@ export async function listMedia(
   if (options.withUses) {
     const uses = await usesOfMany(
       runner,
+      actor,
       items.map((i) => i.id),
     );
     for (const item of items) item.usedIn = uses.get(item.id) ?? [];
@@ -386,34 +387,40 @@ export async function listMedia(
   return { ok: true, total, items };
 }
 
-async function usesOfMany(runner: SqlRunner, ids: string[]): Promise<Map<string, MediaUse[]>> {
+async function usesOfMany(
+  runner: SqlRunner,
+  actor: Actor,
+  ids: string[],
+): Promise<Map<string, MediaUse[]>> {
   const out = new Map<string, MediaUse[]>();
   if (ids.length === 0) return out;
   const rows = await runner.all(
-    `select distinct em."media_id", e."id", e."title", e."type_key" from "entry_media" em
+    `select distinct em."media_id", e."id", e."title", e."type_key", e."status", e."author_id" from "entry_media" em
      join "entries" e on e."id" = em."entry_id"
      where em."media_id" in (${ids.map(() => "?").join(", ")}) and e."status" <> 'trash' order by e."title"`,
     ids,
   );
   for (const r of rows) {
     const list = out.get(String(r["media_id"])) ?? [];
-    list.push({ id: String(r["id"]), title: String(r["title"]), type: String(r["type_key"]) });
+    list.push(useOf(actor, r));
     out.set(String(r["media_id"]), list);
   }
   return out;
 }
 
-async function usesOf(runner: SqlRunner, mediaId: string): Promise<MediaUse[]> {
-  const rows = await runner.all(
-    `select distinct e."id", e."title", e."type_key" from "entry_media" em join "entries" e on e."id" = em."entry_id"
-     where em."media_id" = ? and e."status" <> 'trash' order by e."title"`,
-    [mediaId],
-  );
-  return rows.map((r) => ({
-    id: String(r["id"]),
-    title: String(r["title"]),
-    type: String(r["type_key"]),
-  }));
+/** One use of a file; a private page says nothing about itself to someone who may not read it. */
+function useOf(actor: Actor, row: Record<string, unknown>): MediaUse {
+  const type = String(row["type_key"]);
+  const open = mayReadPrivate(actor, type, String(row["author_id"]), String(row["status"]));
+  return {
+    id: String(row["id"]),
+    title: open ? String(row["title"]) : "A private page or post",
+    type,
+  };
+}
+
+async function usesOf(runner: SqlRunner, actor: Actor, mediaId: string): Promise<MediaUse[]> {
+  return (await usesOfMany(runner, actor, [mediaId])).get(mediaId) ?? [];
 }
 
 async function load(
@@ -449,7 +456,7 @@ export async function getMedia(
   return {
     ok: true,
     item: toItem(row, ctx.storage, variants.get(id) ?? []),
-    usedIn: await usesOf(runner, id),
+    usedIn: await usesOf(runner, actor, id),
     canEdit: mayEdit(actor, row),
   };
 }
@@ -501,7 +508,7 @@ export async function updateMedia(
   if (sets.length > 0) {
     await runner.all(`update "media" set ${sets.join(", ")} where "id" = ?`, [...params, id]);
   }
-  return { ok: true, usedIn: (await usesOf(runner, id)).map((u) => u.id) };
+  return { ok: true, usedIn: (await usesOf(runner, actor, id)).map((u) => u.id) };
 }
 
 // --------------------------------------------------------------------------------------------------------------- delete
@@ -518,7 +525,7 @@ export async function deleteMedia(
   if (!row || (!actor.can("media.edit_any") && String(row["uploaded_by"]) !== actor.userId))
     return fail("not_found", "That file does not exist.");
   if (!actor.can("media.delete_any")) return fail("forbidden", "You may not delete files.");
-  const used = await usesOf(runner, id);
+  const used = await usesOf(runner, actor, id);
   if (used.length > 0) {
     return fail("in_use", "This file is used by the pages below. Remove it from them first.", used);
   }
@@ -592,7 +599,7 @@ export async function replaceMedia(
     throw error;
   }
   for (const k of oldVariantKeys) await ctx.storage.delete(k).catch(() => undefined);
-  return { ok: true, status, usedIn: (await usesOf(runner, id)).map((u) => u.id) };
+  return { ok: true, status, usedIn: (await usesOf(runner, actor, id)).map((u) => u.id) };
 }
 
 // ----------------------------------------------------------------------------------------------------------- serving

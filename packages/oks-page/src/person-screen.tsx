@@ -14,6 +14,7 @@ const STATUS_WORDS: Record<string, string> = {
   draft: "Draft",
   scheduled: "Scheduled",
   pending: "Waiting for review",
+  private: "Private",
 };
 
 const addressOf = (entry: MemberEntry) =>

@@ -13,7 +13,7 @@ import { maintenanceResponse } from "./maintenance-handler";
 import { mayPassMaintenance } from "./maintenance-gate";
 import { notFoundResponse } from "./not-found-handler";
 import { pagePath, pagingOf } from "./paging";
-import { mayPreview } from "./preview-gate";
+import { mayPreview, privateEntryFor } from "./preview-gate";
 import { trackView } from "./stats-collect";
 import {
   cdnEnabled,
@@ -186,6 +186,17 @@ export async function proxy(request: NextRequest) {
       void trackView(request, path, visitor);
       return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
     }
+  }
+  // A private page or post, at its own address, for a signed-in member who may read it (the session is checked for
+  // real). It is drawn like a preview: never cached or indexed. Anyone else gets the same 404 as a made-up address.
+  if (visitor === "signed-in") {
+    const own = await privateEntryFor(request.headers, slug);
+    if (own)
+      return apply(NextResponse.rewrite(new URL(`/preview/${own}`, request.url)), {
+        "x-robots-tag": "noindex, nofollow",
+        "cache-control": PRIVATE,
+        "referrer-policy": "no-referrer",
+      });
   }
   if (moved) {
     // Go to the new address and keep the query string ("?utm_source=..."), then count the use (never slows the answer).
