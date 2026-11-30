@@ -52,6 +52,51 @@ import { buildExport, buildSite, findBrowser, seed, siteDir, startSite } from ".
 /** The title of the dashboard: a greeting by the time of day ("Welcome back" until the browser knows the time). */
 const GREETING = /^(Good (morning|afternoon|evening)|Welcome back), /;
 
+/**
+ * Ticks or clears an oks-ui tick box by pressing its words (its own input is hidden behind the drawn square), again until
+ * it holds: a closed section may still be sliding open.
+ */
+async function tick(page: import("playwright-core").Page, label: string, on = true): Promise<void> {
+  const box = page.getByLabel(label, { exact: true });
+  await box.waitFor({ state: "attached" });
+  await expect
+    .poll(async () => {
+      if ((await box.isChecked()) !== on)
+        await page
+          .locator("label")
+          .filter({ hasText: new RegExp(`^${label}$`) })
+          .click();
+      return box.isChecked();
+    })
+    .toBe(on);
+}
+
+/** Opens a closed section of the editors' right panel ("Search engines"), unless it is open already. */
+async function openSection(page: import("playwright-core").Page, name: string): Promise<void> {
+  const trigger = page
+    .getByRole("region", { name, exact: true })
+    .getByRole("button", { name: new RegExp(`^${name}`) });
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+}
+
+/**
+ * Presses the editor's saving button and waits for the answer: of the entry itself, or of the part of the right panel
+ * that is saved after it.
+ */
+async function saveEditor(
+  page: import("playwright-core").Page,
+  part?: "seo" | "terms" | "layout",
+): Promise<void> {
+  const wanted = page.waitForResponse(
+    (r) =>
+      r.request().method() === "PUT" &&
+      (part ? r.url().endsWith(`/${part}`) : /\/api\/admin\/entries\/[^/?]+$/.test(r.url())),
+  );
+  await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
+  await (await wanted).finished();
+}
+
 /** Opens a heading of the admin's side menu ("Tools"), unless it is open already. */
 async function openMenu(page: import("playwright-core").Page, name: string): Promise<void> {
   const heading = page
@@ -1572,29 +1617,31 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         )
       ).map((r) => String(r["slug"]));
     await page.goto(site.base + `/admin/posts/${postId}`);
-    await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
     // An earlier test may have left the post in Uncategorised: start from no choice.
     await page.getByLabel("Travel").waitFor();
     if (await page.getByLabel("Uncategorised").isChecked())
-      await page.getByLabel("Uncategorised").uncheck();
-    await page.getByLabel("Travel").check();
-    await page.getByLabel(/^Tags/).fill("Garden, Fresh Air");
-    await page.getByRole("button", { name: "Save categories and tags" }).click();
-    await page.getByText("Categories and tags saved.").waitFor();
+      await tick(page, "Uncategorised", false);
+    await tick(page, "Travel");
+    await page.getByLabel("Add a tag").fill("Garden, Fresh Air");
+    await saveEditor(page, "terms");
     expect(await slugsOfPost()).toEqual(["travel", "garden", "fresh-air"]);
 
     // The choice is there after a reload.
     await page.reload();
-    await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
     await page.getByLabel("Travel").waitFor();
     expect(await page.getByLabel("Travel").isChecked()).toBe(true);
-    expect(await page.getByLabel(/^Tags/).inputValue()).toBe("Garden, Fresh Air");
+    const chosenTags = page.getByRole("list", { name: "Chosen tags" });
+    await chosenTags.getByText("Garden", { exact: true }).waitFor();
+    await chosenTags.getByText("Fresh Air", { exact: true }).waitFor();
 
     // No category chosen: the post gets Uncategorised, and the box shows it.
-    await page.getByLabel("Travel").uncheck();
-    await page.getByLabel(/^Tags/).fill("");
-    await page.getByRole("button", { name: "Save categories and tags" }).click();
-    await page.getByText("Categories and tags saved.").waitFor();
+    await tick(page, "Travel", false);
+    await page.getByRole("button", { name: "Remove the tag Garden" }).click();
+    await page.getByRole("button", { name: "Remove the tag Fresh Air" }).click();
+    await saveEditor(page, "terms");
+    await expect.poll(() => page.getByLabel("Uncategorised").isChecked()).toBe(true);
     expect(await slugsOfPost()).toEqual(["uncategorised"]);
     expect(await page.getByLabel("Uncategorised").isChecked()).toBe(true);
 
@@ -1602,9 +1649,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const aboutId = String((await db.run("select id from entries where slug = 'about'"))[0]!["id"]);
     await page.goto(site.base + `/admin/pages/${aboutId}`);
     await page.getByRole("heading", { name: "Edit: About", level: 1 }).waitFor();
-    expect(await page.getByRole("heading", { name: "Categories and tags", level: 2 }).count()).toBe(
-      0,
-    );
+    expect(await page.getByRole("heading", { name: "Categories", level: 2 }).count()).toBe(0);
     const refused = await page.evaluate(async (id) => {
       const response = await fetch(`/api/admin/entries/${id}/terms`, {
         method: "PUT",
@@ -2295,7 +2340,16 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("button", { name: "Add new" }).click();
     await page.getByRole("heading", { name: `Edit: ${title}`, level: 1 }).waitFor();
   };
-  const copies = (page: Page) => page.locator("#revisions-heading + ul > li");
+  // The saved versions are in a window that "Compare" in the panel's "Revisions" opens.
+  const copies = (page: Page) => page.getByRole("list", { name: "Saved versions" }).locator("li");
+  const versions = (page: Page) => page.locator(".oks-revisions-line");
+  const openCopies = async (page: Page) => {
+    await page
+      .getByRole("region", { name: "Revisions" })
+      .getByRole("button", { name: "Compare" })
+      .click();
+    await copies(page).first().waitFor();
+  };
 
   test("the row menu copies a page as a draft and moves it to the trash after asking; posts show and filter their own columns", async () => {
     const page = await browser.newPage();
@@ -2449,11 +2503,12 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.keyboard.type("alpha");
     await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
     await expect.poll(() => status(page).textContent()).toBe("Saved.");
-    await expect.poll(() => copies(page).count()).toBe(1);
+    await expect.poll(() => versions(page).textContent()).toContain("1 saved version.");
     await page.locator("[contenteditable=true]").first().click();
     await page.keyboard.type(" beta");
     await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
-    await expect.poll(() => copies(page).count()).toBe(2);
+    await expect.poll(() => versions(page).textContent()).toContain("2 saved versions.");
+    await openCopies(page);
     const oldest = copies(page).last();
     expect(await oldest.textContent()).toContain("by Anna: Changed the text");
 
@@ -2469,7 +2524,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await expect
       .poll(() => page.locator("[contenteditable=true]").first().innerText())
       .toMatch(/^alpha\s*$/);
-    await expect.poll(() => copies(page).count()).toBe(3);
+    await expect.poll(() => versions(page).textContent()).toContain("3 saved versions.");
+    await openCopies(page);
     expect(await copies(page).first().textContent()).toContain("Restored the copy from");
     await page.close();
   });
@@ -2582,7 +2638,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(live["published_at"]).not.toBeNull();
 
     await page.reload();
-    await copies(page).first().waitFor();
+    await openCopies(page);
     expect(await copies(page).first().textContent()).toContain("Published on schedule");
     await page.close();
   });
@@ -2607,7 +2663,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await copies_()).toBe(1);
     const entry = (await db.run("select plain_text, revision from entries where id = ?", [id]))[0]!;
     expect(String(entry["plain_text"] ?? "")).not.toContain("nobody saved");
-    expect(await copies(page).count()).toBe(0); // it is not an earlier copy
+    await page.getByText("Every time you save, a copy is kept here.").waitFor(); // it is not an earlier copy
 
     // Leave without saving; the next visit offers the copy back.
     page.on("dialog", (dialog) => void dialog.accept());
@@ -2698,7 +2754,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.locator("[contenteditable=true]").first().click();
       await page.keyboard.type("text");
       await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
-      await expect.poll(() => copies(page).count()).toBe(1);
+      await expect.poll(() => versions(page).textContent()).toContain("1 saved version.");
       await page.getByRole("button", { name: "Move to trash" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
       await page.waitForURL("**/admin/pages");
@@ -2719,8 +2775,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
           await page.goto(site.base + "/admin/pages");
           await page.getByRole("link", { name: `Check ${width}` }).click();
           await page.getByRole("heading", { name: `Edit: Check ${width}`, level: 1 }).waitFor();
-          await copies(page).first().waitFor();
-          await page.getByRole("button", { name: "Compare" }).first().click();
+          await openCopies(page);
+          await copies(page).first().getByRole("button", { name: "Compare" }).click();
           await page.getByRole("region", { name: "Compare with this copy" }).waitFor();
         },
       ]) {
@@ -3534,25 +3590,23 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.getByRole("button", { name: "Add new category" }).click();
     await page.getByRole("row").filter({ hasText: "Loaves" }).first().waitFor();
     await page.goto(site.base + `/admin/posts/${id}`);
-    await page.getByRole("checkbox", { name: "Loaves" }).check();
-    await page.getByRole("button", { name: "Save categories and tags" }).click();
-    await page.getByText(/saved/i).first().waitFor();
-    const card = page.getByRole("region", { name: "Picture and excerpt" });
-    await card.getByRole("button", { name: "Choose picture" }).click();
+    await tick(page, "Loaves");
+    await openSection(page, "Featured image");
+    const card = page.getByRole("region", { name: "Featured image" });
+    await card.getByRole("button", { name: "Choose a featured image" }).click();
     await page.getByRole("option", { name: /^Featured-loaf\.png/ }).click();
     await page.getByRole("button", { name: "Use this picture" }).click();
-    await card.getByText("Featured picture saved.").waitFor();
-    await card.getByRole("button", { name: "Remove picture" }).waitFor();
-    await card.getByRole("textbox", { name: "Excerpt" }).fill("A loaf worth waiting for.");
-    await card.getByRole("button", { name: "Save excerpt" }).click();
-    await card.getByText("Excerpt saved.").waitFor();
-    expect(await violations(page), "the card").toEqual([]);
+    await card.getByRole("button", { name: "Remove the featured image" }).waitFor();
+    await page.getByRole("textbox", { name: "Excerpt" }).fill("A loaf worth waiting for.");
+    await saveEditor(page, "seo");
+    expect(await violations(page), "the panel").toEqual([]);
     // Both are kept.
     await page.reload();
-    await card.getByRole("button", { name: "Change picture" }).waitFor();
-    expect(await card.getByRole("textbox", { name: "Excerpt" }).inputValue()).toBe(
-      "A loaf worth waiting for.",
-    );
+    await openSection(page, "Featured image");
+    await card.getByRole("button", { name: "Replace the featured image" }).waitFor();
+    await expect
+      .poll(() => page.getByRole("textbox", { name: "Excerpt" }).inputValue())
+      .toBe("A loaf worth waiting for.");
     // A page with nothing written cannot go live.
     await page.locator(".oks-entry-editor [contenteditable=true]").first().click();
     await page.keyboard.type("The dough rests overnight.");
@@ -3571,8 +3625,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     expect((await ownerApi.delete(site.base + `/api/admin/media/${file.id}`)).status()).toBe(409);
     // Taken away: gone from the page.
     await page.reload();
-    await card.getByRole("button", { name: "Remove picture" }).click();
-    await card.getByText("Featured picture removed.").waitFor();
+    await openSection(page, "Featured image");
+    await card.getByRole("button", { name: "Remove the featured image" }).click();
+    await saveEditor(page, "seo");
     await expect
       .poll(async () =>
         (await (await fetch(site.base + "/blog/featured-post")).text()).includes(file.url),
@@ -4547,7 +4602,7 @@ describe.skipIf(!findBrowser())("previews", { timeout: 120_000 }, () => {
 
     // The edit screen makes a share link.
     await page.goto(`${site.base}/admin/posts/${secret.id}`);
-    await page.getByRole("heading", { name: "Preview", level: 2 }).waitFor();
+    await openSection(page, "Preview link");
     await page.getByLabel("Share link lasts").selectOption("14");
     await page.getByRole("button", { name: "Create a share link" }).click();
     const input = page.getByLabel("Share link", { exact: true });
@@ -5136,11 +5191,9 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await expect.poll(() => page.locator(".oks-entry-editor img").count()).toBeGreaterThan(0);
       // Organise it: the category and two tags.
-      await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
-      await page.getByLabel("Recipes").check();
-      await page.getByLabel(/^Tags/).fill("bread, baking");
-      await page.getByRole("button", { name: "Save categories and tags" }).click();
-      await page.getByText("Categories and tags saved.").waitFor();
+      await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
+      await tick(page, "Recipes");
+      await page.getByLabel("Add a tag").fill("bread, baking");
       await publishNow();
 
       // The public page: the title, the text and the picture, which is a real file that is served.
@@ -5311,6 +5364,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
       await saved();
       expect((await get("/blog/secret-recipe")).response.status).toBe(404);
+      await openSection(page, "Preview link");
       await page.getByRole("button", { name: "Create a share link" }).click();
       const link = await page.getByLabel("Share link", { exact: true }).inputValue();
       expect((await get(link.replace(site.base, ""))).body).toContain("Only for the family.");
@@ -5755,13 +5809,12 @@ describe.skipIf(!findBrowser())(
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
-      await page.getByRole("heading", { name: "Search engines", level: 2 }).waitFor();
+      await openSection(page, "Search engines");
       await page
         .getByText("Empty: a description is made from the first words of the page.")
         .waitFor();
       await page.getByLabel("Description for search results and link previews").fill(hostile);
-      await page.getByRole("button", { name: "Update search engine settings" }).click();
-      await page.getByText("Search engine settings saved.").waitFor();
+      await saveEditor(page, "seo");
       const changed = (await get("/blog/sourdough-for-beginners")).body;
       expect(meta(changed, "name", "description")).toContain("Slow-fed starter");
       expect(meta(changed, "name", "description")).not.toContain("<");
@@ -5836,9 +5889,17 @@ describe.skipIf(!findBrowser())(
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
-      await page.getByLabel("Ask search engines not to list this page").check();
-      await page.getByRole("button", { name: "Update search engine settings" }).click();
-      await page.getByText("Search engine settings saved.").waitFor();
+      await openSection(page, "Search engines");
+      await expect
+        .poll(async () => {
+          if (
+            (await page.getByLabel("Ask search engines not to list this page").isChecked()) !== true
+          )
+            await page.getByText("Ask search engines not to list this page").click();
+          return page.getByLabel("Ask search engines not to list this page").isChecked();
+        })
+        .toBe(true);
+      await saveEditor(page, "seo");
       const hidden = (await get("/blog/sourdough-for-beginners")).body;
       expect(meta(hidden, "name", "robots")).toBe("noindex, nofollow");
       expect((await get("/blog/sourdough-for-beginners")).response.status).toBe(200);
@@ -5849,10 +5910,18 @@ describe.skipIf(!findBrowser())(
       expect((await parse("/feed.xml")).titles).not.toContain("Sourdough for beginners");
       expect((await parse("/category/recipes/feed.xml")).titles).toEqual([]);
       // And it comes back when the owner changes their mind.
-      await page.getByLabel("Ask search engines not to list this page").uncheck();
+      await expect
+        .poll(async () => {
+          if (
+            (await page.getByLabel("Ask search engines not to list this page").isChecked()) !==
+            false
+          )
+            await page.getByText("Ask search engines not to list this page").click();
+          return page.getByLabel("Ask search engines not to list this page").isChecked();
+        })
+        .toBe(false);
       await page.getByLabel("Description for search results and link previews").fill("");
-      await page.getByRole("button", { name: "Update search engine settings" }).click();
-      await page.getByText("Search engine settings saved.").waitFor();
+      await saveEditor(page, "seo");
       expect((await get("/sitemap.xml")).body).toContain("/blog/sourdough-for-beginners");
       expect((await parse("/feed.xml")).titles).toContain("Sourdough for beginners");
       expect(
@@ -7052,6 +7121,7 @@ describe.skipIf(!findBrowser())(
       const open = async () => {
         await page.goto(site.base + `/admin/pages/${info.id}`);
         await page.getByRole("heading", { name: "Edit: Check me", level: 1 }).waitFor();
+        await openSection(page, "Accessibility check");
         return page.getByRole("region", { name: "Accessibility check" });
       };
       const h2 = block("h1", "heading", { level: 2 }, words("Opening hours"));
@@ -7138,6 +7208,7 @@ describe.skipIf(!findBrowser())(
       expect(saved.status).toBe(200);
       await page.goto(site.base + `/admin/pages/${info.id}`);
       await page.getByRole("heading", { name: "Edit: Decor page", level: 1 }).waitFor();
+      await openSection(page, "Accessibility check");
       const panel = page.getByRole("region", { name: "Accessibility check" });
       await panel.getByText(/This picture has no description/).waitFor();
       await panel.getByRole("button", { name: /^Mark Picture 1 as decoration/ }).click();
@@ -7459,6 +7530,7 @@ describe.skipIf(!findBrowser())(
       const id = String(made.json!["id"]);
       await page.goto(site.base + `/admin/pages/${id}`);
       // A page made the old way says so, and offers the other editor.
+      await openSection(page, "Editor");
       await page.getByText("Simple page: written in the writing editor.").waitFor();
       await page.getByRole("button", { name: "Switch to the layout editor" }).click();
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
@@ -7512,6 +7584,7 @@ describe.skipIf(!findBrowser())(
       expect(css).toContain("display:none");
       expect(css).toContain(".columns{");
       // Back to the writing editor: the layout would be lost, so it lists what and waits.
+      await openSection(page, "Editor");
       await page.getByRole("button", { name: "Switch to the writing editor" }).click();
       const dialog = page.getByRole("alertdialog");
       await dialog.getByText("would become one flow of content").waitFor();
@@ -7528,6 +7601,7 @@ describe.skipIf(!findBrowser())(
       expect(made.status).toBe(200);
       const id = String(made.json!["id"]);
       await page.goto(site.base + `/admin/pages/${id}`);
+      await openSection(page, "Editor");
       await page.getByRole("button", { name: "Switch to the layout editor" }).click();
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
@@ -7595,6 +7669,7 @@ describe.skipIf(!findBrowser())(
       });
       expect(made.status).toBe(200);
       await page.goto(site.base + `/admin/pages/${String(made.json!["id"])}`);
+      await openSection(page, "Editor");
       await page.getByRole("button", { name: "Switch to the layout editor" }).click();
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
@@ -8136,6 +8211,7 @@ describe.skipIf(!findBrowser())(
       // The edit screen shows the chosen picture and the buttons.
       await page.goto(site.base + `/admin/content/dish/${id}`);
       await page.getByRole("heading", { level: 1 }).first().waitFor();
+      await openSection(page, "Details");
       await page.getByRole("button", { name: "Change picture" }).waitFor();
       await page.getByRole("button", { name: "Remove picture" }).waitFor();
       // The entry and the list of the type show the picture.
@@ -8187,6 +8263,7 @@ describe.skipIf(!findBrowser())(
       expect(tool.saved.status, JSON.stringify(tool.saved.json)).toBe(200);
       // The edit screen has a choice box with the maker chosen.
       await page.goto(site.base + `/admin/content/tool/${tool.id}`);
+      await openSection(page, "Details");
       const box = page.getByRole("combobox", { name: "Made by" });
       await box.waitFor();
       await page.getByRole("option", { name: "Acme Works" }).waitFor({ state: "attached" });
@@ -12087,10 +12164,9 @@ describe.skipIf(!findBrowser())(
         (await db.run("select id from entries where slug = 'about'"))[0]!["id"],
       );
       await page.goto(site.base + `/admin/pages/${aboutId}`);
-      const box = page.getByRole("form", { name: "Layout" });
+      const box = page.getByRole("region", { name: "Template" });
       await box.getByLabel("How this page is laid out").selectOption({ label: "Landing page" });
-      await box.getByRole("button", { name: "Update the layout" }).click();
-      await page.getByText("Layout saved. The page uses it now.").waitFor();
+      await saveEditor(page, "layout");
       expect(await axeViolations(page)).toEqual([]);
       expect(await visible("/about")).toContain("New heading");
       expect(await visible("/contact")).not.toContain("New heading");
@@ -12132,8 +12208,10 @@ describe.skipIf(!findBrowser())(
       expect(await nav.getByRole("button", { name: /^Landing page/ }).count()).toBe(0);
       // With nothing to choose, the page's Layout box is gone.
       await page.goto(site.base + `/admin/pages/${aboutId}`);
-      await page.getByRole("form", { name: "Search engines" }).waitFor();
-      expect(await page.getByRole("form", { name: "Layout" }).count()).toBe(0);
+      await openSection(page, "Search engines");
+      await page.getByLabel("Description for search results and link previews").waitFor();
+      await page.waitForLoadState("networkidle");
+      expect(await page.getByRole("region", { name: "Template" }).count()).toBe(0);
 
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
@@ -14846,9 +14924,9 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
 
     // Hide from site search, in the SEO box of the page.
     await page.goto(site.base + `/admin/pages/${String(about["id"])}`);
-    await page.getByLabel("Hide from site search").check();
-    await page.getByRole("button", { name: "Update search engine settings" }).click();
-    await page.getByText("Search engine settings saved.").waitFor();
+    await openSection(page, "Search engines");
+    await tick(page, "Hide from site search");
+    await saveEditor(page, "seo");
     expect(await search("q=" + encodeURIComponent(title))).not.toContain('href="/about"');
     // Still on the site and in the sitemap.
     expect((await fetch(site.base + "/about")).status).toBe(200);

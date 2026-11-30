@@ -18,11 +18,18 @@ import { allIds, copyWithNewIds, newBlockId, type LayoutBlock } from "./layout-t
 import { EntryAccessibility } from "./entry-accessibility";
 import { EntryRevisions } from "./entry-revisions";
 import { EntryPreview } from "./entry-preview";
-import { EntryLayoutPanel } from "./entry-layout-panel";
-import { EntryCardPanel } from "./entry-card-panel";
-import { EntrySeoPanel } from "./entry-seo-panel";
+import { useEntryExtras } from "./entry-extras";
+import { EntryFields } from "./entry-fields";
+import {
+  CategoriesSection,
+  ExcerptSection,
+  FeaturedImageSection,
+  SearchEnginesSection,
+  TagsSection,
+  TemplateSection,
+} from "./entry-panel-sections";
+import { ClosedSection } from "./panel-section";
 import { EntryStatusPanel } from "./entry-status-panel";
-import { EntryTermsPanel } from "./entry-terms-panel";
 import { EditorBar } from "./editor-bar";
 import {
   asStatus,
@@ -33,8 +40,6 @@ import {
 } from "./editor-words";
 import { uploadForEditor } from "./media-client";
 import { MediaPicker } from "./media-picker";
-import { PictureField } from "./picture-field";
-import { RelationField } from "./relation-field";
 import { useInBrowser } from "./time-format";
 
 export interface EntryEditScreenProps {
@@ -50,6 +55,10 @@ export interface EntryEditScreenProps {
   updatedAt: string;
   /** The name of the list this entry belongs to ("Pages"). */
   listLabel: string;
+  /** The site's host ("mysite.com"), shown before the address. */
+  siteHost: string;
+  /** The name of the person looking. */
+  me: string;
   blocks: Block[];
   /** The saved sections that page content can hold. */
   savedSections?: InsertableSection[];
@@ -309,6 +318,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     (props.timeZone || inBrowser ? toLocalInput(props.scheduledAt, props.timeZone ?? null) : "");
   const defs = props.fieldDefs ?? [];
   const [values, setValues] = useState<Record<string, unknown>>(props.fieldValues ?? {});
+  const extras = useEntryExtras(props.id, props.showTerms === true);
   const revision = useRef(props.revision);
   const [revisionNo, setRevisionNo] = useState(props.revision);
   const [trashing, setTrashing] = useState(false);
@@ -333,10 +343,21 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     changes,
   );
   const [unsaved, forgetUnsaved] = useUnsavedCopy(props.id);
+  // Leaving with changes in the panel that were never saved asks first (the text itself is kept as a copy).
+  const leavingForGood = useRef(false);
+  useEffect(() => {
+    if (!extras.dirty) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      if (!leavingForGood.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [extras.dirty]);
   const otherEditor = useEditingNotice(props.id);
 
   async function moveToTrash() {
     setProblem(null);
+    leavingForGood.current = true;
     try {
       const response = await fetch(`/api/admin/entries/${props.id}`, { method: "DELETE" });
       if (response.ok) {
@@ -398,6 +419,13 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     setVisibility(now === "private" ? "private" : "public");
     if (now !== "scheduled") setScheduledAt("");
     setSavedAt(Date.now());
+    // Then the panel: what changed there is saved with the same press.
+    const failed = await extras.save();
+    if (failed.length > 0) {
+      const message = `The text was saved, but not ${failed.join(" ")}`;
+      setProblem(message);
+      throw new Error(message);
+    }
     return { repairs: body.repairs ?? [] };
   }
 
@@ -440,89 +468,43 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       <section className="oks-side-card">
         <h2>Address</h2>
         <TextField
+          className="oks-side-unlabelled oks-side-address"
           name="slug"
           label="Address"
-          description={`The address of this page: /${props.prefix}${slugPart}`}
+          // The start slot holds the site's name and the type's part of the address, as the boards draw it.
+          startIcon={<span>{`${props.siteHost}/${props.prefix}`}</span>}
           required
           value={slugPart}
           onChange={setSlugPart}
         />
       </section>
-      {props.showTerms ? <EntryTermsPanel id={props.id} /> : null}
-      <EntryCardPanel id={props.id} withExcerpt={props.prefix !== ""} />
-      <EntryLayoutPanel id={props.id} />
-      <EntrySeoPanel id={props.id} />
-      <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
-      <EntryRevisions id={props.id} revision={revisionNo} timeZone={props.timeZone ?? null} />
-      {defs.length > 0 ? (
-        <fieldset aria-label="Details" style={{ margin: "1rem 0" }}>
-          <legend>
-            <strong>Details</strong>
-          </legend>
-          {defs.map((d) => (
-            <p key={d.key}>
-              {d.type === "true / false" ? (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={values[d.key] === true}
-                    onChange={(event) => setValues({ ...values, [d.key]: event.target.checked })}
-                  />{" "}
-                  {d.label}
-                </label>
-              ) : d.type === "relation" ? (
-                <span role="group" aria-label={d.label}>
-                  {d.label}
-                  {d.required ? " (required)" : ""}
-                  <br />
-                  <RelationField
-                    label={d.label}
-                    target={d.target ?? ""}
-                    value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                    onChange={(id) => setValues({ ...values, [d.key]: id })}
-                  />
-                </span>
-              ) : d.type === "picture" ? (
-                <span role="group" aria-label={d.label}>
-                  {d.label}
-                  {d.required ? " (required)" : ""}
-                  <br />
-                  <PictureField
-                    label={d.label}
-                    value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                    onChange={(id) => setValues({ ...values, [d.key]: id })}
-                  />
-                </span>
-              ) : (
-                <label>
-                  {d.label}
-                  {d.required ? " (required)" : ""}
-                  <br />
-                  {d.type === "long text" ? (
-                    <textarea
-                      rows={4}
-                      style={{ inlineSize: "100%", maxInlineSize: "40rem" }}
-                      value={typeof values[d.key] === "string" ? (values[d.key] as string) : ""}
-                      onChange={(event) => setValues({ ...values, [d.key]: event.target.value })}
-                    />
-                  ) : (
-                    <input
-                      type={d.type === "number" ? "number" : d.type === "date" ? "date" : "text"}
-                      step={d.type === "number" ? "any" : undefined}
-                      value={
-                        typeof values[d.key] === "string" || typeof values[d.key] === "number"
-                          ? String(values[d.key])
-                          : ""
-                      }
-                      onChange={(event) => setValues({ ...values, [d.key]: event.target.value })}
-                    />
-                  )}
-                </label>
-              )}
-            </p>
-          ))}
-        </fieldset>
+      {props.showTerms ? (
+        <>
+          <CategoriesSection extras={extras} />
+          <TagsSection extras={extras} />
+        </>
+      ) : (
+        <>
+          <TemplateSection extras={extras} closed={false} />
+          <FeaturedImageSection extras={extras} closed={false} />
+        </>
+      )}
+      {props.prefix !== "" ? <ExcerptSection extras={extras} /> : null}
+      <SearchEnginesSection extras={extras} />
+      <EntryRevisions
+        id={props.id}
+        revision={revisionNo}
+        timeZone={props.timeZone ?? null}
+        me={props.me}
+      />
+      {/* What the boards do not draw follows, closed (the founder's choice). */}
+      {props.showTerms ? (
+        <>
+          <FeaturedImageSection extras={extras} closed />
+          <TemplateSection extras={extras} closed />
+        </>
       ) : null}
+      <EntryFields defs={defs} values={values} onChange={setValues} />
       <EntryAccessibility
         blocks={blocksNow.current}
         onMarkDecorative={(blockId) =>
@@ -532,8 +514,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         }
       />
       <EntryPreview id={props.id} />
-      <section className="oks-side-card" aria-labelledby="editor-heading">
-        <h2 id="editor-heading">Editor</h2>
+      <ClosedSection title="Editor">
         <p>
           {props.editor === "layout"
             ? "Designed in the layout editor."
@@ -544,14 +525,15 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
           to={props.editor === "layout" ? "writing" : "layout"}
           save={saveAsIs}
         />
-      </section>
-      {props.canTrash ? (
-        <p>
-          <Button color="danger" onPress={() => setTrashing(true)}>
+      </ClosedSection>
+      <div className="oks-side-foot">
+        <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
+        {props.canTrash ? (
+          <Button variant="link" color="danger" onPress={() => setTrashing(true)}>
             Move to trash
           </Button>
-        </p>
-      ) : null}
+        ) : null}
+      </div>
     </aside>
   );
 

@@ -3,7 +3,9 @@
 import { Alert, Button } from "oks-ui";
 import { Modal } from "@oks-page/admin";
 import { useCallback, useEffect, useState } from "react";
-import { useWhen } from "./time-format";
+import { ago } from "./dashboard-words";
+import { PanelSection } from "./panel-section";
+import { useInBrowser, useWhen } from "./time-format";
 
 interface Copy {
   id: string;
@@ -23,10 +25,14 @@ export interface EntryRevisionsProps {
   revision: number;
   /** The site time zone, or null for the browser own. */
   timeZone?: string | null;
+  /** The name of the person looking, so their own copy reads "by you". */
+  me?: string;
 }
 
-export function EntryRevisions({ id, revision, timeZone = null }: EntryRevisionsProps) {
+export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevisionsProps) {
   const when = useWhen(timeZone);
+  const inBrowser = useInBrowser();
+  const [listing, setListing] = useState(false);
   const [copies, setCopies] = useState<Copy[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<{ copy: Copy; compare: Compare } | null>(null);
@@ -74,58 +80,91 @@ export function EntryRevisions({ id, revision, timeZone = null }: EntryRevisions
     setRestoring(null);
   }
 
+  const last = copies?.[0];
   return (
-    <section aria-labelledby="revisions-heading">
-      <h2 id="revisions-heading">Earlier copies</h2>
+    <PanelSection
+      title="Revisions"
+      action={
+        copies && copies.length > 0 ? (
+          <Button variant="link" onPress={() => setListing(true)}>
+            Compare
+          </Button>
+        ) : null
+      }
+    >
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       {copies === null ? (
         <p role="status">Loading…</p>
-      ) : copies.length === 0 ? (
+      ) : !last ? (
         <p>Every time you save, a copy is kept here. Nothing has been saved yet.</p>
       ) : (
-        <ul>
-          {copies.map((copy) => (
+        <p className="oks-revisions-line">
+          {`${copies.length} saved ${copies.length === 1 ? "version" : "versions"}. The last one is by ${
+            last.authorName && last.authorName === me ? "you" : last.authorName || "someone"
+          }${inBrowser ? `, ${ago(Date.parse(last.createdAt), Date.now(), timeZone ?? undefined)}` : ""}.`}
+        </p>
+      )}
+      <Modal
+        isOpen={listing}
+        onClose={() => {
+          setListing(false);
+          setOpen(null);
+        }}
+        title="Saved versions"
+        size="lg"
+      >
+        <ul className="oks-copies" aria-label="Saved versions">
+          {(copies ?? []).map((copy) => (
             <li key={copy.id}>
-              {when(copy.createdAt)} by {copy.authorName || "someone"}: {copy.summary}{" "}
-              <Button size="sm" onPress={() => void compare(copy)}>
+              <span>
+                {when(copy.createdAt)} by {copy.authorName || "someone"}: {copy.summary}
+              </span>
+              <Button size="sm" variant="bordered" onPress={() => void compare(copy)}>
                 Compare
-              </Button>{" "}
-              <Button size="sm" onPress={() => setRestoring(copy)}>
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                onPress={() => {
+                  setListing(false);
+                  setRestoring(copy);
+                }}
+              >
                 Restore
               </Button>
             </li>
           ))}
         </ul>
-      )}
-      {open ? (
-        <div role="region" aria-label="Compare with this copy">
-          <h3>The copy from {when(open.copy.createdAt)}, compared with now</h3>
-          {open.compare.title.before !== open.compare.title.now ? (
-            <p>
-              Title: “{open.compare.title.before}” then, “{open.compare.title.now}” now.
-            </p>
-          ) : null}
-          {open.compare.lines.every((l) => l.kind === "same") ? (
-            <p>The text is the same as now.</p>
-          ) : (
-            <ul>
-              {open.compare.lines.map((line, i) => (
-                <li key={i}>
-                  {line.kind === "removed"
-                    ? "Only in the copy: "
-                    : line.kind === "added"
-                      ? "Only in the page now: "
-                      : ""}
-                  {line.text}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Button size="sm" onPress={() => setOpen(null)}>
-            Close the compare
-          </Button>
-        </div>
-      ) : null}
+        {open ? (
+          <div role="region" aria-label="Compare with this copy">
+            <h3>The copy from {when(open.copy.createdAt)}, compared with now</h3>
+            {open.compare.title.before !== open.compare.title.now ? (
+              <p>
+                Title: “{open.compare.title.before}” then, “{open.compare.title.now}” now.
+              </p>
+            ) : null}
+            {open.compare.lines.every((l) => l.kind === "same") ? (
+              <p>The text is the same as now.</p>
+            ) : (
+              <ul>
+                {open.compare.lines.map((line, i) => (
+                  <li key={i}>
+                    {line.kind === "removed"
+                      ? "Only in the copy: "
+                      : line.kind === "added"
+                        ? "Only in the page now: "
+                        : ""}
+                    {line.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button size="sm" variant="bordered" onPress={() => setOpen(null)}>
+              Close the compare
+            </Button>
+          </div>
+        ) : null}
+      </Modal>
       <Modal
         isOpen={restoring !== null}
         onClose={() => setRestoring(null)}
@@ -146,6 +185,6 @@ export function EntryRevisions({ id, revision, timeZone = null }: EntryRevisions
           address and the status stay as they are, and you can restore a later copy to undo this.
         </p>
       </Modal>
-    </section>
+    </PanelSection>
   );
 }

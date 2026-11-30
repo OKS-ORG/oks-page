@@ -1,20 +1,11 @@
 "use client";
-// The "Preview" box on the edit screen: open the saved version on the real site, or make a link that expires.
-import { Alert, Button } from "oks-ui";
+// "Preview link" in the editors' right panel: a link that expires, for someone without an account. (The top bar's
+// "Preview" opens the saved version for the writer.)
+import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState } from "react";
+import { ClosedSection } from "./panel-section";
 
 const DAYS = [1, 7, 14, 30];
-
-// A row of controls that wraps on a phone, with room between them, and controls that are easy to hit (WCAG 2.2, target
-// size: at least 24 px, and not too close to each other).
-const ROW: React.CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: "0.75rem",
-  margin: "0.75rem 0",
-};
-const CONTROL: React.CSSProperties = { minBlockSize: "36px", paddingInline: "0.5rem" };
 
 export function EntryPreview({ id }: { id: string }) {
   const [days, setDays] = useState("7");
@@ -56,45 +47,36 @@ export function EntryPreview({ id }: { id: string }) {
   }
 
   return (
-    <section aria-labelledby="preview-heading">
-      <h2 id="preview-heading">Preview</h2>
+    <ClosedSection title="Preview link">
       <p>
-        <a href={`/preview/${id}`} target="_blank" rel="noopener">
-          Open a preview (opens in a new tab)
-        </a>{" "}
-        It shows the last saved version on the real site. Save first to see your latest changes.
+        For someone without an account. It shows the last saved version, so save first to share your
+        latest changes.
       </p>
-      <div style={ROW}>
-        <label htmlFor="preview-days">Share link lasts</label>
-        <select
-          id="preview-days"
-          value={days}
-          style={CONTROL}
-          onChange={(event) => setDays(event.target.value)}
-        >
-          {DAYS.map((d) => (
-            <option key={d} value={d}>
-              {d === 1 ? "1 day" : `${d} days`}
-            </option>
-          ))}
-        </select>
-        <Button onPress={() => void make()}>Create a share link</Button>
-      </div>
+      <SelectField
+        native
+        placeholderOption={null}
+        id="preview-days"
+        label="Share link lasts"
+        value={days}
+        onChange={(value) => setDays(String(value))}
+        options={DAYS.map((d) => ({ value: String(d), label: d === 1 ? "1 day" : `${d} days` }))}
+      />
+      <Button variant="bordered" onPress={() => void make()}>
+        Create a share link
+      </Button>
       {problem ? <Alert color="danger" title="No link made" description={problem} /> : null}
       {link ? (
         <>
-          <div style={ROW}>
-            <label htmlFor="preview-link">Share link</label>
-            <input
-              id="preview-link"
-              type="text"
-              readOnly
-              value={link.url}
-              style={{ ...CONTROL, width: "100%", maxWidth: "40rem" }}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <Button onPress={() => void copy()}>Copy</Button>
-          </div>
+          <TextField
+            name="preview-link"
+            label="Share link"
+            readOnly
+            value={link.url}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button variant="bordered" onPress={() => void copy()}>
+            Copy
+          </Button>
           <p>
             Anyone with this link can see the saved version of this page until{" "}
             {new Date(link.expiresAt).toLocaleDateString("en", { dateStyle: "long" })}. It is not
@@ -103,6 +85,6 @@ export function EntryPreview({ id }: { id: string }) {
         </>
       ) : null}
       <p role="status">{note}</p>
-    </section>
+    </ClosedSection>
   );
 }

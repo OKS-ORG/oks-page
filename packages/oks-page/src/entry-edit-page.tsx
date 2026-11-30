@@ -20,6 +20,15 @@ import { EntryEditScreen, type EntryEditScreenProps } from "./entry-edit-screen"
 
 export const metadata: Metadata = { title: "Edit", robots: { index: false } };
 
+/** The host of the site's address ("mysite.com"), or "" when none is set. */
+function siteHost(): string {
+  try {
+    return new URL(process.env["OKS_SITE_URL"] ?? "").host;
+  } catch {
+    return "";
+  }
+}
+
 export default async function EntryEditPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
@@ -71,6 +80,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         revision={entry.revision}
         updatedAt={entry.updatedAt}
         listLabel={listLabel}
+        siteHost={siteHost()}
+        me={member.user.name}
         // The stored blocks passed the block checks; oks-ui's own type is stricter than the checks' type.
         blocks={entry.blocks as unknown as EntryEditScreenProps["blocks"]}
         savedSections={savedSections}

@@ -3,6 +3,7 @@
 // would struggle with in this page, in plain words. It is advice only; it never stops saving or publishing.
 import { Button } from "oks-ui";
 import { checkAccessibility, type CheckedBlock } from "./accessibility";
+import { ClosedSection } from "./panel-section";
 
 /**
  * Takes the person to a block in the editor: scrolls it into view and puts the keyboard focus on it (on its text
@@ -32,8 +33,10 @@ export function EntryAccessibility({
 }) {
   const issues = checkAccessibility(blocks as CheckedBlock[]);
   return (
-    <section aria-label="Accessibility check" className="oks-a11y-check">
-      <h2 style={{ fontSize: "1rem", margin: "1rem 0 0.25rem" }}>Accessibility check</h2>
+    <ClosedSection
+      title="Accessibility check"
+      {...(issues.length > 0 ? { note: `${issues.length} to look at` } : {})}
+    >
       {issues.length === 0 ? (
         <p role="status">Nothing to fix. This page reads well for everyone.</p>
       ) : (
@@ -46,13 +49,17 @@ export function EntryAccessibility({
             {issues.map((issue, i) => (
               <li key={`${issue.blockId}-${issue.rule}-${i}`}>
                 <strong>{issue.where}:</strong> {issue.message}{" "}
-                <Button size="sm" onPress={() => goToBlock(issue.blockId)}>
+                <Button size="sm" variant="bordered" onPress={() => goToBlock(issue.blockId)}>
                   Go to {issue.where}
                 </Button>
                 {issue.rule === "missing-alt" && onMarkDecorative ? (
                   <>
                     {" "}
-                    <Button size="sm" onPress={() => onMarkDecorative(issue.blockId)}>
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      onPress={() => onMarkDecorative(issue.blockId)}
+                    >
                       Mark {issue.where} as decoration
                     </Button>
                   </>
@@ -62,6 +69,6 @@ export function EntryAccessibility({
           </ul>
         </>
       )}
-    </section>
+    </ClosedSection>
   );
 }

@@ -1698,6 +1698,9 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   border-bottom: 1px solid var(--adm-line);
 }
+.oks-editor :is(a, button, input, select, textarea, label) {
+  scroll-margin-top: 96px;
+}
 .oks-editbar-back {
   display: inline-flex;
   align-items: center;
@@ -1774,7 +1777,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   border-color: var(--adm-a1);
 }
 /* The title starts where the writing starts. */
-.oks-admin .oks-paper .oks-title-field input.oksTextFieldInput[type] {
+.oks-admin .oks-paper .oks-title-field :is(.oksTextFieldInputSlot, input.oksTextFieldInput[type]) {
   padding-inline: 0;
 }
 .oks-admin .oks-title-field .oksTextFieldInput {
@@ -1870,6 +1873,167 @@ main .oks-list-tabs > a[aria-current="page"] {
   padding: 0;
   font-weight: 700;
 }
+/* ---- the sections of the panel (the editors' boards) ---- */
+.oks-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-side-link {
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.oks-admin .oks-edit-side .oksButton[data-variant="link"] {
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  color: var(--adm-link);
+  font-weight: 700;
+  text-decoration: none;
+}
+.oks-admin .oks-edit-side .oksButton[data-variant="link"][data-color="danger"] {
+  color: var(--adm-err-fg);
+}
+/* A field in the panel follows its heading closely. */
+.oks-admin
+  .oks-edit-side
+  :is(.oksTextField, .oksTextAreaField, .oksSelectField).oks-side-unlabelled {
+  margin-top: 0;
+  gap: 4px;
+}
+.oks-admin .oks-side-ticks label {
+  font-weight: 400;
+}
+.oks-admin .oks-edit-side .oksButton[data-variant="link"].oks-side-quiet {
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+/* A field under its section's heading needs no second name; the name is still read out. */
+.oks-admin
+  .oks-side-unlabelled
+  :is(.oksTextFieldLabel, .oksTextAreaFieldLabel, .oksSelectFieldLabel) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The site's name takes the room it needs; it is not an icon of one size. */
+.oks-admin .oks-side-address .oksTextFieldControl .oksTextFieldStart {
+  display: block;
+  flex: 0 1 auto;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+  max-width: 65%;
+}
+.oks-admin .oks-side-address .oksTextFieldControl .oksTextFieldIcon {
+  display: block;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--adm-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-side-ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-side-ticks [data-depth="1"] {
+  padding-inline-start: 24px;
+}
+.oks-side-ticks [data-depth="2"] {
+  padding-inline-start: 48px;
+}
+.oks-side-ticks [data-depth="3"] {
+  padding-inline-start: 64px;
+}
+.oks-shell-body > main ul.oks-side-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.oks-side-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.oks-side-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.oks-side-image img {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--adm-radius);
+  object-fit: cover;
+}
+.oks-revisions-line {
+  color: var(--adm-muted);
+  font-size: 0.75rem;
+}
+.oks-copies {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.oks-copies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-copies li > span {
+  flex: 1 1 16rem;
+}
+.oks-edit-side > .oks-side-closed {
+  padding-block: 4px;
+}
+.oks-admin .oks-side-closed :is(.oksAccordionTrigger, .oksAccordionPanelInner) {
+  padding-inline: 0;
+}
+.oks-admin .oks-side-closed .oksAccordionHeadingText {
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.oks-side-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.oks-side-body > * {
+  max-width: 100%;
+  margin: 0;
+}
+.oks-side-body > :is(.oksTextField, .oksTextAreaField, .oksSelectField) {
+  align-self: stretch;
+}
+.oks-edit-side > .oks-side-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  border-bottom: 0;
+}
+.oks-side-foot > * {
+  margin: 0;
+}
+
 /* An editor takes the whole right side: no panel with round corners around it. */
 @media (min-width: 1025px) {
   .oks-admin .oks-shell[data-bar="own"] .oks-shell-body {
