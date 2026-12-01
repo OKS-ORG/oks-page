@@ -2204,7 +2204,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
 }
 .oks-shell-body > main .oks-title-row h1 {
@@ -2219,182 +2219,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-}
-/* Two cards side by side, the first the wider. */
-.oks-shell-body > main .oks-dash-row {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  margin: 0;
-}
-.oks-shell-body > main .oks-dash-row[data-single="true"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-.oks-shell-body > main a.oks-dcard-link,
-.oks-shell-body > main .oks-needs a {
-  flex: none;
-  color: var(--adm-link);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-.oks-shell-body > main a.oks-dcard-link:hover,
-.oks-shell-body > main .oks-needs a:hover {
-  text-decoration: underline;
-}
-.oks-shell-body > main ul.oks-needs,
-.oks-shell-body > main ul.oks-recent {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.oks-needs > li {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 52px;
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--adm-line);
-}
-.oks-need-icon {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--adm-radius);
-  background: var(--adm-info-bg);
-  color: var(--adm-info-fg);
-}
-.oks-need-icon[data-kind="warn"] {
-  background: var(--adm-warn-bg);
-  color: var(--adm-warn-fg);
-}
-.oks-need-icon[data-kind="err"] {
-  background: var(--adm-err-bg);
-  color: var(--adm-err-fg);
-}
-.oks-need-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.oks-need-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.oks-need-words b {
-  font-size: 14px;
-  font-weight: 600;
-}
-.oks-need-words > span {
-  color: var(--adm-muted);
-  font-size: 12px;
-}
-.oks-recent > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 130px 110px 90px;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  margin: 0;
-  padding: 8px 8px;
-  border-top: 1px solid var(--adm-line);
-}
-.oks-recent > li:hover {
-  background: var(--adm-row-hover);
-}
-.oks-recent-what {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.oks-recent-what > span {
-  color: var(--adm-muted);
-  font-size: 12px;
-}
-.oks-recent-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  white-space: nowrap;
-}
-.oks-recent-who > span {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-  font-size: 12px;
-  font-weight: 700;
-}
-.oks-recent-when {
-  color: var(--adm-muted);
-  font-size: 14px;
-}
-.oks-shell-body > main dl.oks-system {
-  display: block;
-  margin: 0;
-}
-.oks-system > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  border-bottom: 1px solid var(--adm-line);
-  font-size: 14px;
-}
-.oks-system dt {
-  color: var(--adm-muted);
-}
-.oks-system dd {
-  margin: 0;
-  font-weight: 600;
-  text-align: end;
-}
-.oks-system dd[data-state="ok"] {
-  color: var(--adm-ok-fg);
-}
-.oks-system dd[data-state="warn"] {
-  color: var(--adm-warn-fg);
-}
-/* The cards go one under the other, and the counts two by two, when there is no room beside each other. */
-@media (max-width: 1100px) {
-  .oks-shell-body > main .oks-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .oks-shell-body > main .oks-dash-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 600px) {
-  .oks-shell-body > main .oks-stats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .oks-needs > li {
-    flex-wrap: wrap;
-  }
-  .oks-recent > li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .oks-recent-who {
-    display: none;
-  }
 }
 
 /* ---- Plugins (step 8): a card with one row for each plugin, a switch, its details underneath, and the two dialogs. ---- */
@@ -4073,66 +3897,6 @@ fieldset.oks-stack > legend {
   min-width: 0;
 }
 
-/* ---- the Dashboard: how its oks-ui cards and numbers are arranged ---- */
-.oks-shell-body > main .oks-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-/* Two by two, then one under the other, when there is no room beside each other. */
-@media (max-width: 1100px) {
-  .oks-shell-body > main .oks-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 600px) {
-  .oks-shell-body > main .oks-stats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.oks-shell-body > main .oks-stat-card {
-  justify-content: center;
-  padding: 16px 20px;
-}
-.oks-shell-body > main .oks-dash-row > .oks-dcard {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 20px;
-}
-.oks-shell-body > main .oks-dcard-head,
-.oks-shell-body > main .oks-dcard-body {
-  padding: 0;
-}
-.oks-shell-body > main .oks-dcard-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.oks-shell-body > main .oks-dcard-body > * {
-  margin: 0;
-}
-.oks-health-link {
-  text-decoration: none;
-}
-.oks-shell-body > main .oks-dcard-head {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.oks-shell-body > main .oks-dcard-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-.oks-activity-total b {
-  margin-inline-end: 8px;
-  font-size: 32px;
-}
-
 /* ---- the menu's own buttons: quiet words at the start, as the board draws them ---- */
 .oks-admin .oks-header-tools .oks-header-search[data-variant="bordered"],
 .oks-admin .oks-sidebar .oks-jump[data-variant="bordered"] {
@@ -4164,9 +3928,7 @@ fieldset.oks-stack > legend {
 .oks-sidebar[data-collapsed="true"] .oks-menu-box li > span:first-child {
   display: block;
 }
-.oks-shell-body > main .oks-dcard-head > * {
-  margin: 0;
-}
+
 /* ---- oks-ui takes the look's colours through its own tokens, so its parts read in every look, light and dark ---- */
 .oks-admin {
   --oks-color-fg: var(--adm-ink);
@@ -4175,12 +3937,7 @@ fieldset.oks-stack > legend {
   --oks-color-neutral-600: var(--adm-muted);
   --oks-color-border: var(--adm-line);
 }
-.oks-admin .oks-stat {
-  --oks-stat-fg: var(--adm-ink);
-  --oks-stat-fg-muted: var(--adm-muted);
-  --oks-stat-icon-bg: var(--adm-soft);
-  --oks-stat-icon-fg: var(--adm-on-soft);
-}
+
 .oks-admin .oks-sidebar[data-collapsed="true"] .oks-jump[data-variant="bordered"] {
   justify-content: center;
 }
@@ -5351,6 +5108,228 @@ fieldset.oks-stack > legend {
     padding-inline-start: 16px;
   }
   .oks-admin .oks-list-filter .oks-list-foot {
+    padding-inline: 16px;
+  }
+}
+
+/* ---- The dashboard (the approved design): what is left to set up or needs attention, four counts, then where the
+   person left off beside the state of the site. ---- */
+.oks-shell-body > main .oks-dcard {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.oks-shell-body > main .oks-dcard-head {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-dcard-head > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-dcard-body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+.oks-shell-body > main .oks-dcard-body > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-dcard-body > :is(p, a, .oksEmptyState) {
+  padding: 16px 24px;
+}
+.oks-shell-body > main a.oks-dcard-link {
+  flex: none;
+  color: var(--adm-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-shell-body > main a.oks-dcard-link:hover {
+  text-decoration: underline;
+}
+.oks-health-link {
+  text-decoration: none;
+}
+.oks-shell-body > main :is(ul.oks-needs, ul.oks-recent) {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-needs > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 24px;
+}
+.oks-needs > li + li,
+.oks-recent > li + li {
+  border-top: 1px solid var(--adm-line);
+}
+.oks-need-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-info-bg);
+  color: var(--adm-info-fg);
+}
+.oks-need-icon[data-kind="warn"] {
+  background: var(--adm-warn-bg);
+  color: var(--adm-warn-fg);
+}
+.oks-need-icon[data-kind="err"] {
+  background: var(--adm-err-bg);
+  color: var(--adm-err-fg);
+}
+.oks-need-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.oks-need-words {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oks-need-words b {
+  font-weight: 600;
+}
+.oks-need-words > span {
+  color: var(--adm-muted);
+}
+.oks-shell-body > main .oks-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.oks-shell-body > main a.oks-stat-link {
+  display: flex;
+  min-width: 0;
+  border-radius: var(--adm-radius-card);
+  color: inherit;
+  text-decoration: none;
+}
+.oks-shell-body > main a.oks-stat-link:hover > * {
+  border-color: var(--adm-a1);
+}
+.oks-shell-body > main .oks-stat-card {
+  flex: 1;
+  margin: 0;
+  padding: 20px 24px;
+}
+.oks-stat-value {
+  font-size: 32px;
+}
+.oks-shell-body > main .oks-dash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  margin: 0;
+}
+.oks-shell-body > main .oks-dash-row[data-single="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.oks-recent > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  margin: 0;
+  padding: 12px 24px;
+}
+.oks-recent > li:hover {
+  background: var(--adm-row-hover);
+}
+.oks-recent-what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oks-recent-what > span {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-shell-body > main dl.oks-system {
+  display: block;
+  margin: 0;
+}
+.oks-system > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 56px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-system dt {
+  color: var(--adm-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.oks-system dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+}
+.oks-system dd[data-state="ok"] {
+  color: var(--adm-ok-fg);
+}
+.oks-system dd[data-state="warn"] {
+  color: var(--adm-warn-fg);
+}
+.oks-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-setup-bar {
+  width: 160px;
+}
+/* Side by side only where there is room; the counts two by two, then one under the other. */
+@media (max-width: 1200px) {
+  .oks-shell-body > main .oks-dash-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .oks-shell-body > main .oks-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .oks-shell-body > main .oks-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-recent > li {
+    padding-inline: 16px;
+  }
+  .oks-needs > li,
+  .oks-shell-body > main .oks-dcard-head {
     padding-inline: 16px;
   }
 }

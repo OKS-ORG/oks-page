@@ -18,7 +18,7 @@ const NUMBERS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
 export function summaryLine(needs: number): string {
   if (needs === 0) return "Everything is running well.";
   const count = NUMBERS[needs - 1] ?? String(needs);
-  return `${count} ${needs === 1 ? "thing needs" : "things need"} you today. Everything else is running well.`;
+  return `${count} ${needs === 1 ? "thing needs" : "things need"} you today.`;
 }
 
 /** The calendar day of a moment, as a number that goes up by one at each midnight of the zone. */
@@ -68,14 +68,24 @@ export function dayAndTime(at: number, now: number, timeZone: string | undefined
   return `${day}, ${part(at, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 }
 
-export function sizeInWords(bytes: number): string {
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let i = 0;
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024;
-    i++;
-  }
-  if (bytes < 1024) return `${bytes} bytes`;
-  return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)} ${units[i]}`;
+const several = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The line under the count of pages or posts: "9 published, 3 drafts", or what is scheduled next. */
+export function countLine(
+  published: number,
+  drafts: number,
+  scheduled = 0,
+  next: number | null = null,
+  now = 0,
+  timeZone: string | undefined = undefined,
+): string {
+  if (scheduled > 0)
+    return next === null
+      ? `${scheduled} scheduled`
+      : `${scheduled} scheduled, next ${dayAndTime(next, now, timeZone).toLowerCase()}`;
+  const parts = [
+    published > 0 ? `${published} published` : "",
+    drafts > 0 ? several(drafts, "draft") : "",
+  ].filter(Boolean);
+  return parts.join(", ") || "None yet";
 }

@@ -1,5 +1,5 @@
-// What the dashboard shows (spec 07, "Home"; the Dashboard board of docs/18-new-look.md): the counts of the site's content,
-// what needs attention, the edits of the last 30 days, the latest edits, and the state of updates and backups.
+// What the dashboard shows (spec 07, "Home"; the approved design, docs/20-ui-rules.md): what is left of setting the site
+// up and what needs attention, the counts of the site's content, the latest edits, and the state of the site.
 import {
   dailyBackupOn,
   dailySlotStart,
@@ -9,27 +9,43 @@ import {
   lastGoodBackup,
   listBlockedStyles,
   loadGeneralSettings,
+  loadPrivacySettings,
 } from "@oks-page/core";
 import { backupContext } from "./backup-context";
 import { needsList, type NeedItem } from "./dashboard-needs";
+import { setupOf, type SetupState } from "./dashboard-setup";
 import { getRunner } from "./db";
 import { currentHealth, knownCertificate } from "./health-context";
 import { currentUpdateView } from "./updates-context";
 
 const DAY = 86_400_000;
-export const ACTIVITY_DAYS = 30;
 
 export interface DashboardData {
   siteName: string;
   /** The site's time zone, or null when it is automatic (each person's own browser). */
   timeZone: string | null;
-  /** Published pages and posts, entries still in draft (any type), and files in the media library. */
+  /** Every page and post that is not in the trash, entries still in draft (any type), and files in the media library. */
   counts: { pages: number; posts: number; drafts: number; media: number };
-  /** The line under each count. */
-  notes: { pagesThisWeek: number; postsThisWeek: number; oldDrafts: number; mediaBytes: number };
+  /** What the line under each count is made from. */
+  notes: {
+    pagesPublished: number;
+    pagesDraft: number;
+    postsPublished: number;
+    postsDraft: number;
+    postsScheduled: number;
+    /** When the next scheduled post goes live. */
+    nextPost: string | null;
+    oldDrafts: number;
+    /** Pictures that have no description. */
+    undescribed: number;
+  };
+  /** How far the setting up has come, while something of it is left; for people who manage the settings. */
+  setup: SetupState | null;
   needs: NeedItem[];
-  /** Saved edits for each of the last 30 days, the oldest first; `from` is the start of the first day. */
-  activity: { days: number[]; from: string; to: string };
+  /** The comments that wait, for those who may decide on them. */
+  comments: { count: number; oldest: string | null } | null;
+  /** The moment the page was made, so the server and the browser count from the same one. */
+  at: string;
   recent: {
     id: string;
     title: string;
@@ -70,22 +86,6 @@ const editHref = (type: string, id: string): string =>
 /** Never allowed to stop the dashboard from opening. */
 const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);
 
-/** The edits of each of the last 30 days. Every saved copy of the last 30 days is kept, so the count is exact. */
-async function activityOf(siteId: string, now: number): Promise<DashboardData["activity"]> {
-  const from = now - ACTIVITY_DAYS * DAY;
-  const rows = await getRunner().all(
-    `select r."created_at" as at from "entry_revisions" r join "entries" e on e."id" = r."entry_id"
-      where e."site_id" = ? and r."kind" = 'revision' and r."created_at" >= ?`,
-    [siteId, new Date(from)],
-  );
-  const days = new Array<number>(ACTIVITY_DAYS).fill(0);
-  for (const row of rows) {
-    const i = Math.floor((toDate(row["at"]).getTime() - from) / DAY);
-    days[Math.min(Math.max(i, 0), ACTIVITY_DAYS - 1)]!++;
-  }
-  return { days, from: new Date(from).toISOString(), to: new Date(now).toISOString() };
-}
-
 async function systemOf(
   siteId: string,
   timeZone: string | null,
@@ -119,36 +119,53 @@ export async function loadDashboard(
 
   const groups = await runner.all(
     `select "type_key", "status", count(*) as n,
-        sum(case when "published_at" >= ? then 1 else 0 end) as fresh,
-        sum(case when "updated_at" < ? then 1 else 0 end) as old
+        sum(case when "updated_at" < ? then 1 else 0 end) as old,
+        min("scheduled_at") as next
       from "entries" where "site_id" = ? and "status" <> 'trash' group by "type_key", "status"`,
-    [weekAgo, weekAgo, siteId],
+    [weekAgo, siteId],
   );
   const counts = { pages: 0, posts: 0, drafts: 0, media: 0 };
-  const notes = { pagesThisWeek: 0, postsThisWeek: 0, oldDrafts: 0, mediaBytes: 0 };
+  const notes: DashboardData["notes"] = {
+    pagesPublished: 0,
+    pagesDraft: 0,
+    postsPublished: 0,
+    postsDraft: 0,
+    postsScheduled: 0,
+    nextPost: null,
+    oldDrafts: 0,
+    undescribed: 0,
+  };
   let waiting = 0;
   for (const row of groups) {
     const n = Number(row["n"]); // PostgreSQL returns a count as text
-    if (row["status"] === "draft") {
+    const type = row["type_key"];
+    const status = row["status"];
+    if (type === "page") counts.pages += n;
+    if (type === "post") counts.posts += n;
+    if (status === "draft") {
       counts.drafts += n;
       notes.oldDrafts += Number(row["old"]);
-    } else if (row["status"] === "pending") waiting += n;
-    else if (row["status"] === "published" && row["type_key"] === "page") {
-      counts.pages += n;
-      notes.pagesThisWeek += Number(row["fresh"]);
-    } else if (row["status"] === "published" && row["type_key"] === "post") {
-      counts.posts += n;
-      notes.postsThisWeek += Number(row["fresh"]);
+      if (type === "page") notes.pagesDraft += n;
+      if (type === "post") notes.postsDraft += n;
+    } else if (status === "pending") waiting += n;
+    else if (status === "published") {
+      if (type === "page") notes.pagesPublished += n;
+      if (type === "post") notes.postsPublished += n;
+    } else if (status === "scheduled" && type === "post") {
+      notes.postsScheduled += n;
+      notes.nextPost = row["next"] == null ? null : toIso(row["next"]);
     }
   }
   const files = (
     await runner.all(
-      `select count(*) as n, coalesce(sum("size_bytes"), 0) as bytes from "media" where "site_id" = ?`,
+      `select count(*) as n,
+          coalesce(sum(case when "mime_type" like 'image/%' and trim("alt") = '' then 1 else 0 end), 0) as bare
+        from "media" where "site_id" = ?`,
       [siteId],
     )
   )[0]!;
   counts.media = Number(files["n"]);
-  notes.mediaBytes = Number(files["bytes"]);
+  notes.undescribed = Number(files["bare"]);
 
   // The person who saved the latest copy, or else the one who made the entry.
   const editor = `coalesce(
@@ -203,29 +220,47 @@ export async function loadDashboard(
   const report = manages ? await orNull(currentHealth(runner, siteId, { probe: false })) : null;
   const email = manages ? await emailHealth(runner, siteId) : null;
 
+  const needs = needsList({
+    canManageSettings: manages,
+    emailWorks: manages ? await emailWorks(runner, siteId) : true,
+    emailProblem: email?.problem ? email.message : null,
+    blockedStyles: manages ? (await listBlockedStyles(runner, siteId)).map((b) => b.host) : [],
+    health: report?.results ?? [],
+    comments,
+    waiting: firstWaiting ? { count: waiting, href: firstWaiting } : null,
+    oldDraft: draft
+      ? {
+          title: String(draft["title"]),
+          days: Math.floor((now - toDate(draft["updated_at"]).getTime()) / DAY),
+          by: String(draft["editor"] ?? ""),
+          href: editHref(String(draft["type_key"]), String(draft["id"])),
+        }
+      : null,
+  });
+  const system = manages
+    ? await systemOf(siteId, general.timeZone, report ? healthLine(report.summary) : null, now)
+    : null;
+  const setup = system
+    ? setupOf(needs, {
+        emailWorks: await emailWorks(runner, siteId),
+        twoFactor: !(report?.results ?? []).some(
+          (r) => r.key === "two-factor" && r.level === "amber",
+        ),
+        backup: system.lastBackup !== null,
+        privacyPage: (await loadPrivacySettings(runner, siteId)).pageId !== null,
+        secure: system.certificate !== "none",
+      })
+    : null;
+
   return {
+    comments,
     siteName: general.siteName,
     timeZone: general.timeZone,
     counts,
     notes,
-    needs: needsList({
-      canManageSettings: manages,
-      emailWorks: manages ? await emailWorks(runner, siteId) : true,
-      emailProblem: email?.problem ? email.message : null,
-      blockedStyles: manages ? (await listBlockedStyles(runner, siteId)).map((b) => b.host) : [],
-      health: report?.results ?? [],
-      comments,
-      waiting: firstWaiting ? { count: waiting, href: firstWaiting } : null,
-      oldDraft: draft
-        ? {
-            title: String(draft["title"]),
-            days: Math.floor((now - toDate(draft["updated_at"]).getTime()) / DAY),
-            by: String(draft["editor"] ?? ""),
-            href: editHref(String(draft["type_key"]), String(draft["id"])),
-          }
-        : null,
-    }),
-    activity: await activityOf(siteId, now),
+    needs: setup ? setup.needs : needs,
+    setup: setup?.state ?? null,
+    at: new Date(now).toISOString(),
     recent: recent.map((row) => ({
       id: String(row["id"]),
       title: String(row["title"]),
@@ -234,8 +269,6 @@ export async function loadDashboard(
       updatedAt: toIso(row["updated_at"]),
       author: String(row["editor"] ?? ""),
     })),
-    system: manages
-      ? await systemOf(siteId, general.timeZone, report ? healthLine(report.summary) : null, now)
-      : null,
+    system,
   };
 }

@@ -1210,13 +1210,13 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const account = page.getByRole("button", { name: "Account: Anna, Administrator" });
     await account.waitFor();
     expect(await account.count()).toBe(1);
-    expect(await page.getByRole("list", { name: "Recent edits" }).innerText()).toContain(
-      "Hello world",
-    );
+    expect(
+      await page.getByRole("list", { name: "Continue where you left off" }).innerText(),
+    ).toContain("Hello world");
     expect(
       (await page.getByRole("group", { name: "Your content" }).innerText()).replace(/\s+/g, " "),
     ).toBe(
-      "Pages 3 +3 this week Posts 1 +1 this week Drafts 0 None older than a week Media 0 Nothing uploaded yet",
+      "Pages 3 3 published Posts 1 1 published Comments waiting 0 None waiting Media 0 Nothing uploaded yet",
     );
     expect(await page.locator("footer").innerText()).toMatch(/Developed with .+ · Version /);
     await page.close();
@@ -5016,7 +5016,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.goto(`${site.base}/admin`);
     // The dashboard says how long ago; the full time, in the site's zone, is on the words.
     await page
-      .getByRole("list", { name: "Recent edits" })
+      .getByRole("list", { name: "Continue where you left off" })
       .locator(`time[title="${written(updated, "Asia/Kolkata")}"]`)
       .first()
       .waitFor();
@@ -14916,11 +14916,11 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .getByRole("button", { name: "Show again" })
       .click();
     await owners.locator('[data-health="email-setup"]').waitFor();
-    // The dashboard has one line about it, with a link.
+    // The dashboard counts what needs the owner, and leads to all the checks.
     await owners.goto(site.base + "/admin");
-    const line = owners.locator("[data-health-line]");
+    await owners.getByText(/things? needs? you today\./).waitFor();
+    const line = owners.getByRole("link", { name: "See all checks" });
     await line.waitFor();
-    expect(await line.textContent()).toMatch(/Healthy|needs? attention/);
     expect(await line.getAttribute("href")).toBe("/admin/tools/health");
     expect(await axeViolations(owners)).toEqual([]);
     // A result that is not amber cannot be hidden; someone who is not signed in or comes from another address gets nothing.

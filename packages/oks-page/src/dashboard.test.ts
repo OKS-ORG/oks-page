@@ -1,7 +1,8 @@
 import type { HealthResult } from "@oks-page/core";
 import { describe, expect, test } from "vitest";
 import { needsList, type NeedFacts } from "./dashboard-needs";
-import { ago, dayAndTime, greeting, sizeInWords, summaryLine } from "./dashboard-words";
+import { setupOf, type SetupFacts } from "./dashboard-setup";
+import { ago, countLine, dayAndTime, greeting, summaryLine } from "./dashboard-words";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -15,9 +16,9 @@ describe("the words of the dashboard", () => {
   });
   test("the line under it counts what needs you", () => {
     expect(summaryLine(0)).toBe("Everything is running well.");
-    expect(summaryLine(1)).toBe("One thing needs you today. Everything else is running well.");
-    expect(summaryLine(2)).toBe("Two things need you today. Everything else is running well.");
-    expect(summaryLine(12)).toBe("12 things need you today. Everything else is running well.");
+    expect(summaryLine(1)).toBe("One thing needs you today.");
+    expect(summaryLine(2)).toBe("Two things need you today.");
+    expect(summaryLine(12)).toBe("12 things need you today.");
   });
   test("how long ago", () => {
     const now = at("2026-11-29T15:00:00Z");
@@ -40,13 +41,15 @@ describe("the words of the dashboard", () => {
     expect(was("2026-11-30T03:00:00Z")).toBe("Tomorrow, 03:00");
     expect(was("2026-10-03T03:00:00Z")).toBe("3 Oct, 03:00");
   });
-  test("sizes", () => {
-    expect(sizeInWords(0)).toBe("0 bytes");
-    expect(sizeInWords(900)).toBe("900 bytes");
-    expect(sizeInWords(2048)).toBe("2 KB");
-    expect(sizeInWords(1.5 * 1024 * 1024)).toBe("1.5 MB");
-    expect(sizeInWords(4.8 * 1024 ** 3)).toBe("4.8 GB");
-    expect(sizeInWords(138 * 1024 ** 2)).toBe("138 MB");
+  test("the line under a count", () => {
+    expect(countLine(9, 3)).toBe("9 published, 3 drafts");
+    expect(countLine(1, 1)).toBe("1 published, 1 draft");
+    expect(countLine(0, 0)).toBe("None yet");
+    const now = at("2026-11-29T15:00:00Z");
+    expect(countLine(4, 0, 2, at("2026-11-30T09:00:00Z"), now, "UTC")).toBe(
+      "2 scheduled, next tomorrow, 09:00",
+    );
+    expect(countLine(4, 0, 1)).toBe("1 scheduled");
   });
 });
 
@@ -115,5 +118,24 @@ describe("what needs attention", () => {
     ]);
     expect(list[0]!.since).toBe("2026-11-28T10:00:00.000Z");
     expect(list[2]!.text).toBe("Last edited by Maria");
+  });
+});
+
+describe("finishing the setup", () => {
+  const all: SetupFacts = {
+    emailWorks: true,
+    twoFactor: true,
+    backup: true,
+    privacyPage: true,
+    secure: true,
+  };
+  test("a site with all five done has nothing to finish", () => {
+    expect(setupOf([], all)).toBeNull();
+  });
+  test("each step left is counted and said once", () => {
+    const said = needsList({ ...facts, emailWorks: false });
+    const left = setupOf(said, { ...all, emailWorks: false, privacyPage: false });
+    expect(left?.state).toEqual({ done: 3, total: 5 });
+    expect(left?.needs.map((n) => n.key)).toEqual(["email", "privacy-page"]);
   });
 });
