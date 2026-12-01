@@ -122,6 +122,8 @@ try {
     .getByRole("heading", { name: /^(Good (morning|afternoon|evening)|Welcome back), /, level: 1 })
     .waitFor();
   // The style sheets and pictures of the packages arrived with them: the admin has its logo, the site its font.
+  // The side menu is drawn once the page runs in the browser, which may be after the heading shows.
+  await page.locator(".oks-sidebar-top").waitFor();
   /* global document, getComputedStyle -- the functions given to the page run in the browser */
   const logo = await page.evaluate(
     () => getComputedStyle(document.querySelector(".oks-sidebar-top"), "::before").backgroundImage,
