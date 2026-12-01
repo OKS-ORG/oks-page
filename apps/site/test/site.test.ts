@@ -2942,10 +2942,18 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     name: string,
     buffer: Buffer | Uint8Array,
     mimeType = "application/octet-stream",
-  ) =>
-    api.post(site.base + "/api/admin/media", {
-      multipart: { file: { name, mimeType, buffer: Buffer.from(buffer) } },
+  ) => {
+    const post = () =>
+      api.post(site.base + "/api/admin/media", {
+        multipart: { file: { name, mimeType, buffer: Buffer.from(buffer) } },
+      });
+    // A kept-open connection can close just as it is used again (seen once on GitHub, Node 22): the request never arrived,
+    // so it is sent once more. Any other failure stands.
+    return post().catch((error: unknown) => {
+      if (!/ECONNRESET|socket hang up/.test(String(error))) throw error;
+      return post();
     });
+  };
   const item = async (id: string) =>
     (await (await ownerApi.get(site.base + `/api/admin/media/${id}`)).json()) as {
       item: {
@@ -10898,8 +10906,9 @@ describe.skipIf(!findBrowser())(
       await page.waitForURL(/\/admin\/pages\/[0-9A-Za-z-]+$/);
       // The address changes before the search window has closed.
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      // An editor has no top bar of the shell: its search is the menu's "Jump to".
-      await page.getByRole("button", { name: "Jump to" }).click();
+      // An editor fills the screen, without the menu and its bar: its search is the keyboard's.
+      await page.locator(".oks-editbar").waitFor();
+      await page.keyboard.press("Control+k");
       await page.getByPlaceholder("Search the admin").fill("zzzz nothing");
       await page
         .getByText(/No results|Nothing/i)

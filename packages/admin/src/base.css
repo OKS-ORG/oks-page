@@ -1725,7 +1725,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   flex-direction: column;
   gap: 20px;
   width: 100%;
-  max-width: 760px;
+  max-width: 800px;
   min-height: 640px;
   margin-inline: auto;
   padding: 48px;
@@ -1792,14 +1792,94 @@ main .oks-list-tabs > a[aria-current="page"] {
   padding-inline: 0;
   border-radius: 0;
 }
-/* The room before a line is 12 + the handle's 24 + 4 = 40, and the writing is pulled back by it. */
+/* The room before a line is 12 + the handle's 24 + 4 = 40. The whole editor reaches that far into the paper's own room,
+   so the writing stands in line with the title and the small bar over chosen words is never cut off at the edge. */
 @media (min-width: 601px) {
+  .oks-admin .oks-paper:not([data-size="phone"]) .text-editor {
+    margin-inline-start: -40px;
+  }
   .oks-admin .oks-paper:not([data-size="phone"]) .text-editor-row {
     padding-inline: 12px 0;
   }
-  .oks-admin .oks-paper:not([data-size="phone"]) .text-editor-blocks {
-    margin-inline-start: -40px;
+}
+/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): our buttons
+   in the editor's toolbar. The toolbar takes a second line where there is no room, instead of hiding buttons off its end;
+   strikethrough and code stay in the small bar over chosen words. */
+.oks-admin .oks-paper .text-editor-toolbar {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 4px;
+  overflow: visible;
+}
+.oks-admin
+  .oks-paper
+  .text-editor-toolbar
+  > :is(
+    [aria-label="Strikethrough"],
+    [aria-label="Inline code"],
+    [aria-label="Code"],
+    [aria-label="Find and replace"]
+  ) {
+  display: none;
+}
+/* TEMPORARY, for oks-ui 1.6.0 (docs handoff/oks-ui-requests.md, 1: components should use the font tokens). */
+.oks-admin .oksCommandPalette,
+.oks-admin .oksCommandPalette :is(input, button) {
+  font-family: var(--adm-font-text);
+}
+/* The editor's own colours are the look's, so its bar and windows read the same in every look, light and dark. */
+.oks-admin .oks-paper .text-editor {
+  --block-editor-bg: var(--adm-card);
+  --block-editor-border: var(--adm-line);
+  --block-editor-text: var(--adm-ink);
+  --block-editor-accent: var(--adm-a1);
+}
+/* On a phone the toolbar keeps to two lines: alignment stays on the keyboard there. */
+@media (max-width: 600px) {
+  .oks-admin
+    .oks-paper
+    .text-editor-toolbar
+    > :is([aria-label="Left"], [aria-label="Center"], [aria-label="Right"], .toolbar-separator) {
+    display: none;
   }
+}
+/* Room over the first line, so the small bar over chosen words does not cover the toolbar. */
+.oks-admin .oks-paper .text-editor-blocks {
+  padding-top: 48px;
+}
+.oks-tools,
+.oks-tool-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.oks-tools-start {
+  margin-inline-end: 8px;
+}
+.oks-admin .oks-tool,
+.oks-admin .oks-tool-add {
+  --oks-button-height: 32px;
+}
+.oks-admin .oks-tool[data-variant="ghost"] {
+  color: var(--adm-ink);
+}
+.oks-tool-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-shell-body > main .oks-tool-hint {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-shell-body > main .oks-tool-hint:empty {
+  position: absolute;
 }
 .oks-edit-side {
   display: flex;

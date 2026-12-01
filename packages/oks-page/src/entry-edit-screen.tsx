@@ -176,11 +176,18 @@ function InsertSection({
 }
 
 /**
- * The "Insert image from the library" button and its window. A picture that has no description
- * yet first asks for one, so the publish check has nothing to stop later.
+ * The library's window for a picture. A picture that has no description yet first asks for one,
+ * so the publish check has nothing to stop later.
  */
-function InsertFromLibrary({ insertImage }: { insertImage: (src: string, alt: string) => void }) {
-  const [open, setOpen] = useState(false);
+function LibraryPicture({
+  isOpen,
+  onClose,
+  insertImage,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  insertImage: (src: string, alt: string) => void;
+}) {
   const [needs, setNeeds] = useState<{ url: string } | null>(null);
   const [words, setWords] = useState("");
   const finish = (alt: string) => {
@@ -190,12 +197,11 @@ function InsertFromLibrary({ insertImage }: { insertImage: (src: string, alt: st
   };
   return (
     <>
-      <Button onPress={() => setOpen(true)}>Insert image from the library</Button>
       <MediaPicker
-        isOpen={open}
-        onClose={() => setOpen(false)}
+        isOpen={isOpen}
+        onClose={onClose}
         onPick={(item) => {
-          setOpen(false);
+          onClose();
           if (item.alt.trim()) insertImage(item.url, item.alt);
           else setNeeds({ url: item.url });
         }}
@@ -654,11 +660,13 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                     setChanges((n) => n + 1);
                   }}
                   savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
-                  toolbar={({ insertImage, insertBlocks, replaceBlocks }) => {
+                  picturePicker={(isOpen, close, insert) => (
+                    <LibraryPicture isOpen={isOpen} onClose={close} insertImage={insert} />
+                  )}
+                  toolbar={({ insertBlocks, replaceBlocks }) => {
                     replaceBlocksNow.current = replaceBlocks;
                     return (
                       <>
-                        <InsertFromLibrary insertImage={insertImage} />
                         <InsertSection
                           sections={props.savedSections ?? []}
                           insertBlocks={insertBlocks}

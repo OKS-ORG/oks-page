@@ -10,6 +10,7 @@ import {
   type UploadHandler,
 } from "oks-ui";
 import { useRef, useState, type ReactNode } from "react";
+import { EditorToolbar } from "./editor-tools.js";
 
 /** The saved sections this page may link to; set by the editor on the page, read by the block that draws a link. */
 let linkable: { id: string; name: string }[] = [];
@@ -91,6 +92,12 @@ export interface EntryEditorProps {
   toolbar?: (tools: EditorTools) => ReactNode;
   /** The screen saves with buttons of its own: it is handed the save, and no Save button is drawn here. */
   registerSave?: (save: () => Promise<void>) => void;
+  /** The window that picks a picture from the library; `insert` puts it after the block being written. */
+  picturePicker?: (
+    isOpen: boolean,
+    close: () => void,
+    insert: (src: string, alt: string) => void,
+  ) => ReactNode;
 }
 
 export interface EditorTools {
@@ -121,12 +128,16 @@ export function EntryEditor({
   onVideoUpload,
   toolbar,
   registerSave,
+  picturePicker,
 }: EntryEditorProps) {
   linkable = savedSections ?? [];
   const editor = useRef<TextEditorHandle>(null);
   const [blocks, setBlocks] = useState(initialBlocks);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const dirty = useRef(false);
+  const [picking, setPicking] = useState(false);
+  /** The block a picture from the library goes after. */
+  const pictureAfter = useRef<string | null>(null);
   const setDirty = (next: boolean) => {
     if (dirty.current === next) return;
     dirty.current = next;
@@ -166,6 +177,19 @@ export function EntryEditor({
       editor.current?.setBlocks([...current, image]);
     },
   };
+  const placePicture = (src: string, alt: string) => {
+    const current = editor.current?.getBlocks() ?? blocks;
+    const image = {
+      id: crypto.randomUUID(),
+      type: "image",
+      props: { src, alt },
+      content: [],
+      children: [],
+    } as unknown as Block;
+    const at = current.findIndex((b) => b.id === pictureAfter.current);
+    const index = at < 0 ? current.length : at + 1;
+    editor.current?.setBlocks([...current.slice(0, index), image, ...current.slice(index)]);
+  };
   return (
     <div className="oks-entry-editor">
       {toolbar ? <div className="oks-entry-toolbar">{toolbar(tools)}</div> : null}
@@ -184,13 +208,32 @@ export function EntryEditor({
           setStatus({ kind: "idle" });
         }}
       />
+      <EditorToolbar
+        editor={editor}
+        {...(allowedBlocks ? { allowedBlocks } : {})}
+        hasSections={(savedSections ?? []).length > 0}
+        {...(picturePicker
+          ? {
+              onPicture: (after: string | null) => {
+                pictureAfter.current = after;
+                setPicking(true);
+              },
+            }
+          : {})}
+      />
+      {picturePicker?.(picking, () => setPicking(false), placePicture)}
       <div className="oks-entry-actions">
         {registerSave ? null : (
           <Button color="primary" isDisabled={status.kind === "saving"} onPress={() => void save()}>
             Save
           </Button>
         )}
-        <span role="status">
+        <span
+          role="status"
+          {...(registerSave && status.kind === "saved" && status.repairs === 0
+            ? { className: "oks-sr-only" }
+            : {})}
+        >
           {status.kind === "saving" ? "Saving…" : null}
           {status.kind === "saved"
             ? status.repairs === 0

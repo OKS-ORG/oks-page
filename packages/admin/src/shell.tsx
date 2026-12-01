@@ -41,7 +41,7 @@ export interface ShellProps {
   actions?: ReactNode;
   /** The screen draws its own head (`ScreenHead`), because its line or buttons change in the browser. */
   ownHead?: boolean;
-  /** The screen draws its own top bar (an editor): on a wide screen the shell's header and footer are left out. */
+  /** The screen draws its own top bar (an editor): the shell's side menu, header and footer are left out. */
   ownBar?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
   /** What Ctrl+K (or ⌘K) can jump to. */
@@ -160,19 +160,18 @@ export function Shell({
       <a className="oks-skip" href="#main">
         Skip to content
       </a>
-      {wide ? (
+      {wide && !ownBar ? (
         <Sidebar
           nav={nav}
           selectedKey={selectedKey}
           collapsed={collapsed}
           onCollapsedChange={toggle}
-          {...(ownBar ? { onJump: palette.open } : {})}
           {...(account ? { account } : {})}
           {...(notice ? { notice } : {})}
         />
       ) : null}
       <div className="oks-shell-body">
-        {ownBar && wide ? null : (
+        {ownBar ? null : (
           <header className="oks-header">
             {wide ? null : (
               <Button ref={menuButton} onPress={() => setDrawerOpen(true)}>
@@ -222,7 +221,7 @@ export function Shell({
         </main>
         {footer && !ownBar ? <ShellFooter info={footer} /> : null}
       </div>
-      {wide ? null : (
+      {wide || ownBar ? null : (
         <Drawer
           // Inside the shell: at the end of the page the look's colours and the menu's styles would not reach it.
           {...(root ? { container: root } : {})}
@@ -238,6 +237,8 @@ export function Shell({
         </Drawer>
       )}
       <CommandPalette
+        // Inside the shell, so the look's colours and font reach it.
+        {...(root ? { container: root } : {})}
         {...palette.getPaletteProps()}
         items={[...searchItems, ...found]}
         query={query}
