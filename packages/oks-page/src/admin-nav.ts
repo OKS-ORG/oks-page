@@ -72,6 +72,7 @@ const ENTRIES: Entry[] = [
     label: "Tools",
     group: "Site",
     children: [
+      rule("import", "Import and export", "/admin/tools/import"),
       rule("tools", "Search", "/admin/tools/search"),
       rule("statistics", "Statistics", "/admin/tools/statistics"),
       rule("handoff", "Handoff", "/admin/tools/handoff"),

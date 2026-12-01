@@ -206,6 +206,9 @@ importers:
       nodemailer:
         specifier: 10.1.7
         version: 10.1.7
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
       ssh2:
         specifier: ^1.17.0
         version: 1.17.0

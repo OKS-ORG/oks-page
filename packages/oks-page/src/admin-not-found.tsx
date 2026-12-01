@@ -2,6 +2,7 @@
 export default function AdminNotFound() {
   return (
     <main>
+      <title>Page not found</title>
       <h1>This page does not exist</h1>
       <p>The address may be wrong, or what was here has been removed.</p>
       <div className="oks-entry-go">

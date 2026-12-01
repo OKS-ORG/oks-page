@@ -16556,3 +16556,100 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await axeViolations(page)).toEqual([]);
   });
 });
+
+describe.skipIf(!findBrowser())("import and export", { timeout: 150_000 }, () => {
+  let db: TestDb;
+  let site: Awaited<ReturnType<typeof startSite>>;
+  let browser: Browser;
+  const owner = { email: "anna@example.com", password: "a-long-password" };
+
+  beforeAll(async () => {
+    db = await openSqlite(join(mkdtempSync(join(tmpdir(), "oks-exchange-")), "site.sqlite"));
+    site = await startSite("sqlite", db, { OKS_SECRET: "x".repeat(40) });
+    const made = await fetch(site.base + "/api/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        siteName: "Anna's Garden",
+        starterContent: true,
+        admin: { name: "Anna", ...owner },
+      }),
+    });
+    expect(made.status).toBe(200);
+    browser = await launchBrowser();
+  }, 300_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    site?.server.kill();
+    await db?.close();
+  });
+
+  const violations = async (page: Awaited<ReturnType<Browser["newPage"]>>) => {
+    await noMotion(page);
+    await page.addScriptTag({ content: axe.source });
+    const result = await page.evaluate(() =>
+      (window as unknown as { axe: typeof axe }).axe.run(document, {
+        runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+      }),
+    );
+    return result.violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    );
+  };
+
+  test("the screen is in the Tools menu: the whole site downloads as one file, and HTML files become drafts with a report that can be kept", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(site.base + "/admin/tools/import");
+    await page.waitForURL(site.base + "/admin/login");
+    await page.getByLabel("Email").fill(owner.email);
+    await page.getByLabel(/^Password/).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    await page.goto(site.base + "/admin/tools/import");
+    await page.getByRole("heading", { name: "Import and export", level: 1 }).waitFor();
+    expect(await page.title()).toBe("Import and export");
+    await interactive(page);
+    expect(await violations(page), "import and export").toEqual([]);
+
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "Export everything" }).click(),
+    ]);
+    expect(file.suggestedFilename()).toMatch(/\.tgz$/);
+
+    await page.getByRole("button", { name: "HTML", exact: true }).click();
+    const window_ = page.getByRole("dialog");
+    await window_.getByRole("button", { name: "Import", exact: true }).click();
+    await window_.getByText("Choose a file first.").waitFor();
+    await window_.locator('input[type="file"]').setInputFiles([
+      {
+        name: "opening-hours.html",
+        mimeType: "text/html",
+        buffer: Buffer.from(
+          "<h1>Opening hours</h1><p>From nine.</p><script>alert(1)</script><form></form>",
+        ),
+      },
+    ]);
+    expect(await violations(page), "the import window").toEqual([]);
+    await window_.getByRole("button", { name: "Import", exact: true }).click();
+    await page.getByRole("heading", { name: "Import from HTML finished" }).waitFor();
+    await page.getByText("Removed a script. (Opening hours)").waitFor();
+    await page.getByText(/A form cannot be brought over\..*\(Opening hours\)/).waitFor();
+    expect(await db.run("select status from entries where title = 'Opening hours'")).toEqual([
+      { status: "draft" },
+    ]);
+    expect(await violations(page), "the report").toEqual([]);
+    const [report] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download the report" }).click(),
+    ]);
+    expect(report.suggestedFilename()).toBe("import-report.txt");
+
+    // The menu names it, and another address the admin does not have is still "not found".
+    await page.getByRole("link", { name: "Import and export" }).first().waitFor();
+    await page.goto(site.base + "/admin/tools/nothing");
+    await page.getByRole("heading", { name: "This page does not exist", level: 1 }).waitFor();
+    await page.close();
+  });
+});

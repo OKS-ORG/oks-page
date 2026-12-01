@@ -1,7 +1,9 @@
-// POST /api/admin/import/pages: import pages or posts from a CSV file (multipart form: "file", and "type" for the kind
-// of content a row gets when it names none). The answer is a report, row by row. The core checks every right.
+// POST /api/admin/import/pages: import pages or posts from a CSV file (multipart form: "file"), or from Markdown or HTML
+// files ("files", with "format" set to "html" for HTML). "type" is the kind of content a row or a file gets when it
+// names none. The answer is a report, row by row. The core checks every right.
 import {
   importPagesFromCsv,
+  importPagesFromHtml,
   importPagesFromMarkdown,
   MAX_IMPORT_CHARS,
   type ImportResult,
@@ -31,7 +33,9 @@ export async function POST(request: Request) {
   if (markdown.length > 0) {
     if (markdown.some((f) => f.size > MAX_IMPORT_CHARS))
       return reply({ code: "invalid", field: "files", message: "A file is too big." }, 400);
-    result = await importPagesFromMarkdown(
+    const importFiles =
+      form.get("format") === "html" ? importPagesFromHtml : importPagesFromMarkdown;
+    result = await importFiles(
       getRunner(),
       actor,
       member.siteId,

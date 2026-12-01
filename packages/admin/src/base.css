@@ -2808,6 +2808,90 @@ main .oks-list-tabs > a[aria-current="page"] {
   align-self: flex-start;
 }
 
+/* ---- Import and export (the "Tools: Import and export" board): two cards, and the report of the last import. ---- */
+.oks-exchange-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(288px, 1fr));
+  gap: 16px;
+}
+.oks-exchange-card,
+.oks-exchange-report {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-exchange-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 24px 24px;
+}
+.oks-shell-body > main .oks-exchange :is(h2, h3, p) {
+  margin: 0;
+}
+.oks-shell-body > main .oks-exchange h2 {
+  font-size: 16px;
+}
+.oks-shell-body > main .oks-exchange h3 {
+  font-size: 14px;
+}
+.oks-exchange-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-exchange-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+}
+.oks-exchange-head p {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-shell-body > main dl.oks-exchange-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 16px 24px;
+  border: 0;
+  border-top: 1px solid var(--adm-line);
+  background: transparent;
+}
+.oks-exchange-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.oks-exchange-figures dt {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-exchange-figures dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+.oks-exchange-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(256px, 1fr));
+  gap: 16px 32px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-exchange-lines ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-exchange-lines li {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---- Settings rows (step 8): cards with a title, a row for each setting (name and help left, control right), a save bar. ---- */
 .oks-shell-body > main > :is(form, div).oks-set-form {
   display: flex;

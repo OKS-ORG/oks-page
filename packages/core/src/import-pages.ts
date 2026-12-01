@@ -60,6 +60,10 @@ export interface ImportItem {
   slug?: string;
   /** Why it is not what was asked for, in plain words. */
   note?: string;
+  /** What was made safe or tidied while reading it. */
+  fixed?: string[];
+  /** What could not be brought over, for a person to look at. */
+  needs?: string[];
 }
 
 export interface ImportReport {
@@ -94,7 +98,7 @@ export async function importRows(
   actor: Actor,
   siteId: string,
   rows: ImportRow[],
-  source: "csv" | "markdown",
+  source: "csv" | "markdown" | "html",
   now: () => number = Date.now,
 ): Promise<ImportReport> {
   const mayPublish = (type: string) =>

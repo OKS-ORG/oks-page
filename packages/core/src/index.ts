@@ -47,6 +47,7 @@ export * from "./looks.js";
 export * from "./publish-check.js";
 export * from "./owner-fonts.js";
 export * from "./import-pages.js";
+export * from "./html-import.js";
 export * from "./markdown-import.js";
 export * from "./saved-sections.js";
 export * from "./owner-layouts.js";

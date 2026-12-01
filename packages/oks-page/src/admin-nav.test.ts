@@ -23,6 +23,7 @@ describe("the menu for each default role", () => {
       "publish",
       "plugins",
       "users",
+      "import",
       "tools",
       "statistics",
       "handoff",
@@ -95,6 +96,7 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
     expect(under("posts-menu")).toEqual(["All posts", "Categories and tags"]);
     expect(under("design")).toEqual(["Themes", "Site editor", "Menus"]);
     expect(under("tools-menu")).toEqual([
+      "Import and export",
       "Search",
       "Statistics",
       "Handoff",
