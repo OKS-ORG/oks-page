@@ -483,17 +483,22 @@ export function ContentList({
     ariaLabel: "Actions",
     align: "end",
     render: (row) => (
-      <RowMenu
-        title={row.title}
-        // The Pages board draws the three dots one above the other, the Posts board side by side.
-        upright={!posts}
-        editHref={`/admin/${segment}/${row.id}`}
-        {...(row.status === "published"
-          ? { view: { label: "View", href: `/${row.slug}` } }
-          : { view: { label: "Preview", href: `/preview/${row.id}` } })}
-        {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
-        onTrash={() => setTrashing(row)}
-      />
+      <span className="oks-row-end">
+        <Button size="sm" variant="ghost" href={`/admin/${segment}/${row.id}`}>
+          Edit
+        </Button>
+        <RowMenu
+          title={row.title}
+          // The Pages board draws the three dots one above the other, the Posts board side by side.
+          upright={!posts}
+          editHref={`/admin/${segment}/${row.id}`}
+          {...(row.status === "published"
+            ? { view: { label: "View", href: `/${row.slug}` } }
+            : { view: { label: "Preview", href: `/preview/${row.id}` } })}
+          {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
+          onTrash={() => setTrashing(row)}
+        />
+      </span>
     ),
   };
   const columns: TableColumn<Row>[] = posts
@@ -618,16 +623,17 @@ export function ContentList({
           it.
         </p>
       </Modal>
-      <div className="oks-list-filter" data-kind={posts ? "posts" : "pages"}>
-        {/* On the Posts board the search comes first, then the views, then the filters. */}
-        {posts && !inTrashView ? <div className="oks-list-search">{find}</div> : null}
+      <div
+        className="oks-list-filter"
+        data-kind={posts ? "posts" : "pages"}
+        data-view={inTrashView ? "trash" : "live"}
+      >
         <Tabs
           aria-label={`${segment} views`}
-          variant={posts ? "light" : "underlined"}
+          variant="underlined"
           color="primary"
           keyboardActivation="manual"
           shouldSelectOnPressUp
-          {...(posts ? { disableCursorAnimation: true } : {})}
           selectedKey={selected}
           onSelectionChange={(key) => show(String(key))}
         >
@@ -636,20 +642,12 @@ export function ContentList({
               key={v.key}
               titleValue={`${v.label} ${v.count}`}
               title={
-                posts ? (
-                  `${v.label} ${v.count}`
-                ) : (
-                  <span className="oks-tab-name">
-                    {v.label}
-                    <Chip
-                      size="sm"
-                      variant="soft"
-                      color={selected === v.key ? "primary" : "default"}
-                    >
-                      {v.count}
-                    </Chip>
-                  </span>
-                )
+                <span className="oks-tab-name">
+                  {v.label}
+                  <Chip size="sm" variant="soft" color={selected === v.key ? "primary" : "default"}>
+                    {v.count}
+                  </Chip>
+                </span>
               }
             >
               {/* Only the view in use holds the list. */}
@@ -657,7 +655,25 @@ export function ContentList({
             </Tab>
           ))}
         </Tabs>
-        {inTrashView ? null : posts ? (
+        {inTrashView ? null : (
+          <div className="oks-list-find">
+            {find}
+            {posts ? null : (
+              <SelectField
+                native
+                placeholderOption={null}
+                aria-label={`Sort ${segment}`}
+                value={sortKey ?? ""}
+                onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
+                options={[
+                  ...(sortKey ? [] : [{ value: "", label: "Sorted by a column" }]),
+                  ...SORTS.map((s) => ({ value: s.key, label: s.label })),
+                ]}
+              />
+            )}
+          </div>
+        )}
+        {inTrashView || !posts ? null : (
           <div className="oks-list-choosers">
             <ListFilter
               label="Category"
@@ -679,21 +695,6 @@ export function ContentList({
               choices={choices.months}
               value={month}
               onChange={setMonth}
-            />
-          </div>
-        ) : (
-          <div className="oks-list-find">
-            {find}
-            <SelectField
-              native
-              placeholderOption={null}
-              aria-label={`Sort ${segment}`}
-              value={sortKey ?? ""}
-              onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
-              options={[
-                ...(sortKey ? [] : [{ value: "", label: "Sorted by a column" }]),
-                ...SORTS.map((s) => ({ value: s.key, label: s.label })),
-              ]}
             />
           </div>
         )}

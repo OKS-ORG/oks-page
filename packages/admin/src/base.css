@@ -3090,6 +3090,10 @@ main .oks-list-tabs > a[aria-current="page"] {
   border-width: 1px 0 0;
   border-radius: 0;
 }
+/* The bar stays over the foot of the screen: a field reached with the keyboard is scrolled clear of it. */
+html:has(.oks-set-form > .oks-save-bar) {
+  scroll-padding-block-end: 96px;
+}
 .oks-admin .oks-save-bar .oksButton {
   margin: 0;
 }
@@ -4104,31 +4108,7 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-sidebar[data-collapsed="true"] .oks-jump[data-variant="bordered"] {
   justify-content: center;
 }
-/* ---- A list's views and, at the end of the same line, its search and order. ---- */
-.oks-shell-body > main .oks-list-filter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  row-gap: 16px;
-}
-.oks-shell-body > main .oks-list-filter > .oksTabsRoot {
-  display: contents;
-}
-.oks-shell-body > main .oks-list-filter > .oksTabsRoot > :not(.oksTabsPanels) {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.oks-shell-body > main .oks-list-filter .oksTabsPanels {
-  grid-area: 2 / 1 / 3 / -1;
-  min-width: 0;
-}
-.oks-list-find {
-  grid-area: 1 / 2;
-  display: grid;
-  grid-template-columns: 280px 200px;
-  gap: 12px;
-  margin-inline-start: 16px;
-}
+
 .oks-tab-name {
   display: inline-flex;
   align-items: center;
@@ -4149,24 +4129,7 @@ fieldset.oks-stack > legend {
   align-items: flex-start;
   gap: 12px;
 }
-@media (max-width: 1100px) {
-  .oks-shell-body > main .oks-list-filter {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .oks-list-find {
-    grid-area: 2 / 1;
-    grid-template-columns: minmax(0, 1fr) 200px;
-    margin-inline-start: 0;
-  }
-  .oks-shell-body > main .oks-list-filter .oksTabsPanels {
-    grid-area: 3 / 1;
-  }
-}
-@media (max-width: 600px) {
-  .oks-list-find {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
 /* ---- the title line: the words under the title ---- */
 /* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, 15: "PageTitle:
    the subtitle under the title"). Remove when oks-ui does this itself. */
@@ -4352,13 +4315,7 @@ fieldset.oks-stack > legend {
 .oks-admin .oksSelectField :is(select, button) {
   font-family: inherit;
 }
-/* The search and the order stand level: neither keeps the room a field in a form has above it. */
-.oks-shell-body > main .oks-list-find > * {
-  margin: 0;
-}
-.oks-admin .oks-list-find :is(.oksTextFieldControl, .oksSelectFieldInput) {
-  min-height: 46px;
-}
+
 .oks-admin .oksTextFieldInput::placeholder {
   color: var(--adm-muted);
   opacity: 1;
@@ -4366,13 +4323,7 @@ fieldset.oks-stack > legend {
 /* On a narrow screen the row of tabs slides sideways; a name is never broken. */
 /* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 16: "Tabs on a narrow screen"). Remove when oks-ui does
    this itself. */
-.oks-admin :is(.oks-list-filter, .oks-pills) .oksTabsRoot > :not(.oksTabsPanels) {
-  max-width: 100%;
-  overflow-x: auto;
-}
-.oks-admin :is(.oks-list-filter, .oks-pills) .oksTabsTab {
-  white-space: nowrap;
-}
+
 /* The card's own foot line is the only line under the last row. */
 .oks-admin .oks-list tbody tr:last-child > * {
   border-bottom: 0;
@@ -4404,58 +4355,14 @@ fieldset.oks-stack > legend {
   --oks-color-primary-100: var(--adm-soft);
   --oks-color-primary-700: var(--adm-on-soft);
 }
-/* ---- The Posts list (its board): the search, the views as pills and the filters on one line. ---- */
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] {
-  grid-template-columns: 280px minmax(0, 1fr) auto;
-  column-gap: 12px;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search {
-  grid-area: 1 / 1;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search > * {
-  margin: 0;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oksTabsRoot > :not(.oksTabsPanels) {
-  grid-area: 1 / 2;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] .oksTabsPanels {
-  grid-area: 2 / 1 / 3 / -1;
-}
+
 .oks-list-choosers {
   grid-area: 1 / 3;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.oks-admin
-  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
-  :is(.oksTablist) {
-  gap: 8px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-}
-.oks-admin
-  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
-  .oksTabsCursor {
-  display: none;
-}
-.oks-admin
-  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
-  .oksTabsTab {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--adm-control);
-  border-radius: 20px;
-}
-.oks-admin
-  :is(.oks-list-filter[data-kind="posts"], .oks-list-filter[data-kind="people"], .oks-pills)
-  .oksTabsTab[data-selected="true"] {
-  border-color: var(--adm-soft);
-  background: var(--adm-soft);
-  color: var(--adm-on-soft);
-  font-weight: 700;
-}
+
 .oks-post-cell {
   display: flex;
   align-items: center;
@@ -4478,26 +4385,7 @@ fieldset.oks-stack > legend {
 .oks-admin .oksCheckbox {
   --oks-checkbox-radius: 4px;
 }
-@media (max-width: 1100px) {
-  .oks-shell-body > main .oks-list-filter[data-kind="posts"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search {
-    grid-area: 1 / 1;
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oksTabsRoot > :not(.oksTabsPanels) {
-    grid-area: 2 / 1;
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-choosers {
-    grid-area: 3 / 1;
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="posts"] .oksTabsPanels {
-    grid-area: 4 / 1;
-  }
-}
-.oks-shell-body > main .oks-list-filter[data-kind="posts"] > .oks-list-search > * {
-  width: 100%;
-}
+
 /* The author's initials in the look's soft pair, as the boards draw them. oks-ui writes the picture's colours on the
    element, pointing at these tokens: so the tokens are what to set. */
 .oks-admin .oks-person .oksAvatar {
@@ -4521,7 +4409,11 @@ fieldset.oks-stack > legend {
 .oks-shell-body > main .oks-comments-screen {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
+}
+/* A line that announces what happened takes no room while it says nothing. */
+.oks-shell-body > main :is(.oks-people, .oks-comments-screen) > .oks-status-line:empty {
+  position: absolute;
 }
 
 .oks-moderate {
@@ -4673,10 +4565,21 @@ fieldset.oks-stack > legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  padding: 16px 24px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
 }
 .oks-comments-off > :first-child {
+  display: flex;
   flex: 1 1 240px;
+  flex-direction: column;
+  gap: 4px;
+}
+.oks-shell-body > main .oks-comments-off p {
+  margin: 0;
+  color: var(--adm-muted);
 }
 /* A button with an outline that destroys is drawn in the error colour, as the boards draw it. */
 .oks-admin .oksButton[data-variant="bordered"][data-color="danger"] {
@@ -4687,24 +4590,11 @@ fieldset.oks-stack > legend {
   background: var(--adm-err-bg);
 }
 /* ---- Users: the roles as pills with the search at the end of their line; one person's own page. ---- */
-.oks-shell-body > main .oks-list-filter[data-kind="people"] {
-  grid-template-columns: minmax(0, 1fr) 280px;
-  column-gap: 16px;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oksTabsRoot > :not(.oksTabsPanels) {
-  grid-area: 1 / 1;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search {
-  grid-area: 1 / 2;
-}
-.oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search > * {
-  margin: 0;
-  width: 100%;
-}
+
 .oks-people {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 .oks-shell-body > main .oks-people > * {
   margin: 0;
@@ -4774,15 +4664,6 @@ fieldset.oks-stack > legend {
   text-decoration: none;
 }
 @media (max-width: 900px) {
-  .oks-shell-body > main .oks-list-filter[data-kind="people"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="people"] > .oks-list-search {
-    grid-area: 2 / 1;
-  }
-  .oks-shell-body > main .oks-list-filter[data-kind="people"] .oksTabsPanels {
-    grid-area: 3 / 1;
-  }
   .oks-shell-body > main .oks-facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -5135,5 +5016,243 @@ fieldset.oks-stack > legend {
   .oks-shell-body > main .oks-library-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+}
+
+/* ---- A list (docs/20-ui-rules.md, the list shape): one card that holds the views and the search on its first line, the
+   filters under them, then the table and its count. ---- */
+.oks-shell-body > main .oks-list-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-list-filter > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-list-filter > .oksTabsRoot {
+  display: contents;
+}
+.oks-shell-body > main .oks-list-filter > .oksTabsRoot > :not(.oksTabsPanels) {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-list-filter .oksTabsPanels {
+  grid-area: 3 / 1 / 4 / -1;
+  min-width: 0;
+  padding: 0;
+}
+.oks-admin .oks-list-filter .oksTabsPanel {
+  padding: 0;
+}
+.oks-admin .oks-list-filter .oksTablist {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.oks-admin .oks-list-filter .oksTabsTab {
+  min-height: 56px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oks-tab-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The count beside a view's name is a quiet number. */
+.oks-admin .oks-tab-name .oksChip {
+  --oks-chip-padding-x: 0;
+  background: transparent;
+  border: 0;
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+.oks-list-find {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-list-find > * {
+  margin: 0;
+}
+.oks-list-find > .oksTextField {
+  width: 260px;
+}
+.oks-list-find > .oksSelectField {
+  width: 200px;
+}
+.oks-admin .oksTextFieldInput::placeholder {
+  color: var(--adm-muted);
+  opacity: 1;
+}
+.oks-list-choosers {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+/* Inside the card the table needs no card of its own. */
+.oks-shell-body > main .oks-list-filter .oks-list {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.oks-shell-body > main .oks-list-filter .oks-list-note,
+.oks-shell-body > main .oks-list-filter .oksTabsPanels p[role="status"] {
+  margin: 0;
+  padding: 16px 24px;
+  color: var(--adm-muted);
+}
+.oks-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-row-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.oks-list-foot {
+  margin-top: 0;
+  padding: 12px 24px;
+}
+@media (max-width: 1100px) {
+  .oks-shell-body > main .oks-list-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-list-find {
+    grid-area: 2 / 1;
+    justify-content: flex-start;
+  }
+  .oks-list-choosers {
+    grid-area: 3 / 1;
+  }
+  .oks-shell-body > main .oks-list-filter .oksTabsPanels {
+    grid-area: 4 / 1;
+  }
+}
+@media (max-width: 600px) {
+  .oks-list-find > :is(.oksTextField, .oksSelectField) {
+    width: 100%;
+  }
+}
+
+/* Comments: one card, the views on its first line, the list and the chosen comment split by a line. */
+.oks-shell-body > main .oks-pills {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-admin .oks-pills .oksTabsRoot > :not(.oksTabsPanels) {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-admin .oks-pills .oksTablist {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.oks-admin .oks-pills .oksTabsTab {
+  min-height: 56px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oks-admin .oks-pills .oksTabsPanel {
+  padding: 0;
+}
+.oks-admin .oks-pills .oks-moderate {
+  gap: 0;
+  align-items: stretch;
+}
+.oks-shell-body > main .oks-pills .oks-moderate > .oksCard {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.oks-shell-body > main .oks-pills .oks-moderate > .oks-moderate-one {
+  border-inline-start: 1px solid var(--adm-line);
+}
+@media (max-width: 900px) {
+  .oks-shell-body > main .oks-pills .oks-moderate > .oks-moderate-one {
+    border-inline-start: 0;
+    border-top: 1px solid var(--adm-line);
+  }
+}
+
+/* A part of a screen with its own heading: a card, the heading on its first line. */
+.oks-shell-body > main .oks-section-card {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-section-card > * {
+  margin: 0;
+}
+.oks-shell-body > main .oks-section-card > h2 {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-section-card > p {
+  padding: 16px 24px;
+  color: var(--adm-muted);
+}
+.oks-shell-body > main .oks-section-card .oks-list {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* On a phone a list keeps the name, the state and the row's menu; the rest is on the thing itself. */
+@media (max-width: 600px) {
+  .oks-admin
+    .oks-list-filter[data-kind="pages"][data-view="live"]
+    :is(th, td):is(:nth-child(4), :nth-child(5)),
+  .oks-admin
+    .oks-list-filter[data-kind="posts"][data-view="live"]
+    :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)),
+  .oks-admin
+    .oks-list-filter[data-kind="people"]
+    :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)),
+  .oks-admin .oks-list-filter[data-view="live"] .oks-row-end > .oksButton:first-child,
+  .oks-admin .oks-list-filter[data-view="live"] .oks-list-thumb {
+    display: none;
+  }
+  .oks-admin .oks-list-filter .oks-list-scroll :is(th, td) {
+    padding-inline: 8px;
+    white-space: normal;
+  }
+  .oks-admin .oks-list-filter .oks-list-scroll :is(th, td):first-child {
+    padding-inline-start: 16px;
+  }
+  .oks-admin .oks-list-filter .oks-list-foot {
+    padding-inline: 16px;
   }
 }

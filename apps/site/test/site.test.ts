@@ -10521,6 +10521,8 @@ describe.skipIf(!findBrowser())(
         await page.goto(site.base + "/admin/comments");
         await page.getByText("Comments are off", { exact: true }).waitFor();
         await page.getByRole("link", { name: "Turn them on" }).click();
+        await page.waitForURL("**/admin/settings/**");
+        await interactive(page); // a press before the page is awake is lost
         // The row's name belongs to the switch: a press on it turns it, as for a person.
         await page.getByText("Let visitors comment on posts", { exact: true }).click();
         expect(await page.getByLabel("Let visitors comment on posts").isChecked()).toBe(true);
@@ -10575,7 +10577,11 @@ describe.skipIf(!findBrowser())(
         // The owner lets comments appear at once, in Settings, Writing.
         await page.goto(site.base + "/admin/settings/writing");
         await interactive(page);
-        await page.getByRole("radio", { name: "It appears at once" }).check({ force: true });
+        // A press on the words, as a person makes it: not forced, so it goes clear of the Save bar at the foot.
+        await page.getByText("It appears at once", { exact: true }).click();
+        expect(await page.getByRole("radio", { name: "It appears at once" }).isChecked()).toBe(
+          true,
+        );
         await page.getByRole("button", { name: "Save changes" }).click();
         await page.getByText("Comments saved.").waitFor();
         expect(await axeViolations(page)).toEqual([]);

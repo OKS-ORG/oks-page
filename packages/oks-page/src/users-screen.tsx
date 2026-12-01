@@ -300,21 +300,31 @@ export function UsersScreen({
       <div className="oks-list-filter" data-kind="people">
         <Tabs
           aria-label="Roles"
-          variant="light"
+          variant="underlined"
           color="primary"
           keyboardActivation="manual"
           shouldSelectOnPressUp
-          disableCursorAnimation
           selectedKey={filter}
           onSelectionChange={(key) => setFilter(String(key))}
         >
           {views.map((v) => (
-            <Tab key={v.key} titleValue={`${v.label} ${v.count}`} title={`${v.label} ${v.count}`}>
+            <Tab
+              key={v.key}
+              titleValue={`${v.label} ${v.count}`}
+              title={
+                <span className="oks-tab-name">
+                  {v.label}
+                  <Chip size="sm" variant="soft" color={filter === v.key ? "primary" : "default"}>
+                    {v.count}
+                  </Chip>
+                </span>
+              }
+            >
               {filter === v.key ? people : null}
             </Tab>
           ))}
         </Tabs>
-        <div className="oks-list-search">
+        <div className="oks-list-find">
           <TextField
             type="search"
             aria-label="Search people"
@@ -423,7 +433,7 @@ export function UsersScreen({
         ) : null}
       </Modal>
 
-      <section aria-labelledby="waiting-heading">
+      <section className="oks-section-card" aria-labelledby="waiting-heading">
         <h2 id="waiting-heading">Invitations waiting</h2>
         {inviteRows.length === 0 ? (
           <p>No invitations are waiting.</p>

@@ -1,7 +1,7 @@
 {
   "packages/admin/src/base.css": 5,
   "packages/admin/src/base.css (colours)": 11,
-  "packages/admin/src/base.css (corners)": 7,
+  "packages/admin/src/base.css (corners)": 6,
   "packages/admin/src/base.css (text sizes)": 22,
   "packages/admin/src/entry-editor.tsx": 5,
   "packages/admin/src/layout-editor.tsx": 90,

@@ -338,11 +338,10 @@ export function CommentsScreen({
     <div className="oks-comments-screen">
       {enabled ? null : (
         <div className="oks-comments-off">
-          <Alert
-            color="warning"
-            title="Comments are off"
-            description="Posts show no comments and no form."
-          />
+          <div>
+            <h2>Comments are off</h2>
+            <p>Posts show no comments and no form.</p>
+          </div>
           {canSwitch ? (
             <Button variant="bordered" href="/admin/settings/writing">
               Turn them on
@@ -357,11 +356,10 @@ export function CommentsScreen({
       <div className="oks-pills">
         <Tabs
           aria-label="Show comments that are"
-          variant="light"
+          variant="underlined"
           color="primary"
           keyboardActivation="manual"
           shouldSelectOnPressUp
-          disableCursorAnimation
           selectedKey={status}
           onSelectionChange={(key) => void show(String(key) as CommentStatus)}
         >
