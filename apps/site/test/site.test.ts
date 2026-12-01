@@ -10054,7 +10054,7 @@ describe.skipIf(!findBrowser())(
         await page.goto(site.base + "/admin");
         await openMenu(page, "Tools");
         await page.getByRole("link", { name: "Privacy requests" }).first().click();
-        await page.getByRole("heading", { name: "Privacy requests", level: 2 }).waitFor();
+        await page.getByRole("heading", { name: "Privacy requests", level: 1 }).waitFor();
         await page.getByLabel("Email address").fill("  ANNA.privacy@example.com ");
         await page.getByRole("button", { name: "Find", exact: true }).click();
         await page.getByRole("heading", { name: "Found for anna.privacy@example.com" }).waitFor();

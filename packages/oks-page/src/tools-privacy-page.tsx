@@ -28,6 +28,7 @@ export default async function ToolsPrivacyPage() {
       selectedKey="privacy-requests"
       title="Privacy requests"
       breadcrumbs={[{ label: "Tools" }, { label: "Privacy requests" }]}
+      ownHead
     >
       <PrivacyRequestsScreen />
     </AdminFrame>

@@ -2,7 +2,8 @@
 // The menus screen: pick the header or footer menu, add pages, categories and links, move items around, and save the
 // whole menu at once. A save from an old version is refused by the server and the person is told.
 import type { MenuChoices, MenuItem, MenuView } from "@oks-page/core";
-import { Alert, Button, TextField } from "oks-ui";
+import { ScreenHead } from "@oks-page/admin";
+import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   addItem,
@@ -150,61 +151,67 @@ export function MenusScreen({
   }
 
   const list = (level: MenuItem[], depth: number) => (
-    <ul style={{ listStyle: "none", paddingInlineStart: depth === 1 ? 0 : "1.5rem" }}>
+    <ul className="oks-menu-items" data-depth={depth}>
       {level.map((item) => (
         <li key={item.id}>
-          <p>
-            <input
-              type="text"
-              aria-label="Label"
-              value={item.label}
-              maxLength={80}
-              onChange={(event) => edit(rename(items, item.id, event.target.value))}
-            />{" "}
-            <small>{aim(item)}</small>
-          </p>
-          <p>
-            <Button
-              size="sm"
-              aria-label={`Move up: ${item.label}`}
-              isDisabled={!canMoveUp(items, item.id)}
-              onPress={() => edit(moveUp(items, item.id))}
-            >
-              Up
-            </Button>{" "}
-            <Button
-              size="sm"
-              aria-label={`Move down: ${item.label}`}
-              isDisabled={!canMoveDown(items, item.id)}
-              onPress={() => edit(moveDown(items, item.id))}
-            >
-              Down
-            </Button>{" "}
-            <Button
-              size="sm"
-              aria-label={`Make a sub-item: ${item.label}`}
-              isDisabled={!canIndent(items, item.id)}
-              onPress={() => edit(indent(items, item.id))}
-            >
-              Make sub-item
-            </Button>{" "}
-            <Button
-              size="sm"
-              aria-label={`Move out: ${item.label}`}
-              isDisabled={!canOutdent(items, item.id)}
-              onPress={() => edit(outdent(items, item.id))}
-            >
-              Move out
-            </Button>{" "}
-            <Button
-              size="sm"
-              color="danger"
-              aria-label={`Remove: ${item.label}`}
-              onPress={() => edit(removeItem(items, item.id))}
-            >
-              Remove
-            </Button>
-          </p>
+          <div className="oks-menu-row">
+            <div className="oks-menu-name">
+              <TextField
+                aria-label="Label"
+                value={item.label}
+                maxLength={80}
+                onChange={(next) => edit(rename(items, item.id, next))}
+              />
+              <small>{aim(item)}</small>
+            </div>
+            <span className="oks-row-actions">
+              <Button
+                size="sm"
+                variant="bordered"
+                aria-label={`Move up: ${item.label}`}
+                isDisabled={!canMoveUp(items, item.id)}
+                onPress={() => edit(moveUp(items, item.id))}
+              >
+                Up
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                aria-label={`Move down: ${item.label}`}
+                isDisabled={!canMoveDown(items, item.id)}
+                onPress={() => edit(moveDown(items, item.id))}
+              >
+                Down
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                aria-label={`Make a sub-item: ${item.label}`}
+                isDisabled={!canIndent(items, item.id)}
+                onPress={() => edit(indent(items, item.id))}
+              >
+                Make sub-item
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                aria-label={`Move out: ${item.label}`}
+                isDisabled={!canOutdent(items, item.id)}
+                onPress={() => edit(outdent(items, item.id))}
+              >
+                Move out
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                color="danger"
+                aria-label={`Remove: ${item.label}`}
+                onPress={() => edit(removeItem(items, item.id))}
+              >
+                Remove
+              </Button>
+            </span>
+          </div>
           {item.children.length > 0 ? list(item.children, depth + 1) : null}
         </li>
       ))}
@@ -213,94 +220,116 @@ export function MenusScreen({
 
   return (
     <>
-      <nav aria-label="Menus">
-        {places.map((p, i) => (
-          <span key={p.key}>
-            {i > 0 ? " | " : null}
+      <ScreenHead
+        title="Menus"
+        subtitle="The links in the header and the footer of your site."
+        actions={
+          <Button color="primary" onPress={() => void save()} isDisabled={!dirty}>
+            Save menu
+          </Button>
+        }
+      />
+      <div className="oks-card-list">
+        <nav aria-label="Menus" className="oks-link-tabs">
+          {places.map((p) => (
             <a
+              key={p.key}
               href={`/admin/menus?place=${p.key}`}
               {...(p.key === menu.place ? { "aria-current": "page" as const } : {})}
             >
               {p.label}
             </a>
-          </span>
-        ))}
-      </nav>
-      <h2>{menu.label}</h2>
-      {problem ? <Alert color="danger" title="Not saved" description={problem.text} /> : null}
-      {problem?.conflict ? (
-        <p>
-          <Button onPress={() => window.location.reload()}>Reload the menu</Button>
-        </p>
-      ) : null}
-      <form aria-label="Add an item" onSubmit={add}>
-        <p>
-          <label htmlFor="menu-add-kind">Add </label>
-          <select id="menu-add-kind" value={adding} onChange={(e) => setAdding(e.target.value)}>
-            <option value="entry">A page or post</option>
-            <option value="term">A category or tag</option>
-            <option value="url">A link</option>
-          </select>
-        </p>
-        {adding === "entry" ? (
-          <p>
-            <label htmlFor="menu-add-entry">Page or post </label>
-            <select
+          ))}
+        </nav>
+        <div className="oks-menu-body">
+          <h2>{menu.label}</h2>
+          {problem ? <Alert color="danger" title="Not saved" description={problem.text} /> : null}
+          {problem?.conflict ? (
+            <p>
+              <Button onPress={() => window.location.reload()}>Reload the menu</Button>
+            </p>
+          ) : null}
+          {items.length === 0 ? <p>This menu is empty.</p> : list(items, 1)}
+          <p role="status" className="oks-menu-note">
+            {note}
+          </p>
+        </div>
+      </div>
+      <section aria-labelledby="menu-add-heading">
+        <h2 id="menu-add-heading">Add to this menu</h2>
+        <form aria-label="Add an item" className="oks-menu-add" onSubmit={add}>
+          <SelectField
+            native
+            placeholderOption={null}
+            id="menu-add-kind"
+            label="Add"
+            value={adding}
+            onChange={(next) => setAdding(String(next))}
+            options={[
+              { value: "entry", label: "A page or post" },
+              { value: "term", label: "A category or tag" },
+              { value: "url", label: "A link" },
+            ]}
+          />
+          {adding === "entry" ? (
+            <SelectField
+              native
+              placeholderOption={null}
               id="menu-add-entry"
+              label="Page or post"
               value={entryId}
-              onChange={(e) => setEntryId(e.target.value)}
-            >
-              <option value="">Choose…</option>
-              {choices.entries.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.type === "post" ? "Post" : "Page"}: {e.title}
-                </option>
-              ))}
-            </select>
-          </p>
-        ) : null}
-        {adding === "term" ? (
-          <p>
-            <label htmlFor="menu-add-term">Category or tag </label>
-            <select id="menu-add-term" value={termId} onChange={(e) => setTermId(e.target.value)}>
-              <option value="">Choose…</option>
-              {choices.terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.kind === "tag" ? "Tag" : "Category"}: {t.name}
-                </option>
-              ))}
-            </select>
-          </p>
-        ) : null}
-        {adding === "url" ? (
-          <>
-            <TextField
-              name="link-label"
-              label="Label of the link"
-              value={linkLabel}
-              onChange={setLinkLabel}
+              onChange={(next) => setEntryId(String(next))}
+              options={[
+                { value: "", label: "Choose…" },
+                ...choices.entries.map((e) => ({
+                  value: e.id,
+                  label: `${e.type === "post" ? "Post" : "Page"}: ${e.title}`,
+                })),
+              ]}
             />
-            <TextField
-              name="link-url"
-              label="Address of the link"
-              description="Starts with /, https://, http://, mailto: or tel:"
-              value={linkUrl}
-              onChange={setLinkUrl}
+          ) : null}
+          {adding === "term" ? (
+            <SelectField
+              native
+              placeholderOption={null}
+              id="menu-add-term"
+              label="Category or tag"
+              value={termId}
+              onChange={(next) => setTermId(String(next))}
+              options={[
+                { value: "", label: "Choose…" },
+                ...choices.terms.map((t) => ({
+                  value: t.id,
+                  label: `${t.kind === "tag" ? "Tag" : "Category"}: ${t.name}`,
+                })),
+              ]}
             />
-          </>
-        ) : null}
-        {addProblem ? <Alert color="danger" title="Not added" description={addProblem} /> : null}
-        <p>
-          <Button type="submit">Add to menu</Button>
-        </p>
-      </form>
-      {items.length === 0 ? <p>This menu is empty.</p> : list(items, 1)}
-      <p>
-        <Button color="primary" onPress={() => void save()} isDisabled={!dirty}>
-          Save menu
-        </Button>
-      </p>
-      <p role="status">{note}</p>
+          ) : null}
+          {adding === "url" ? (
+            <>
+              <TextField
+                name="link-label"
+                label="Label of the link"
+                value={linkLabel}
+                onChange={setLinkLabel}
+              />
+              <TextField
+                name="link-url"
+                label="Address of the link"
+                description="Starts with /, https://, http://, mailto: or tel:"
+                value={linkUrl}
+                onChange={setLinkUrl}
+              />
+            </>
+          ) : null}
+          {addProblem ? <Alert color="danger" title="Not added" description={addProblem} /> : null}
+          <div>
+            <Button type="submit" variant="bordered">
+              Add to menu
+            </Button>
+          </div>
+        </form>
+      </section>
     </>
   );
 }

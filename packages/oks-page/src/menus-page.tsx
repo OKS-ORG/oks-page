@@ -37,6 +37,7 @@ export default async function MenusPage({
       selectedKey="menus"
       title="Menus"
       breadcrumbs={[{ label: "Menus" }, { label: menu.label }]}
+      ownHead
     >
       <MenusScreen
         key={place}

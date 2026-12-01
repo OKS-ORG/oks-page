@@ -2,7 +2,8 @@
 // Tools > Privacy requests (spec 18, section 5): enter an email address, see what the site keeps that is linked to it,
 // download it as a ZIP, or delete it. Deleting asks first and says how many items it will remove. The address is sent in the
 // body of a request, never in a web address.
-import { Alert, Button } from "oks-ui";
+import { ScreenHead } from "@oks-page/admin";
+import { Alert, Button, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
 import type { PrivacyFindResult } from "./privacy-requests";
 import type { OpenRequest } from "./privacy-visitor";
@@ -119,16 +120,13 @@ export function PrivacyRequestsScreen() {
   }
 
   return (
-    <section aria-labelledby="privacy-requests-heading">
-      <h2 id="privacy-requests-heading">Privacy requests</h2>
-      <p>
-        Someone asked to see or delete what the site keeps about them? Enter their email address.
-        You get a list of what is linked to it, a ZIP file you can send them, and a button to delete
-        it. Check that the person is who they say they are before you send or delete anything. The
-        answer is due within 30 days. Every request is written in the audit log, without the data.
-      </p>
+    <>
+      <ScreenHead
+        title="Privacy requests"
+        subtitle="Someone asked to see or delete what the site keeps about them? Answer within 30 days. Every request is written in the audit log, without the data."
+      />
       <section aria-labelledby="visitor-requests-heading">
-        <h3 id="visitor-requests-heading">Requests from visitors</h3>
+        <h2 id="visitor-requests-heading">Requests from visitors</h2>
         <p>
           Visitors can ask for a copy of their data, or for it to be deleted, at{" "}
           <strong>{origin ? `${origin}/privacy-request` : "/privacy-request"}</strong>. They get an
@@ -143,7 +141,7 @@ export function PrivacyRequestsScreen() {
         ) : null}
         {asked && asked.open.length === 0 ? <p>No confirmed request is waiting for you.</p> : null}
         {asked && asked.open.length > 0 ? (
-          <ul aria-label="Confirmed requests">
+          <ul aria-label="Confirmed requests" className="oks-link-rows">
             {asked.open.map((r) => (
               <li key={r.id}>
                 <p>
@@ -190,45 +188,46 @@ export function PrivacyRequestsScreen() {
           </p>
         ) : null}
       </section>
-      <h3>Look up an address</h3>
-      <form
-        aria-label="Find a person's data"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setNote("");
-          void find();
-        }}
-      >
+      <section aria-labelledby="lookup-heading">
+        <h2 id="lookup-heading">Look up an address</h2>
         <p>
-          <label>
-            Email address
-            <br />
-            <input
-              type="email"
-              autoComplete="off"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              style={{ inlineSize: "24rem", maxInlineSize: "100%" }}
-            />
-          </label>{" "}
+          Enter their email address. You get a list of what is linked to it, a ZIP file you can send
+          them, and a button to delete it. Check that the person is who they say they are first.
+        </p>
+        <form
+          className="oks-privacy-find"
+          aria-label="Find a person's data"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setNote("");
+            void find();
+          }}
+        >
+          <TextField
+            type="email"
+            label="Email address"
+            autoComplete="off"
+            value={email}
+            onChange={setEmail}
+          />
           <Button type="submit" color="primary" isDisabled={busy || email.trim() === ""}>
             Find
           </Button>
-        </p>
-      </form>
+        </form>
+      </section>
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status" style={{ minBlockSize: "1.5rem" }}>
+      <p role="status" className="oks-menu-note">
         {note}
       </p>
       {result ? (
-        <div>
-          <h3>Found for {result.email}</h3>
+        <section aria-labelledby="found-heading">
+          <h2 id="found-heading">Found for {result.email}</h2>
           {result.groups.length === 0 ? <p>Nothing is kept for this address.</p> : null}
           {result.groups.map((g) => (
             <section key={`${g.plugin ?? ""}:${g.sourceId}`} aria-label={g.label}>
-              <h4>
+              <h3>
                 {g.label} ({g.total})
-              </h4>
+              </h3>
               {g.note ? <p>{g.note}</p> : null}
               <div style={{ overflowX: "auto" }}>
                 <table>
@@ -287,8 +286,8 @@ export function PrivacyRequestsScreen() {
               ) : null}
             </p>
           ) : null}
-        </div>
+        </section>
       ) : null}
-    </section>
+    </>
   );
 }

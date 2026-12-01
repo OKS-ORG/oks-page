@@ -5480,3 +5480,63 @@ fieldset.oks-stack > legend {
 .oks-link-rows > li + li {
   border-top: 1px solid var(--adm-line);
 }
+
+/* ---- Menus: the items of one menu inside the card, one line each. ---- */
+.oks-shell-body > main .oks-menu-body {
+  padding: 24px;
+}
+.oks-shell-body > main .oks-menu-body > h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+.oks-shell-body > main ul.oks-menu-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-shell-body > main ul.oks-menu-items ul.oks-menu-items {
+  margin-inline-start: 32px;
+}
+.oks-menu-items li {
+  margin: 0;
+}
+.oks-menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-menu-name {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 280px;
+  max-inline-size: 420px;
+}
+.oks-menu-name small {
+  color: var(--adm-muted);
+}
+.oks-shell-body > main .oks-menu-note {
+  margin: 8px 0 0;
+  color: var(--adm-muted);
+  min-block-size: 24px;
+}
+.oks-menu-add {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 420px;
+}
+
+/* ---- Privacy requests: the address and its button on one line. ---- */
+.oks-privacy-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.oks-privacy-find > :first-child {
+  flex: 1 1 280px;
+  max-inline-size: 420px;
+}
