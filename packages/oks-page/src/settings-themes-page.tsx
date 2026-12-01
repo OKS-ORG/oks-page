@@ -31,6 +31,7 @@ export default async function ThemesSettingsPage() {
       selectedKey="themes"
       title="Themes"
       breadcrumbs={[{ label: "Design" }, { label: "Themes" }]}
+      ownHead
     >
       <ThemesScreen initial={themes} rtlSite={rtlSite} />
     </AdminFrame>

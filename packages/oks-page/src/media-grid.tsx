@@ -1,8 +1,8 @@
 "use client";
-// The grid view of the library (its board): a tile for each file with its picture, name, size and measures, and
-// "No description" on a picture that says nothing to someone who cannot see it. Pressing a tile opens the panel.
+// The grid view of the library (the approved design): a tile for each file with its picture, name, kind and size, and
+// "No description" under a picture that says nothing to someone who cannot see it. Pressing a tile opens the panel.
 // oks-ui's MediaLibrary part has no room for that mark (docs handoff/oks-ui-requests.md), so the tiles are oks cards.
-import { Card, Chip } from "oks-ui";
+import { Card } from "oks-ui";
 import type { MediaItem } from "./media-client";
 import { isPicture, lacksDescription, tileLine, typeName } from "./media-words";
 
@@ -42,11 +42,7 @@ export function MediaGrid({
             </span>
             <span className="oks-tile-name">{item.fileName}</span>
             <span className="oks-tile-meta">{tileLine(item)}</span>
-            {lacksDescription(item) ? (
-              <Chip size="sm" variant="soft" color="warning" className="oks-tile-mark">
-                No description
-              </Chip>
-            ) : null}
+            {lacksDescription(item) ? <span className="oks-tile-mark">No description</span> : null}
           </Card>
         </li>
       ))}

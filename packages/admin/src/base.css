@@ -4602,29 +4602,30 @@ fieldset.oks-stack > legend {
   align-items: center;
   gap: 12px;
 }
-.oks-library-shapes {
+.oks-library-pills {
+  gap: 8px;
+}
+/* On the line: the kinds first, then the search and the two views at its end. */
+.oks-library-bar > .oks-library-pills {
+  order: -1;
+}
+.oks-library-bar > .oks-library-search {
   margin-inline-start: auto;
-  gap: 12px;
+}
+.oks-library-shapes {
+  gap: 8px;
 }
 .oks-admin .oks-library-pills .oksButton {
-  min-height: 40px;
   padding: 0 16px;
-  border-color: var(--adm-control);
-  border-radius: 20px;
+  border-color: var(--adm-edge);
+  border-radius: 999px;
   color: var(--adm-ink);
-  font-weight: 400;
-}
-.oks-admin .oks-library-pills .oksButton[data-warn] {
-  border-color: var(--adm-warn-bg);
-  background: var(--adm-warn-bg);
-  color: var(--adm-warn-fg);
-  font-weight: 700;
+  font-weight: 600;
 }
 .oks-admin .oks-library-pills .oksButton[aria-pressed="true"] {
-  border-color: var(--adm-soft);
+  border-color: var(--adm-a1);
   background: var(--adm-soft);
   color: var(--adm-on-soft);
-  font-weight: 700;
 }
 .oks-admin .oks-library-folders .oksButton[data-variant="bordered"] {
   border-color: var(--adm-control);
@@ -4733,7 +4734,7 @@ fieldset.oks-stack > legend {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 96px;
+  height: 128px;
   background: var(--adm-soft);
   color: var(--adm-on-soft);
   font-weight: 700;
@@ -4751,11 +4752,11 @@ fieldset.oks-stack > legend {
   white-space: nowrap;
 }
 .oks-tile-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 .oks-tile-meta {
   color: var(--adm-muted);
-  font-size: 0.8125rem;
+  font-size: 12px;
   font-weight: 400;
 }
 .oks-tile > .oks-tile-name {
@@ -4764,10 +4765,13 @@ fieldset.oks-stack > legend {
 .oks-tile > .oks-tile-meta {
   padding: 0 12px 12px;
 }
-.oks-admin .oks-tile-mark {
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
+.oks-tile > .oks-tile-mark {
+  display: block;
+  margin-top: -8px;
+  padding: 0 12px 12px;
+  color: var(--adm-warn-fg);
+  font-size: 12px;
+  font-weight: 600;
 }
 /* A note that something is missing, in the look's own warning pair. */
 .oks-admin .oksChip[data-variant="soft"][data-color="warning"] {
@@ -4810,14 +4814,15 @@ fieldset.oks-stack > legend {
   gap: 12px;
 }
 .oks-library-panel-head h2 {
+  align-self: center;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1.125rem;
+  font-size: 16px;
 }
 .oks-library-preview {
   align-self: center;
   max-width: 100%;
-  max-height: 240px;
+  max-height: 200px;
   width: auto;
   height: auto;
   border-radius: var(--adm-radius);
@@ -4831,7 +4836,10 @@ fieldset.oks-stack > legend {
   gap: 12px;
 }
 .oks-library-panel h3 {
-  font-size: 1rem;
+  font-size: 14px;
+}
+.oks-admin .oks-library-panel .oksTextAreaField textarea {
+  max-width: none;
 }
 /* On a narrower screen the panel comes first, over the files. */
 @media (max-width: 1100px) {

@@ -2,7 +2,7 @@
 // The Themes screen: upload a theme file and read the report in plain words, then use the theme, go back to the version
 // before, or remove it. Every step is checked again on the server.
 import type { InstalledTheme, PackageReport, ThemeSwitchPlan } from "@oks-page/core";
-import { Modal } from "@oks-page/admin";
+import { Modal, ScreenHead } from "@oks-page/admin";
 import { Alert, Button } from "oks-ui";
 import { useRef, useState, type FormEvent } from "react";
 import { SwitchPlan } from "./theme-switch-plan";
@@ -166,13 +166,12 @@ export function ThemesScreen({
 
   return (
     <div className="oks-themes">
-      <div className="oks-list-head">
-        <p className="oks-list-summary">
-          A theme sets how your whole site looks. Your pages and posts stay the same when you
-          switch.
-        </p>
-        <div className="oks-list-actions">
+      <ScreenHead
+        title="Themes"
+        subtitle="A theme sets how your whole site looks. Your pages and posts stay the same when you switch."
+        actions={
           <Button
+            color="primary"
             onPress={() => {
               setProblem(null);
               setReport(null);
@@ -181,8 +180,8 @@ export function ThemesScreen({
           >
             Install from a file
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {installing ? null : alerts}
       <p className="oks-status-line" role="status">
@@ -257,7 +256,7 @@ export function ThemesScreen({
             </div>
             <p>Your site has no theme in use.</p>
             <div className="oks-detail-actions">
-              <a className="oks-link-button oks-link-main" href="/admin/settings/look">
+              <a className="oks-link-button" href="/admin/settings/look">
                 Customise
               </a>
               <a className="oks-link-button" href="/admin/menus">
@@ -322,7 +321,7 @@ export function ThemesScreen({
                 <div className="oks-detail-actions">
                   {theme.isActive ? (
                     <>
-                      <a className="oks-link-button oks-link-main" href="/admin/settings/look">
+                      <a className="oks-link-button" href="/admin/settings/look">
                         Customise
                       </a>
                       <a className="oks-link-button" href="/admin/settings/site-editor">

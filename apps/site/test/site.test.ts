@@ -3289,9 +3289,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await expect.poll(() => tile(page, /^Sunset-beach/).count(), { timeout: 15_000 }).toBe(0);
     await tile(page, /^Report\.pdf/).waitFor();
     await page.getByRole("searchbox", { name: "Search media" }).fill("");
-    await page.getByRole("button", { name: /^Images \d+$/ }).click();
+    await page.getByRole("button", { name: "Images", exact: true }).click();
     await expect.poll(() => tile(page, /^Report/).count(), { timeout: 15_000 }).toBe(0);
-    await page.getByRole("button", { name: /^All \d+$/ }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click();
     await tile(page, /^Report\.pdf/).waitFor();
 
     // Upload with the button: the file shows, is picked, and its panel opens.
@@ -3311,13 +3311,13 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       .poll(() => page.getByText("Making the smaller sizes…").count(), { timeout: 60_000 })
       .toBe(0);
 
-    await page.getByRole("textbox", { name: "Alt text" }).fill("A green square");
-    await page.getByRole("button", { name: "Save details" }).click();
+    await page.getByRole("textbox", { name: "Description", exact: true }).fill("A green square");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Saved." }).waitFor();
     await openLibrary(page);
     await tile(page, /^Fresh-upload\.png/).click();
     await expect
-      .poll(() => page.getByRole("textbox", { name: "Alt text" }).inputValue())
+      .poll(() => page.getByRole("textbox", { name: "Description", exact: true }).inputValue())
       .toBe("A green square");
     await page.close();
   });
@@ -3419,7 +3419,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const page = await ownerPage();
     try {
       await openLibrary(page);
-      const subtitle = page.getByText(/^\d+ files?, \d+ folders?, [\d.]+ [KMG]B used\.$/);
+      const subtitle = page.getByText(/^\d+ files?\. Drag files here to upload them\.$/);
       await subtitle.waitFor();
       await page.getByRole("button", { name: "New folder" }).click();
       const dialog = page.getByRole("dialog", { name: "New folder" });
@@ -3453,13 +3453,13 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.getByRole("button", { name: "Close", exact: true }).click();
 
       // Described, it leaves the "No description" view.
-      await page.getByRole("button", { name: /^No description \d+$/ }).click();
+      await page.getByRole("button", { name: /^No description \(\d+\)$/ }).click();
       await tile(page, /^Loaf-in-folder/).click();
-      await page.getByRole("textbox", { name: "Alt text" }).fill("A rye loaf");
-      await page.getByRole("button", { name: "Save details" }).click();
+      await page.getByRole("textbox", { name: "Description", exact: true }).fill("A rye loaf");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect.poll(() => tile(page, /^Loaf-in-folder/).count()).toBe(0);
       await page.getByRole("button", { name: "Close", exact: true }).click();
-      await page.getByRole("button", { name: /^All \d+$/ }).click();
+      await page.getByRole("button", { name: "All", exact: true }).click();
 
       // The list view: ticked files are taken out of the folder together, and the view is remembered.
       await page.getByRole("button", { name: "List view" }).click();
@@ -3500,11 +3500,21 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const page = await ownerPage();
     await openLibrary(page);
     await tile(page, /^Swap\.png/).click();
-    await page.getByRole("textbox", { name: "Alt text" }).waitFor();
-    await page.getByRole("textbox", { name: "Alt text" }).fill("Typed, not saved yet");
+    await page.getByRole("textbox", { name: "Description", exact: true }).waitFor();
+    await page
+      .getByRole("textbox", { name: "Description", exact: true })
+      .fill("Typed, not saved yet");
 
     // A file of another kind is refused in words, and the old file is unchanged.
-    await page.locator("input[name=replacement]").setInputFiles({
+    // "Replace file" opens the browser's chooser.
+    const replaceWith = async (file: { name: string; mimeType: string; buffer: Buffer }) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        page.getByRole("button", { name: "Replace file" }).click(),
+      ]);
+      await chooser.setFiles(file);
+    };
+    await replaceWith({
       name: "x.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.7\n"),
@@ -3516,9 +3526,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       Buffer.from(await (await fetch(site.base + old.url)).arrayBuffer()).equals(oldBytes),
     ).toBe(true);
 
-    await page
-      .locator("input[name=replacement]")
-      .setInputFiles({ name: "other-name.png", mimeType: "image/png", buffer: await png("#0c0") });
+    await replaceWith({ name: "other-name.png", mimeType: "image/png", buffer: await png("#0c0") });
     await page.getByText("The file was replaced.").waitFor();
     // Same address, new picture; what was typed is still there; the name is the old one.
     await expect
@@ -3526,7 +3534,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
         Buffer.from(await (await fetch(site.base + old.url)).arrayBuffer()).equals(oldBytes),
       )
       .toBe(false);
-    expect(await page.getByRole("textbox", { name: "Alt text" }).inputValue()).toBe(
+    expect(await page.getByRole("textbox", { name: "Description", exact: true }).inputValue()).toBe(
       "Typed, not saved yet",
     );
     await page.getByRole("heading", { name: "Swap.png", level: 2 }).waitFor();

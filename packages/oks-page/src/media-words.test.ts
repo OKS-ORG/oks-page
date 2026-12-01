@@ -40,7 +40,7 @@ describe("the words of the Media screen", () => {
     expect(typeName("image/webp")).toBe("WEBP");
     expect(typeName("application/pdf")).toBe("PDF");
     expect(typeName("audio/mpeg")).toBe("MP3");
-    expect(tileLine(picture)).toBe("1.2 MB · 2400 × 1600");
+    expect(tileLine(picture)).toBe("Image · 1.2 MB");
     expect(shapeWords({ mimeType: "image/svg+xml", width: null, height: null })).toBe("Vector");
     expect(shapeWords({ mimeType: "video/mp4", width: null, height: null })).toBe("MP4");
   });
@@ -61,11 +61,9 @@ describe("the words of the Media screen", () => {
     expect(usedWords(pages)).toBe("About us, Gallery and 1 more");
   });
 
-  test("the line under the title counts files, folders and room", () => {
-    expect(summaryLine({ ...summary, folders: [{ id: "a", name: "A", files: 1 }] })).toBe(
-      "138 files, 1 folder, 2.4 GB used.",
-    );
-    expect(summaryLine({ ...summary, files: 1, bytes: 0 })).toBe("1 file, 0 folders, 0 KB used.");
+  test("the line under the title counts the files, and says how to add more to those who may", () => {
+    expect(summaryLine(summary, true)).toBe("138 files. Drag files here to upload them.");
+    expect(summaryLine({ ...summary, files: 1 })).toBe("1 file.");
   });
 
   test("sounds and No description are offered only when there is something to see", () => {

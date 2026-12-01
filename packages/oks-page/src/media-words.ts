@@ -31,10 +31,17 @@ export function shapeWords(item: Pick<MediaItem, "mimeType" | "width" | "height"
   return dimensions(item) || typeName(item.mimeType);
 }
 
-/** The line under a tile's name: "1.2 MB · 2400 × 1600". */
-export const tileLine = (
-  item: Pick<MediaItem, "mimeType" | "width" | "height" | "sizeBytes">,
-): string => `${sizeWords(item.sizeBytes)} · ${shapeWords(item)}`;
+/** The kind of a file in one word: "Image", "Video", "Sound", "Document". */
+export function kindWord(mimeType: string): string {
+  if (mimeType.startsWith("image/")) return "Image";
+  if (mimeType.startsWith("video/")) return "Video";
+  if (mimeType.startsWith("audio/")) return "Sound";
+  return "Document";
+}
+
+/** The line under a tile's name: "Image \u00b7 412 KB". */
+export const tileLine = (item: Pick<MediaItem, "mimeType" | "sizeBytes">): string =>
+  `${kindWord(item.mimeType)} \u00b7 ${sizeWords(item.sizeBytes)}`;
 
 export const isPicture = (item: Pick<MediaItem, "mimeType">): boolean =>
   item.mimeType.startsWith("image/");
@@ -61,9 +68,9 @@ export function usedWords(uses: Pick<MediaUse, "title">[]): string {
 const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
-/** "138 files, 12 folders, 2.4 GB used." */
-export const summaryLine = (summary: MediaSummary): string =>
-  `${count(summary.files, "file")}, ${count(summary.folders.length, "folder")}, ${sizeWords(summary.bytes)} used.`;
+/** "138 files. Drag files here to upload them." */
+export const summaryLine = (summary: MediaSummary, canUpload = false): string =>
+  `${count(summary.files, "file")}.${canUpload ? " Drag files here to upload them." : ""}`;
 
 export type LibraryView = "all" | "image" | "video" | "audio" | "document" | "nodesc";
 

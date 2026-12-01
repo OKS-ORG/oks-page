@@ -1,7 +1,16 @@
 "use client";
 // The panel on the right of the library, shown when a file is pressed (the founder chose a side panel, 30 November
 // 2026): a preview, the description fields, its folder, where it is used, replace and delete.
-import { Alert, Button, Card, FileField, SelectField, TextField } from "oks-ui";
+import {
+  Accordion,
+  AccordionItem,
+  Alert,
+  Button,
+  Card,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "oks-ui";
 import { Modal } from "@oks-page/admin";
 import { useEffect, useState } from "react";
 import {
@@ -22,11 +31,20 @@ export interface MediaDetailsProps {
   canDelete: boolean;
   folders: MediaSummary["folders"];
   onClose: () => void;
+  /** Opens the library's file chooser for one file (the new file of a replacement). */
+  chooseFile: (take: (file: File) => void) => void;
   /** Called after a save, a move or a delete so the library can refresh. */
   onChanged: (deleted: boolean) => void;
 }
 
-export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: MediaDetailsProps) {
+export function MediaDetails({
+  id,
+  canDelete,
+  folders,
+  onClose,
+  chooseFile,
+  onChanged,
+}: MediaDetailsProps) {
   const [item, setItem] = useState<MediaItem | null>(null);
   const [usedIn, setUsedIn] = useState<UsedBy[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -82,8 +100,10 @@ export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: Med
   useEffect(() => setVersion(0), [id]);
 
   const close = (
-    <Button variant="ghost" size="sm" onPress={onClose}>
-      Close
+    <Button variant="ghost" isIconOnly aria-label="Close" onPress={onClose}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="oks-tool-icon">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
     </Button>
   );
   if (problem || !item)
@@ -183,41 +203,46 @@ export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: Med
         />
       ) : null}
       {isImage ? (
-        <TextField
+        <TextAreaField
           name="alt"
-          label="Alt text"
-          description="Describes the picture for people who cannot see it. Leave it empty only if the picture is decoration."
+          label="Description"
+          description="Read aloud to people who cannot see the picture. Leave it empty only if the picture is decoration."
           value={alt}
           onChange={setAlt}
           disabled={!canEdit}
         />
       ) : null}
-      <TextField name="title" label="Title" value={title} onChange={setTitle} disabled={!canEdit} />
-      <TextField
-        name="caption"
-        label="Caption"
-        value={caption}
-        onChange={setCaption}
-        disabled={!canEdit}
-      />
-      <TextField
-        name="description"
-        label="Description"
-        value={description}
-        onChange={setDescription}
-        disabled={!canEdit}
-      />
+      <h3>Used on</h3>
+      {(blockedBy ?? usedIn).length === 0 ? (
+        <p>Not used on any page yet.</p>
+      ) : (
+        <ul>
+          {(blockedBy ?? usedIn).map((use) => (
+            <li key={use.id}>
+              <a href={editAddress(use)}>{use.title}</a> ({use.type})
+            </li>
+          ))}
+        </ul>
+      )}
       {canEdit ? (
-        <div className="oks-library-panel-actions">
-          <Button color="primary" onPress={() => void save()}>
-            Save details
-          </Button>
-          {canDelete ? (
-            <Button variant="bordered" color="danger" onPress={() => setConfirming(true)}>
-              Delete
+        <>
+          <div className="oks-library-panel-actions">
+            <Button color="primary" onPress={() => void save()}>
+              Save
             </Button>
-          ) : null}
-        </div>
+            <Button variant="bordered" onPress={() => chooseFile((file) => void replace(file))}>
+              Replace file
+            </Button>
+            {canDelete ? (
+              <Button variant="bordered" color="danger" onPress={() => setConfirming(true)}>
+                Delete
+              </Button>
+            ) : null}
+          </div>
+          <p className="oks-library-facts">
+            A new file keeps the address and the pages that use it. It must be the same kind.
+          </p>
+        </>
       ) : null}
       <p role="status">{note}</p>
       {blockedBy && blockedBy.length > 0 ? (
@@ -241,27 +266,33 @@ export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: Med
           ]}
         />
       ) : null}
-      {canEdit ? (
-        <FileField
-          key={version}
-          name="replacement"
-          label="Replace file"
-          description="The address and the pages that use it stay the same. It must be the same kind of file."
-          onChange={(files) => void replace(files[0])}
-        />
-      ) : null}
-      <h3>Used in</h3>
-      {(blockedBy ?? usedIn).length === 0 ? (
-        <p>Not used on any page yet.</p>
-      ) : (
-        <ul>
-          {(blockedBy ?? usedIn).map((use) => (
-            <li key={use.id}>
-              <a href={editAddress(use)}>{use.title}</a> ({use.type})
-            </li>
-          ))}
-        </ul>
-      )}
+      <Accordion selectionMode="single">
+        <AccordionItem itemKey="more" title="More details">
+          <div className="oks-stack">
+            <TextField
+              name="title"
+              label="Title"
+              value={title}
+              onChange={setTitle}
+              disabled={!canEdit}
+            />
+            <TextField
+              name="caption"
+              label="Caption"
+              value={caption}
+              onChange={setCaption}
+              disabled={!canEdit}
+            />
+            <TextField
+              name="description"
+              label="Long description"
+              value={description}
+              onChange={setDescription}
+              disabled={!canEdit}
+            />
+          </div>
+        </AccordionItem>
+      </Accordion>
       <Modal
         isOpen={confirming}
         onClose={() => setConfirming(false)}

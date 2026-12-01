@@ -58,6 +58,15 @@ export function MediaLibraryScreen({
   const [ticked, setTicked] = useState<string[]>([]);
   const [problem, setProblem] = useState("");
   const picker = useRef<HTMLInputElement>(null);
+  /** Set while the chooser is asked for one file for somebody else (a replacement). */
+  const forOne = useRef<((file: File) => void) | null>(null);
+  const openChooser = (take: ((file: File) => void) | null) => {
+    const input = picker.current;
+    if (!input) return;
+    forOne.current = take;
+    input.multiple = take === null;
+    input.click();
+  };
 
   // The view you used last is the view you get (kept in this browser only).
   useEffect(() => {
@@ -111,43 +120,46 @@ export function MediaLibraryScreen({
     <div className="oks-library">
       <ScreenHead
         title="Media"
-        subtitle={summaryLine(summary)}
+        subtitle={summaryLine(summary, canUpload)}
         actions={
           canUpload ? (
             <>
               <Button variant="bordered" onPress={() => setAsking("new")}>
                 New folder
               </Button>
-              <Button color="primary" onPress={() => picker.current?.click()}>
-                Upload
+              <Button color="primary" onPress={() => openChooser(null)}>
+                Upload files
               </Button>
             </>
           ) : null
         }
       />
-      {canUpload ? (
-        // TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; docs handoff/oks-ui-requests.md: "a Button that opens the
-        // file chooser"). Remove when oks-ui does this itself.
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          accept={ACCEPT}
-          onChange={(event) => {
-            const input = event.currentTarget;
-            upload([...(input.files ?? [])]);
-            input.value = "";
-          }}
-        />
-      ) : null}
+      {/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; docs handoff/oks-ui-requests.md: "a Button that opens the
+          file chooser"). It serves "Upload files" and a file's "Replace file". Remove when oks-ui does this itself. */}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        accept={ACCEPT}
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const files = [...(input.files ?? [])];
+          const take = forOne.current;
+          forOne.current = null;
+          if (take) {
+            if (files[0]) take(files[0]);
+          } else if (canUpload) upload(files);
+          input.value = "";
+        }}
+      />
 
       <div className="oks-library-bar">
         <TextField
           type="search"
           className="oks-library-search"
           aria-label="Search media"
-          placeholder="Search by name or description"
+          placeholder="Search files"
           value={lib.search}
           onChange={lib.setSearch}
         />
@@ -160,7 +172,7 @@ export function MediaLibraryScreen({
               data-warn={c.key === "nodesc" ? "true" : undefined}
               onPress={() => show(c.key)}
             >
-              {`${c.label} ${c.count}`}
+              {c.key === "nodesc" ? `${c.label} (${c.count})` : c.label}
             </Button>
           ))}
         </div>
@@ -314,6 +326,7 @@ export function MediaLibraryScreen({
             canDelete={canDelete}
             folders={summary.folders}
             onClose={() => setSelected(null)}
+            chooseFile={openChooser}
             onChanged={(deleted) => {
               if (deleted) setSelected(null);
               void lib.reload();
