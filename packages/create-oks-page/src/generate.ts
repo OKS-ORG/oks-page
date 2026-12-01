@@ -436,6 +436,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default, metadata } from ${from("invite-page")};\n`,
     },
     {
+      path: "app/admin/account/appearance/page.tsx",
+      content: `export { default, metadata } from ${from("appearance-page")};\n`,
+    },
+    {
+      path: "app/api/admin/appearance/route.ts",
+      content: `export { DELETE, GET, PUT } from ${from("api-appearance")};\n`,
+    },
+    {
       path: "app/admin/account/page.tsx",
       content: `export { default, metadata } from ${from("account-page")};\n`,
     },

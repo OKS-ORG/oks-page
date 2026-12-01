@@ -36,6 +36,8 @@ const FONTS = [
   ["jetbrains-mono", "JetBrains Mono", "mono"],
 ];
 const WEIGHTS = [400, 700];
+// The admin's own font also has medium and semi-bold, which its design uses.
+const MORE_WEIGHTS = { inter: [500, 600] };
 // The parts of the alphabet kept: Latin for every font, and Devanagari for the ones that carry Hindi (the Fontsource packages hold more).
 const SCRIPTS = {
   poppins: ["latin", "devanagari"],
@@ -69,7 +71,8 @@ for (const [key, name, kind] of FONTS) {
   const scripts = new Set();
   for (const file of readdirSync(join(dir, "files")).sort()) {
     const m = new RegExp(`^${key}-([a-z]+)-(\\d+)-normal\\.woff2$`).exec(file);
-    if (!m || !WEIGHTS.includes(Number(m[2])) || !(SCRIPTS[key] ?? ["latin"]).includes(m[1]))
+    const weights = [...WEIGHTS, ...(MORE_WEIGHTS[key] ?? [])];
+    if (!m || !weights.includes(Number(m[2])) || !(SCRIPTS[key] ?? ["latin"]).includes(m[1]))
       continue;
     const bytes = readFileSync(join(dir, "files", file));
     const sha256 = createHash("sha256").update(bytes).digest("hex");

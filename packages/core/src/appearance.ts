@@ -85,7 +85,6 @@ export function coloursFor(
       sel: derived.sel,
       selText: derived.selText,
       hover: derived.hover,
-      blob: derived.sel,
       infoBg: derived.sel,
       infoFg: derived.selText,
     },

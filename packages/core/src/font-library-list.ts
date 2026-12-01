@@ -24,6 +24,18 @@ export const FONT_LIBRARY_LIST: readonly LibraryFont[] = [
       },
       {
         script: "latin",
+        weight: 500,
+        sha256: "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f",
+        bytes: 24272,
+      },
+      {
+        script: "latin",
+        weight: 600,
+        sha256: "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+        bytes: 24452,
+      },
+      {
+        script: "latin",
         weight: 700,
         sha256: "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491",
         bytes: 24356,

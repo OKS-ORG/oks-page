@@ -51,13 +51,13 @@ describe("showing a choice", () => {
 
   test("light and dark are forced, and the device decides only for the match-my-device choice", () => {
     const light = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "light" });
-    expect(light).toContain("--adm-ground:#f6f8fc");
+    expect(light).toContain("--adm-ground:#f6f7f8");
     expect(light).not.toContain("prefers-color-scheme");
     const dark = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "dark" });
-    expect(dark).toContain("--adm-ground:#131314");
+    expect(dark).toContain("--adm-ground:#131518");
     expect(dark).not.toContain("prefers-color-scheme");
     const system = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "system" });
-    expect(system).toContain("--adm-ground:#f6f8fc");
+    expect(system).toContain("--adm-ground:#f6f7f8");
     expect(system).toContain("@media (prefers-color-scheme: dark)");
   });
 

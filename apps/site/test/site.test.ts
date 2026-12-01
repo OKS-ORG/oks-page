@@ -746,8 +746,8 @@ for (const { kind, skip } of openers) {
           [...home.matchAll(/\/fonts\/([a-z0-9-]+\.[0-9a-f]{16}\.woff2)/g)].map((m) => m[1]!),
         ),
       ].sort();
-      // Inter, Latin, regular and bold: nothing else, and nothing from another host.
-      expect(names).toHaveLength(2);
+      // Inter, Latin, regular, medium, semi-bold and bold: nothing else, and nothing from another host.
+      expect(names).toHaveLength(4);
       // The owner's own font is there too, byte for byte; nothing else is in the folder.
       expect(readdirSync(join(out, "fonts")).sort()).toEqual([...names, `${ownKey}.woff2`].sort());
       expect(home).toContain(`/fonts/${ownKey}.woff2`);
@@ -1042,15 +1042,24 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.getByRole("radio", { name: /Pine/ }).check({ force: true });
     await page.getByText("Saved.", { exact: true }).waitFor();
     expect(await page.locator(".oks-admin").getAttribute("data-look")).toBe("pine");
-    // The font of the look picked here is fetched and used without loading the page again.
+    // The look's colour is used at once, without loading the page again, and the admin's font is there in medium too.
+    await expect
+      .poll(() =>
+        page
+          .locator(".oks-admin")
+          .evaluate((el) => getComputedStyle(el).getPropertyValue("--adm-a1").trim()),
+      )
+      .toBe("#0f6b5c");
     await expect
       .poll(
         () =>
-          page.evaluate(() =>
-            [...document.fonts].some(
-              (face) => face.family.includes("Manrope") && face.status === "loaded",
-            ),
-          ),
+          page.evaluate(async () => {
+            await document.fonts.load('500 14px "Inter"');
+            return [...document.fonts].some(
+              (face) =>
+                face.family.includes("Inter") && face.weight === "500" && face.status === "loaded",
+            );
+          }),
         { timeout: 15_000 },
       )
       .toBe(true);
@@ -5622,7 +5631,8 @@ describe.skipIf(!findBrowser())(
       await expect.poll(async () => (await get("/")).body).toContain("/fonts/inter-latin-400.");
       const withFonts = (await get("/")).body;
       const faces = [...withFonts.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]!);
-      expect(new Set(faces).size).toBe(4);
+      // Inter in its four weights, Source Serif 4 in regular and bold.
+      expect(new Set(faces).size).toBe(6);
       expect(withFonts).toContain('"Inter", system-ui');
       expect(withFonts).toContain('"Source Serif 4"');
       expect(withFonts).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
@@ -16322,7 +16332,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await wrapper(page)).toMatchObject({
       look: "clear-sky",
       mode: "system",
-      accent: "#0b57d0",
+      accent: "#1f5fd6",
     });
     expect(await axeViolations(page)).toEqual([]);
 
@@ -16338,7 +16348,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     // Dark: the dark ground of the look, in the page and after a reload; the screen is readable in it.
     await page.getByRole("radio", { name: /^Dark/ }).check({ force: true });
     await page.getByText("Saved.").waitFor();
-    expect(await wrapper(page)).toMatchObject({ look: "pine", mode: "dark", ground: "#161917" });
+    expect(await wrapper(page)).toMatchObject({ look: "pine", mode: "dark", ground: "#131518" });
     // oks-ui's parts are dark too: <html> says so, at once and after a reload.
     const theme = () => page.evaluate(() => document.documentElement.dataset["theme"]);
     expect(await theme()).toBe("dark");
@@ -16346,7 +16356,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await theme()).toBe("dark");
     expect(await wrapper(page)).toMatchObject({
       mode: "dark",
-      ground: "#161917",
+      ground: "#131518",
       accent: "#7fcfbb",
     });
     expect(await axeViolations(page)).toEqual([]);
@@ -16369,7 +16379,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await wrapper(other)).toMatchObject({
       look: "clear-sky",
       mode: "system",
-      accent: "#0b57d0",
+      accent: "#1f5fd6",
     });
 
     // Reset goes back to the product's default.
@@ -16379,7 +16389,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await wrapper(page)).toMatchObject({
       look: "clear-sky",
       mode: "system",
-      accent: "#0b57d0",
+      accent: "#1f5fd6",
     });
   });
 
@@ -16443,7 +16453,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
         .poll(() =>
           page.locator(".oksModal").evaluate((el) => getComputedStyle(el).backgroundColor),
         )
-        .toBe("rgb(30, 31, 32)");
+        .toBe("rgb(28, 31, 35)");
       expect(await axeViolations(page)).toEqual([]);
       await page.keyboard.press("Escape");
     } finally {

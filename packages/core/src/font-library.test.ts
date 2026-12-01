@@ -45,6 +45,13 @@ describe("the font library (ADR 0028)", () => {
     expect(total).toBeLessThan(1_100_000);
   });
 
+  test("the admin's font has the four weights its design uses; the others have regular and bold", () => {
+    for (const font of FONT_LIBRARY)
+      expect([...new Set(font.files.map((f) => f.weight))].sort(), font.key).toEqual(
+        font.key === "inter" ? [400, 500, 600, 700] : [400, 700],
+      );
+  });
+
   test("an address means exactly one file; any other name is refused", () => {
     const font = fontByKey("inter")!;
     const file = font.files.find((f) => f.script === "latin" && f.weight === 400)!;
@@ -69,8 +76,8 @@ describe("the font library (ADR 0028)", () => {
   test("the CSS: rules only for library fonts, once each, from the site itself, with swap", () => {
     expect(fontFaceCss(["system-sans", 'evil"; } body { x: y', "unknown"])).toBe("");
     const css = fontFaceCss(["inter", "inter", "hind"]);
-    // Inter: latin 400 and 700. Hind: latin and Devanagari at 400 and 700.
-    expect(css.match(/@font-face/g)).toHaveLength(6);
+    // Inter: latin 400, 500, 600 and 700. Hind: latin and Devanagari at 400 and 700.
+    expect(css.match(/@font-face/g)).toHaveLength(8);
     expect(css).toContain('font-family:"Inter"');
     expect(css).toContain("font-display:swap");
     expect(css).toContain("unicode-range:U+0900-097F");

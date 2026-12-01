@@ -1,7 +1,16 @@
 // The installer: what it asks, what it writes, and what it refuses.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { main, type Io } from "./cli.js";
 import { EXPORT_REMOVED, generateProject, newSecret, PRODUCT, projectFiles } from "./generate.js";
@@ -62,6 +71,20 @@ describe("the project", () => {
 
   const options = (over = {}) =>
     complete({ dir: join(base, "My Site"), yes: true, ...over }, "pnpm/10.28.0");
+
+  test("a new site gets every screen and address the product has", () => {
+    // The product's own test site is the list; only the pages made for the tests are left out. A screen missing here is a
+    // "not found" on a real site (the Appearance screen was, up to beta.4).
+    const testOnly = /^app\/(api\/test|test-form)\//;
+    const site = fileURLToPath(new URL("../../../apps/site/", import.meta.url));
+    const has = readdirSync(join(site, "app"), { recursive: true })
+      .map((name) => `app/${String(name).replaceAll("\\", "/")}`)
+      .filter((path) => /\.tsx?$/.test(path) && !testOnly.test(path));
+    const options = complete(parseArgs(["my-site"]));
+    const written = new Set(projectFiles(options, newSecret()).map((f) => f.path));
+    expect(has.length).toBeGreaterThan(100);
+    expect(has.filter((path) => !written.has(path))).toEqual([]);
+  });
 
   test("no file is listed twice in a project", () => {
     const paths = projectFiles(options(), "x".repeat(40)).map((f) => f.path);

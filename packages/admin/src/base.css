@@ -1,8 +1,8 @@
 /*
- * The look of the admin (docs/18-new-look.md). Three looks, each in light and dark: Clear Sky (the default), Pine and Ember.
- * Their colours, corners and fonts are tokens in looks.css (written from packages/core/src/looks.ts); this file only uses them:
- * --adm-* for the admin's own surfaces and the --oks-* tokens oks-ui reads. One accent colour, a calm ground, glass only on the
- * sidebar and on the sign-in card, solid cards. An agency's brand colour (white label) still changes the accent everywhere.
+ * The look of the admin (docs/20-ui-rules.md). Three looks, each in light and dark: Clear Sky (the default), Pine and Ember.
+ * Their colours, corners and font are tokens in looks.css (written from packages/core/src/looks.ts); this file only uses them:
+ * --adm-* for the admin's own surfaces and the --oks-* tokens oks-ui reads. One accent colour, a calm flat ground, white cards
+ * with a hairline. An agency's brand colour (white label) still changes the accent everywhere.
  *
  * This file only styles what screens are made of (headings, paragraphs, forms, tables, lists) and the frame. oks-ui's own
  * components are tuned through its tokens.
@@ -21,10 +21,7 @@
 .oks-admin {
   display: flow-root; /* a margin inside stays inside, so the ground reaches the top */
   min-height: 100vh;
-  background:
-    radial-gradient(60% 50% at 0% 100%, var(--adm-blob) 0%, transparent 70%),
-    radial-gradient(40% 40% at 100% 0%, var(--adm-blob) 0%, transparent 75%), var(--adm-ground);
-  background-attachment: fixed;
+  background: var(--adm-ground);
 }
 body:has(.oks-admin) {
   margin: 0;
@@ -35,7 +32,7 @@ body:has(.oks-admin) {
   box-sizing: border-box;
 }
 
-/* ---- the frame: a sidebar of frosted glass, one work panel ---- */
+/* ---- the frame: a white side menu, a top bar, the work on the ground ---- */
 .oks-shell {
   background: transparent;
   color: var(--adm-ink);
@@ -51,12 +48,10 @@ body:has(.oks-admin) {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 16px 12px;
-  background: var(--adm-glass);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border-inline-end: 1px solid var(--adm-glass-edge);
+  gap: 16px;
+  padding: 20px 12px 16px;
+  background: var(--adm-card);
+  border-inline-end: 1px solid var(--adm-line);
 }
 .oks-sidebar[data-collapsed="true"] {
   flex-basis: 72px;
@@ -71,8 +66,7 @@ body:has(.oks-admin) {
   flex: none;
   width: 100%;
   height: 44px;
-  padding-inline: 8px 0;
-  margin-bottom: 8px;
+  padding-inline: 12px 0;
 }
 /* The logo of the product, unless an agency put its own brand on the admin. */
 .oks-admin:not([data-branded="true"]) .oks-sidebar-top::before {
@@ -227,24 +221,20 @@ body:has(.oks-admin) {
   color: var(--adm-muted);
 }
 
-/* The work panel: the header, the page and the footer are one near-solid surface with small corners. */
+/* The work: a white top bar with a hairline, the screen on the ground, a quiet line at the foot. */
 .oks-shell-body {
-  margin: 16px 20px 20px 0;
-  min-height: calc(100vh - 34px);
-  overflow: clip;
-  background: var(--adm-panel);
-  border-radius: var(--adm-radius-card);
-  box-shadow: var(--adm-shadow);
+  min-height: 100vh;
+  background: var(--adm-ground);
 }
 .oks-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 64px;
-  padding: 0 32px;
-  gap: 12px;
+  min-height: 72px;
+  padding: 12px 32px;
+  gap: 16px;
   flex-wrap: nowrap;
-  background: var(--adm-panel);
+  background: var(--adm-card);
   border-bottom: 1px solid var(--adm-line);
 }
 .oks-shell-body > main {
@@ -257,38 +247,35 @@ body:has(.oks-admin) {
   margin-block: 0;
 }
 .oks-footer {
-  height: 40px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0 16px;
+  border: 0;
   font-size: 12px;
-  font-weight: 500;
-  color: var(--adm-ink-2);
+  color: var(--adm-muted);
 }
 @media (max-width: 900px) {
-  .oks-shell-body {
-    margin: 0;
-    border-radius: 0;
-    min-height: 100vh;
+  .oks-header {
+    padding: 12px 16px;
   }
   .oks-shell-body > main {
-    padding: 20px 16px;
+    padding: 24px 16px;
   }
 }
 
 /* ---- words ---- */
 main h1 {
   font-family: var(--adm-font-heading);
-  font-size: 28px;
-  line-height: 1.2;
+  font-size: 24px;
+  line-height: 1.3;
   font-weight: var(--adm-heading-weight);
-  letter-spacing: -0.5px;
   margin: 0;
 }
 main h2 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.1px;
   margin: 0;
 }
 main h3 {
@@ -307,12 +294,7 @@ main > h1 + p {
   align-items: center;
   gap: 0.5rem;
   color: var(--adm-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-main > h1 + p .oksButton {
-  --oks-button-height: 28px;
-  --oks-button-font-size: 12px;
+  font-size: 14px;
 }
 main a {
   color: var(--adm-link);
@@ -358,7 +340,7 @@ main [role="note"] {
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-card);
   box-shadow: var(--adm-shadow);
-  padding: 24px 32px;
+  padding: 24px;
 }
 .oks-shell-body > main > form > * + *,
 .oks-shell-body > main > section > * + * {
@@ -445,12 +427,12 @@ main
 main select:not([class]),
 main textarea:not([class]) {
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--adm-ink);
   background: var(--adm-card);
   border: 1px solid var(--adm-control);
   border-radius: var(--adm-radius);
-  padding: 0 16px;
+  padding: 0 12px;
   height: 44px;
 }
 main input:not([class]):disabled,
@@ -543,6 +525,13 @@ main input[type="checkbox"] {
 }
 /* oks-ui: fields and buttons take the design's sizes and edges. */
 .oks-admin {
+  --oks-select-height: 44px;
+  --oks-segmented-height: 44px;
+  --oks-card-radius: var(--adm-radius-card);
+  --oks-modal-radius: var(--adm-radius-card);
+  --oks-dropdown-radius: var(--adm-radius-card);
+  --oks-chip-radius: 999px;
+  --oks-text-field-font-size: 14px;
   --oks-text-field-height: 44px;
   --oks-text-field-radius: var(--adm-radius);
   --oks-text-field-border: var(--adm-control);
@@ -564,7 +553,7 @@ main input[type="checkbox"] {
 }
 /* The buttons: the card colour with an edge, and the main one a solid accent. */
 .oks-admin .oksButton {
-  --oks-button-height: 40px;
+  --oks-button-height: 44px;
   --oks-button-radius: var(--adm-radius);
   --oks-button-font-size: 14px;
   font-weight: 600;
@@ -575,7 +564,7 @@ main input[type="checkbox"] {
 main button:not([class]) {
   background: var(--adm-card);
   color: var(--adm-link);
-  border: 1px solid var(--adm-control);
+  border: 1px solid var(--adm-edge);
   box-shadow: none;
 }
 .oks-admin .oksButton[data-variant="solid"][data-color="default"]:hover,
@@ -639,7 +628,7 @@ main button:not([class]) {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  height: 40px;
+  height: 44px;
   padding: 0 16px;
   border-radius: var(--adm-radius);
   cursor: pointer;
@@ -651,15 +640,14 @@ main table {
   border-collapse: separate;
   border-spacing: 0;
 }
-/* A header is 40 px, a row 48 px, every cell padded 16 px; the hovered row is a rounded bar with its text inset from the ends. */
+/* A heading row is 40 high and quiet; a row is 56; the ends stand 24 from the card's edge. */
 main thead th {
   text-align: start;
   height: 40px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--adm-cap);
-  padding: 0 16px;
-  border-bottom: 1px solid var(--adm-control);
+  border-bottom: 1px solid var(--adm-line);
   background: transparent;
   white-space: nowrap;
 }
@@ -670,9 +658,17 @@ main td {
   font-size: 14px;
   vertical-align: middle;
 }
+main th:first-child,
+main td:first-child {
+  padding-inline-start: 24px;
+}
+main th:last-child,
+main td:last-child {
+  padding-inline-end: 24px;
+}
 main tbody th,
 main tbody td {
-  height: 48px;
+  height: 56px;
 }
 main tbody th {
   font-weight: 600;
@@ -680,14 +676,6 @@ main tbody th {
 }
 main tbody tr:hover > * {
   background: var(--adm-row-hover);
-}
-main tbody tr:hover > :first-child {
-  border-start-start-radius: var(--adm-radius);
-  border-end-start-radius: var(--adm-radius);
-}
-main tbody tr:hover > :last-child {
-  border-start-end-radius: var(--adm-radius);
-  border-end-end-radius: var(--adm-radius);
 }
 .oks-shell-body > main > .oks-list-scroll,
 .oks-shell-body > main > table {
@@ -744,19 +732,15 @@ main li[data-health][data-level="grey"] {
   border-inline-start: 4px solid var(--adm-control);
 }
 
-/* ---- pages without the frame (sign in, setup, password reset, invitation, restore): the logo, then one glass card ---- */
+/* ---- pages without the frame (sign in, setup, password reset, invitation, restore): the logo, then one card ---- */
 .oks-admin > main {
   position: relative;
   width: min(100% - 32px, 640px);
   margin: clamp(96px, 16vh, 150px) auto 48px;
-  padding: 36px 40px;
-  background: color-mix(in srgb, var(--adm-card) 88%, transparent);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--adm-glass-edge);
-  outline: 1px solid var(--adm-line);
+  padding: 40px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-card);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 .oks-admin > main::before {
   content: "";
@@ -1080,7 +1064,7 @@ main form > div:not([class]):not(:has(> br)) > label {
 .oks-list-title {
   display: block;
   color: var(--adm-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -3851,13 +3835,6 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-admin .oks-header {
   gap: 12px;
 }
-.oks-header-dot {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--adm-a1);
-}
 .oks-admin .oks-header .oksBreadcrumbs {
   flex: 0 1 auto;
   min-width: 0;
@@ -3884,15 +3861,21 @@ main .oks-list-tabs > a[aria-current="page"] {
   font-weight: 400;
   white-space: nowrap;
 }
-/* A phone has room for the menu button, the trail and the search; the dot and "View site" are left out there. */
+/* A phone has room for the menu button, the trail and the search, which takes what is left; "View site" is left out there. */
 @media (max-width: 767px) {
-  .oks-header-dot,
+  .oks-header {
+    gap: 8px;
+  }
+  .oks-header-tools {
+    flex: 1 1 0;
+  }
   .oks-header-tools .oks-header-site {
     display: none;
   }
   .oks-header-tools .oks-header-search {
-    flex-basis: 11rem;
-    width: 11rem;
+    flex: 1 1 0;
+    width: auto;
+    max-width: 260px;
   }
 }
 
@@ -3977,6 +3960,18 @@ fieldset.oks-stack > legend {
   --oks-nav-item-radius: var(--adm-radius);
   --oks-nav-gap: 4px;
 }
+.oks-sidebar .oks-menu-box li > :is(a, button),
+.oks-sidebar .oks-menu-box li > span > a {
+  min-height: 44px;
+}
+/* TEMPORARY, for oks-ui 1.6.0: Nav has no token for the look of a section's name. */
+.oks-admin .oks-menu-box .oksNavSectionTitle {
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
 .oks-sidebar .oks-jump-line {
   display: flex;
   flex: 1;
@@ -4013,10 +4008,6 @@ fieldset.oks-stack > legend {
 @media (max-width: 600px) {
   .oks-shell-body > main .oks-stats {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .oks-header-tools .oks-header-search {
-    flex-basis: 8rem;
-    width: 8rem;
   }
 }
 .oks-shell-body > main .oks-stat-card {

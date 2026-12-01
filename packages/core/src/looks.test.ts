@@ -25,13 +25,14 @@ describe("the looks of the admin (docs/18-new-look.md)", () => {
     }
   });
 
-  it("follow the corner rule: a card is a control plus 4", () => {
-    expect(LOOKS["clear-sky"].radius).toBe(12);
-    expect(LOOKS.pine.radius).toBe(10);
-    expect(LOOKS.ember.radius).toBe(8);
+  it("differ in their accent only: one corner, one font, the same grounds", () => {
     for (const key of LOOK_KEYS) {
+      expect(LOOKS[key].radius, key).toBe(8);
+      expect(LOOKS[key].fonts, key).toEqual({ heading: "inter", text: "inter" });
       const v = lookVariables(LOOKS[key], "light");
-      expect(parseInt(v["--adm-radius-card"] as string, 10), key).toBe(LOOKS[key].radius + 4);
+      expect(v["--adm-radius-card"], key).toBe("12px");
+      for (const part of ["ground", "card", "text", "muted", "border", "edge", "line"] as const)
+        expect(LOOKS[key].light[part], `${key} ${part}`).toBe(LOOKS[DEFAULT_LOOK].light[part]);
     }
   });
 
@@ -61,13 +62,13 @@ describe("the looks of the admin (docs/18-new-look.md)", () => {
 
   it("write the variables oks-ui and the admin read, in both modes", () => {
     const v = lookVariables(LOOKS["clear-sky"], "light");
-    expect(v["--adm-a1"]).toBe("#0b57d0");
-    expect(v["--oks-color-primary-600"]).toBe("#0b57d0");
-    expect(v["--adm-font-text"]).toContain("Figtree");
+    expect(v["--adm-a1"]).toBe("#1f5fd6");
+    expect(v["--oks-color-primary-600"]).toBe("#1f5fd6");
+    expect(v["--adm-font-text"]).toContain("Inter");
     // One accent: no second colour for a gradient.
     expect(v["--adm-a2"]).toBe(v["--adm-a1"]);
     const d = lookVariables(LOOKS.ember, "dark");
-    expect(d["--adm-card"]).toBe("#1d2026");
+    expect(d["--adm-card"]).toBe("#1c1f23");
     expect(d["--adm-radius"]).toBe("8px");
   });
 

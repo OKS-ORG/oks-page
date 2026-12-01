@@ -154,7 +154,7 @@ describe.skipIf(!browserPath)("the side menu", () => {
     await page.close();
   });
 
-  test("the sidebar has a Jump to search that opens the palette, and the account and the update note at the bottom", async () => {
+  test("one search, in the top bar, and the account and the update note at the bottom of the menu", async () => {
     const { page } = await site.open(1280);
     expect(await page.getByRole("link", { name: /Maya Meyer/ }).getAttribute("href")).toBe(
       "#account",
@@ -163,7 +163,8 @@ describe.skipIf(!browserPath)("the side menu", () => {
     expect(await page.getByRole("link", { name: /Update available/ }).getAttribute("href")).toBe(
       "#updates",
     );
-    await page.getByRole("button", { name: /Jump to/ }).click();
+    expect(await page.getByRole("button", { name: /^Jump to/ }).count()).toBe(0);
+    await page.getByRole("button", { name: /Search or jump to/ }).click();
     await page.getByPlaceholder("Search the admin").waitFor({ state: "visible" });
     await page.close();
   });

@@ -166,7 +166,7 @@ export function Shell({
           selectedKey={selectedKey}
           collapsed={collapsed}
           onCollapsedChange={toggle}
-          onJump={palette.open}
+          {...(ownBar ? { onJump: palette.open } : {})}
           {...(account ? { account } : {})}
           {...(notice ? { notice } : {})}
         />
@@ -187,7 +187,6 @@ export function Shell({
                 {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
               </a>
             ) : null}
-            <span className="oks-header-dot" aria-hidden="true" />
             <Breadcrumbs>
               {breadcrumbs.map((b) => (
                 <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>

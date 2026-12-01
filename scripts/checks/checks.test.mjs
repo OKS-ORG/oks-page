@@ -1,4 +1,11 @@
-import { compare, countScreen, countSpacing } from "./ui-rules.mjs";
+import {
+  compare,
+  countColours,
+  countCorners,
+  countScreen,
+  countSpacing,
+  countTextSizes,
+} from "./ui-rules.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -93,6 +100,16 @@ test("the rules for screens: plain controls and inline styles are counted, not o
 test("the rules for screens: only spacing off the scale is counted", () => {
   expect(countSpacing(".a { padding: 8px 16px; margin: 0 auto; gap: 1rem; width: 13px; }")).toBe(0);
   expect(countSpacing(".a { padding: 10px 14px; margin-top: 0.35rem; /* gap: 7px */ }")).toBe(3);
+});
+test("the rules for screens: text sizes, corners and written colours are counted", () => {
+  expect(countTextSizes(".a { font-size: 14px; } .b { font-size: var(--x); }")).toBe(0);
+  expect(countTextSizes(".a { font-size: 15px; } .b { font-size: 2rem; }")).toBe(1);
+  expect(
+    countCorners(".a { border-radius: 8px 8px 0 0; } .b { border-start-end-radius: 50%; }"),
+  ).toBe(0);
+  expect(countCorners(".a { border-radius: 10px; } .b { border-end-end-radius: 6px; }")).toBe(2);
+  expect(countColours(".a { color: var(--adm-ink); } /* #fff */ #main { }")).toBe(0);
+  expect(countColours(".a { color: #fff; box-shadow: 0 0 1px rgba(0, 0, 0, 0.1); }")).toBe(2);
 });
 test("the rules for screens: a count may go down but never up, and a new file starts at zero", () => {
   expect(compare({ "a.tsx": 2 }, { "a.tsx": 2 })).toEqual([]);

@@ -1,5 +1,5 @@
-// The three looks of the admin and their colours (docs/18-new-look.md): Clear Sky (the default), Pine and Ember, each in
-// light and dark. This table is the single source: `packages/admin/src/looks.css` is written from it (run
+// The three looks of the admin (docs/20-ui-rules.md): Clear Sky (the default), Pine and Ember, each in light and dark.
+// They share the grounds, words, edges, corners and font; a look is its accent colour. This table is the single source: `packages/admin/src/looks.css` is written from it (run
 // `UPDATE_LOOKS=1 pnpm vitest run packages/core/src/looks.test.ts`), and that test fails when the file is out of date or a
 // colour pair is not readable. No browser code here.
 import { accentScale, SCALE_STEPS } from "./accent.js";
@@ -22,16 +22,14 @@ export interface LookColours {
   selText: string;
   text: string;
   muted: string;
-  /** The edge of a field or button. */
+  /** The edge of a field: dark enough to find (3:1). */
   border: string;
+  /** The quieter edge of a button, which its words already name. */
+  edge: string;
   /** A hairline between rows and around cards. */
   line: string;
   /** A hovered row or menu item. */
   hover: string;
-  /** The frosted sidebar and the soft shape behind it. */
-  glass: string;
-  glassEdge: string;
-  blob: string;
   /** Messages: the same in every look, always shown with words and an icon. */
   okBg: string;
   okFg: string;
@@ -75,151 +73,113 @@ const MSG_DARK = {
   errFg: "#f2b8b5",
 };
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif';
+
+/** The same in every look: the grounds, the words and the edges. A look is its accent. */
+const NEUTRAL_LIGHT = {
+  ground: "#f6f7f8",
+  card: "#ffffff",
+  text: "#16191d",
+  muted: "#5b636e",
+  border: "#848c96",
+  edge: "#d5d9df",
+  line: "#e4e7eb",
+  shadow: "none",
+  ...MSG_LIGHT,
+};
+const NEUTRAL_DARK = {
+  ground: "#131518",
+  card: "#1c1f23",
+  text: "#e8eaed",
+  muted: "#aeb5be",
+  border: "#757d87",
+  edge: "#3a4048",
+  line: "#2c3137",
+  shadow: "none",
+  ...MSG_DARK,
+};
+
+/** What every look shares: corners and one font (docs/20-ui-rules.md). */
+const SHAPE = {
+  radius: 8,
+  fonts: { heading: "inter", text: "inter" },
+  stacks: { heading: `"Inter", ${SANS}`, text: `"Inter", ${SANS}` },
+  headingWeight: 700,
+};
 
 export const LOOKS: Record<LookKey, Look> = {
   "clear-sky": {
     key: "clear-sky",
     name: "Clear Sky",
-    radius: 12,
-    fonts: { heading: "figtree", text: "figtree" },
-    stacks: { heading: `"Figtree", ${SANS}`, text: `"Figtree", ${SANS}` },
-    headingWeight: 700,
+    ...SHAPE,
     light: {
-      ground: "#f6f8fc",
-      card: "#ffffff",
-      accent: "#0b57d0",
+      ...NEUTRAL_LIGHT,
+      accent: "#1f5fd6",
       on: "#ffffff",
-      sel: "#d3e3fd",
-      selText: "#0b57d0",
-      text: "#1f1f1f",
-      muted: "#444746",
-      border: "#747775",
-      line: "#e1e3e1",
-      hover: "#eef3fd",
-      glass: "rgba(255, 255, 255, 0.72)",
-      glassEdge: "rgba(255, 255, 255, 0.9)",
-      blob: "#d3e3fd",
-      infoBg: "#e8f0fe",
-      infoFg: "#0842a0",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.1)",
-      ...MSG_LIGHT,
+      sel: "#e6edfa",
+      selText: "#194eaf",
+      hover: "#f3f6fd",
+      infoBg: "#e6edfa",
+      infoFg: "#194eaf",
     },
     dark: {
-      ground: "#131314",
-      card: "#1e1f20",
+      ...NEUTRAL_DARK,
       accent: "#a8c7fa",
       on: "#062e6f",
-      sel: "#2b3a55",
+      sel: "#23324d",
       selText: "#a8c7fa",
-      text: "#e3e3e3",
-      muted: "#c4c7c5",
-      border: "#8e918f",
-      line: "#333536",
-      hover: "#26282c",
-      glass: "rgba(255, 255, 255, 0.07)",
-      glassEdge: "rgba(255, 255, 255, 0.14)",
-      blob: "#2b3a55",
-      infoBg: "#2b3a55",
+      hover: "#232a36",
+      infoBg: "#23324d",
       infoFg: "#a8c7fa",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.4)",
-      ...MSG_DARK,
     },
   },
   pine: {
     key: "pine",
     name: "Pine",
-    radius: 10,
-    fonts: { heading: "source-serif-4", text: "manrope" },
-    stacks: { heading: `"Source Serif 4", ${SERIF}`, text: `"Manrope", ${SANS}` },
-    headingWeight: 700,
+    ...SHAPE,
     light: {
-      ground: "#f4f3ef",
-      card: "#fffefb",
+      ...NEUTRAL_LIGHT,
       accent: "#0f6b5c",
       on: "#ffffff",
-      sel: "#d5e8e2",
-      selText: "#0b4f44",
-      text: "#1c1f1d",
-      muted: "#4a4f4c",
-      border: "#8a8f8b",
-      line: "#e3e1d8",
-      hover: "#edf3f0",
-      glass: "rgba(255, 254, 251, 0.72)",
-      glassEdge: "rgba(255, 255, 255, 0.9)",
-      blob: "#d5e8e2",
-      infoBg: "#d5e8e2",
-      infoFg: "#0b4f44",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.1)",
-      ...MSG_LIGHT,
+      sel: "#e5efed",
+      selText: "#0c584b",
+      hover: "#f1f6f5",
+      infoBg: "#e5efed",
+      infoFg: "#0c584b",
     },
     dark: {
-      ground: "#161917",
-      card: "#202421",
+      ...NEUTRAL_DARK,
       accent: "#7fcfbb",
       on: "#0b2e27",
-      sel: "#26413a",
-      selText: "#7fcfbb",
-      text: "#e6e8e5",
-      muted: "#b9beba",
-      border: "#8a908c",
-      line: "#333936",
-      hover: "#272c29",
-      glass: "rgba(255, 255, 255, 0.07)",
-      glassEdge: "rgba(255, 255, 255, 0.14)",
-      blob: "#26413a",
-      infoBg: "#26413a",
-      infoFg: "#7fcfbb",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.4)",
-      ...MSG_DARK,
+      sel: "#1f3a35",
+      selText: "#8fd8c5",
+      hover: "#222c2b",
+      infoBg: "#1f3a35",
+      infoFg: "#8fd8c5",
     },
   },
   ember: {
     key: "ember",
     name: "Ember",
-    radius: 8,
-    fonts: { heading: "dm-sans", text: "dm-sans" },
-    stacks: { heading: `"DM Sans", ${SANS}`, text: `"DM Sans", ${SANS}` },
-    headingWeight: 700,
+    ...SHAPE,
     light: {
-      ground: "#faf7f6",
-      card: "#ffffff",
-      accent: "#c8372d",
+      ...NEUTRAL_LIGHT,
+      accent: "#b4372f",
       on: "#ffffff",
-      sel: "#fde4e0",
-      selText: "#8c1f17",
-      text: "#1d1b1b",
-      muted: "#5a5252",
-      border: "#8c8282",
-      line: "#e6dfdd",
-      hover: "#fbf1ef",
-      glass: "rgba(255, 255, 255, 0.72)",
-      glassEdge: "rgba(255, 255, 255, 0.9)",
-      blob: "#fde4e0",
-      infoBg: "#fde4e0",
-      infoFg: "#8c1f17",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.1)",
-      ...MSG_LIGHT,
+      sel: "#f7e9e8",
+      selText: "#942d27",
+      hover: "#fbf4f3",
+      infoBg: "#f7e9e8",
+      infoFg: "#942d27",
     },
     dark: {
-      ground: "#14161a",
-      card: "#1d2026",
+      ...NEUTRAL_DARK,
       accent: "#ff6b57",
       on: "#14161a",
       sel: "#3a2522",
       selText: "#ff9a8b",
-      text: "#ecedef",
-      muted: "#b4b8bf",
-      border: "#6b7079",
-      line: "#2c3037",
-      hover: "#23272e",
-      glass: "rgba(255, 255, 255, 0.07)",
-      glassEdge: "rgba(255, 255, 255, 0.14)",
-      blob: "#3a2522",
+      hover: "#2c2524",
       infoBg: "#3a2522",
       infoFg: "#ff9a8b",
-      shadow: "0 1px 2px rgba(0, 0, 0, 0.4)",
-      ...MSG_DARK,
     },
   },
 };
@@ -238,6 +198,7 @@ export function lookVariables(look: Look, mode: "light" | "dark"): Record<string
     "--adm-line": c.line,
     "--adm-line-2": c.line,
     "--adm-control": c.border,
+    "--adm-edge": c.edge,
     "--adm-soft": c.sel,
     "--adm-on-soft": c.selText,
     "--adm-link": c.selText,
@@ -250,9 +211,6 @@ export function lookVariables(look: Look, mode: "light" | "dark"): Record<string
     "--adm-th": c.ground,
     "--adm-cap": c.muted,
     "--adm-shadow": c.shadow,
-    "--adm-glass": c.glass,
-    "--adm-glass-edge": c.glassEdge,
-    "--adm-blob": c.blob,
     "--adm-ok-bg": c.okBg,
     "--adm-ok-fg": c.okFg,
     "--adm-warn-bg": c.warnBg,

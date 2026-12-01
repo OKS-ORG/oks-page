@@ -1,6 +1,7 @@
 // The founder's rules for the admin's screens (documentation repository, docs/20-ui-rules.md): controls are oks-ui
-// components, and gaps, margins and padding are on one scale. Much of the older admin does not follow them yet, so each
-// file has a count that may only go down; a new file starts at zero. `node scripts/checks/ui-rules.mjs --update` writes
+// components; gaps, margins and padding are on one scale; so are text sizes and corners; and colours come from the
+// look's tokens. Much of the older admin does not follow them yet, so each file has a count that may only go down; a new
+// file starts at zero. `node scripts/checks/ui-rules.mjs --update` writes
 // the counts down after they have gone down.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -14,6 +15,9 @@ const PUBLIC =
   /^(archive-view|block-behaviour|color-mode-switch|comments-section|consent-notice|entry-pictures|page-meta|pager|posts-list|preview-page|public-frame|search-page|site|site-export|theme-layout)\.tsx$/;
 const PLAIN = /<(?:button|input|select|textarea|table|details|dialog)(?=[\s/>])/g;
 export const SCALE = [0, 1, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64];
+export const TEXT_SIZES = [12, 13, 14, 16, 20, 24, 32];
+/** A control has 8, a card 12, a small mark 4; a pill is 999. */
+export const CORNERS = [0, 4, 8, 12, 999];
 
 /** The plain elements and inline styles of one screen file. */
 export const countScreen = (text) =>
@@ -33,6 +37,34 @@ export function countSpacing(text) {
   return off;
 }
 
+const noComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** The numbers of one kind of declaration that are not in the list. */
+function countOutside(text, property, allowed) {
+  let off = 0;
+  for (const [, value] of noComments(text).matchAll(property))
+    for (const [, number, unit] of value.matchAll(/(-?\d*\.?\d+)(px|rem|em)/g))
+      if (!allowed.includes(Math.abs(Number(number)) * (unit === "px" ? 1 : 16))) off++;
+  return off;
+}
+
+export const countTextSizes = (text) =>
+  countOutside(text, /(?<![\w-])font-size\s*:\s*([^;{}]+)/g, TEXT_SIZES);
+
+export const countCorners = (text) =>
+  countOutside(text, /(?<![\w-])border(?:-[a-z]+)*-radius\s*:\s*([^;{}]+)/g, CORNERS);
+
+/** Colours written in a stylesheet instead of taken from the look. */
+export const countColours = (text) =>
+  noComments(text).match(/#[0-9a-fA-F]{3,8}(?![\w-])|\brgba?\(/g)?.length ?? 0;
+
+const STYLE_COUNTS = [
+  ["", countSpacing, "spacing values off the scale"],
+  [" (text sizes)", countTextSizes, `text sizes outside ${TEXT_SIZES.join(", ")} px`],
+  [" (corners)", countCorners, `corners outside ${CORNERS.join(", ")} px`],
+  [" (colours)", countColours, "colours written out instead of the look's tokens"],
+];
+
 export function countAll(root) {
   const counts = {};
   for (const dir of SCREENS) {
@@ -48,18 +80,20 @@ export function countAll(root) {
   }
   for (const file of STYLES) {
     if (!existsSync(join(root, file))) continue;
-    const n = countSpacing(readFileSync(join(root, file), "utf8"));
-    if (n > 0) counts[file] = n;
+    const text = readFileSync(join(root, file), "utf8");
+    for (const [suffix, count] of STYLE_COUNTS) {
+      const n = count(text);
+      if (n > 0) counts[`${file}${suffix}`] = n;
+    }
   }
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 export function compare(counts, baseline) {
   const problems = [];
-  const what = (file) =>
-    file.endsWith(".css")
-      ? "spacing values off the scale"
-      : "plain HTML controls and inline styles (use oks-ui)";
+  const what = (key) =>
+    STYLE_COUNTS.find(([suffix]) => key.endsWith(`.css${suffix}`))?.[2] ??
+    "plain HTML controls and inline styles (use oks-ui)";
   for (const [file, n] of Object.entries(counts))
     if (n > (baseline[file] ?? 0))
       problems.push(`${file}: ${n} ${what(file)}, at most ${baseline[file] ?? 0} allowed`);
