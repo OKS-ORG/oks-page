@@ -35,6 +35,7 @@ export default async function LicencesPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Licence keys"
+      subtitle="Keys for paid plug-ins and themes."
       breadcrumbs={[{ label: "Settings" }, { label: "Licence keys" }]}
     >
       <SettingsLinks current="licences" />

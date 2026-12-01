@@ -1,15 +1,11 @@
 "use client";
-// Settings > Branding (spec 11, section 5): what the admin calls itself. The name is free for any site. The logo, the help link
-// and the footer line are the Agency tier's: without an Agency key they are shown but cannot be changed, with the way to add a key.
+// Settings > Branding (spec 11, section 5), on the settings screens' cards: what the admin calls itself. The name is free
+// for any site. The color, the look, the logo, the help link and the footer line are the Agency tier's: without an Agency
+// key they are shown but cannot be changed, with the way to add a key. The bar at the foot saves.
 import type { WhiteLabel } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
-
-const FIELD: React.CSSProperties = {
-  minBlockSize: "32px",
-  maxInlineSize: "28rem",
-  inlineSize: "100%",
-};
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function BrandingScreen({
   initial,
@@ -20,7 +16,7 @@ export function BrandingScreen({
   agency: boolean;
   pictures: { id: string; name: string }[];
 }) {
-  const [values, setValues] = useState({
+  const [saved, setSaved] = useState(() => ({
     name: initial.name,
     logoId: initial.logoId ?? "",
     helpUrl: initial.helpUrl,
@@ -28,163 +24,154 @@ export function BrandingScreen({
     color: initial.color,
     look: initial.look as string,
     mode: initial.mode as string,
-  });
+  }));
+  const [form, setForm] = useState(saved);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  type Field = keyof typeof form;
+  const changes = (Object.keys(form) as Field[]).filter((key) => form[key] !== saved[key]).length;
+  useLeaveWarning(changes > 0);
+  const set = (key: Field, value: string) => {
+    setNote("");
+    setForm((now) => ({ ...now, [key]: value }));
+  };
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
     setNote("Saving…");
+    setSaving(true);
     const response = await fetch("/api/admin/settings/branding", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...values, logoId: values.logoId === "" ? null : values.logoId }),
+      body: JSON.stringify({ ...form, logoId: form.logoId === "" ? null : form.logoId }),
     });
     const body = (await response.json().catch(() => null)) as {
       error?: { message?: string };
     } | null;
+    setSaving(false);
     if (!response.ok) {
       setNote("");
       setProblem(body?.error?.message ?? "The branding could not be saved.");
       return;
     }
+    setSaved(form);
     setNote("Saved. Open another screen to see it.");
   }
 
+  const text = (
+    key: Field,
+    label: string,
+    help: string,
+    more: { maxLength?: number; placeholder?: string; disabled?: boolean } = {},
+  ) => (
+    <SettingRow
+      label={label}
+      htmlFor={`brand-${key}`}
+      changed={form[key] !== saved[key]}
+      helpId={`brand-${key}-help`}
+      help={help}
+    >
+      <TextField
+        id={`brand-${key}`}
+        aria-describedby={`brand-${key}-help`}
+        value={form[key]}
+        onChange={(value) => set(key, value)}
+        {...more}
+      />
+    </SettingRow>
+  );
+  const choice = (
+    key: Field,
+    label: string,
+    help: string,
+    options: { value: string; label: string }[],
+  ) => (
+    <SettingRow
+      label={label}
+      htmlFor={`brand-${key}`}
+      changed={form[key] !== saved[key]}
+      helpId={`brand-${key}-help`}
+      help={help}
+    >
+      <SelectField
+        native
+        placeholderOption={null}
+        id={`brand-${key}`}
+        aria-describedby={`brand-${key}-help`}
+        disabled={!agency}
+        value={form[key]}
+        onChange={(value) => set(key, String(value))}
+        options={options}
+      />
+    </SettingRow>
+  );
+
   return (
-    <form aria-labelledby="branding-title" onSubmit={(event) => void save(event)}>
-      <h2 id="branding-title">The admin&apos;s own name</h2>
-      <p>
-        When you give a site to a client, the admin can carry your name instead of the
-        product&apos;s. The name is free for every site.
-      </p>
+    <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <p>
-        <label>
-          Admin name (up to 40 characters; empty uses the product&apos;s own)
-          <br />
-          <input
-            type="text"
-            maxLength={40}
-            value={values.name}
-            onChange={(e) => setValues({ ...values, name: e.target.value })}
-            style={FIELD}
-          />
-        </label>
-      </p>
-      <h2>For agencies</h2>
-      {agency ? (
-        <p>An Agency licence key is active, so these can be set.</p>
-      ) : (
+      <SettingsCard
+        title="The admin's own name"
+        line="When you give a site to a client, the admin can carry your name instead of the product's. The name is free for every site."
+      >
+        {text("name", "Admin name", "Up to 40 characters; empty uses the product's own.", {
+          maxLength: 40,
+        })}
+      </SettingsCard>
+      {agency ? null : (
         <Alert
           color="warning"
           title="These need an Agency licence key"
-          description="The logo, the help link and the footer line are the Agency tier's tools. You can add a key in Settings > Licence keys. Handing a site to a client never needs one."
+          description="The color, the look, the logo, the help link and the footer line are the Agency tier's tools. You can add a key in Settings > Licence keys. Handing a site to a client never needs one."
         />
       )}
-      <p>
-        <label>
-          Brand color (like #1a5fb4; the admin makes light and dark colors from it that stay easy to
-          read)
-          <br />
-          <input
-            type="text"
-            value={values.color}
-            disabled={!agency}
-            maxLength={7}
-            placeholder="#1a5fb4"
-            onChange={(e) => setValues({ ...values, color: e.target.value })}
-            style={FIELD}
-          />
-        </label>
-      </p>
-      <p>
-        <label>
-          Look for people who have not chosen their own (each person can change it under Appearance)
-          <br />
-          <select
-            value={values.look}
-            disabled={!agency}
-            onChange={(e) => setValues({ ...values, look: e.target.value })}
-            style={FIELD}
-          >
-            <option value="">The product&apos;s own (Clear Sky)</option>
-            <option value="clear-sky">Clear Sky</option>
-            <option value="pine">Pine</option>
-            <option value="ember">Ember</option>
-          </select>
-        </label>
-      </p>
-      <p>
-        <label>
-          Light or dark for people who have not chosen their own
-          <br />
-          <select
-            value={values.mode}
-            disabled={!agency}
-            onChange={(e) => setValues({ ...values, mode: e.target.value })}
-            style={FIELD}
-          >
-            <option value="">The product&apos;s own (match the device)</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-            <option value="system">Match the device</option>
-          </select>
-        </label>
-      </p>
-      <p>
-        <label>
-          Logo (a picture from your library)
-          <br />
-          <select
-            value={values.logoId}
-            disabled={!agency}
-            onChange={(e) => setValues({ ...values, logoId: e.target.value })}
-            style={FIELD}
-          >
-            <option value="">No logo</option>
-            {pictures.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </p>
-      <p>
-        <label>
-          Help link (https:// or mailto: address)
-          <br />
-          <input
-            type="text"
-            value={values.helpUrl}
-            disabled={!agency}
-            onChange={(e) => setValues({ ...values, helpUrl: e.target.value })}
-            style={FIELD}
-          />
-        </label>
-      </p>
-      <p>
-        <label>
-          Footer line (up to 120 characters; replaces &ldquo;Developed with …&rdquo;)
-          <br />
-          <input
-            type="text"
-            maxLength={120}
-            value={values.footer}
-            disabled={!agency}
-            onChange={(e) => setValues({ ...values, footer: e.target.value })}
-            style={FIELD}
-          />
-        </label>
-      </p>
-      <p>
-        <Button type="submit" color="primary">
-          Save branding
-        </Button>
-      </p>
-      <p role="status">{note}</p>
+      <SettingsCard
+        title="For agencies"
+        {...(agency ? { line: "An Agency licence key is active, so these can be set." } : {})}
+      >
+        {text(
+          "color",
+          "Brand color",
+          "Like #1a5fb4. The admin makes light and dark colors from it that stay easy to read.",
+          { maxLength: 7, placeholder: "#1a5fb4", disabled: !agency },
+        )}
+        {choice(
+          "look",
+          "Look",
+          "For people who have not chosen their own. Each person can change it under Appearance.",
+          [
+            { value: "", label: "The product's own (Clear Sky)" },
+            { value: "clear-sky", label: "Clear Sky" },
+            { value: "pine", label: "Pine" },
+            { value: "ember", label: "Ember" },
+          ],
+        )}
+        {choice("mode", "Light or dark", "For people who have not chosen their own.", [
+          { value: "", label: "The product's own (match the device)" },
+          { value: "light", label: "Light" },
+          { value: "dark", label: "Dark" },
+          { value: "system", label: "Match the device" },
+        ])}
+        {choice("logoId", "Logo", "A picture from your library.", [
+          { value: "", label: "No logo" },
+          ...pictures.map((p) => ({ value: p.id, label: p.name })),
+        ])}
+        {text("helpUrl", "Help link", "An https:// or mailto: address.", { disabled: !agency })}
+        {text("footer", "Footer line", "Up to 120 characters; replaces “Developed with …”.", {
+          maxLength: 120,
+          disabled: !agency,
+        })}
+      </SettingsCard>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setForm(saved);
+          setProblem(null);
+        }}
+      />
     </form>
   );
 }

@@ -28,6 +28,7 @@ export default async function ScreenSizesSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Screen sizes"
+      subtitle="Which screen sizes you design for in the layout editor."
       breadcrumbs={[{ label: "Settings" }, { label: "Screen sizes" }]}
     >
       <SettingsLinks current="screens" />

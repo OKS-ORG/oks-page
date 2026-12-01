@@ -1,30 +1,37 @@
 "use client";
-// Settings > Screen sizes: which of the seven screen sizes the site designs for, with the widths each one covers. The
-// smallest (phone) is always on. One Save button, enabled once something changed.
+// Settings > Screen sizes, on the settings screens' cards: which of the seven screen sizes the site designs for, with the
+// widths each one covers. The smallest (phone) is always on. The bar at the foot saves.
 import { BREAKPOINTS, screenSizesOf } from "@oks-page/content-safety";
-import { Alert, Button } from "oks-ui";
+import { Alert, SwitchField } from "oks-ui";
 import { useState, type FormEvent } from "react";
-
-const same = (a: string[], b: string[]) => a.join() === b.join();
+import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function ScreenSizesScreen({ initial }: { initial: string[] }) {
   const [saved, setSaved] = useState(initial);
   const [on, setOn] = useState(initial);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const changed = !same(on, saved);
+  const [saving, setSaving] = useState(false);
+  const isOn = (sizes: string[], name: string) => name === "base" || sizes.includes(name);
+  const changes = BREAKPOINTS.filter((b) => isOn(on, b.name) !== isOn(saved, b.name)).length;
+  useLeaveWarning(changes > 0);
   const ranges = screenSizesOf(on);
-  const rangeOf = (name: string) => ranges.find((r) => r.name === name);
+  const labels = screenSizesOf(BREAKPOINTS.map((b) => b.name));
 
-  const toggle = (name: string, value: boolean) =>
-    setOn(
-      BREAKPOINTS.filter((b) => (b.name === name ? value : on.includes(b.name))).map((b) => b.name),
+  const toggle = (name: string, value: boolean) => {
+    setNote("");
+    setOn((now) =>
+      BREAKPOINTS.filter((b) => (b.name === name ? value : now.includes(b.name))).map(
+        (b) => b.name,
+      ),
     );
+  };
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
     setNote("Saving…");
+    setSaving(true);
     const response = await fetch("/api/admin/settings/screens", {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -34,6 +41,7 @@ export function ScreenSizesScreen({ initial }: { initial: string[] }) {
       sizes?: string[];
       error?: { message?: string };
     } | null;
+    setSaving(false);
     if (!response.ok || !body?.sizes) {
       setNote("");
       setProblem(body?.error?.message ?? "The screen sizes could not be saved.");
@@ -45,51 +53,51 @@ export function ScreenSizesScreen({ initial }: { initial: string[] }) {
   }
 
   return (
-    <form aria-labelledby="screens-heading" onSubmit={(event) => void save(event)}>
-      <h2 id="screens-heading">Screen sizes</h2>
-      <p>
-        Choose the screen sizes you design for in the layout editor. Phone is always on. Each size
-        you switch on covers the widths shown next to it, up to the next size that is on, so there
-        is never a gap.
-      </p>
-      <p>
-        A style you set for a size that is off is not shown. A page keeps it until the page is saved
-        again, so switching the size back on brings it back.
-      </p>
+    <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <fieldset style={{ border: 0, padding: 0, margin: "1rem 0" }}>
-        <legend>
-          <strong>Sizes you design for</strong>
-        </legend>
+      <SettingsCard
+        title="Sizes you design for"
+        line="Each size you switch on covers the widths shown under its name, up to the next size that is on, so there is never a gap. A style you set for a size that is off is not shown; a page keeps it until the page is saved again, so switching the size back on brings it back."
+      >
         {BREAKPOINTS.map((b) => {
-          const range = rangeOf(b.name);
-          const label = screenSizesOf(BREAKPOINTS.map((x) => x.name)).find(
-            (r) => r.name === b.name,
-          )!.label;
+          const range = ranges.find((r) => r.name === b.name);
+          const id = `screen-${b.name}`;
           return (
-            <label key={b.name} style={{ display: "block", minBlockSize: "32px" }}>
-              <input
-                type="checkbox"
-                checked={b.name === "base" || on.includes(b.name)}
+            <SettingRow
+              key={b.name}
+              label={labels.find((r) => r.name === b.name)!.label}
+              htmlFor={id}
+              changed={isOn(on, b.name) !== isOn(saved, b.name)}
+              helpId={`${id}-range`}
+              help={`${
+                range
+                  ? range.to === null
+                    ? `${range.from} px and wider`
+                    : `${range.from} to ${range.to} px`
+                  : "Off"
+              }${b.name === "base" ? ". Always on." : ""}`}
+            >
+              <SwitchField
+                id={id}
+                aria-describedby={`${id}-range`}
+                checked={isOn(on, b.name)}
                 disabled={b.name === "base"}
-                onChange={(event) => toggle(b.name, event.target.checked)}
-              />{" "}
-              {label}
-              {range
-                ? range.to === null
-                  ? `: ${range.from} px and wider`
-                  : `: ${range.from} to ${range.to} px`
-                : ": off"}
-            </label>
+                onChange={(value) => toggle(b.name, value)}
+                showStateText
+              />
+            </SettingRow>
           );
         })}
-      </fieldset>
-      <p style={{ minBlockSize: "1.5rem" }} role="status">
-        {note}
-      </p>
-      <Button type="submit" isDisabled={!changed}>
-        Save screen sizes
-      </Button>
+      </SettingsCard>
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={saving}
+        onDiscard={() => {
+          setOn(saved);
+          setProblem(null);
+        }}
+      />
     </form>
   );
 }

@@ -44,6 +44,7 @@ export default async function BrandingSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Branding"
+      subtitle="What the admin calls itself."
       breadcrumbs={[{ label: "Settings" }, { label: "Branding" }]}
     >
       <SettingsLinks current="branding" />

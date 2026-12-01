@@ -59,7 +59,8 @@ function v2Ready(): boolean {
         .split("\n")
         .find((l) => l.startsWith("0::"))
         ?.slice(3) ?? "/";
-    const base = join(V2, own);
+    // An earlier try that did not finish has moved this process into the leaf already: the group is the one above it.
+    const base = join(V2, own.replace(/\/oks-host$/, ""));
     const controllers = readFileSync(join(base, "cgroup.controllers"), "utf8").trim();
     if (!controllers.split(/\s+/).includes("memory")) {
       reason = `cgroup v2: the group ${base} offers the controllers "${controllers}", without memory`;
@@ -67,23 +68,52 @@ function v2Ready(): boolean {
     }
     const holder = join(base, "oks-host");
     mkdirSync(holder, { recursive: true });
-    // A group that hands out a controller may hold no processes itself: move every process in it (this one, the shell
-    // and the test runner that started it) into a leaf first.
-    for (const pid of readFileSync(join(base, "cgroup.procs"), "utf8")
-      .split(/\s+/)
-      .filter(Boolean)) {
-      try {
-        writeFileSync(join(holder, "cgroup.procs"), pid);
-      } catch {
-        /* a process that has just ended */
-      }
-    }
-    writeFileSync(join(base, "cgroup.subtree_control"), "+memory");
+    handOutMemory(base, holder);
     v2Base = base;
     return true;
   } catch (error) {
     reason = `cgroup v2: setting up the group failed: ${error instanceof Error ? error.message : String(error)}`;
     return false;
+  }
+}
+
+/** How often the processes are moved out again when the system answers that the group is busy. */
+const BUSY_TRIES = 50;
+
+/**
+ * Switches the memory controller on for the children of `base`. A group that hands out a controller may hold no
+ * processes itself, so every process in it (this one, the shell and whatever started it) is moved into the leaf
+ * `holder` first. One may start in the group meanwhile, and the system then answers "busy": they are moved again.
+ */
+export function handOutMemory(
+  base: string,
+  holder: string,
+  files: {
+    read(path: string): string;
+    write(path: string, value: string): void;
+    wait(milliseconds: number): void;
+  } = {
+    read: (path) => readFileSync(path, "utf8"),
+    write: (path, value) => writeFileSync(path, value),
+    wait: (milliseconds) =>
+      void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds),
+  },
+): void {
+  for (let attempt = 1; ; attempt += 1) {
+    for (const pid of files.read(join(base, "cgroup.procs")).split(/\s+/).filter(Boolean)) {
+      try {
+        files.write(join(holder, "cgroup.procs"), pid);
+      } catch {
+        /* a process that has just ended */
+      }
+    }
+    try {
+      files.write(join(base, "cgroup.subtree_control"), "+memory");
+      return;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "EBUSY" || attempt >= BUSY_TRIES) throw error;
+      files.wait(10);
+    }
   }
 }
 

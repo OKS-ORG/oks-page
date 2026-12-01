@@ -1,8 +1,10 @@
 "use client";
-// Settings > Licences: paste a key, see what each key allows, remove one. A key is checked on the site; nothing is sent.
+// Settings > Licence keys, on the settings screens' cards: paste a key, see what each key allows, remove one. A key is
+// checked on the site; nothing is sent.
 import type { LicencePayload, LicenceState } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, TextAreaField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { SettingRow, SettingsCard } from "./settings-rows";
 
 interface Row {
   licence: LicencePayload;
@@ -19,14 +21,17 @@ const KIND: Record<LicencePayload["kind"], string> = {
 };
 
 const covers = (licence: LicencePayload): string =>
-  licence.covers.includes("*") ? "Everything" : licence.covers.join(", ");
+  licence.covers.includes("*") ? "everything" : licence.covers.join(", ");
 
 const updates = (licence: LicencePayload): string =>
   licence.updatesUntil
-    ? licence.updatesUntil
+    ? `updates until ${licence.updatesUntil}`
     : licence.maxMajor
-      ? `Lifetime for version ${licence.maxMajor}`
-      : "No end date";
+      ? `lifetime for version ${licence.maxMajor}`
+      : "no end date";
+
+const about = (licence: LicencePayload): string =>
+  `${KIND[licence.kind]} · covers ${covers(licence)} · ${licence.sites} ${licence.sites === 1 ? "site" : "sites"} · ${updates(licence)}`;
 
 export function LicencesScreen({ initial, canCheck }: { initial: Row[]; canCheck: boolean }) {
   const [rows, setRows] = useState(initial);
@@ -73,7 +78,7 @@ export function LicencesScreen({ initial, canCheck }: { initial: Row[]; canCheck
   }
 
   return (
-    <div className="oks-licences">
+    <div className="oks-set-form">
       {canCheck ? null : (
         <Alert
           color="warning"
@@ -81,78 +86,61 @@ export function LicencesScreen({ initial, canCheck }: { initial: Row[]; canCheck
           description="This version has no signing key built in, so no key can be added."
         />
       )}
-      <p>
-        A licence key unlocks updates for a paid plug-in or theme. It is checked on this site and
-        nothing is sent to us. When a key ends, the plug-in or theme keeps working; only updates
-        stop.
-      </p>
-      {rows.length === 0 ? (
-        <p>No keys yet.</p>
-      ) : (
-        <table>
-          <caption>Licence keys on this site</caption>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Covers</th>
-              <th scope="col">Sites</th>
-              <th scope="col">Updates until</th>
-              <th scope="col">What it allows</th>
-              <th scope="col">
-                <span className="oks-sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ licence, state }) => (
-              <tr key={licence.id}>
-                <th scope="row">
-                  {licence.holder ? `${licence.id} (${licence.holder})` : licence.id}
-                </th>
-                <td>{KIND[licence.kind]}</td>
-                <td>{covers(licence)}</td>
-                <td>{licence.sites}</td>
-                <td>{updates(licence)}</td>
-                <td>{state.message}</td>
-                <td>
-                  <Button
-                    type="button"
-                    color="danger"
-                    onClick={() => void remove(licence.id)}
-                    aria-label={`Remove key ${licence.id}`}
-                  >
-                    Remove
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <form onSubmit={(event) => void add(event)}>
-        <p>
-          <label htmlFor="licence-key">Add a licence key</label>
-          <br />
-          <textarea
-            id="licence-key"
-            name="key"
-            rows={4}
-            cols={64}
-            spellCheck={false}
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            placeholder="OKS1...."
-          />
-        </p>
-        <p>
-          <Button color="primary" type="submit" disabled={key.trim() === ""}>
-            Add key
-          </Button>
-        </p>
+      <SettingsCard
+        title="Keys on this site"
+        line="A licence key unlocks updates for a paid plug-in or theme. It is checked on this site and nothing is sent to us. When a key ends, the plug-in or theme keeps working; only updates stop."
+      >
+        {rows.length === 0 ? (
+          <div className="oks-set-actions">
+            <p>No keys yet.</p>
+          </div>
+        ) : (
+          rows.map(({ licence, state }) => (
+            <SettingRow
+              key={licence.id}
+              read
+              group={`Key ${licence.id}`}
+              label={licence.holder ? `${licence.id} (${licence.holder})` : licence.id}
+              help={about(licence)}
+            >
+              <p>{state.message}</p>
+              <div>
+                <Button
+                  type="button"
+                  variant="bordered"
+                  color="danger"
+                  onPress={() => void remove(licence.id)}
+                  aria-label={`Remove key ${licence.id}`}
+                >
+                  Remove
+                </Button>
+              </div>
+            </SettingRow>
+          ))
+        )}
+      </SettingsCard>
+      <form className="oks-set-draft" aria-label="Add a key" onSubmit={(e) => void add(e)}>
+        <SettingsCard title="A new key">
+          <SettingRow label="Add a licence key" htmlFor="licence-key">
+            <TextAreaField
+              id="licence-key"
+              name="key"
+              rows={4}
+              spellCheck={false}
+              value={key}
+              onChange={setKey}
+              placeholder="OKS1...."
+            />
+          </SettingRow>
+          <div className="oks-set-actions">
+            {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
+            <Button color="primary" type="submit" isDisabled={key.trim() === ""}>
+              Add key
+            </Button>
+            <p role="status">{note}</p>
+          </div>
+        </SettingsCard>
       </form>
-      {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status">{note}</p>
     </div>
   );
 }

@@ -34,8 +34,11 @@ export function SettingRow({
   helpId,
   changed,
   read,
+  group,
   children,
 }: {
+  /** A name for the row as a whole, for a row of a list that is acted on (a licence key). */
+  group?: string;
   /** The name is something to read (a cookie, a value that is only shown), not the name of a group. */
   read?: boolean;
   /** The setting differs from what is saved: it is marked "Changed". */
@@ -48,7 +51,7 @@ export function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="oks-set-row">
+    <div className="oks-set-row" {...(group ? { role: "group", "aria-label": group } : {})}>
       <div className="oks-set-label">
         {htmlFor ? (
           <label htmlFor={htmlFor}>{label}</label>

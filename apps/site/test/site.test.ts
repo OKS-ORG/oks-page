@@ -8048,16 +8048,17 @@ describe.skipIf(!findBrowser())(
       ]);
       try {
         await page.goto(site.base + "/admin/settings/screens");
-        const laptop = page.getByRole("checkbox", { name: /^Laptop/ });
-        await laptop.waitFor();
+        const range = (size: string) => page.locator(`#screen-${size}-range`).textContent();
+        await page.locator("#screen-laptop-range").waitFor();
         // The widths follow the list: with phone, tablet and desktop on, the laptop size is off.
-        expect(await page.getByText("Desktop: 1025 px and wider").isVisible()).toBe(true);
-        expect(await page.getByText("Laptop: off").isVisible()).toBe(true);
-        await laptop.check();
+        expect(await range("desktop")).toBe("1025 px and wider");
+        expect(await range("laptop")).toBe("Off");
+        await interactive(page);
+        await page.getByText("Laptop", { exact: true }).click();
         // Laptop on: it takes the widths from 1025, and the desktop starts right after it, with no gap.
-        expect(await page.getByText("Laptop: 1025 to 1366 px").isVisible()).toBe(true);
-        expect(await page.getByText("Desktop: 1367 px and wider").isVisible()).toBe(true);
-        await page.getByRole("button", { name: "Save screen sizes" }).click();
+        await expect.poll(() => range("laptop")).toBe("1025 to 1366 px");
+        expect(await range("desktop")).toBe("1367 px and wider");
+        await page.getByRole("button", { name: "Save changes" }).click();
         await page.getByText("Screen sizes saved.").waitFor();
         const saved = await call(page, "GET", "/api/admin/settings/screens");
         expect(saved.json!["sizes"]).toEqual(["base", "tablet", "laptop", "desktop"]);
@@ -10868,6 +10869,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("heading", { name: "Licence keys", level: 1 }).waitFor();
       await page.getByText("No keys yet.").waitFor();
       expect(await axeViolations(page)).toEqual([]);
+      await interactive(page);
       const add = async (token: string) => {
         await page.getByLabel("Add a licence key").fill(token);
         await page.getByRole("button", { name: "Add key" }).click();
@@ -10890,7 +10892,7 @@ describe.skipIf(!findBrowser())(
         ),
       );
       await page.getByText("This key was not made by us, or it was changed.").waitFor();
-      expect(await page.getByRole("row", { name: /forged/ }).count()).toBe(0);
+      expect(await page.getByRole("group", { name: /forged/ }).count()).toBe(0);
 
       // A yearly key and an ended one are listed; the ended one says it keeps working.
       await add(
@@ -10905,7 +10907,7 @@ describe.skipIf(!findBrowser())(
           holder: "Anna",
         }),
       );
-      await page.getByRole("row", { name: /year-key/ }).waitFor();
+      await page.getByRole("group", { name: /year-key/ }).waitFor();
       await add(
         signedLicence({
           id: "old-key",
@@ -10917,10 +10919,10 @@ describe.skipIf(!findBrowser())(
           issued: "2019-01-01",
         }),
       );
-      const oldRow = page.getByRole("row", { name: /old-key/ });
+      const oldRow = page.getByRole("group", { name: /old-key/ });
       await oldRow.waitFor();
       expect(await oldRow.textContent()).toContain("keeps working");
-      const yearRow = page.getByRole("row", { name: /year-key/ });
+      const yearRow = page.getByRole("group", { name: /year-key/ });
       expect(await yearRow.textContent()).toContain("Updates until 2099-12-31.");
       expect(await yearRow.textContent()).toContain("3");
       // The same key twice is refused.
@@ -10940,13 +10942,14 @@ describe.skipIf(!findBrowser())(
 
       // The keys are kept, and one can be removed.
       await page.reload();
-      await page.getByRole("row", { name: /year-key/ }).waitFor();
+      await page.getByRole("group", { name: /year-key/ }).waitFor();
+      await interactive(page);
       await page.getByRole("button", { name: "Remove key old-key" }).click();
       await page.getByText("The key is removed.").waitFor();
-      expect(await page.getByRole("row", { name: /old-key/ }).count()).toBe(0);
+      expect(await page.getByRole("group", { name: /old-key/ }).count()).toBe(0);
       await page.reload();
-      await page.getByRole("row", { name: /year-key/ }).waitFor();
-      expect(await page.getByRole("row", { name: /old-key/ }).count()).toBe(0);
+      await page.getByRole("group", { name: /year-key/ }).waitFor();
+      expect(await page.getByRole("group", { name: /old-key/ }).count()).toBe(0);
 
       // An editor may not see or change the keys.
       const editor = await signedIn(cara);
@@ -15780,8 +15783,9 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("heading", { name: "Branding", level: 1 }).waitFor();
       await page.getByText("These need an Agency licence key").waitFor();
       expect(await page.getByLabel(/^Footer line/).isDisabled()).toBe(true);
+      await interactive(page);
       await page.getByLabel(/^Admin name/).fill("Weber <b>Studio</b>");
-      await page.getByRole("button", { name: "Save branding" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText(/Saved/).waitFor();
       await page.goto(site.base + "/admin");
       await page.locator("a.oks-brand", { hasText: "Weber Studio" }).waitFor();
