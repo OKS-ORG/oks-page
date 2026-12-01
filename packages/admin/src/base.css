@@ -2877,22 +2877,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   flex-direction: column;
   gap: 12px;
 }
-.oks-save-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 24px;
-  background: var(--adm-card);
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-}
-.oks-save-bar > p {
-  margin: 0;
-  color: var(--adm-muted);
-  font-size: 14px;
-}
 
 /* ---- The settings list at the left, and the save bar at the foot (the settings boards). ---- */
 .oks-shell-body > main .oks-settings-links ul {
@@ -2981,30 +2965,57 @@ main .oks-list-tabs > a[aria-current="page"] {
     flex: none;
   }
 }
-/* The bar stays in sight at the foot of the window while the settings scroll past it. */
+/* The unsaved-changes bar: dark on the light page (light on the dark one), in sight at the foot while there is something to
+   save or to say. */
+.oks-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 12px 24px;
+  background: var(--adm-ink);
+  color: var(--adm-card);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-save-bar > p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: inherit;
+  font-weight: 600;
+}
 .oks-shell-body > main > :is(form, div).oks-set-form > .oks-save-bar {
   position: sticky;
   z-index: 5;
-  bottom: 0;
+  bottom: 16px;
   margin-top: auto;
-  border-width: 1px 0 0;
-  border-radius: 0;
 }
-/* The bar stays over the foot of the screen: a field reached with the keyboard is scrolled clear of it. */
-html:has(.oks-set-form > .oks-save-bar) {
-  scroll-padding-block-end: 96px;
-}
-.oks-admin .oks-save-bar .oksButton {
-  margin: 0;
-}
-.oks-admin .oks-save-bar .oksButton:disabled {
-  background: var(--adm-line);
-  color: var(--adm-muted);
+.oks-shell-body > main .oks-save-bar[data-state="clean"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .oks-save-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
+}
+.oks-shell-body > main .oks-save-bar > .oks-save-actions,
+.oks-admin .oks-save-bar .oksButton {
+  margin: 0;
+}
+.oks-admin .oks-save-bar .oksButton[data-variant="bordered"] {
+  background: transparent;
+  border-color: var(--adm-muted);
+  color: var(--adm-card);
+}
+
+/* The bar stays over the foot of the screen: a field reached with the keyboard is scrolled clear of it. */
+html:has(.oks-set-form > .oks-save-bar:not([data-state="clean"])) {
+  scroll-padding-block-end: 96px;
 }
 .oks-set-icon {
   display: flex;

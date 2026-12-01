@@ -1572,6 +1572,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     ]);
     await page.reload();
     await row("News and views").first().waitFor();
+    await interactive(page); // a press before the page is awake is lost (seen on GitHub, Node 24)
     await row("News and views").first().getByRole("button", { name: "Delete" }).click();
     const confirm = page.getByRole("alertdialog");
     await confirm.getByText(/Posts that have only this category move to Uncategorised/).waitFor();
@@ -13415,13 +13416,14 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
 
     await page.goto(site.base + "/admin/settings/reading");
     await page.getByRole("heading", { name: "Reading", level: 1 }).waitFor();
-    expect(await page.getByRole("button", { name: "Save changes" }).isDisabled()).toBe(true);
+    // Nothing to save yet, so no bar.
+    expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
     expect(await axeViolations(page)).toEqual([]);
     await interactive(page);
     await page.getByText("Your latest posts", { exact: true }).click();
     await page.getByLabel("Posts per page").fill("2");
     await page.getByText("A summary", { exact: true }).click();
-    await page.getByText("3 unsaved changes", { exact: true }).waitFor();
+    await page.getByText("You have 3 unsaved changes", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Reading settings saved. Your site shows the change now.").waitFor();
 
@@ -13577,7 +13579,8 @@ describe.skipIf(!findBrowser())(
       );
       await page.goto(site.base + "/admin/settings/writing");
       await page.getByRole("heading", { name: "Writing", level: 1 }).waitFor();
-      expect(await page.getByRole("button", { name: "Save changes" }).isDisabled()).toBe(true);
+      // Nothing to save yet, so no bar.
+      expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
       expect(await axeViolations(page)).toEqual([]);
       await interactive(page);
       await page.getByLabel("Default category").selectOption({ label: "News" });
@@ -13601,7 +13604,7 @@ describe.skipIf(!findBrowser())(
       await page.goto(site.base + "/admin/settings/writing");
       await interactive(page);
       await page.getByText("Check accessibility while writing", { exact: true }).click();
-      await page.getByText("1 unsaved change", { exact: true }).waitFor();
+      await page.getByText("You have 1 unsaved change", { exact: true }).waitFor();
       await page.getByText("Changed", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Writing settings saved. New posts start with them.").waitFor();
@@ -13615,7 +13618,7 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Not set up yet", { exact: true }).waitFor();
       await interactive(page);
       await page.getByLabel("Shortest password allowed").selectOption("14");
-      await page.getByRole("button", { name: "Discard changes" }).click();
+      await page.getByRole("button", { name: "Discard", exact: true }).click();
       expect(await page.getByLabel("Shortest password allowed").inputValue()).toBe("10");
       await page.getByLabel("Shortest password allowed").selectOption("14");
       await page.getByRole("button", { name: "Save changes" }).click();

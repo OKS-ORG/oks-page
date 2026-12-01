@@ -70,16 +70,10 @@ export function SettingRow({
   );
 }
 
-export function SaveBar({ note, children }: { note: string; children: ReactNode }) {
-  return (
-    <div className="oks-save-bar">
-      <p role="status">{note}</p>
-      {children}
-    </div>
-  );
-}
-
-/** The foot of a settings screen: how much is unsaved, and the buttons that save it or throw it away. */
+/**
+ * The foot of a settings screen (the approved design): a dark bar that comes up while something is unsaved, with how much it
+ * is and the buttons that save it or throw it away. After a save it says what happened; with nothing to say it takes no room.
+ */
 export function ChangesBar({
   changes,
   note,
@@ -95,30 +89,28 @@ export function ChangesBar({
   saving: boolean;
   onDiscard: () => void;
 }) {
+  const unsaved = changes > 0 || saving;
   return (
-    <SaveBar
-      note={
-        changes > 0
-          ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}`
-          : note || "No changes"
-      }
-    >
-      <div className="oks-save-actions">
-        {changes > 0 ? (
-          <Button variant="bordered" onPress={onDiscard}>
-            Discard changes
+    <div className="oks-save-bar" data-state={unsaved ? "unsaved" : note ? "said" : "clean"}>
+      <p role="status">
+        {changes > 0 ? `You have ${changes} unsaved ${changes === 1 ? "change" : "changes"}` : note}
+      </p>
+      {unsaved ? (
+        <div className="oks-save-actions">
+          <Button variant="bordered" isDisabled={saving} onPress={onDiscard}>
+            Discard
           </Button>
-        ) : null}
-        <Button
-          color="primary"
-          type={onSave ? "button" : "submit"}
-          {...(onSave ? { onPress: onSave } : {})}
-          isDisabled={changes === 0 || saving}
-        >
-          Save changes
-        </Button>
-      </div>
-    </SaveBar>
+          <Button
+            color="primary"
+            type={onSave ? "button" : "submit"}
+            {...(onSave ? { onPress: onSave } : {})}
+            isDisabled={saving}
+          >
+            Save changes
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
