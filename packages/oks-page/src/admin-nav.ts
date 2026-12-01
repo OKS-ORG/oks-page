@@ -6,7 +6,7 @@ export interface NavLeaf {
 }
 
 export interface NavItem extends NavLeaf {
-  /** The heading the item sits under in the menu: "Content", "Site" or "Manage". The Dashboard has none. */
+  /** The heading the item sits under in the menu: "Content", "Site" or "Manage". Home has none. */
   group?: string;
   /** Other screens that belong to this place: the menu marks it while one of them is open. */
   covers?: string[];
@@ -36,7 +36,7 @@ const rule = (key: string, label: string, href: string, needs: string[] = SETTIN
 
 /** In the order of the design's side menu (1 December 2026); the screens it does not draw keep their group. */
 const ENTRIES: Entry[] = [
-  rule("home", "Dashboard", "/admin", []),
+  rule("home", "Home", "/admin", []),
   { ...rule("pages", "Pages", "/admin/pages", WRITING), group: "Content" },
   {
     key: "posts-menu",
@@ -46,13 +46,6 @@ const ENTRIES: Entry[] = [
       rule("posts", "All posts", "/admin/posts", WRITING),
       rule("taxonomies", "Categories and tags", "/admin/categories", ["content.publish_any"]),
     ],
-  },
-  {
-    ...rule("content", "Content", "/admin/content", [
-      "content_types.manage",
-      "content.publish_any",
-    ]),
-    group: "Content",
   },
   {
     ...rule("media", "Media", "/admin/media", ["media.upload", "media.edit_own", "media.edit_any"]),
@@ -70,14 +63,16 @@ const ENTRIES: Entry[] = [
     ],
   },
   { ...rule("menus", "Menus", "/admin/menus", ["menus.manage"]), group: "Site" },
-  { ...rule("publish", "Publish", "/admin/tools/publish"), group: "Site" },
   { ...rule("plugins", "Plugins", "/admin/tools/plugins", ["plugins.manage"]), group: "Site" },
-  { ...rule("users", "Users", "/admin/users", ["users.manage"]), group: "Manage" },
+  { ...rule("users", "People", "/admin/users", ["users.manage"]), group: "Manage" },
   {
     key: "tools-menu",
     label: "Tools",
     group: "Manage",
     children: [
+      // The design's side menu does not draw these two: they sit here (1 December 2026).
+      rule("content", "Content", "/admin/content", ["content_types.manage", "content.publish_any"]),
+      rule("publish", "Publish", "/admin/tools/publish"),
       rule("import", "Import and export", "/admin/tools/import"),
       rule("tools", "Search", "/admin/tools/search"),
       rule("statistics", "Statistics", "/admin/tools/statistics"),

@@ -24,7 +24,7 @@ import { RoleForm } from "./role-form";
 import { RolesScreen } from "./roles-screen";
 import { UsersScreen } from "./users-screen";
 
-export const metadata: Metadata = { title: "Users", robots: { index: false } };
+export const metadata: Metadata = { title: "People", robots: { index: false } };
 
 export default async function UsersPage({
   searchParams,
@@ -77,7 +77,7 @@ export default async function UsersPage({
         {...frame}
         title={query.role ? name : "Roles"}
         breadcrumbs={[
-          { label: "Users", href: "/admin/users" },
+          { label: "People", href: "/admin/users" },
           ...(query.role
             ? [{ label: "Roles", href: "/admin/users?view=roles" }, { label: name }]
             : [{ label: "Roles" }]),
@@ -103,7 +103,7 @@ export default async function UsersPage({
       <AdminFrame
         {...frame}
         title={person.name}
-        breadcrumbs={[{ label: "Users", href: "/admin/users" }, { label: person.name }]}
+        breadcrumbs={[{ label: "People", href: "/admin/users" }, { label: person.name }]}
       >
         <PersonScreen
           key={person.userId}
@@ -116,7 +116,7 @@ export default async function UsersPage({
       </AdminFrame>
     );
   return (
-    <AdminFrame {...frame} title="Users" breadcrumbs={[{ label: "Users" }]}>
+    <AdminFrame {...frame} title="People" breadcrumbs={[{ label: "People" }]}>
       <UsersScreen
         you={member.user.id}
         members={members}

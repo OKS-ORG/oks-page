@@ -113,7 +113,7 @@ export function PrivacyRequestsScreen() {
     };
     setNote(
       `Deleted ${done.items} item${done.items === 1 ? "" : "s"}, ${done.files} file${done.files === 1 ? "" : "s"} and ${done.emails} email record${done.emails === 1 ? "" : "s"}.` +
-        (done.account ? " The person's account is still there: remove it in Users." : ""),
+        (done.account ? " The person's account is still there: remove it under People." : ""),
     );
     await find(result.email);
   }

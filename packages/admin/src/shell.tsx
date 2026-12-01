@@ -4,9 +4,11 @@ import {
   AccountBlock,
   Sidebar,
   SidebarMenu,
+  SiteCard,
   type ShellNavItem,
   type SidebarAccount,
   type SidebarNotice,
+  type SidebarSite,
 } from "./sidebar.js";
 import { ScreenHead } from "./screen-head.js";
 import { ShellFooter, TabStrip, type FooterInfo, type TabStripProps } from "./tabs.js";
@@ -31,6 +33,8 @@ export interface ShellProps {
   account?: SidebarAccount;
   /** A short note above the account (for example that an update is waiting). */
   notice?: SidebarNotice;
+  /** The site being looked after, as a card above the menu. */
+  site?: SidebarSite;
   onCollapsedChange?: (collapsed: boolean) => void;
   selectedKey: string;
   /** The screen's title: the one h1 of the page. */
@@ -73,6 +77,7 @@ export function Shell({
   collapsed: collapsedProp = false,
   account,
   notice,
+  site,
   onCollapsedChange,
   selectedKey,
   title,
@@ -147,6 +152,7 @@ export function Shell({
   }, [wide, collapsed]);
   const menu = (
     <>
+      {site ? <SiteCard site={site} collapsed={false} /> : null}
       <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={false} />
       {account ? (
         <div className="oks-sidebar-foot">
@@ -168,6 +174,7 @@ export function Shell({
           onCollapsedChange={toggle}
           {...(account ? { account } : {})}
           {...(notice ? { notice } : {})}
+          {...(site ? { site } : {})}
         />
       ) : null}
       <div className="oks-shell-body">

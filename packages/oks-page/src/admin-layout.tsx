@@ -9,6 +9,7 @@ import {
   fontFaceCss,
   listLicences,
   loadAppearance,
+  loadGeneralSettings,
   loadWhiteLabel,
   LOOKS,
   logoOf,
@@ -90,9 +91,12 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
       member.user.id,
       await siteAppearance(member.siteId),
     );
+    const host = (await headers()).get("host") ?? "";
+    const general = await loadGeneralSettings(runner, member.siteId).catch(() => null);
     const hints: MenuHints = {
       ...NO_HINTS,
       roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
+      site: general?.siteName ? { name: general.siteName, address: host } : null,
     };
     if (!member.mustSetUpTwoFactor) {
       const actor = await actorOf(member);

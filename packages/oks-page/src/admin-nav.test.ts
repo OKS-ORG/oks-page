@@ -14,16 +14,16 @@ describe("the menu for each default role", () => {
       "pages",
       "posts",
       "taxonomies",
-      "content",
       "media",
       "comments",
       "themes",
       "look",
       "site-editor",
       "menus",
-      "publish",
       "plugins",
       "users",
+      "content",
+      "publish",
       "import",
       "tools",
       "statistics",
@@ -41,10 +41,10 @@ describe("the menu for each default role", () => {
       "pages",
       "posts",
       "taxonomies",
-      "content",
       "media",
       "comments",
       "menus",
+      "content",
     ]);
   });
   test("author writes and uploads, but has no settings", () => {
@@ -71,17 +71,15 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
   };
   test("the main lines follow the design: the Dashboard, then Content, Site and Manage", () => {
     expect(everything().map((i) => `${i.group ?? "-"}: ${i.label}`)).toEqual([
-      "-: Dashboard",
+      "-: Home",
       "Content: Pages",
       "Content: Posts",
-      "Content: Content",
       "Content: Media",
       "Content: Comments",
       "Site: Design",
       "Site: Menus",
-      "Site: Publish",
       "Site: Plugins",
-      "Manage: Users",
+      "Manage: People",
       "Manage: Tools",
       "Manage: Settings",
     ]);
@@ -94,6 +92,8 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
     expect(under("posts-menu")).toEqual(["All posts", "Categories and tags"]);
     expect(under("design")).toEqual(["Themes", "Look", "Site editor"]);
     expect(under("tools-menu")).toEqual([
+      "Content",
+      "Publish",
       "Import and export",
       "Search",
       "Statistics",
@@ -110,7 +110,7 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
   test("a sub-menu with one place left is that place itself", () => {
     const writer = navFor((c) => c === "content.create");
     expect(writer.map((i) => [i.label, i.href, i.children])).toEqual([
-      ["Dashboard", "/admin", undefined],
+      ["Home", "/admin", undefined],
       ["Pages", "/admin/pages", undefined],
       ["Posts", "/admin/posts", undefined],
     ]);

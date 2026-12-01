@@ -4852,6 +4852,77 @@ fieldset.oks-stack > legend {
   }
 }
 
+/* The site's card above the menu: its first letter on the accent, its name and address. */
+.oks-admin a.oks-site {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+  color: var(--adm-ink);
+  text-decoration: none;
+}
+.oks-admin a.oks-site:hover {
+  background: var(--adm-hover);
+}
+.oks-site-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-a1);
+  color: var(--adm-on-accent);
+  font-weight: 700;
+}
+.oks-site-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-site-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-site-words b {
+  font-weight: 600;
+}
+.oks-site-words span {
+  color: var(--adm-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-sidebar[data-collapsed="true"] a.oks-site {
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-color: transparent;
+}
+
+/* In the phone's menu: room under the site's card, and the account across the line, from its start. */
+.oks-admin .oksDrawer a.oks-site {
+  margin-bottom: 12px;
+}
+.oks-admin .oksDrawer .oks-account[data-variant="ghost"] {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 12px;
+  color: var(--adm-ink);
+  text-align: start;
+}
+.oks-admin .oksDrawer .oks-account .oksButtonLabel {
+  flex: 1;
+}
+
 /* A group of the side menu stands clear of what is above it. */
 .oks-admin .oks-menu-box .oksNavList + .oksNavSection {
   margin-top: 12px;

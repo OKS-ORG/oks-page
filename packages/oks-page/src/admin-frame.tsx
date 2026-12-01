@@ -201,6 +201,7 @@ export function AdminFrame({
         ],
       }}
       siteLink={{ label: "View site", href: "/" }}
+      {...(hints.site ? { site: { ...hints.site, href: "/admin" } } : {})}
       selectedKey={nav.find((n) => n.covers?.includes(selectedKey))?.key ?? selectedKey}
       title={title}
       {...(subtitle ? { subtitle } : {})}

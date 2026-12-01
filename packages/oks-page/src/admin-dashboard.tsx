@@ -183,7 +183,7 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
           ) : null}
         </>
       }
-      breadcrumbs={[{ label: data.siteName }, { label: "Dashboard" }]}
+      breadcrumbs={[{ label: "Home" }, { label: "Dashboard" }]}
     >
       {data.needs.length > 0 ? (
         <Box

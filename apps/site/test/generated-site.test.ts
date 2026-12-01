@@ -108,8 +108,8 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
         level: 1,
       })
       .waitFor();
-    // The site's name stands in the top bar.
-    expect(await page.locator(".oks-header").innerText()).toContain("Made by the installer");
+    // The site's name stands in its card above the menu.
+    await page.locator(".oks-site", { hasText: "Made by the installer" }).waitFor();
     await page.close();
   }, 120_000);
 

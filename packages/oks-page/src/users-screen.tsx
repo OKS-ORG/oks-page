@@ -272,7 +272,7 @@ export function UsersScreen({
   return (
     <div className="oks-people">
       <ScreenHead
-        title="Users"
+        title="People"
         subtitle="People who can sign in to this site, and what each of them may do."
         actions={
           <>

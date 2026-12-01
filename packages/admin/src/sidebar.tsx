@@ -49,6 +49,27 @@ export interface AccountAction {
   onSelect?: () => void;
 }
 
+/** The site being looked after, as a card above the menu (the approved design). */
+export interface SidebarSite {
+  name: string;
+  address: string;
+  href: string;
+}
+
+export function SiteCard({ site, collapsed }: { site: SidebarSite; collapsed: boolean }) {
+  return (
+    <a className="oks-site" href={site.href} title={collapsed ? site.name : undefined}>
+      <span className="oks-site-mark" aria-hidden="true">
+        {site.name.trim().slice(0, 1).toUpperCase() || "?"}
+      </span>
+      <span className={collapsed ? "oks-sr-only" : "oks-site-words"}>
+        <b>{site.name}</b>
+        <span>{site.address}</span>
+      </span>
+    </a>
+  );
+}
+
 export interface SidebarNotice {
   text: string;
   href: string;
@@ -66,6 +87,8 @@ export interface SidebarProps {
   account?: SidebarAccount;
   /** A short note above the account, such as "Update available". */
   notice?: SidebarNotice;
+  /** The site being looked after. */
+  site?: SidebarSite;
 }
 
 const OPEN_KEY = "oks-menu-open";
@@ -262,6 +285,7 @@ export function Sidebar({
   onJump,
   account,
   notice,
+  site,
 }: SidebarProps) {
   const fold = collapsed ? "Expand menu" : "Collapse menu";
   return (
@@ -306,6 +330,7 @@ export function Sidebar({
           )}
         </Button>
       ) : null}
+      {site ? <SiteCard site={site} collapsed={collapsed} /> : null}
       <div className="oks-menu-scroll">
         <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={collapsed} />
       </div>

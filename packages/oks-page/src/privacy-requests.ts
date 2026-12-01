@@ -232,7 +232,7 @@ export async function findPersonalData(
       label: "User account",
       total: 1,
       deletable: false,
-      note: "This person has an account on the site. Change or remove it in Users; it is not removed here.",
+      note: "This person has an account on the site. Change or remove it under People; it is not removed here.",
       items: [
         {
           key: String(account["id"]),

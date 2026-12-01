@@ -1204,7 +1204,8 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await signIn(page);
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/admin");
-    expect(await page.locator(".oks-header").innerText()).toContain("Anna's Garden");
+    // The site's card stands above the menu.
+    await page.locator(".oks-site", { hasText: "Anna's Garden" }).waitFor();
     expect(await page.getByRole("link", { name: "View site" }).getAttribute("href")).toBe("/");
     // The menu, with the account at its foot, is drawn in the browser a moment after the heading.
     const account = page.getByRole("button", { name: "Account: Anna, Administrator" });
@@ -6050,7 +6051,7 @@ describe.skipIf(!findBrowser())(
 
       // The owner opens Users, sees themselves, and makes an invitation for Eli as an editor.
       await page.goto(`${site.base}/admin/users`);
-      await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "People", level: 1 }).waitFor();
       await page.getByRole("cell", { name: /^Mira \(you\)/ }).waitFor();
       await page.getByRole("button", { name: "Add a person" }).click();
       await page.getByLabel(/^Name/).fill("Eli");
@@ -6246,7 +6247,7 @@ describe.skipIf(!findBrowser())(
         .getByRole("button", { name: "Remove", exact: true })
         .click();
       await page.waitForURL(`${site.base}/admin/users`);
-      await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "People", level: 1 }).waitFor();
       await page.getByRole("row", { name: /Eli Stone/ }).waitFor({ state: "detached" });
       await eli.goto(`${site.base}/admin`);
       await eli.waitForURL("**/admin/login");
@@ -10908,8 +10909,19 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("dialog").waitFor({ state: "detached" });
       // An editor fills the screen, without the menu and its bar: its search is the keyboard's.
       await page.locator(".oks-editbar").waitFor();
-      await page.keyboard.press("Control+k");
-      await page.getByPlaceholder("Search the admin").fill("zzzz nothing");
+      // A key pressed before the page listens for it is lost, so it is pressed until the search is there.
+      const search = page.getByPlaceholder("Search the admin");
+      await expect
+        .poll(
+          async () => {
+            if ((await search.count()) === 0) await page.keyboard.press("Control+k");
+            await page.waitForTimeout(500);
+            return search.count();
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(1);
+      await search.fill("zzzz nothing");
       await page
         .getByText(/No results|Nothing/i)
         .first()
@@ -14408,7 +14420,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       "Handoff",
       "Settings",
       "Plugins",
-      "Users",
+      "People",
       "Tools",
       "Menus",
       "Categories and tags",
