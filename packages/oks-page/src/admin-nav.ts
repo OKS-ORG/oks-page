@@ -6,8 +6,10 @@ export interface NavLeaf {
 }
 
 export interface NavItem extends NavLeaf {
-  /** The heading the item sits under in the menu: "Content" or "Site". Settings has none. */
+  /** The heading the item sits under in the menu: "Content", "Site" or "Manage". The Dashboard has none. */
   group?: string;
+  /** Other screens that belong to this place: the menu marks it while one of them is open. */
+  covers?: string[];
   /** The lines under an item that opens in place (one level, docs/18-new-look.md). */
   children?: NavLeaf[];
 }
@@ -18,7 +20,10 @@ const ANY = (can: (capability: string) => boolean, capabilities: string[]) =>
 type Rule = NavLeaf & { needs: string[] };
 
 /** One place of the menu: a plain link, or a heading with places under it. */
-type Entry = (Rule | { key: string; label: string; children: Rule[] }) & { group?: string };
+type Entry = (Rule | { key: string; label: string; children: Rule[] }) & {
+  group?: string;
+  covers?: string[];
+};
 
 const WRITING = ["content.create", "content.edit_own", "content.edit_any"];
 const SETTINGS = ["settings.manage"];
@@ -29,9 +34,9 @@ const rule = (key: string, label: string, href: string, needs: string[] = SETTIN
   needs,
 });
 
-/** In the order of the design's sidebar board; the screens the board does not draw sit in a sub-menu (29 Nov 2026). */
+/** In the order of the design's side menu (1 December 2026); the screens it does not draw keep their group. */
 const ENTRIES: Entry[] = [
-  { ...rule("home", "Dashboard", "/admin", []), group: "Content" },
+  rule("home", "Dashboard", "/admin", []),
   { ...rule("pages", "Pages", "/admin/pages", WRITING), group: "Content" },
   {
     key: "posts-menu",
@@ -60,17 +65,18 @@ const ENTRIES: Entry[] = [
     group: "Site",
     children: [
       rule("themes", "Themes", "/admin/settings/themes"),
+      rule("look", "Look", "/admin/settings/look"),
       rule("site-editor", "Site editor", "/admin/settings/site-editor"),
-      rule("menus", "Menus", "/admin/menus", ["menus.manage"]),
     ],
   },
+  { ...rule("menus", "Menus", "/admin/menus", ["menus.manage"]), group: "Site" },
   { ...rule("publish", "Publish", "/admin/tools/publish"), group: "Site" },
   { ...rule("plugins", "Plugins", "/admin/tools/plugins", ["plugins.manage"]), group: "Site" },
-  { ...rule("users", "Users", "/admin/users", ["users.manage"]), group: "Site" },
+  { ...rule("users", "Users", "/admin/users", ["users.manage"]), group: "Manage" },
   {
     key: "tools-menu",
     label: "Tools",
-    group: "Site",
+    group: "Manage",
     children: [
       rule("import", "Import and export", "/admin/tools/import"),
       rule("tools", "Search", "/admin/tools/search"),
@@ -82,16 +88,11 @@ const ENTRIES: Entry[] = [
       rule("agency", "Agency dashboard", "/admin/tools/agency"),
     ],
   },
+  // One line: the settings screens have one list of their own, on the screen (backups, updates and health are in it).
   {
-    key: "settings",
-    label: "Settings",
-    children: [
-      rule("general", "General", "/admin/settings/general"),
-      rule("look", "Look", "/admin/settings/look"),
-      rule("backups", "Backups", "/admin/tools/backups"),
-      rule("updates", "Updates", "/admin/tools/updates"),
-      rule("health", "Site health", "/admin/tools/health"),
-    ],
+    ...rule("settings", "Settings", "/admin/settings/general"),
+    group: "Manage",
+    covers: ["general", "backups", "updates", "health"],
   },
 ];
 
@@ -106,7 +107,8 @@ export function navFor(can: (capability: string) => boolean): NavItem[] {
   for (const entry of ENTRIES) {
     const group = entry.group ? { group: entry.group } : {};
     if (!("children" in entry)) {
-      if (mine(entry)) out.push({ ...leaf(entry), ...group });
+      const covers = entry.covers ? { covers: entry.covers } : {};
+      if (mine(entry)) out.push({ ...leaf(entry), ...group, ...covers });
       continue;
     }
     const children = entry.children.filter(mine).map(leaf);

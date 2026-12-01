@@ -20,7 +20,6 @@ import { AdminFrame } from "./admin-frame";
 import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
 import { SiteEditor, type PreviewPage, type SavedSection } from "./site-editor";
 
 export const metadata: Metadata = { title: "Site editor", robots: { index: false } };
@@ -88,17 +87,9 @@ export default async function SiteEditorPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="site-editor"
       title="Site editor"
-      breadcrumbs={[{ label: "Settings" }, { label: "Site editor" }]}
+      breadcrumbs={[{ label: "Design" }, { label: "Site editor" }]}
       rail={editing}
     >
-      {/* The editor takes the width; on a phone, where it does not open, the other settings stay one tap away. */}
-      {editing ? (
-        <div className="oks-phone-only">
-          <SettingsLinks current="site-editor" />
-        </div>
-      ) : (
-        <SettingsLinks current="site-editor" />
-      )}
       {themeId && found && layouts?.ok && layouts.layouts.length > 0 ? (
         <SiteEditor
           themeId={themeId}

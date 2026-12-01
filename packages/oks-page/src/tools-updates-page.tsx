@@ -9,6 +9,7 @@ import { AdminFrame } from "./admin-frame";
 import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
+import { SettingsLinks } from "./settings-links";
 import { currentUpdateView, updateUrl } from "./updates-context";
 import { UpdatesScreen } from "./updates-screen";
 
@@ -30,8 +31,9 @@ export default async function ToolsUpdatesPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="updates"
       title="Updates"
-      breadcrumbs={[{ label: "Tools" }, { label: "Updates" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Updates" }]}
     >
+      <SettingsLinks current="updates" />
       <UpdatesScreen view={view} hasServer={updateUrl() !== undefined} />
     </AdminFrame>
   );

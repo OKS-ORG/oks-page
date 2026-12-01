@@ -1,7 +1,6 @@
 "use client";
-// The list of the settings screens, at the left of each of them (the settings boards). The boards' eight come first; the
-// founder chose (30 November 2026) that all the others follow, in groups. On a narrow screen it is one row that slides
-// sideways, opened at the current screen.
+// The list of the settings screens, at the left of each of them: the one menu of Settings, in the design's four groups.
+// On a narrow screen it is one row that slides sideways, opened at the current screen.
 import { useEffect, useRef } from "react";
 
 interface Screen {
@@ -10,40 +9,41 @@ interface Screen {
   href: string;
 }
 
-const screen = (key: string, label: string, path = key): Screen => ({
+const screen = (key: string, label: string, path = `settings/${key}`): Screen => ({
   key,
   label,
-  href: `/admin/settings/${path}`,
+  href: `/admin/${path}`,
 });
-
-const FIRST: Screen[] = [
-  screen("general", "General"),
-  screen("reading", "Reading"),
-  screen("writing", "Writing"),
-  screen("privacy", "Privacy"),
-  screen("security", "Security"),
-  screen("languages", "Languages"),
-  screen("domains", "Domains"),
-  screen("advanced", "Advanced"),
-];
 
 const GROUPS: { title: string; screens: Screen[] }[] = [
   {
-    title: "Content",
+    title: "Site",
     screens: [
-      screen("media", "Media"),
-      screen("content-types", "Content types"),
-      screen("redirects", "Redirects"),
-      screen("seo", "Search engines", "search-engines"),
+      screen("general", "General"),
+      screen("reading", "Reading"),
+      screen("writing", "Writing"),
+      screen("languages", "Languages"),
+      screen("domains", "Domains"),
     ],
   },
   {
-    title: "Design",
+    title: "Content",
     screens: [
-      screen("look", "Look"),
-      screen("themes", "Themes"),
-      screen("site-editor", "Site editor"),
+      screen("content-types", "Content types"),
+      screen("media", "Media"),
+      screen("seo", "Search engines", "settings/search-engines"),
+      screen("redirects", "Redirects"),
       screen("screens", "Screen sizes"),
+    ],
+  },
+  {
+    title: "Safety",
+    screens: [
+      screen("security", "Security"),
+      screen("privacy", "Privacy"),
+      screen("backups", "Backups", "tools/backups"),
+      screen("updates", "Updates", "tools/updates"),
+      screen("health", "Site health", "tools/health"),
     ],
   },
   {
@@ -53,6 +53,7 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
       screen("maintenance", "Maintenance"),
       screen("branding", "Branding"),
       screen("licences", "Licence keys"),
+      screen("advanced", "Advanced"),
     ],
   },
 ];
@@ -76,9 +77,7 @@ export function SettingsLinks({ current }: { current: string }) {
   );
   return (
     <nav aria-label="Settings groups" className="oks-settings-links">
-      <p aria-hidden="true">Settings</p>
       <ul ref={row}>
-        {FIRST.map(item)}
         {GROUPS.map((g) => (
           <li key={g.title} className="oks-settings-sub">
             <span id={`settings-${g.title}`}>{g.title}</span>

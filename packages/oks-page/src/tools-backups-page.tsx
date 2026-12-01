@@ -11,6 +11,7 @@ import { signedInMember } from "./admin-session";
 import { backupContext } from "./backup-context";
 import { BackupsScreen } from "./backups-screen";
 import { getRunner } from "./db";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Backups", robots: { index: false } };
 
@@ -32,8 +33,9 @@ export default async function ToolsBackupsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="backups"
       title="Backups"
-      breadcrumbs={[{ label: "Tools" }, { label: "Backups" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Backups" }]}
     >
+      <SettingsLinks current="backups" />
       <BackupsScreen
         backups={backups}
         daily={daily}

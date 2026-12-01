@@ -15,7 +15,6 @@ import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { LookForm, type LogoPreview } from "./look-form";
-import { SettingsLinks } from "./settings-links";
 import { mediaContext } from "./uploads";
 
 export const metadata: Metadata = { title: "Look of the site", robots: { index: false } };
@@ -53,9 +52,8 @@ export default async function LookSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="look"
       title="Look of the site"
-      breadcrumbs={[{ label: "Settings" }, { label: "Look" }]}
+      breadcrumbs={[{ label: "Design" }, { label: "Look" }]}
     >
-      <SettingsLinks current="look" />
       <LookForm
         initial={styles}
         logo={logo}

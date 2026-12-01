@@ -38,7 +38,7 @@ export function paletteItems(nav: NavItem[]): CommandPaletteItem[] {
       keywords: ["look", "dark", "light", "colour", "color", "theme"],
       href: "/admin/account/appearance",
     });
-  if (navHas(nav, "general"))
+  if (navHas(nav, "settings")) {
     for (const [path, label] of SETTINGS_SCREENS)
       items.push({
         id: `settings:${path}`,
@@ -47,6 +47,19 @@ export function paletteItems(nav: NavItem[]): CommandPaletteItem[] {
         keywords: ["settings", label],
         href: `/admin/settings/${path}`,
       });
+    for (const [path, label] of [
+      ["backups", "Backups"],
+      ["updates", "Updates"],
+      ["health", "Site health"],
+    ] as const)
+      items.push({
+        id: `settings:${path}`,
+        label: `Settings: ${label}`,
+        group: "Settings",
+        keywords: ["settings", label],
+        href: `/admin/tools/${path}`,
+      } as CommandPaletteItem & { href: string });
+  }
   return items;
 }
 
@@ -188,7 +201,7 @@ export function AdminFrame({
         ],
       }}
       siteLink={{ label: "View site", href: "/" }}
-      selectedKey={selectedKey}
+      selectedKey={nav.find((n) => n.covers?.includes(selectedKey))?.key ?? selectedKey}
       title={title}
       {...(subtitle ? { subtitle } : {})}
       {...(actions ? { actions } : {})}

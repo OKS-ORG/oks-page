@@ -18,6 +18,7 @@ describe("the menu for each default role", () => {
       "media",
       "comments",
       "themes",
+      "look",
       "site-editor",
       "menus",
       "publish",
@@ -31,11 +32,7 @@ describe("the menu for each default role", () => {
       "privacy-requests",
       "connector",
       "agency",
-      "general",
-      "look",
-      "backups",
-      "updates",
-      "health",
+      "settings",
     ]);
   });
   test("editor manages categories and tags but has no settings", () => {
@@ -72,29 +69,30 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
     const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
     return navFor((c) => caps.includes(c));
   };
-  test("the main lines follow the board, with Settings on its own at the end", () => {
+  test("the main lines follow the design: the Dashboard, then Content, Site and Manage", () => {
     expect(everything().map((i) => `${i.group ?? "-"}: ${i.label}`)).toEqual([
-      "Content: Dashboard",
+      "-: Dashboard",
       "Content: Pages",
       "Content: Posts",
       "Content: Content",
       "Content: Media",
       "Content: Comments",
       "Site: Design",
+      "Site: Menus",
       "Site: Publish",
       "Site: Plugins",
-      "Site: Users",
-      "Site: Tools",
-      "-: Settings",
+      "Manage: Users",
+      "Manage: Tools",
+      "Manage: Settings",
     ]);
   });
-  test("the screens the board does not draw sit one level down", () => {
+  test("the screens the design does not draw sit one level down; Settings is one line", () => {
     const under = (key: string) =>
       everything()
         .find((i) => i.key === key)
         ?.children?.map((c) => c.label);
     expect(under("posts-menu")).toEqual(["All posts", "Categories and tags"]);
-    expect(under("design")).toEqual(["Themes", "Site editor", "Menus"]);
+    expect(under("design")).toEqual(["Themes", "Look", "Site editor"]);
     expect(under("tools-menu")).toEqual([
       "Import and export",
       "Search",
@@ -105,7 +103,9 @@ describe("the menu groups and sub-menus (the sidebar board)", () => {
       "Connection",
       "Agency dashboard",
     ]);
-    expect(under("settings")).toEqual(["General", "Look", "Backups", "Updates", "Site health"]);
+    expect(under("settings")).toBeUndefined();
+    const settings = everything().find((i) => i.key === "settings");
+    expect(settings?.covers).toEqual(["general", "backups", "updates", "health"]);
   });
   test("a sub-menu with one place left is that place itself", () => {
     const writer = navFor((c) => c === "content.create");

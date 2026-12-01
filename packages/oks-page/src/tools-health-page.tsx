@@ -8,6 +8,7 @@ import { AdminFrame } from "./admin-frame";
 import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
+import { SettingsLinks } from "./settings-links";
 import { currentHealth } from "./health-context";
 import { HealthScreen } from "./health-screen";
 
@@ -29,8 +30,9 @@ export default async function ToolsHealthPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="health"
       title="Site health"
-      breadcrumbs={[{ label: "Tools" }, { label: "Site health" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Site health" }]}
     >
+      <SettingsLinks current="health" />
       <HealthScreen report={report} line={healthLine(report.summary)} />
     </AdminFrame>
   );

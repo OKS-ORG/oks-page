@@ -9,7 +9,6 @@ import { AdminFrame } from "./admin-frame";
 import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
 import { ThemesScreen } from "./themes-screen";
 
 export const metadata: Metadata = { title: "Themes", robots: { index: false } };
@@ -31,9 +30,8 @@ export default async function ThemesSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="themes"
       title="Themes"
-      breadcrumbs={[{ label: "Settings" }, { label: "Themes" }]}
+      breadcrumbs={[{ label: "Design" }, { label: "Themes" }]}
     >
-      <SettingsLinks current="themes" />
       <ThemesScreen initial={themes} rtlSite={rtlSite} />
     </AdminFrame>
   );

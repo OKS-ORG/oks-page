@@ -1795,7 +1795,6 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("menus: add a page, a category and a link, nest and move them, save, see them after a reload; an old version is refused; signed-out is refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await openMenu(page, "Design");
     await page.getByRole("link", { name: "Menus", exact: true }).first().click();
     await page.getByRole("heading", { name: "Menus", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Header menu", level: 2 }).waitFor();
@@ -4881,9 +4880,11 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
 
   test("the General screen: the site starts as the wizard made it, saves the name, tagline and time zone, refuses bad values and is closed to an editor", async () => {
     const page = await signedIn(owner);
-    // The settings menu item leads to General first.
-    await openMenu(page, "Settings");
-    await page.getByRole("link", { name: "General", exact: true }).first().click();
+    // The settings menu item leads to General.
+    await page
+      .getByRole("navigation", { name: "Main menu" })
+      .getByRole("link", { name: "Settings", exact: true })
+      .click();
     await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Garden");
     expect(await page.getByLabel("Tagline").inputValue()).toBe("Plants and pots");
@@ -5455,9 +5456,8 @@ describe.skipIf(!findBrowser())(
     });
 
     test("5. set the logo, the main color and the fonts, and the whole public site shows them", async () => {
-      // Settings has a Look page; the screen is accessible at a wide and a narrow width.
-      await page.goto(`${site.base}/admin/settings/general`);
-      await page.locator("main").getByRole("link", { name: "Look", exact: true }).click();
+      // The Look page (under Design in the menu) is accessible at a wide and a narrow width.
+      await page.goto(`${site.base}/admin/settings/look`);
       await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });

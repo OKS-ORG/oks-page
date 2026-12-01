@@ -3071,15 +3071,6 @@ main .oks-list-tabs > a[aria-current="page"] {
 }
 
 /* ---- The settings list at the left, and the save bar at the foot (the settings boards). ---- */
-.oks-shell-body > main .oks-settings-links > p {
-  margin: 0 0 8px;
-  padding-inline: 12px;
-  color: var(--adm-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 .oks-shell-body > main .oks-settings-links ul {
   display: flex;
   flex-direction: column;
@@ -3094,10 +3085,11 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-shell-body > main .oks-settings-links a {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: var(--adm-radius);
   color: var(--adm-ink);
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -3107,16 +3099,17 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-shell-body > main .oks-settings-links a[aria-current="page"] {
   background: var(--adm-soft);
   color: var(--adm-on-soft);
-  font-weight: 700;
+  font-weight: 600;
 }
 .oks-settings-sub > span {
   display: block;
   padding: 16px 12px 4px;
   color: var(--adm-muted);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
+}
+.oks-settings-sub:first-child > span {
+  padding-top: 0;
 }
 @media (min-width: 901px) {
   .oks-shell-body > main:has(> .oks-settings-links) {
@@ -3126,6 +3119,10 @@ main .oks-list-tabs > a[aria-current="page"] {
     grid-template-rows: auto 1fr;
     column-gap: 32px;
     row-gap: 0;
+  }
+  /* A screen without a save bar: its parts take their own height, and the long list's room goes to an empty last row. */
+  .oks-shell-body > main:has(> .oks-settings-links):not(:has(> .oks-set-form)) {
+    grid-template-rows: repeat(39, max-content) 1fr;
   }
   .oks-shell-body > main:has(> .oks-settings-links) > * {
     grid-column: 2;
@@ -3142,7 +3139,6 @@ main .oks-list-tabs > a[aria-current="page"] {
   }
 }
 @media (max-width: 900px) {
-  .oks-shell-body > main .oks-settings-links > p,
   .oks-settings-sub > span {
     display: none;
   }
@@ -5096,6 +5092,28 @@ fieldset.oks-stack > legend {
   .oks-shell-body > main .oks-library-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+}
+
+/* A group of the side menu stands clear of what is above it. */
+.oks-admin .oks-menu-box .oksNavList + .oksNavSection {
+  margin-top: 12px;
+}
+/* On a phone the trail is the screen's own name, cut short rather than running under the search. */
+@media (max-width: 600px) {
+  .oks-header .oksBreadcrumbs {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .oks-header .oksBreadcrumbItem:not(:last-child) {
+    display: none;
+  }
+  .oks-header .oksBreadcrumbContent {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
