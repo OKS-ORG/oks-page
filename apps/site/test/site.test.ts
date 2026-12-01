@@ -8088,18 +8088,63 @@ describe.skipIf(!findBrowser())(
       const page = await signedIn(owner);
       {
         await page.goto(site.base + "/admin/settings/content-types");
+        await page.getByRole("heading", { name: "Content types", level: 1 }).waitFor();
+        // Pages and posts are listed as built in.
+        await page
+          .getByRole("navigation", { name: "Content types" })
+          .getByRole("button", { name: /^Page\s*Built in/ })
+          .waitFor();
+        await interactive(page);
         await page.getByRole("button", { name: "New content type" }).click();
         await page.getByLabel("Name", { exact: true }).fill("Gadget");
-        // The key follows the name until it is set by hand.
-        expect(await page.getByLabel(/^Key/).inputValue()).toBe("gadget");
-        await page.getByLabel("Address prefix").fill("shop/");
-        await page.getByRole("button", { name: "Add a field" }).click();
-        await page.getByLabel("Field name").fill("Price");
-        expect(await page.getByLabel("Field key").inputValue()).toBe("price");
-        await page.getByLabel("Kind").selectOption("number");
-        await page.getByLabel("Required").check();
-        await page.getByRole("button", { name: "Save content type" }).click();
+        await page.getByLabel("Address", { exact: true }).fill("shop/");
+        const field = page.getByRole("dialog");
+        const add = async (name: string, kind: string) => {
+          await page.getByRole("button", { name: "Add a field" }).click();
+          await field.getByLabel("Field name").fill(name);
+          await field.getByLabel("Kind").selectOption(kind);
+        };
+        await add("Price", "number");
+        await field.getByText("Required", { exact: true }).click();
+        await field.getByRole("button", { name: "Done" }).click();
+        // The two kinds of the board: one of a list of choices, and a repeating group.
+        await add("Colour", "select");
+        await field.getByRole("button", { name: "Done" }).click();
+        await field.getByText("Write at least two choices, one per line.").waitFor();
+        await field.getByLabel("Choices, one per line").fill("Red\nBlue");
+        await field.getByLabel("Help line").fill("The colour of the case.");
+        await field.getByRole("button", { name: "Done" }).click();
+        await add("Parts", "group");
+        await field.getByLabel("Part 1 name").fill("Part");
+        await field.getByRole("button", { name: "Add a part" }).click();
+        await field.getByLabel("Part 2 name").fill("How many");
+        await field.getByLabel("Part 2 kind").selectOption("number");
+        expect(await axeViolations(page), "the field window").toEqual([]);
+        await field.getByRole("button", { name: "Done" }).click();
+        await page.getByRole("button", { name: "Save changes" }).click();
         await page.getByText('"Gadget" is saved.').waitFor();
+        expect(await axeViolations(page), "content types").toEqual([]);
+        const types = await call(page, "GET", "/api/admin/content-types");
+        const gadget = (types.json!["types"] as { key: string; fields: unknown[] }[]).find(
+          (t) => t.key === "gadget",
+        )!;
+        expect(gadget.fields).toMatchObject([
+          { key: "price", type: "number", required: true },
+          {
+            key: "colour",
+            type: "select",
+            choices: ["Red", "Blue"],
+            help: "The colour of the case.",
+          },
+          {
+            key: "parts",
+            type: "group",
+            parts: [
+              { key: "part", type: "text" },
+              { key: "how_many", type: "number" },
+            ],
+          },
+        ]);
 
         // The Content menu lists the new type, and its list opens.
         await page.goto(site.base + "/admin/content");
@@ -8127,6 +8172,12 @@ describe.skipIf(!findBrowser())(
           .first()
           .waitFor();
         await price.fill("49.9");
+        await page.getByLabel("Colour").selectOption("Blue");
+        await page.getByText("The colour of the case.").waitFor();
+        await page.getByRole("button", { name: "Add a row" }).click();
+        const row = page.getByRole("group", { name: "Parts 1" });
+        await row.getByLabel("Part", { exact: true }).fill("Screw");
+        await row.getByLabel("How many").fill("4");
         await page
           .getByRole("button", { name: /^(Save draft|Update)$/ })
           .first()
@@ -8135,6 +8186,10 @@ describe.skipIf(!findBrowser())(
         // The value is kept: opening the screen again shows it.
         await page.reload();
         expect(await page.getByLabel(/^Price/).inputValue()).toBe("49.9");
+        expect(await page.getByLabel("Colour").inputValue()).toBe("Blue");
+        expect(
+          await page.getByRole("group", { name: "Parts 1" }).getByLabel("How many").inputValue(),
+        ).toBe("4");
 
         // Published, the entry has the address with the prefix.
         const saved = await call(page, "PUT", `/api/admin/entries/${id}`, {

@@ -28,6 +28,7 @@ export default async function ContentTypesSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Content types"
+      subtitle="Kinds of content beyond pages and posts, each with its own fields. Each type gets its own list in the Content menu."
       breadcrumbs={[{ label: "Settings" }, { label: "Content types" }]}
     >
       <SettingsLinks current="content-types" />

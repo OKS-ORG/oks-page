@@ -2673,176 +2673,139 @@ main .oks-list-tabs > a[aria-current="page"] {
   font-size: 13px;
 }
 
-/* ---- Content types (step 8): the list of types on the left, the chosen type and its fields on the right. ---- */
+/* ---- Content types (the "Tools: Content types" board): the types at the left, the chosen one at the right. ---- */
+.oks-types-top {
+  display: flex;
+  justify-content: flex-end;
+}
 .oks-types {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+.oks-types-card {
+  container: types / inline-size;
+  min-width: 0;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-types-card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+.oks-types-card li {
+  margin: 0;
+}
+.oks-admin .oks-types-card li .oksButton,
+.oks-admin .oks-types-chosen .oks-type-field {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: start;
+  white-space: normal;
+}
+.oks-types-card strong,
+.oks-types-card small {
+  display: block;
+}
+.oks-types-card small {
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.oks-admin .oks-types-chosen .oks-type-field {
+  padding-inline: 0;
+  color: var(--adm-ink);
+}
+.oks-types-basics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
+  gap: 16px;
+  align-items: start;
+  padding: 16px 24px;
+}
+.oks-types-fields {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px 8px;
+  border-top: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-types-fields h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.oks-types-chosen .oks-list {
+  margin: 0 16px;
+  border: 0;
+  box-shadow: none;
+}
+.oks-shell-body > main p.oks-types-note {
+  margin: 0;
+  padding: 8px 24px 16px;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.oks-types-chosen [data-on="true"] {
+  color: var(--adm-ink);
+  font-weight: 700;
 }
 @media (max-width: 1100px) {
   .oks-types {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.oks-shell-body > main .oks-types > * {
+/* The name and the address stand level. */
+.oks-shell-body > main .oks-types-basics > * {
   margin: 0;
 }
-.oks-type-list {
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-  background: var(--adm-card);
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
+/* A field's name is never broken inside a word. */
+.oks-shell-body > main .oks-types-chosen td:first-child {
+  min-width: 160px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
-.oks-type-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 12px 12px;
-  border: 0;
-  border-radius: var(--adm-radius);
-  background: transparent;
-  color: var(--adm-ink);
-  font: inherit;
-  text-align: start;
-}
-button.oks-type-row {
-  cursor: pointer;
-}
-button.oks-type-row:hover {
-  background: var(--adm-row-hover);
-}
-button.oks-type-row:focus-visible {
-  outline: 2px solid var(--adm-ring);
-  outline-offset: -2px;
-}
-.oks-type-row[aria-current="true"] {
-  background: var(--adm-soft);
-}
-.oks-type-form {
-  container: types / inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  padding: 20px 24px;
-  background: var(--adm-card);
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius-card);
-}
-.oks-type-form > * {
-  margin: 0;
-}
-.oks-type-basics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
-}
-.oks-type-basics > p {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-.oks-type-fields-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid var(--adm-line);
-}
-.oks-type-fields-head h4 {
-  margin: 0;
-  font-size: 16px;
-}
-.oks-field-head,
-.oks-field-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) repeat(3, 84px) 90px;
-  gap: 12px;
-  align-items: center;
-}
-.oks-field-head {
-  color: var(--adm-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.oks-field-row {
-  padding: 12px 0;
-  border-top: 1px solid var(--adm-line);
-}
-.oks-field-names {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.oks-admin .oks-field-row input:not([type="checkbox"]),
-.oks-admin .oks-field-row select {
-  box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--adm-control);
-  border-radius: var(--adm-radius);
-  background: var(--adm-card);
-  color: var(--adm-ink);
-  font: inherit;
-  font-size: 14px;
-}
-/* The words beside a tick are for screen readers here (the column heading shows them); under 900 px they show again. */
-.oks-field-tick {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 24px;
-  min-width: 24px;
-}
-.oks-field-tick > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-/* When the card is narrow (beside the settings menu, or on a small screen) a field takes two lines, and each tick shows its words. */
-@container types (max-width: 760px) {
-  .oks-field-head {
+/* In a narrow card (a phone) the list shows each field and its kind; the window of a field says the rest. */
+@container types (max-width: 560px) {
+  .oks-types-chosen :is(th, td):nth-child(n + 3) {
     display: none;
   }
-  .oks-field-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .oks-types-chosen .oks-list {
+    margin: 0 8px;
   }
-  .oks-field-row > .oks-field-names:first-child {
-    grid-column: span 2;
-  }
-  .oks-field-row > .oks-field-names:nth-child(2) {
-    align-self: start;
-  }
-  .oks-field-tick {
-    justify-content: flex-start;
-  }
-  .oks-field-tick > span {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-    font-size: 13px;
-  }
-  .oks-field-row > button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
+}
+/* The window of one field, and the rows of a repeating group on the edit screen. */
+.oks-field-window,
+.oks-field-parts,
+.oks-field-part,
+.oks-entry-group,
+.oks-entry-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-field-part,
+.oks-entry-row {
+  padding: 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius);
+}
+.oks-admin .oks-entry-group > p {
+  margin: 0;
+}
+.oks-field-part > button,
+.oks-entry-row > button {
+  align-self: flex-start;
 }
 
 /* ---- Settings rows (step 8): cards with a title, a row for each setting (name and help left, control right), a save bar. ---- */

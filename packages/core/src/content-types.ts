@@ -5,7 +5,10 @@
 import { fields as dbFields, newId, type SqlRunner } from "@oks-page/db";
 import type { Actor } from "./content.js";
 
-/** The field types the admin offers. Each one is a scalar the index code knows (`valueKind`). */
+/**
+ * The field types the admin offers. Each one but a repeating group ("group") is a single value, which the index code
+ * knows (`valueKind`); "select" is one of a list of choices.
+ */
 export const FIELD_TYPES = [
   "text",
   "long text",
@@ -14,10 +17,23 @@ export const FIELD_TYPES = [
   "date",
   "picture",
   "relation",
+  "select",
+  "group",
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 export const BUILT_IN_KEYS = ["page", "post"];
+
+/** One value in each row of a repeating group (an ingredient's amount, its name). */
+export interface FieldPart {
+  key: string;
+  label: string;
+  type: "text" | "number";
+}
+
+const MOST_CHOICES = 50;
+const MOST_PARTS = 8;
+const MOST_ROWS = 100;
 
 export interface FieldDef {
   key: string;
@@ -28,6 +44,12 @@ export interface FieldDef {
   filterable: boolean;
   /** For a "relation" field: the key of the type whose entries it links to. */
   target?: string;
+  /** A line shown under the field to whoever writes an entry. */
+  help?: string;
+  /** For a "select" field: what may be chosen. */
+  choices?: string[];
+  /** For a "group" field: what each row holds. */
+  parts?: FieldPart[];
 }
 
 export interface ContentTypeInfo {
@@ -67,6 +89,20 @@ const prefixOf = (rule: string): string => {
   return m ? m[1]! : "";
 };
 
+/** What a field's kind keeps besides its name, as stored. */
+function kept(type: string, options: Record<string, unknown>) {
+  return {
+    ...(type === "relation" ? { target: String(options["target"] ?? "") } : {}),
+    ...(typeof options["help"] === "string" && options["help"] ? { help: options["help"] } : {}),
+    ...(type === "select" && Array.isArray(options["choices"])
+      ? { choices: options["choices"] as string[] }
+      : {}),
+    ...(type === "group" && Array.isArray(options["parts"])
+      ? { parts: options["parts"] as FieldPart[] }
+      : {}),
+  };
+}
+
 export async function listContentTypes(
   runner: SqlRunner,
   siteId: string,
@@ -101,9 +137,7 @@ export async function listContentTypes(
         label: String(d["label"]),
         type: String(d["field_type"]) as FieldType,
         required: parse(d["validation"])["required"] === true,
-        ...(String(d["field_type"]) === "relation"
-          ? { target: String(parse(d["options"])["target"] ?? "") }
-          : {}),
+        ...kept(String(d["field_type"]), parse(d["options"])),
         sortable: d["is_sortable"] === true || d["is_sortable"] === 1 || d["is_sortable"] === "1",
         filterable:
           d["is_filterable"] === true || d["is_filterable"] === 1 || d["is_filterable"] === "1",
@@ -143,6 +177,9 @@ export interface ContentTypeInput {
     sortable?: boolean;
     filterable?: boolean;
     target?: string;
+    help?: string;
+    choices?: string[];
+    parts?: { key: string; label: string; type: string }[];
   }[];
 }
 
@@ -197,12 +234,54 @@ export async function saveContentType(
     if (!(FIELD_TYPES as readonly string[]).includes(f.type))
       return fail("invalid", `The field "${fkey}" has an unknown type.`, "fields");
     const type = f.type as FieldType;
-    // Only a single value can be sorted or searched by an index; a long text and a picture cannot, and the id of a
-    // linked entry has no order worth sorting by (it can be searched by).
-    const indexable = type !== "long text" && type !== "picture";
+    // Only a single value can be sorted or searched by an index; a long text, a picture and a repeating group cannot,
+    // and the id of a linked entry has no order worth sorting by (it can be searched by).
+    const indexable = type !== "long text" && type !== "picture" && type !== "group";
     const target = String(f.target ?? "").trim();
     if (type === "relation" && !KEY.test(target))
       return fail("invalid", `Choose the type the field "${fkey}" links to.`, "fields");
+    const help = String(f.help ?? "").trim();
+    if (help.length > 200)
+      return fail(
+        "invalid",
+        `The help line of "${flabel}" can have at most 200 characters.`,
+        "fields",
+      );
+    const choices = Array.isArray(f.choices)
+      ? [...new Set(f.choices.map((c) => String(c).trim()).filter((c) => c !== ""))]
+      : [];
+    if (
+      type === "select" &&
+      (choices.length < 2 || choices.length > MOST_CHOICES || choices.some((c) => c.length > 80))
+    )
+      return fail(
+        "invalid",
+        `Give "${flabel}" from 2 to ${MOST_CHOICES} choices, each of at most 80 characters.`,
+        "fields",
+      );
+    const parts: FieldPart[] = [];
+    if (type === "group") {
+      const given = Array.isArray(f.parts) ? f.parts : [];
+      for (const part of given) {
+        const pkey = String(part.key ?? "").trim();
+        const plabel = String(part.label ?? "").trim();
+        if (
+          !KEY.test(pkey) ||
+          !plabel ||
+          plabel.length > 80 ||
+          (part.type !== "text" && part.type !== "number") ||
+          parts.some((p) => p.key === pkey)
+        )
+          return fail(
+            "invalid",
+            `Each part of "${flabel}" needs a name of its own and is a text or a number.`,
+            "fields",
+          );
+        parts.push({ key: pkey, label: plabel, type: part.type });
+      }
+      if (parts.length === 0 || parts.length > MOST_PARTS)
+        return fail("invalid", `Give "${flabel}" from 1 to ${MOST_PARTS} parts.`, "fields");
+    }
     defs.push({
       key: fkey,
       label: flabel,
@@ -211,6 +290,9 @@ export async function saveContentType(
       sortable: indexable && type !== "relation" && f.sortable === true,
       filterable: indexable && f.filterable === true,
       ...(type === "relation" ? { target } : {}),
+      ...(help ? { help } : {}),
+      ...(type === "select" ? { choices } : {}),
+      ...(type === "group" ? { parts } : {}),
     });
   }
   // A link goes to a type that exists (or to the type being made).
@@ -270,7 +352,12 @@ export async function saveContentType(
         d.label,
         d.type,
         JSON.stringify(d.required ? { required: true } : {}),
-        JSON.stringify(d.type === "relation" ? { target: d.target } : {}),
+        JSON.stringify({
+          ...(d.target ? { target: d.target } : {}),
+          ...(d.help ? { help: d.help } : {}),
+          ...(d.choices ? { choices: d.choices } : {}),
+          ...(d.parts ? { parts: d.parts } : {}),
+        }),
         d.sortable,
         d.filterable,
         position++,
@@ -310,6 +397,38 @@ export async function deleteContentType(
   return { ok: true };
 }
 
+/** The rows of a repeating group: each part cleaned; a row with nothing in it is left out. */
+function cleanRows(
+  d: FieldDef,
+  raw: unknown,
+): { ok: true; rows: Record<string, unknown>[] } | { ok: false; message: string } {
+  const given = Array.isArray(raw) ? raw : [];
+  if (given.length > MOST_ROWS)
+    return { ok: false, message: `"${d.label}" can have at most ${MOST_ROWS} rows.` };
+  const rows: Record<string, unknown>[] = [];
+  for (const row of given) {
+    const values = row !== null && typeof row === "object" ? (row as Record<string, unknown>) : {};
+    const out: Record<string, unknown> = {};
+    for (const part of d.parts ?? []) {
+      const value = values[part.key];
+      if (value === undefined || value === null || value === "") continue;
+      if (part.type === "number") {
+        const n = typeof value === "number" ? value : Number(String(value));
+        if (!Number.isFinite(n))
+          return { ok: false, message: `"${d.label}": "${part.label}" must be a number.` };
+        out[part.key] = n;
+      } else {
+        const s = String(value);
+        if (s.length > 500)
+          return { ok: false, message: `"${d.label}": "${part.label}" is too long.` };
+        out[part.key] = s;
+      }
+    }
+    if (Object.keys(out).length > 0) rows.push(out);
+  }
+  return { ok: true, rows };
+}
+
 /**
  * Checks the values of an entry against the fields of its type and returns the cleaned `fields` object: unknown keys
  * are dropped, a number comes as a number, true / false as a boolean, a date as "YYYY-MM-DD". An empty value is left out.
@@ -328,6 +447,13 @@ export function cleanFieldValues(
       out[d.key] = raw === true || raw === "true";
       continue;
     }
+    if (d.type === "group") {
+      const rows = cleanRows(d, raw);
+      if (!rows.ok) return { ok: false, message: rows.message, field: d.key };
+      if (rows.rows.length > 0) out[d.key] = rows.rows;
+      else if (d.required) return { ok: false, message: `Fill in "${d.label}".`, field: d.key };
+      continue;
+    }
     if (empty) {
       if (d.required) return { ok: false, message: `Fill in "${d.label}".`, field: d.key };
       continue;
@@ -337,6 +463,11 @@ export function cleanFieldValues(
       if (!Number.isFinite(n))
         return { ok: false, message: `"${d.label}" must be a number.`, field: d.key };
       out[d.key] = n;
+    } else if (d.type === "select") {
+      const s = String(raw);
+      if (!d.choices?.includes(s))
+        return { ok: false, message: `"${d.label}" must be one of its choices.`, field: d.key };
+      out[d.key] = s;
     } else if (d.type === "relation") {
       // The id of the entry it links to (checked against the site's entries when the entry is saved).
       const s = String(raw);
