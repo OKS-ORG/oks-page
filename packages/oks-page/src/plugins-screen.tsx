@@ -1,7 +1,7 @@
 "use client";
 // Tools > Plugins: the plugins of the site, and adding one from a plugin file (made with `oks pack`). The owner reads
 // what the plugin asks for in plain words and approves all of it or only some (spec 04, sections 4 and 10).
-import { Modal } from "@oks-page/admin";
+import { Modal, ScreenHead } from "@oks-page/admin";
 import { Alert, Button } from "oks-ui";
 import { useState } from "react";
 import type { PluginInfo, PluginPreview } from "./plugin-admin";
@@ -223,11 +223,10 @@ export function PluginsScreen({
       <h2 id="plugins-heading" className="oks-sr-only">
         Installed plugins
       </h2>
-      <div className="oks-list-head">
-        <p className="oks-list-summary">
-          Add features to your site. Each plugin gets only the permissions you approve.
-        </p>
-        <div className="oks-list-actions">
+      <ScreenHead
+        title="Plugins"
+        subtitle="Add features to your site. Each plugin gets only the permissions you approve."
+        actions={
           <Button
             color="primary"
             onPress={() => {
@@ -239,8 +238,8 @@ export function PluginsScreen({
           >
             Add plugin
           </Button>
-        </div>
-      </div>
+        }
+      />
       {limitsNote ? <Alert color="warning" title="Limits" description={limitsNote} /> : null}
       {problem && !open ? <Alert color="danger" title="Not done" description={problem} /> : null}
       {attention.length > 0 ? (

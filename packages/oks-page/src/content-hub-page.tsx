@@ -26,34 +26,40 @@ export default async function ContentHubPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="content"
       title="Content"
+      subtitle="The kinds of content you made yourself. Pages and posts have their own menu lines."
       breadcrumbs={[{ label: "Content" }]}
     >
-      <h2>Content</h2>
       {types.length === 0 ? (
-        <p>
-          There are no content types of your own yet.
-          {actor.can("content_types.manage") ? (
-            <>
-              {" "}
-              <a href="/admin/settings/content-types">Make one in Settings</a>.
-            </>
-          ) : null}
-        </p>
+        <section className="oks-section-card" aria-labelledby="content-none">
+          <h2 id="content-none">Nothing here yet</h2>
+          <p>
+            There are no content types of your own yet.
+            {actor.can("content_types.manage") ? (
+              <>
+                {" "}
+                <a href="/admin/settings/content-types">Make one in Settings</a>.
+              </>
+            ) : null}
+          </p>
+        </section>
       ) : (
-        <ul>
-          {types
-            .filter(
-              (t) =>
-                actor.can("content.create", t.key) ||
-                actor.can("content.edit_any", t.key) ||
-                actor.can("content.edit_own", t.key),
-            )
-            .map((t) => (
-              <li key={t.key}>
-                <a href={`/admin/content/${t.key}`}>{t.label}</a> ({t.entryCount})
-              </li>
-            ))}
-        </ul>
+        <section className="oks-section-card" aria-labelledby="content-types">
+          <h2 id="content-types">Your content types</h2>
+          <ul className="oks-link-rows">
+            {types
+              .filter(
+                (t) =>
+                  actor.can("content.create", t.key) ||
+                  actor.can("content.edit_any", t.key) ||
+                  actor.can("content.edit_own", t.key),
+              )
+              .map((t) => (
+                <li key={t.key}>
+                  <a href={`/admin/content/${t.key}`}>{t.label}</a> ({t.entryCount})
+                </li>
+              ))}
+          </ul>
+        </section>
       )}
     </AdminFrame>
   );

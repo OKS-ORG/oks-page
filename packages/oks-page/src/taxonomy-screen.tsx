@@ -1,8 +1,9 @@
 "use client";
-// Categories or Tags: the list, a box to add one, and a window to change or delete one.
-import { ListTable, Modal } from "@oks-page/admin";
+// Categories or Tags (the list shape): the title and "New ...", the two lists as tabs of one card, a window to add one
+// and one to change or delete it.
+import { ListTable, Modal, ScreenHead } from "@oks-page/admin";
 import type { TaxonomyView, TermView } from "@oks-page/core";
-import { Alert, Button, TextField } from "oks-ui";
+import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 
 const DEFAULT_SLUG = "uncategorised";
@@ -67,25 +68,24 @@ function ParentSelect({
   disabled?: boolean;
 }) {
   return (
-    <p>
-      <label htmlFor={id}>Parent category </label>
-      <select
-        id={id}
-        value={value}
-        disabled={disabled === true}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">None (top level)</option>
-        {inTreeOrder(terms)
+    <SelectField
+      native
+      placeholderOption={null}
+      id={id}
+      label="Parent category"
+      value={value}
+      disabled={disabled === true}
+      onChange={(next) => onChange(String(next))}
+      options={[
+        { value: "", label: "None (top level)" },
+        ...inTreeOrder(terms)
           .filter(({ term }) => !exclude?.has(term.id))
-          .map(({ term, depth }) => (
-            <option key={term.id} value={term.id}>
-              {"– ".repeat(depth)}
-              {term.name}
-            </option>
-          ))}
-      </select>
-    </p>
+          .map(({ term, depth }) => ({
+            value: term.id,
+            label: `${"\u2013 ".repeat(depth)}${term.name}`,
+          })),
+      ]}
+    />
   );
 }
 
@@ -96,6 +96,7 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
   const [parent, setParent] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<TermView | null>(null);
   const [editName, setEditName] = useState("");
   const [editSlug, setEditSlug] = useState("");
@@ -196,72 +197,96 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
 
   return (
     <>
-      <nav aria-label="Posts grouping">
-        <a
-          href="/admin/categories"
-          {...(key === "category" ? { "aria-current": "page" as const } : {})}
-        >
-          Categories
-        </a>
-        {" | "}
-        <a href="/admin/tags" {...(key === "tag" ? { "aria-current": "page" as const } : {})}>
-          Tags
-        </a>
-      </nav>
-      <form onSubmit={(event) => void add(event)} aria-label={`Add a ${single}`}>
-        {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
-        <TextField
-          name="name"
-          label={`Name of the new ${single}`}
-          required
-          value={name}
-          onChange={setName}
-        />
-        {hierarchical ? (
-          <ParentSelect id="new-parent" terms={terms} value={parent} onChange={setParent} />
-        ) : null}
-        <Button type="submit" color="primary" isDisabled={busy}>
-          Add new {single}
-        </Button>
-      </form>
-      {rows.length === 0 ? (
-        <p>No {taxonomy.label.toLowerCase()} yet.</p>
-      ) : (
-        <ListTable
-          label={taxonomy.label}
-          rows={rows}
-          getRowKey={(row) => row.id}
-          columns={[
-            { key: "label", header: "Name", sortable: true },
-            { key: "slug", header: "Address", sortable: true },
-            { key: "description", header: "Description" },
-            { key: "count", header: "Posts", sortable: true, render: (row) => `${row.count}` },
-            {
-              key: "actions",
-              header: "Actions",
-              render: (row) => (
-                <>
-                  <Button size="sm" onPress={() => openEdit(row.term)}>
-                    Edit
-                  </Button>{" "}
-                  {isDefault(row.term) ? null : (
-                    <Button
-                      size="sm"
-                      color="danger"
-                      onPress={() => {
-                        setDialogProblem(null);
-                        setDeleting(row.term);
-                      }}
-                    >
-                      Delete
+      <ScreenHead
+        title={taxonomy.label}
+        subtitle={
+          hierarchical
+            ? "Categories group your posts by subject."
+            : "Tags are words that mark what a post is about."
+        }
+        actions={
+          <Button
+            color="primary"
+            onPress={() => {
+              setProblem(null);
+              setAdding(true);
+            }}
+          >
+            {`New ${single}`}
+          </Button>
+        }
+      />
+      <div className="oks-card-list">
+        <nav aria-label="Posts grouping" className="oks-link-tabs">
+          <a
+            href="/admin/categories"
+            {...(key === "category" ? { "aria-current": "page" as const } : {})}
+          >
+            Categories
+          </a>
+          <a href="/admin/tags" {...(key === "tag" ? { "aria-current": "page" as const } : {})}>
+            Tags
+          </a>
+        </nav>
+        {rows.length === 0 ? (
+          <p>No {taxonomy.label.toLowerCase()} yet.</p>
+        ) : (
+          <ListTable
+            label={taxonomy.label}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            selectable={false}
+            columns={[
+              { key: "label", header: "Name", sortable: true },
+              { key: "slug", header: "Address", sortable: true },
+              { key: "description", header: "Description" },
+              { key: "count", header: "Posts", sortable: true, render: (row) => `${row.count}` },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (row) => (
+                  <span className="oks-row-actions">
+                    <Button size="sm" variant="ghost" onPress={() => openEdit(row.term)}>
+                      Edit
                     </Button>
-                  )}
-                </>
-              ),
-            },
-          ]}
-        />
-      )}
+                    {isDefault(row.term) ? null : (
+                      <Button
+                        size="sm"
+                        variant="bordered"
+                        color="danger"
+                        onPress={() => {
+                          setDialogProblem(null);
+                          setDeleting(row.term);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </div>
+      <Modal isOpen={adding} onClose={() => setAdding(false)} title={`New ${single}`}>
+        <form onSubmit={(event) => void add(event)} aria-label={`Add a ${single}`}>
+          {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
+          <TextField
+            name="name"
+            label={`Name of the new ${single}`}
+            required
+            value={name}
+            onChange={setName}
+          />
+          {hierarchical ? (
+            <ParentSelect id="new-parent" terms={terms} value={parent} onChange={setParent} />
+          ) : null}
+          <Button type="submit" color="primary" isDisabled={busy}>
+            Add new {single}
+          </Button>
+        </form>
+      </Modal>
       <Modal
         isOpen={editing !== null}
         onClose={() => setEditing(null)}

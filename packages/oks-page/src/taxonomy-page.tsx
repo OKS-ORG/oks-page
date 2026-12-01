@@ -28,6 +28,7 @@ export async function TaxonomyPage({ taxonomyKey }: { taxonomyKey: "category" | 
       selectedKey="taxonomies"
       title={taxonomy.label}
       breadcrumbs={[{ label: "Posts" }, { label: taxonomy.label }]}
+      ownHead
     >
       <TaxonomyScreen taxonomy={taxonomy} />
     </AdminFrame>

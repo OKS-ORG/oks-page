@@ -5423,3 +5423,60 @@ fieldset.oks-stack > legend {
     padding-inline: 16px;
   }
 }
+
+/* ---- A card with its tabs (links) on the first line and a table under them: Categories and Tags. ---- */
+.oks-card-list {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-card-list > p {
+  margin: 0;
+  padding: 16px 24px;
+  color: var(--adm-muted);
+}
+.oks-shell-body > main .oks-card-list .oks-list {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.oks-shell-body > main .oks-link-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-shell-body > main .oks-link-tabs > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--adm-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.oks-shell-body > main .oks-link-tabs > a[aria-current="page"] {
+  border-bottom-color: var(--adm-a1);
+  color: var(--adm-on-soft);
+}
+.oks-shell-body > main ul.oks-link-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-link-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 24px;
+}
+.oks-link-rows > li + li {
+  border-top: 1px solid var(--adm-line);
+}

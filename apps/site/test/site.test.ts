@@ -1514,6 +1514,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await row("Uncategorised").getByRole("button", { name: "Delete" }).count()).toBe(0);
 
     const add = async (name: string, parent?: string) => {
+      await interactive(page);
+      await page.getByRole("button", { name: "New category", exact: true }).click();
       await page.getByLabel(/^Name of the new category/).fill(name);
       if (parent) await page.getByLabel("Parent category").first().selectOption({ label: parent });
       await page.getByRole("button", { name: "Add new category" }).click();
@@ -1590,6 +1592,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("link", { name: "Tags", exact: true }).first().click();
     await page.getByRole("heading", { name: "Tags", level: 1 }).waitFor();
     expect(await page.getByLabel("Parent category").count()).toBe(0);
+    await interactive(page);
+    await page.getByRole("button", { name: "New tag", exact: true }).click();
     await page.getByLabel(/^Name of the new tag/).fill("Garden");
     await page.getByRole("button", { name: "Add new tag" }).click();
     await row("Garden").first().waitFor();
@@ -3625,6 +3629,8 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const id = ((await created.json()) as { id: string }).id;
     const page = await ownerPage();
     await page.goto(site.base + "/admin/categories");
+    await interactive(page);
+    await page.getByRole("button", { name: "New category", exact: true }).click();
     await page.getByLabel(/^Name of the new category/).fill("Loaves");
     await page.getByRole("button", { name: "Add new category" }).click();
     await page.getByRole("row").filter({ hasText: "Loaves" }).first().waitFor();
@@ -5213,6 +5219,8 @@ describe.skipIf(!findBrowser())(
     test("3. the owner makes a category, and posts can be organised with it", async () => {
       await page.goto(`${site.base}/admin/categories`);
       await page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
+      await interactive(page);
+      await page.getByRole("button", { name: "New category", exact: true }).click();
       await page.getByLabel(/^Name of the new category/).fill("Recipes");
       await page.getByRole("button", { name: "Add new category" }).click();
       await page.getByRole("row").filter({ hasText: "Recipes" }).first().waitFor();

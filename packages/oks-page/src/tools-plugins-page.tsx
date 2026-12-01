@@ -43,6 +43,7 @@ export default async function PluginsPage() {
       selectedKey="plugins"
       title="Plugins"
       breadcrumbs={[{ label: "Tools" }, { label: "Plugins" }]}
+      ownHead
     >
       <PluginsScreen
         initial={await listPlugins(getRunner(), member.siteId, status)}
