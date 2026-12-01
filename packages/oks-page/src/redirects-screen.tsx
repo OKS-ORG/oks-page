@@ -3,8 +3,9 @@
 // Redirects made by changing a published address appear here too.
 import { ListTable, Modal } from "@oks-page/admin";
 import type { RedirectView } from "@oks-page/core";
-import { Alert, Button, TextField } from "oks-ui";
+import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { SettingRow, SettingsCard } from "./settings-rows";
 
 const failure = (body: unknown, fallback: string): string =>
   (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
@@ -84,75 +85,78 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
   }
 
   return (
-    <>
-      <p>
-        When a published page or post gets a new address, a redirect from the old address is added
-        by itself, so old links and search results keep working. You can add your own here.
-      </p>
-      <form onSubmit={(event) => void add(event)} aria-label="Add a redirect">
-        {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
-        <TextField
-          name="from"
-          label="Old address"
-          description="For example /old-page"
-          required
-          value={from}
-          onChange={setFrom}
-        />
-        <TextField
-          name="to"
-          label="New address"
-          description="For example /new-page, or a full address starting with https://"
-          required
-          value={to}
-          onChange={setTo}
-        />
-        <p>
-          <label htmlFor="redirect-kind">Kind </label>
-          <select id="redirect-kind" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {Object.entries(KINDS).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </p>
-        <Button type="submit" color="primary" isDisabled={busy}>
-          Add redirect
-        </Button>
+    <div className="oks-set-form">
+      <form
+        className="oks-set-draft"
+        onSubmit={(event) => void add(event)}
+        aria-label="Add a redirect"
+      >
+        <SettingsCard title="Add a redirect">
+          <SettingRow label="Old address" htmlFor="redirect-from" help="For example /old-page">
+            <TextField id="redirect-from" name="from" required value={from} onChange={setFrom} />
+          </SettingRow>
+          <SettingRow
+            label="New address"
+            htmlFor="redirect-to"
+            help="For example /new-page, or a full address starting with https://"
+          >
+            <TextField id="redirect-to" name="to" required value={to} onChange={setTo} />
+          </SettingRow>
+          <SettingRow label="Kind" htmlFor="redirect-kind">
+            <SelectField
+              native
+              placeholderOption={null}
+              id="redirect-kind"
+              value={status}
+              onChange={(value) => setStatus(String(value))}
+              options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))}
+            />
+          </SettingRow>
+          <div className="oks-set-actions">
+            {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
+            <Button type="submit" color="primary" isDisabled={busy}>
+              Add redirect
+            </Button>
+          </div>
+        </SettingsCard>
       </form>
       {rows.length === 0 ? (
-        <p>There are no redirects yet.</p>
+        <SettingsCard title="Your redirects" line="There are no redirects yet." />
       ) : (
-        <ListTable
-          label="Redirects"
-          rows={rows}
-          getRowKey={(row) => row.id}
-          columns={[
-            { key: "from", header: "Old address", sortable: true },
-            { key: "to", header: "New address", sortable: true },
-            { key: "kind", header: "Kind", sortable: true },
-            { key: "hits", header: "Uses", sortable: true, render: (row) => `${row.hits}` },
-            { key: "made", header: "Added", sortable: true },
-            {
-              key: "actions",
-              header: "Actions",
-              render: (row) => (
-                <Button
-                  size="sm"
-                  color="danger"
-                  aria-label={`Delete the redirect from ${row.from}`}
-                  onPress={() => {
-                    setDeleteProblem(null);
-                    setDeleting(row.redirect);
-                  }}
-                >
-                  Delete
-                </Button>
-              ),
-            },
-          ]}
-        />
+        // The list is a card of its own; its long addresses wrap, so every column stays in view.
+        <div className="oks-set-redirects">
+          <ListTable
+            label="Redirects"
+            // Nothing is done with ticked rows here, so there are no tick boxes.
+            selectable={false}
+            rows={rows}
+            getRowKey={(row) => row.id}
+            columns={[
+              { key: "from", header: "Old address", sortable: true },
+              { key: "to", header: "New address", sortable: true },
+              { key: "kind", header: "Kind", sortable: true },
+              { key: "hits", header: "Uses", sortable: true, render: (row) => `${row.hits}` },
+              { key: "made", header: "Added", sortable: true },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (row) => (
+                  <Button
+                    size="sm"
+                    color="danger"
+                    aria-label={`Delete the redirect from ${row.from}`}
+                    onPress={() => {
+                      setDeleteProblem(null);
+                      setDeleting(row.redirect);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </div>
       )}
       <Modal
         isOpen={deleting !== null}
@@ -176,6 +180,6 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
           get a “page not found”.
         </p>
       </Modal>
-    </>
+    </div>
   );
 }

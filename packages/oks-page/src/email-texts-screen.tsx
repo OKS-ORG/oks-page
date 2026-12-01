@@ -3,8 +3,9 @@
 // values, send yourself a test, or go back to the original. Placeholders such as {name} are filled in when it is sent;
 // the ones an email cannot do without are listed, and a text without them is not saved.
 import type { EmailTextView } from "@oks-page/core";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
+import { SettingRow, SettingsCard } from "./settings-rows";
 
 interface Preview {
   subject: string;
@@ -99,36 +100,33 @@ export function EmailTextsScreen({
   };
 
   return (
-    <div className="oks-email-texts">
-      <style>{`
-.oks-email-texts-grid{display:grid;grid-template-columns:minmax(13rem,16rem) minmax(0,1fr);gap:1.5rem;align-items:start}
-.oks-email-texts-list button{display:block;inline-size:100%;text-align:start;min-block-size:28px;padding:.25rem .4rem;background:none;border:1px solid transparent;color:inherit;font:inherit;cursor:pointer}
-.oks-email-texts-list button[aria-current="true"]{border-color:currentColor;font-weight:600}
-.oks-email-texts-preview iframe{inline-size:100%;block-size:28rem;border:1px solid currentColor;background:#fff}
-@media (max-width:767px){.oks-email-texts-grid{grid-template-columns:1fr}}
-`}</style>
-      <p>
-        <a href="/admin/settings/email">Back to the email settings</a>
-      </p>
-      <div className="oks-email-texts-grid">
-        <nav aria-label="Emails" className="oks-email-texts-list">
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {texts.map((t) => (
-              <li key={t.key}>
-                <button type="button" aria-current={t.key === key} onClick={() => choose(t)}>
-                  {t.title}
-                  <br />
-                  <small>
-                    {t.security ? "Security email" : "Email"}
-                    {t.edited ? " · changed by you" : " · original"}
-                  </small>
-                </button>
-              </li>
-            ))}
-          </ul>
+    <div className="oks-set-form">
+      <div className="oks-set-mails">
+        <nav aria-label="Emails">
+          <SettingsCard title="Emails">
+            <ul>
+              {texts.map((t) => (
+                <li key={t.key}>
+                  <Button
+                    variant={t.key === key ? "soft" : "ghost"}
+                    color="primary"
+                    aria-current={t.key === key}
+                    onPress={() => choose(t)}
+                  >
+                    <span>
+                      <strong>{t.title}</strong>
+                      <small>
+                        {t.security ? "Security email" : "Email"}
+                        {t.edited ? " · changed by you" : " · original"}
+                      </small>
+                    </span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </SettingsCard>
         </nav>
         <section aria-label={open.title}>
-          <h2 style={{ fontSize: "1.1rem" }}>{open.title}</h2>
           {open.security ? (
             <Alert
               color="warning"
@@ -136,125 +134,131 @@ export function EmailTextsScreen({
               description="People use this email to get into their account. Keep the link and say clearly what it is for."
             />
           ) : null}
-          {open.key !== "footer" ? (
-            <p>
-              <label htmlFor="email-text-subject">Subject</label>
-              <br />
-              <input
-                id="email-text-subject"
-                value={subject}
-                maxLength={200}
-                onChange={(e) => setSubject(e.target.value)}
-                style={{ minBlockSize: "32px", inlineSize: "100%" }}
-              />
-            </p>
-          ) : (
-            <p>
-              The footer is added at the end of every email, for example your address or a link to
-              your imprint.
-            </p>
-          )}
-          <p>
-            <label htmlFor="email-text-body">Text</label>
-            <br />
-            <textarea
-              id="email-text-body"
-              ref={area}
-              rows={12}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              aria-describedby="email-text-help"
-              style={{ inlineSize: "100%", fontFamily: "inherit" }}
-            />
-          </p>
-          <p id="email-text-help">
-            A blank line starts a new paragraph. Write **bold**, *italic*, a list with &quot;-
-            &quot; at the start of each line, and a link as [what it says](https://…).
-            {open.required.length > 0
-              ? ` This email cannot work without ${open.required.map((r) => `{${r}}`).join(", ")}.`
-              : ""}
-          </p>
-          <p style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", alignItems: "center" }}>
-            <span>Put in:</span>
-            {open.placeholders.map((name) => (
-              <Button key={name} size="sm" onPress={() => insert(name)}>
-                {`{${name}}`}
-              </Button>
-            ))}
-          </p>
-          {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-          {preview && preview.problems.length > 0 && !problem ? (
-            <Alert
-              color="warning"
-              title="This cannot be saved yet"
-              description={preview.problems.join(" ")}
-            />
-          ) : null}
-          <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            <Button
-              color="primary"
-              onPress={() =>
-                void call(
-                  "PUT",
-                  "/api/admin/settings/email-texts",
-                  { key, subject, body },
-                  "Saved. Emails use your words from now on.",
-                  "It could not be saved.",
-                )
-              }
+          <SettingsCard
+            title={open.title}
+            {...(open.key === "footer"
+              ? {
+                  line: "The footer is added at the end of every email, for example your address or a link to your imprint.",
+                }
+              : {})}
+          >
+            {open.key !== "footer" ? (
+              <SettingRow label="Subject" htmlFor="email-text-subject">
+                <TextField
+                  id="email-text-subject"
+                  value={subject}
+                  maxLength={200}
+                  onChange={setSubject}
+                />
+              </SettingRow>
+            ) : null}
+            <SettingRow
+              label="Text"
+              htmlFor="email-text-body"
+              helpId="email-text-help"
+              help={`A blank line starts a new paragraph. Write **bold**, *italic*, a list with "- " at the start of each line, and a link as [what it says](https://…).${
+                open.required.length > 0
+                  ? ` This email cannot work without ${open.required.map((r) => `{${r}}`).join(", ")}.`
+                  : ""
+              }`}
             >
-              Save
-            </Button>
-            {open.edited ? (
-              <Button
-                onPress={() =>
-                  void call(
-                    "DELETE",
-                    `/api/admin/settings/email-texts?key=${encodeURIComponent(key)}`,
-                    null,
-                    "Back to the original words.",
-                    "It could not be reset.",
-                  ).then((ok) => {
-                    if (ok) {
-                      setSubject(open.subject);
-                      setBody(open.body);
+              <TextAreaField
+                id="email-text-body"
+                ref={area}
+                rows={12}
+                value={body}
+                onChange={setBody}
+                aria-describedby="email-text-help"
+              />
+            </SettingRow>
+            <SettingRow read label="Put in" help="Filled in when the email is sent.">
+              <div className="oks-save-actions">
+                {open.placeholders.map((name) => (
+                  <Button key={name} size="sm" variant="bordered" onPress={() => insert(name)}>
+                    {`{${name}}`}
+                  </Button>
+                ))}
+              </div>
+            </SettingRow>
+            <div className="oks-set-actions">
+              {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
+              {preview && preview.problems.length > 0 && !problem ? (
+                <Alert
+                  color="warning"
+                  title="This cannot be saved yet"
+                  description={preview.problems.join(" ")}
+                />
+              ) : null}
+              <div className="oks-save-actions">
+                <Button
+                  color="primary"
+                  onPress={() =>
+                    void call(
+                      "PUT",
+                      "/api/admin/settings/email-texts",
+                      { key, subject, body },
+                      "Saved. Emails use your words from now on.",
+                      "It could not be saved.",
+                    )
+                  }
+                >
+                  Save
+                </Button>
+                {open.edited ? (
+                  <Button
+                    variant="bordered"
+                    onPress={() =>
+                      void call(
+                        "DELETE",
+                        `/api/admin/settings/email-texts?key=${encodeURIComponent(key)}`,
+                        null,
+                        "Back to the original words.",
+                        "It could not be reset.",
+                      ).then((ok) => {
+                        if (ok) {
+                          setSubject(open.subject);
+                          setBody(open.body);
+                        }
+                      })
                     }
-                  })
-                }
-              >
-                Reset to the original
-              </Button>
-            ) : null}
-            {emailWorks && open.key !== "footer" ? (
-              <Button
-                onPress={() =>
-                  void call(
-                    "POST",
-                    "/api/admin/settings/email-texts",
-                    { action: "test", key, subject, body },
-                    `A test is on its way to ${you}, with sample values.`,
-                    "The test could not be sent.",
-                  )
-                }
-              >
-                Send me a test
-              </Button>
-            ) : null}
-          </p>
-          <p role="status">{note}</p>
+                  >
+                    Reset to the original
+                  </Button>
+                ) : null}
+                {emailWorks && open.key !== "footer" ? (
+                  <Button
+                    variant="bordered"
+                    onPress={() =>
+                      void call(
+                        "POST",
+                        "/api/admin/settings/email-texts",
+                        { action: "test", key, subject, body },
+                        `A test is on its way to ${you}, with sample values.`,
+                        "The test could not be sent.",
+                      )
+                    }
+                  >
+                    Send me a test
+                  </Button>
+                ) : null}
+              </div>
+              <p role="status">{note}</p>
+            </div>
+          </SettingsCard>
           {preview ? (
-            <section aria-label="Preview" className="oks-email-texts-preview">
-              <h3 style={{ fontSize: "1rem" }}>Preview with sample values</h3>
-              <p>
-                <strong>Subject:</strong> {preview.subject}
-              </p>
-              <iframe title="Preview of the email" sandbox="" srcDoc={preview.html} />
-              <details>
-                <summary style={{ minBlockSize: "24px", lineHeight: "24px" }}>
-                  The plain text version
-                </summary>
-                <pre style={{ whiteSpace: "pre-wrap" }}>{preview.text}</pre>
-              </details>
+            <section aria-label="Preview">
+              <SettingsCard title="Preview with sample values" line={`Subject: ${preview.subject}`}>
+                <iframe
+                  className="oks-set-mail-preview"
+                  title="Preview of the email"
+                  sandbox=""
+                  srcDoc={preview.html}
+                />
+                <div className="oks-set-actions">
+                  <strong>The plain text version</strong>
+                  <pre className="oks-set-mail-plain">{preview.text}</pre>
+                </div>
+              </SettingsCard>
             </section>
           ) : null}
         </section>

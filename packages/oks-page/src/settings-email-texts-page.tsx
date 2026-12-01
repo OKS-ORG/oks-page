@@ -29,6 +29,7 @@ export default async function EmailTextsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Email texts"
+      subtitle="Change what each email says."
       breadcrumbs={[
         { label: "Settings" },
         { label: "Email", href: "/admin/settings/email" },

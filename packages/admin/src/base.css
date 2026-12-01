@@ -4172,6 +4172,86 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-set-head:last-child {
   border-bottom: 0;
 }
+.oks-admin .oks-set-redirects :is(th, td) {
+  padding-inline: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Headings, the number of uses and the date stay whole. */
+.oks-admin .oks-set-redirects th,
+.oks-admin .oks-set-redirects td:nth-child(4),
+.oks-admin .oks-set-redirects td:nth-child(5) {
+  white-space: nowrap;
+}
+/* On a phone: the two addresses and "Delete"; the kind, the uses and the date are left out. */
+@media (max-width: 560px) {
+  .oks-admin .oks-set-redirects :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+}
+/* Email texts: the list of emails beside the one being changed; under each other where there is no room. */
+.oks-set-mails {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.oks-set-mails > section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.oks-shell-body > main .oks-set-mails ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+.oks-set-mails li {
+  margin: 0;
+}
+.oks-admin .oks-set-mails li .oksButton {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding-block: 8px;
+  text-align: start;
+  white-space: normal;
+}
+.oks-set-mails li strong,
+.oks-set-mails li small {
+  display: block;
+}
+.oks-set-mails li small {
+  color: var(--adm-muted);
+  font-weight: 400;
+}
+.oks-set-mail-preview {
+  width: 100%;
+  height: 448px;
+  border: 0;
+  background: #fff;
+}
+.oks-admin .oks-set-mail-plain {
+  width: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .oks-set-mails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Above the text instead of beside it: the list scrolls in itself, so the text is not far below. */
+  .oks-shell-body > main .oks-set-mails ul {
+    max-height: 320px;
+    overflow: auto;
+  }
+}
 /* The checks of a sender domain, one to a row. */
 .oks-shell-body > main ul.oks-set-checks {
   margin: 0;

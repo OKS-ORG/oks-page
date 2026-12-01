@@ -2279,6 +2279,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.goto(site.base + "/admin/settings/redirects");
     await page.getByRole("heading", { name: "Redirects", level: 1 }).waitFor();
     await page.getByRole("cell", { name: "/blog/old-name", exact: true }).waitFor();
+    await interactive(page);
     await page.getByLabel("Old address").fill("/legacy");
     await page.getByLabel("New address").fill("/blog/newest-name");
     await page.getByRole("button", { name: "Add redirect" }).click();
@@ -4286,7 +4287,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
 
     // The settings screen: closed to search engines.
     await page.goto(site.base + "/admin/settings/search-engines");
-    await page.getByRole("heading", { name: "Search engine settings", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Search engines", level: 1 }).waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -4297,8 +4298,9 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
     expect(
       result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
     ).toEqual([]);
+    await interactive(page);
     await page.getByText(/^Closed: ask search engines/).click();
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText(/Search engines are asked to stay away/).waitFor();
     expect((await get("/robots.txt")).body).toBe("User-agent: *\nDisallow: /\n");
     expect((await get("/sitemap.xml")).response.status).toBe(404);
@@ -4314,7 +4316,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
 
     // Open again: everything is back.
     await page.getByText(/^Open: search engines may index/).click();
-    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText(/Search engines may index the site/).waitFor();
     expect((await get("/robots.txt")).body).toContain(`Sitemap: ${site.base}/sitemap.xml`);
     expect((await get("/sitemap.xml")).response.status).toBe(200);
@@ -12624,7 +12626,11 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.getByRole("link", { name: "Change the words of the emails" }).click();
     await page.getByRole("heading", { name: "Email texts", level: 1 }).waitFor();
     const list = page.getByRole("navigation", { name: "Emails" });
+    await interactive(page);
     await list.getByRole("button", { name: /^Password reset\s*Security email · original/ }).click();
+    await expect
+      .poll(() => list.locator('[aria-current="true"]').textContent())
+      .toContain("Password reset");
     await page
       .getByText("People use this email to get into their account.", { exact: false })
       .waitFor();

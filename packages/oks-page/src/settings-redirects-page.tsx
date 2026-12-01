@@ -29,6 +29,7 @@ export default async function RedirectsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Redirects"
+      subtitle="When a published page or post gets a new address, a redirect from the old one is added by itself, so old links keep working. You can add your own."
       breadcrumbs={[{ label: "Settings" }, { label: "Redirects" }]}
     >
       <SettingsLinks current="redirects" />

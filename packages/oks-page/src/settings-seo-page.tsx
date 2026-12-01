@@ -28,7 +28,8 @@ export default async function SeoSettingsPage() {
       product={process.env["OKS_PRODUCT"] ?? ""}
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
-      title="Search engine settings"
+      title="Search engines"
+      subtitle="Whether search engines are asked to list your site."
       breadcrumbs={[{ label: "Settings" }, { label: "Search engines" }]}
     >
       <SettingsLinks current="seo" />
