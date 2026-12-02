@@ -444,6 +444,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { DELETE, GET, PUT } from ${from("api-appearance")};\n`,
     },
     {
+      path: "app/admin/account/profile/page.tsx",
+      content: `export { default, metadata } from ${from("profile-page")};\n`,
+    },
+    {
+      path: "app/api/admin/profile/route.ts",
+      content: `export { GET, PUT } from ${from("api-profile")};\n`,
+    },
+    {
       path: "app/admin/account/page.tsx",
       content: `export { default, metadata } from ${from("account-page")};\n`,
     },

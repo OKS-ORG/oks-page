@@ -16439,6 +16439,52 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     });
   });
 
+  test("a person edits their own profile: it is kept, a bad value is refused in words, and a visitor gets nothing", async () => {
+    const page = await signedIn(owner);
+    await page.goto(site.base + "/admin/account/profile");
+    await page.getByRole("heading", { name: "Your profile", level: 1 }).waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    await interactive(page);
+    const was = await page.getByLabel("Name shown to readers").inputValue();
+
+    // Two changes: the bar counts them, and the card on the right shows them before anything is saved.
+    await page.getByLabel("Name shown to readers").fill("Anna Meyer");
+    await page.getByLabel("Short bio").fill("Gardener and writer.");
+    await page.getByText("You have 2 unsaved changes").waitFor();
+    await page
+      .getByRole("region", { name: "How readers see you" })
+      .getByText("Anna Meyer")
+      .waitFor();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Saved.").waitFor();
+    await page.reload();
+    expect(await page.getByLabel("Short bio").inputValue()).toBe("Gardener and writer.");
+    expect(await page.getByLabel("Name shown to readers").inputValue()).toBe("Anna Meyer");
+
+    // A website that is not an address is refused in words, and nothing else is lost.
+    await interactive(page);
+    await page.getByLabel("Website").fill("not an address");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText(/must be an address starting with https/).waitFor();
+    expect(await page.getByLabel("Short bio").inputValue()).toBe("Gardener and writer.");
+
+    // The rest of the account is one tab away.
+    await page.getByRole("link", { name: "Sign-in and security" }).waitFor();
+    await page.getByRole("link", { name: "Appearance", exact: true }).first().waitFor();
+
+    // Put the name back so the other tests see who they expect, and a visitor gets nothing.
+    const back = await page.evaluate(async (name) => {
+      const r = await fetch("/api/admin/profile", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, bio: "" }),
+      });
+      return r.status;
+    }, was);
+    expect(back).toBe(200);
+    expect((await fetch(site.base + "/api/admin/profile")).status).toBe(401);
+  });
+
   test("the menu's open or collapsed choice is kept with the person, not with the browser", async () => {
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/pages");

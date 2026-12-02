@@ -5562,3 +5562,133 @@ fieldset.oks-stack > legend {
 .oks-health-item > .oks-row-actions {
   margin-block-start: 8px;
 }
+
+/* ---- Your account: the parts as tabs above the cards. ---- */
+.oks-shell-body > main .oks-account-tabs {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+
+/* ---- Profile: the form on the left, how readers see you on the right. ---- */
+.oks-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .oks-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.oks-profile-main,
+.oks-profile-side {
+  display: grid;
+  gap: 24px;
+}
+.oks-shell-body > main .oks-profile section {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-shell-body > main .oks-profile section > * {
+  margin: 0;
+}
+.oks-profile-photo {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.oks-profile-photo p {
+  margin: 8px 0 0;
+  color: var(--adm-muted);
+}
+.oks-profile-face {
+  flex: none;
+  border-radius: 999px;
+  object-fit: cover;
+  inline-size: 48px;
+  block-size: 48px;
+}
+.oks-profile-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--adm-a1);
+  color: var(--adm-on-accent);
+  font-size: 20px;
+  font-weight: 600;
+}
+.oks-profile-initial[data-size="80"],
+img.oks-profile-face[width="80"] {
+  inline-size: 80px;
+  block-size: 80px;
+  font-size: 32px;
+}
+.oks-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px 24px;
+}
+@media (max-width: 700px) {
+  .oks-profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.oks-profile-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+.oks-profile-email {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-profile-seen {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px;
+  background: var(--adm-ground);
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+}
+.oks-profile-seen p {
+  margin: 4px 0 0;
+  color: var(--adm-muted);
+}
+.oks-profile-seen > div > span {
+  color: var(--adm-a1);
+  font-weight: 500;
+}
+.oks-shell-body > main .oks-profile dl.oks-profile-facts {
+  display: block;
+  margin: 0;
+}
+.oks-shell-body > main .oks-profile-facts > div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 48px;
+  border-block-start: 1px solid var(--adm-line);
+}
+.oks-profile-facts dt {
+  flex: none;
+  color: var(--adm-muted);
+}
+.oks-profile-facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* The profile uses the whole width, with its card on the right; the other parts of the account stay narrow. */
+.oks-me-main:has(.oks-profile) {
+  max-width: none;
+}

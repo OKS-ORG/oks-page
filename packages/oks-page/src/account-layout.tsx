@@ -1,9 +1,10 @@
-// "Your account" as the boards lay it out: a small menu on the left for the parts of your own account, and the chosen part's
-// cards on the right.
+// "Your account" as the boards lay it out: the sentence under the title, the parts of your own account as tabs, and the chosen
+// part's cards under them.
 import type { ReactNode } from "react";
 
 const PARTS = [
-  { key: "account", label: "Sign-in", href: "/admin/account" },
+  { key: "profile", label: "Profile", href: "/admin/account/profile" },
+  { key: "account", label: "Sign-in and security", href: "/admin/account" },
   { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
 ];
 
@@ -12,28 +13,26 @@ export function AccountLayout({
   line,
   children,
 }: {
-  current: "account" | "appearance";
+  current: "profile" | "account" | "appearance";
   /** The sentence under the title: what this part of the account is for. */
   line: string;
   children: ReactNode;
 }) {
   return (
-    <div className="oks-me">
-      <nav aria-label="Your account" className="oks-me-menu">
-        <ul>
-          {PARTS.map((part) => (
-            <li key={part.key}>
-              <a href={part.href} {...(part.key === current ? { "aria-current": "page" } : {})}>
-                {part.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <div className="oks-me-main">
+      <p className="oks-list-summary">{line}</p>
+      <nav aria-label="Your account" className="oks-link-tabs oks-account-tabs">
+        {PARTS.map((part) => (
+          <a
+            key={part.key}
+            href={part.href}
+            {...(part.key === current ? { "aria-current": "page" as const } : {})}
+          >
+            {part.label}
+          </a>
+        ))}
       </nav>
-      <div className="oks-me-main">
-        <p className="oks-list-summary">{line}</p>
-        {children}
-      </div>
+      {children}
     </div>
   );
 }

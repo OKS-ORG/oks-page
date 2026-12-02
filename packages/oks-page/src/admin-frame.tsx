@@ -195,7 +195,7 @@ export function AdminFrame({
         detail: hints.roleLabel || user.email,
         href: "/admin/account",
         menu: [
-          { key: "profile", label: "Profile", href: "/admin/account" },
+          { key: "profile", label: "Profile", href: "/admin/account/profile" },
           { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
           { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
         ],

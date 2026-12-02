@@ -43,6 +43,7 @@ export * from "./theme-switch.js";
 export * from "./theme-contrast.js";
 export * from "./accent.js";
 export * from "./appearance.js";
+export * from "./profile.js";
 export * from "./looks.js";
 export * from "./publish-check.js";
 export * from "./owner-fonts.js";
