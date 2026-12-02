@@ -5557,7 +5557,7 @@ fieldset.oks-stack > legend {
   display: grid;
   gap: 4px;
   justify-items: start;
-  padding: 16px 0;
+  padding: 16px 12px;
 }
 .oks-health-item > .oks-row-actions {
   margin-block-start: 8px;
@@ -5805,4 +5805,12 @@ img.oks-profile-face[width="80"] {
 .oks-plugin-table td,
 .oks-plugin-table th {
   vertical-align: top;
+}
+
+/* A section without its own card (a table follows) says "nothing yet" in a card of its own. */
+.oks-shell-body > main > section.oks-bare > section[aria-label] {
+  padding: 24px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
 }
