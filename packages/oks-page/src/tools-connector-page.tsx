@@ -31,6 +31,7 @@ export default async function ToolsConnectorPage() {
       selectedKey="connector"
       title="Connection"
       breadcrumbs={[{ label: "Tools" }, { label: "Connection" }]}
+      ownHead
     >
       <ConnectorScreen keys={keys} />
     </AdminFrame>

@@ -29,6 +29,7 @@ export default async function PublishPage() {
       selectedKey="publish"
       title="Publish"
       breadcrumbs={[{ label: "Tools" }, { label: "Publish" }]}
+      ownHead
     >
       <PublishScreen
         initial={{

@@ -10270,16 +10270,16 @@ describe.skipIf(!findBrowser())(
         }
       };
       await page.goto(site.base + "/admin/tools/publish");
-      await page.getByRole("heading", { name: "Publish", level: 2 }).waitFor();
+      await page.getByRole("heading", { name: "Publish", level: 1 }).waitFor();
       // No export yet: the screen says so and does not offer to publish.
-      await page.getByText(/It is not there yet/).waitFor();
+      await page.getByText(/not made yet/).waitFor();
       writeExport({
         "index.html": "<p>home</p>",
         "about/index.html": "<p>about</p>",
         "style.css": "css",
       });
       await page.reload();
-      await page.getByText("It is ready.").waitFor();
+      await page.getByText("Your site files are ready.").waitFor();
       await page.getByText("There is no place to publish to yet.").waitFor();
 
       // A relative folder is refused in plain words; a whole path is saved.
@@ -10355,7 +10355,7 @@ describe.skipIf(!findBrowser())(
       // The server shows its fingerprint; it is trusted only after the owner says so.
       await page.getByRole("button", { name: "Check the server" }).click();
       await page.getByText(TEST_HOST_KEY).waitFor();
-      await page.getByLabel(/This is my server: trust it/).check();
+      await page.getByText(/This is my server: trust it/).click();
       await page.getByRole("button", { name: "Save this place" }).click();
       await page.getByText("Client SFTP is saved.").waitFor();
 
