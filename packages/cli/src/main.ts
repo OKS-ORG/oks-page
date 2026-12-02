@@ -22,6 +22,7 @@ const USAGE = [
   "       oks media migrate --to s3|local [--uploads folder]",
   "                            Copy every uploaded file between the uploads folder and the S3 bucket set in OKS_S3_*.",
   "       oks migrate          Make or update the database tables (run it in the project's folder).",
+  "       oks upgrade          Add the files of the site that a newer version needs and the site does not have yet (run it in the project's folder).",
   "       oks user reset <email>",
   "                            Give an account a new one-time password and sign it out everywhere (needs the secret key in .env).",
 ].join("\n");
@@ -33,6 +34,7 @@ const PRODUCT = own.name.replace(/^@/, "").replace(/\/cli$/, "");
 /** The commands that work on the project's own database, found in the project's own copy of the product. */
 export interface ProjectCommands {
   migrateCommand(out: (text: string) => void): Promise<number>;
+  upgradeCommand(out: (text: string) => void, folder?: string): number;
   userResetCommand(
     args: string[],
     out: (text: string) => void,
@@ -103,7 +105,11 @@ export async function runCli(
   project: (folder: string) => Promise<ProjectCommands> = loadProject,
 ): Promise<number> {
   const [command, ...rest] = argv;
-  if (command === "migrate" || (command === "user" && rest[0] === "reset")) {
+  if (
+    command === "migrate" ||
+    command === "upgrade" ||
+    (command === "user" && rest[0] === "reset")
+  ) {
     const folder = process.cwd();
     loadProjectEnv(folder, env);
     let commands: ProjectCommands;
@@ -113,6 +119,7 @@ export async function runCli(
       out(`Problem: ${PRODUCT} is not installed here. Run this command in the project's folder.`);
       return 1;
     }
+    if (command === "upgrade") return commands.upgradeCommand(out, folder);
     return command === "migrate"
       ? commands.migrateCommand(out)
       : commands.userResetCommand(rest.slice(1), out, env);

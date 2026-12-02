@@ -2,8 +2,11 @@
 // `oks user reset <email>`. The settings (the database and the secret key) are read from the environment, which the
 // command line fills from the project's `.env` first.
 import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { getAuth } from "./auth";
 import { getRunner, migrateDatabase } from "./db";
+import { SITE_FILES } from "./site-files";
 
 type Out = (text: string) => void;
 
@@ -21,6 +24,35 @@ export async function migrateCommand(out: Out): Promise<number> {
     out(`Problem: ${(error as Error).message}`);
     return 1;
   }
+}
+
+/**
+ * `oks upgrade`: adds the files of the site (its pages and routes under app/) that this version has and the site does not. A
+ * site made by an older version lacks the screens added since; without their files the menu leads to "not found". Nothing that
+ * is there is touched, so a file the owner changed stays as it is.
+ */
+export function upgradeCommand(out: Out, folder: string = process.cwd()): number {
+  if (!existsSync(join(folder, "package.json")) || !existsSync(join(folder, "app"))) {
+    out("Problem: this is not the folder of a site. Run this command in the project's folder.");
+    return 1;
+  }
+  const added: string[] = [];
+  for (const [path, content] of Object.entries(SITE_FILES)) {
+    const file = join(folder, path);
+    if (existsSync(file)) continue;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+    added.push(path);
+  }
+  if (added.length === 0) {
+    out("The site has every file this version needs. Nothing was changed.");
+    return 0;
+  }
+  for (const path of added) out(`Added ${path}`);
+  out(
+    `${added.length} file${added.length === 1 ? "" : "s"} added. Build the site again (npm run build) and restart it.`,
+  );
+  return 0;
 }
 
 /** A password for one use: 20 characters of letters and digits, written once and kept nowhere else. */

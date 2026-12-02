@@ -1,0 +1,75 @@
+// `oks upgrade` (UPG-01 to UPG-03): the list of site files it adds is the one the installer writes, it adds only what is missing,
+// and a file the owner changed is left as it is.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { projectFiles } from "../../create-oks-page/src/generate";
+import { upgradeCommand } from "./cli-commands";
+import { SITE_FILES } from "./site-files";
+
+describe("oks upgrade", () => {
+  let dir = "";
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "oks-upgrade-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const lines = () => {
+    const out: string[] = [];
+    return { out, say: (t: string) => void out.push(t) };
+  };
+
+  test("UPG-01: the list is what the installer writes under app/ (run: node scripts/write-site-files.mjs when it changes)", () => {
+    const written = Object.fromEntries(
+      projectFiles(
+        {
+          dir: "site",
+          database: "sqlite",
+          storage: "local",
+          packageManager: "npm",
+          install: false,
+          workspace: false,
+        },
+        "x".repeat(40),
+      )
+        .filter((f) => f.path.startsWith("app/"))
+        .map((f) => [f.path, f.content]),
+    );
+    expect(SITE_FILES).toEqual(written);
+    expect(Object.keys(SITE_FILES)).toContain("app/admin/account/profile/page.tsx");
+    expect(Object.keys(SITE_FILES)).toContain("app/api/admin/profile/route.ts");
+  });
+
+  test("UPG-02: an older site gets the files it lacks, and a file it has is not touched", () => {
+    writeFileSync(join(dir, "package.json"), "{}");
+    mkdirSync(join(dir, "app/admin/account/appearance"), { recursive: true });
+    writeFileSync(join(dir, "app/admin/account/appearance/page.tsx"), "// mine\n");
+    const first = lines();
+    expect(upgradeCommand(first.say, dir)).toBe(0);
+    expect(first.out).toContain("Added app/admin/account/profile/page.tsx");
+    expect(first.out).toContain("Added app/api/admin/profile/route.ts");
+    expect(first.out.some((l) => l.includes("appearance/page.tsx"))).toBe(false);
+    expect(readFileSync(join(dir, "app/admin/account/appearance/page.tsx"), "utf8")).toBe(
+      "// mine\n",
+    );
+    expect(existsSync(join(dir, "app/admin/account/profile/page.tsx"))).toBe(true);
+    expect(first.out.at(-1)).toMatch(/files added\. Build the site again/);
+  });
+
+  test("UPG-03: with everything there it says so and changes nothing; outside a site it says what is wrong", () => {
+    writeFileSync(join(dir, "package.json"), "{}");
+    mkdirSync(join(dir, "app"));
+    expect(upgradeCommand(() => {}, dir)).toBe(0);
+    const second = lines();
+    expect(upgradeCommand(second.say, dir)).toBe(0);
+    expect(second.out).toEqual([
+      "The site has every file this version needs. Nothing was changed.",
+    ]);
+    const empty = mkdtempSync(join(tmpdir(), "oks-not-a-site-"));
+    const third = lines();
+    expect(upgradeCommand(third.say, empty)).toBe(1);
+    expect(third.out[0]).toMatch(/^Problem: this is not the folder of a site/);
+    rmSync(empty, { recursive: true, force: true });
+  });
+});
