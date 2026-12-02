@@ -2,11 +2,11 @@
 // Tools > Client content (spec 11, section 8): make a guided link for a client, turn links off, and go through what clients sent
 // (accept a file into the library or text into a new draft page, or throw it away). Nothing is published by anything here.
 import type { CollectLinkView, InboxItem } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { ListTable, ScreenHead } from "@oks-page/admin";
+import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-const FIELD = { inlineSize: "100%", maxInlineSize: "30rem" } as const;
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const size = (bytes: number) =>
   bytes >= 1024 * 1024
@@ -81,185 +81,145 @@ export function CollectScreen({ links, inbox }: { links: CollectLinkView[]; inbo
 
   return (
     <>
-      <p>
-        Give a client a link where they can send you text and pictures for a page, with no account.
-        What they send waits here until you accept it. Nothing is published by itself.
-      </p>
+      <ScreenHead
+        title="Client content"
+        subtitle="Give a client a link where they can send you text and pictures for a page, with no account. What they send waits here until you accept it. Nothing is published by itself."
+      />
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <section aria-labelledby="collect-new" style={{ maxInlineSize: "46rem" }}>
+      <section aria-labelledby="collect-new">
         <h2 id="collect-new">Make a link</h2>
-        <form onSubmit={(e) => void make(e)} style={{ display: "grid", gap: ".8rem" }}>
-          <label>
-            What is it for (the client sees this)
-            <br />
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              maxLength={80}
-              style={FIELD}
-              required
-            />
-          </label>
-          <label>
-            A note for the client (what to send)
-            <br />
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={3}
-              style={FIELD}
-            />
-          </label>
-          <label>
-            Days the link works
-            <br />
-            <input
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              inputMode="numeric"
-              style={{ inlineSize: "6rem" }}
-            />
-          </label>
-          <label>
-            Most files
-            <br />
-            <input
-              value={files}
-              onChange={(e) => setFiles(e.target.value)}
-              inputMode="numeric"
-              style={{ inlineSize: "6rem" }}
-            />
-          </label>
-          <label>
-            Most megabytes for all files together
-            <br />
-            <input
-              value={megabytes}
-              onChange={(e) => setMegabytes(e.target.value)}
-              inputMode="numeric"
-              style={{ inlineSize: "6rem" }}
-            />
-          </label>
-          <label>
-            Most characters of text
-            <br />
-            <input
-              value={chars}
-              onChange={(e) => setChars(e.target.value)}
-              inputMode="numeric"
-              style={{ inlineSize: "6rem" }}
-            />
-          </label>
-          <p>
-            <button type="submit">Make the link</button>
-          </p>
+        <form onSubmit={(e) => void make(e)} className="oks-menu-add">
+          <TextField
+            label="What is it for (the client sees this)"
+            value={label}
+            onChange={setLabel}
+            maxLength={80}
+            required
+          />
+          <TextAreaField
+            label="A note for the client (what to send)"
+            value={note}
+            onChange={setNote}
+            maxLength={500}
+            rows={3}
+          />
+          <TextField
+            label="Days the link works"
+            inputMode="numeric"
+            value={days}
+            onChange={setDays}
+          />
+          <TextField label="Most files" inputMode="numeric" value={files} onChange={setFiles} />
+          <TextField
+            label="Most megabytes for all files together"
+            inputMode="numeric"
+            value={megabytes}
+            onChange={setMegabytes}
+          />
+          <TextField
+            label="Most characters of text"
+            inputMode="numeric"
+            value={chars}
+            onChange={setChars}
+          />
+          <div>
+            <Button type="submit" color="primary">
+              Make the link
+            </Button>
+          </div>
         </form>
         {made ? (
-          <div role="status">
+          <div role="status" className="oks-menu-add">
             <p>
               <strong>Copy this address now. It is shown only once</strong>; the site keeps no copy
               of it.
             </p>
-            <input
-              readOnly
-              value={made}
-              aria-label="The client's link"
-              style={{ ...FIELD, maxInlineSize: "100%" }}
-              onFocus={(e) => e.currentTarget.select()}
-            />
+            <TextField label="The client's link" readOnly value={made} onChange={() => {}} />
           </div>
         ) : null}
       </section>
 
-      <section aria-labelledby="collect-links" style={{ marginBlockStart: "2rem" }}>
+      <section aria-labelledby="collect-links" className="oks-bare">
         <h2 id="collect-links">Links</h2>
         {links.length === 0 ? (
-          <p>No links yet.</p>
+          <section aria-label="No links">
+            <p>No links yet.</p>
+          </section>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">For</th>
-                <th scope="col">State</th>
-                <th scope="col">Works until</th>
-                <th scope="col">Used</th>
-                <th scope="col">Waiting</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {links.map((l) => (
-                <tr key={l.id}>
-                  <th scope="row">{l.label}</th>
-                  <td>{STATE[l.state]}</td>
-                  <td>{day(l.expiresAt)}</td>
-                  <td>
-                    {l.usedFiles} of {l.maxFiles} files, {size(l.usedBytes)} of{" "}
-                    {Math.round(l.maxBytes / (1024 * 1024))} MB, {l.usedText.toLocaleString("en")}{" "}
-                    of {l.maxText.toLocaleString("en")} characters
-                  </td>
-                  <td>{l.waiting}</td>
-                  <td>
-                    {l.state === "off" ? (
-                      <button type="button" onClick={() => void act("on", l.id)}>
-                        Turn on {l.label}
-                      </button>
-                    ) : l.state === "working" ? (
-                      <button type="button" onClick={() => void act("off", l.id)}>
-                        Turn off {l.label}
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ListTable
+            label="Links"
+            rows={links.map((l) => ({ ...l, id: l.id }))}
+            getRowKey={(row) => row.id}
+            selectable={false}
+            columns={[
+              { key: "label", header: "For" },
+              { key: "state", header: "State", render: (l) => STATE[l.state] },
+              { key: "expiresAt", header: "Works until", render: (l) => day(l.expiresAt) },
+              {
+                key: "used",
+                header: "Used",
+                render: (l) =>
+                  `${l.usedFiles} of ${l.maxFiles} files, ${size(l.usedBytes)} of ${Math.round(l.maxBytes / (1024 * 1024))} MB, ${l.usedText.toLocaleString("en")} of ${l.maxText.toLocaleString("en")} characters`,
+              },
+              { key: "waiting", header: "Waiting" },
+              {
+                key: "action",
+                header: "Action",
+                render: (l) =>
+                  l.state === "off" ? (
+                    <Button size="sm" variant="bordered" onPress={() => void act("on", l.id)}>
+                      {`Turn on ${l.label}`}
+                    </Button>
+                  ) : l.state === "working" ? (
+                    <Button size="sm" variant="bordered" onPress={() => void act("off", l.id)}>
+                      {`Turn off ${l.label}`}
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
         )}
       </section>
 
-      <section aria-labelledby="collect-inbox" style={{ marginBlockStart: "2rem" }}>
+      <section aria-labelledby="collect-inbox">
         <h2 id="collect-inbox">Inbox</h2>
         {note2 ? <p role="status">{note2}</p> : null}
         {inbox.length === 0 ? (
           <p>Nothing has been sent yet.</p>
         ) : (
-          <ul
-            style={{
-              listStyle: "none",
-              padding: 0,
-              display: "grid",
-              gap: "1rem",
-              maxInlineSize: "46rem",
-            }}
-          >
+          <ul className="oks-link-rows">
             {inbox.map((i) => (
-              <li key={i.id} style={{ border: "1px solid currentColor", padding: ".8rem" }}>
+              <li key={i.id} className="oks-inbox-item">
                 <p>
                   <strong>{i.kind === "file" ? i.fileName : "Text"}</strong> for {i.linkLabel}
                   {i.sender ? `, from ${i.sender}` : ""} on {day(i.createdAt)}
                   {i.status === "accepted" ? " (accepted)" : ""}
                 </p>
                 {i.kind === "text" && i.status === "pending" ? (
-                  <p style={{ whiteSpace: "pre-wrap" }}>{i.text}</p>
+                  <p className="oks-inbox-text">{i.text}</p>
                 ) : null}
                 {i.kind === "file" ? (
                   <p>
                     {i.mime}, {size(i.sizeBytes)}
                   </p>
                 ) : null}
-                <p>
+                <span className="oks-row-actions">
                   {i.status === "pending" ? (
-                    <button type="button" onClick={() => void act("accept", i.id)}>
+                    <Button size="sm" color="primary" onPress={() => void act("accept", i.id)}>
                       {i.kind === "file"
                         ? `Accept ${i.fileName} into the library`
                         : "Accept the text as a draft page"}
-                    </button>
-                  ) : null}{" "}
-                  <button type="button" onClick={() => void act("discard", i.id)}>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="bordered"
+                    color="danger"
+                    onPress={() => void act("discard", i.id)}
+                  >
                     {i.kind === "file" ? `Throw away ${i.fileName}` : "Throw away this text"}
-                  </button>
-                </p>
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>

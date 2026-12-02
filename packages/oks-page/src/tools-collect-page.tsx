@@ -32,6 +32,7 @@ export default async function ToolsCollectPage() {
       selectedKey="collect"
       title="Client content"
       breadcrumbs={[{ label: "Tools" }, { label: "Client content" }]}
+      ownHead
     >
       <CollectScreen links={links} inbox={inbox} />
     </AdminFrame>

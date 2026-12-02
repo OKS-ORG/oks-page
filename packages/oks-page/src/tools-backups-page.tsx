@@ -34,6 +34,7 @@ export default async function ToolsBackupsPage() {
       selectedKey="backups"
       title="Backups"
       breadcrumbs={[{ label: "Settings" }, { label: "Backups" }]}
+      ownHead
     >
       <SettingsLinks current="backups" />
       <BackupsScreen

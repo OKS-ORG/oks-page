@@ -2,7 +2,8 @@
 // Tools > Agency dashboard (spec 11, section 6): connect client sites with the code each site made, see their state at a glance,
 // check them all at once, and read a site's page and visit counts.
 import type { AgencySiteView } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { ListTable, ScreenHead } from "@oks-page/admin";
+import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -79,12 +80,21 @@ export function AgencyScreen({
 
   return (
     <>
-      <p>
-        The client sites you look after, with what each one reports: its version, whether email and
-        two-factor are set up, the free disk space and its page and visit counts. A site can never
-        be read beyond that, and each one is connected with a code its own owner makes under Tools
-        &gt; Connection.
-      </p>
+      <ScreenHead
+        title="Agency dashboard"
+        subtitle="The client sites you look after, with what each one reports: its version, whether email and two-factor are set up, the free disk space and its page and visit counts. A site can never be read beyond that."
+        actions={
+          sites.length > 0 ? (
+            <Button
+              color="primary"
+              isDisabled={!active || busy}
+              onPress={() => void run({ action: "check" }, "All sites were asked.")}
+            >
+              {busy ? "Checking…" : "Check all sites"}
+            </Button>
+          ) : undefined
+        }
+      />
       {active ? (
         <p>
           Your Agency key covers {limit} site{limit === 1 ? "" : "s"}; {sites.length} connected.
@@ -99,104 +109,107 @@ export function AgencyScreen({
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       <p role="status">{note}</p>
 
-      <section aria-labelledby="agency-sites">
+      <section aria-labelledby="agency-sites" className="oks-bare">
         <h2 id="agency-sites">Sites</h2>
         {sites.length === 0 ? (
-          <p>No site is connected yet.</p>
+          <section aria-label="No site">
+            <p>No site is connected yet.</p>
+          </section>
         ) : (
-          <>
-            <p>
-              <button
-                type="button"
-                disabled={!active || busy}
-                onClick={() => void run({ action: "check" }, "All sites were asked.")}
-              >
-                {busy ? "Checking…" : "Check all sites"}
-              </button>
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Site</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Updates</th>
-                  <th scope="col">Last backup</th>
-                  <th scope="col">Disk</th>
-                  <th scope="col">Checked</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sites.map((s) => (
-                  <tr key={s.id}>
-                    <th scope="row">
-                      {s.name}
-                      <br />
-                      <small>{s.url}</small>
-                    </th>
-                    <td>
-                      <State site={s} />
-                    </td>
-                    <td>
-                      {s.last?.status
-                        ? s.last.status.pendingUpdates === null
-                          ? "Not known yet"
-                          : `${s.last.status.pendingUpdates} waiting`
-                        : "-"}
-                    </td>
-                    <td>
-                      {s.last?.status
-                        ? s.last.status.lastBackupAt === null
-                          ? "None yet"
-                          : when(s.last.status.lastBackupAt)
-                        : "-"}
-                    </td>
-                    <td>{s.last?.status ? gb(s.last.status.diskFreeBytes) : "-"}</td>
-                    <td>{s.last ? when(s.last.at) : "-"}</td>
-                    <td>
-                      <div style={{ display: "grid", gap: ".6rem", justifyItems: "start" }}>
-                        {active ? (
-                          <a href={`/admin/tools/agency/report/${s.id}`}>Report for {s.name}</a>
-                        ) : null}
-                        {active ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                { action: "backup", id: s.id },
-                                `A backup of ${s.name} was made and checked.`,
-                              )
-                            }
-                          >
-                            Back up {s.name} now
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void run({ action: "remove", id: s.id }, `${s.name} was disconnected.`)
-                          }
-                        >
-                          Disconnect {s.name}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+          <ListTable
+            label="Sites"
+            rows={sites.map((x) => ({ ...x, id: x.id }))}
+            getRowKey={(row) => row.id}
+            selectable={false}
+            columns={[
+              {
+                key: "name",
+                header: "Site",
+                render: (x) => (
+                  <>
+                    {x.name}
+                    <br />
+                    <small>{x.url}</small>
+                  </>
+                ),
+              },
+              { key: "state", header: "State", render: (x) => <State site={x} /> },
+              {
+                key: "updates",
+                header: "Updates",
+                render: (x) =>
+                  x.last?.status
+                    ? x.last.status.pendingUpdates === null
+                      ? "Not known yet"
+                      : `${x.last.status.pendingUpdates} waiting`
+                    : "-",
+              },
+              {
+                key: "backup",
+                header: "Last backup",
+                render: (x) =>
+                  x.last?.status
+                    ? x.last.status.lastBackupAt === null
+                      ? "None yet"
+                      : when(x.last.status.lastBackupAt)
+                    : "-",
+              },
+              {
+                key: "disk",
+                header: "Disk",
+                render: (x) => (x.last?.status ? gb(x.last.status.diskFreeBytes) : "-"),
+              },
+              {
+                key: "checked",
+                header: "Checked",
+                render: (x) => (x.last ? when(x.last.at) : "-"),
+              },
+              {
+                key: "action",
+                header: "Action",
+                render: (x) => (
+                  <span className="oks-row-actions">
+                    {active ? (
+                      <a href={`/admin/tools/agency/report/${x.id}`}>Report for {x.name}</a>
+                    ) : null}
+                    {active ? (
+                      <Button
+                        size="sm"
+                        variant="bordered"
+                        isDisabled={busy}
+                        onPress={() =>
+                          void run(
+                            { action: "backup", id: x.id },
+                            `A backup of ${x.name} was made and checked.`,
+                          )
+                        }
+                      >
+                        {`Back up ${x.name} now`}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      color="danger"
+                      isDisabled={busy}
+                      onPress={() =>
+                        void run({ action: "remove", id: x.id }, `${x.name} was disconnected.`)
+                      }
+                    >
+                      {`Disconnect ${x.name}`}
+                    </Button>
+                  </span>
+                ),
+              },
+            ]}
+          />
         )}
       </section>
 
-      <section
-        aria-labelledby="agency-add"
-        style={{ marginBlockStart: "2rem", maxInlineSize: "46rem" }}
-      >
+      <section aria-labelledby="agency-add">
         <h2 id="agency-add">Connect a site</h2>
         <form
+          className="oks-menu-add"
           onSubmit={async (event) => {
             event.preventDefault();
             const r = await run({ action: "add", code, name }, "The site is connected.");
@@ -205,36 +218,27 @@ export function AgencyScreen({
               setName("");
             }
           }}
-          style={{ display: "grid", gap: ".8rem" }}
         >
-          <label>
-            The connection code (from Tools &gt; Connection on the client&apos;s site)
-            <br />
-            <textarea
-              rows={3}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              disabled={!active}
-              style={{ inlineSize: "100%" }}
-              required
-            />
-          </label>
-          <label>
-            A name for it (optional)
-            <br />
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={!active}
-              maxLength={80}
-              style={{ inlineSize: "100%", maxInlineSize: "30rem" }}
-            />
-          </label>
-          <p>
-            <button type="submit" disabled={!active || busy}>
+          <TextAreaField
+            label="The connection code (from Tools > Connection on the client's site)"
+            rows={3}
+            value={code}
+            onChange={setCode}
+            disabled={!active}
+            required
+          />
+          <TextField
+            label="A name for it (optional)"
+            value={name}
+            onChange={setName}
+            disabled={!active}
+            maxLength={80}
+          />
+          <div>
+            <Button type="submit" color="primary" isDisabled={!active || busy}>
               Connect the site
-            </button>
-          </p>
+            </Button>
+          </div>
         </form>
       </section>
     </>

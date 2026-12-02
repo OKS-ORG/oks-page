@@ -2,7 +2,8 @@
 // Tools > Updates (spec 14, part 1): what the site runs, the newest versions, and the security warnings that name something
 // the site uses. The list is checked on the site itself; nothing about the site is sent (UP-01).
 import type { UpdateView } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { ScreenHead } from "@oks-page/admin";
+import { Alert, Button } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -67,11 +68,15 @@ export function UpdatesScreen({ view, hasServer }: { view: UpdateView; hasServer
 
   return (
     <>
-      <p>
-        The site downloads one public list of the newest versions and of security warnings, checks
-        that we signed it, and compares it with what it runs. It sends nothing about itself: no site
-        name, no version and no list of plugins.
-      </p>
+      <ScreenHead
+        title="Updates"
+        subtitle="The site downloads one public list of the newest versions and of security warnings, checks that we signed it, and compares it with what it runs. It sends nothing about itself: no site name, no version and no list of plugins."
+        actions={
+          <Button color="primary" isDisabled={busy || !on} onPress={() => void checkNow()}>
+            {busy ? "Looking…" : "Look now"}
+          </Button>
+        }
+      />
       <Alert
         color={view.health === "ok" ? "success" : view.health === "off" ? "warning" : "default"}
         title={on ? HEALTH[view.health] : HEALTH.off}
@@ -116,11 +121,6 @@ export function UpdatesScreen({ view, hasServer }: { view: UpdateView; hasServer
           />
           <span>Look for updates and security warnings once a day</span>
         </label>
-      </p>
-      <p>
-        <button type="button" disabled={busy || !on} onClick={() => void checkNow()}>
-          {busy ? "Looking…" : "Look now"}
-        </button>
       </p>
 
       {c && c.warnings.length > 0 ? (

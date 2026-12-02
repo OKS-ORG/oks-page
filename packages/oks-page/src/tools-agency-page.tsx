@@ -42,6 +42,7 @@ export default async function ToolsAgencyPage() {
       selectedKey="agency"
       title="Agency dashboard"
       breadcrumbs={[{ label: "Tools" }, { label: "Agency dashboard" }]}
+      ownHead
     >
       <AgencyScreen
         sites={sites}

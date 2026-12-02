@@ -31,6 +31,7 @@ export default async function ToolsHealthPage() {
       selectedKey="health"
       title="Site health"
       breadcrumbs={[{ label: "Settings" }, { label: "Site health" }]}
+      ownHead
     >
       <SettingsLinks current="health" />
       <HealthScreen report={report} line={healthLine(report.summary)} />

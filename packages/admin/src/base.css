@@ -5540,3 +5540,25 @@ fieldset.oks-stack > legend {
   flex: 1 1 280px;
   max-inline-size: 420px;
 }
+
+/* ---- Client content: one sent item in the inbox. ---- */
+.oks-link-rows > li.oks-inbox-item {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px 0;
+}
+.oks-inbox-text {
+  white-space: pre-wrap;
+}
+
+/* ---- Site health: one result, its words and what can be done. ---- */
+.oks-link-rows > li.oks-health-item {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 16px 0;
+}
+.oks-health-item > .oks-row-actions {
+  margin-block-start: 8px;
+}

@@ -32,6 +32,7 @@ export default async function ToolsUpdatesPage() {
       selectedKey="updates"
       title="Updates"
       breadcrumbs={[{ label: "Settings" }, { label: "Updates" }]}
+      ownHead
     >
       <SettingsLinks current="updates" />
       <UpdatesScreen view={view} hasServer={updateUrl() !== undefined} />

@@ -1,7 +1,8 @@
 "use client";
 // Tools > Backups (spec 14, part 2): make a backup, download it, put the whole site back as it was at one, or delete one.
 import type { BackupInfo } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { ListTable, ScreenHead } from "@oks-page/admin";
+import { Alert, Button } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -77,12 +78,19 @@ export function BackupsScreen({
 
   return (
     <>
-      <p>
-        A backup is the whole site in one file: its pages, settings, users, plugins and themes, and
-        every picture and file in the library. Each one is checked right after it is made, by
-        reading it again and trying it in a copy. Backups are kept on the server, in the folder{" "}
-        <code>backups</code>.
-      </p>
+      <ScreenHead
+        title="Backups"
+        subtitle="A backup is the whole site in one file: its pages, settings, users, plugins and themes, and every picture and file in the library. Each one is checked right after it is made, by reading it again and trying it in a copy."
+        actions={
+          <Button
+            color="primary"
+            isDisabled={busy}
+            onPress={() => void run({ action: "make" }, () => "The backup was made and checked.")}
+          >
+            {busy && !asking ? "Working…" : "Make a backup now"}
+          </Button>
+        }
+      />
       <Alert
         color="warning"
         title="Keep two things safe"
@@ -90,16 +98,6 @@ export function BackupsScreen({
       />
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       <p role="status">{note}</p>
-      <p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run({ action: "make" }, () => "The backup was made and checked.")}
-        >
-          {busy && !asking ? "Working…" : "Make a backup now"}
-        </button>
-      </p>
-
       <section aria-labelledby="backup-daily">
         <h2 id="backup-daily">Every day</h2>
         <p>
@@ -138,79 +136,83 @@ export function BackupsScreen({
         ) : null}
       </section>
 
-      <h2>Backups</h2>
-      {backups.length === 0 ? (
-        <p>There is no backup yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Made on</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Size</th>
-              <th scope="col">Holds</th>
-              <th scope="col">Check</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {backups.map((b) => (
-              <tr key={b.name}>
-                <th scope="row">{when(b.createdAt)}</th>
-                <td>{KIND[b.kind]}</td>
-                <td>{size(b.size)}</td>
-                <td>
-                  {b.rows.toLocaleString("en")} records, {b.files.toLocaleString("en")} files
-                </td>
-                <td>
-                  {b.checkedAt === null
+      <section aria-labelledby="backup-list" className="oks-bare">
+        <h2 id="backup-list">Backups</h2>
+        {backups.length === 0 ? (
+          <section aria-label="No backup">
+            <p>There is no backup yet.</p>
+          </section>
+        ) : (
+          <ListTable
+            label="Backups"
+            rows={backups.map((b) => ({ ...b, id: b.name }))}
+            getRowKey={(row) => row.id}
+            selectable={false}
+            columns={[
+              { key: "createdAt", header: "Made on", render: (b) => when(b.createdAt) },
+              { key: "kind", header: "Kind", render: (b) => KIND[b.kind] },
+              { key: "size", header: "Size", render: (b) => size(b.size) },
+              {
+                key: "holds",
+                header: "Holds",
+                render: (b) =>
+                  `${b.rows.toLocaleString("en")} records, ${b.files.toLocaleString("en")} files`,
+              },
+              {
+                key: "check",
+                header: "Check",
+                render: (b) =>
+                  b.checkedAt === null
                     ? "Not checked"
                     : b.compatible
                       ? "Checked: every file matches and it opens in a copy"
-                      : "Checked, but made by another version of the software"}
-                </td>
-                <td>
-                  <div style={{ display: "grid", gap: ".6rem", justifyItems: "start" }}>
+                      : "Checked, but made by another version of the software",
+              },
+              {
+                key: "action",
+                header: "Action",
+                render: (b) => (
+                  <span className="oks-row-actions">
                     <a href={`/api/admin/backups/${b.name}`} download>
                       Download {b.name}
                     </a>
                     {b.compatible ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
+                      <Button
+                        size="sm"
+                        variant="bordered"
+                        isDisabled={busy}
+                        onPress={() => {
                           setAsking(b.name);
                           setSure(false);
                         }}
                       >
-                        Restore {b.name}
-                      </button>
+                        {`Restore ${b.name}`}
+                      </Button>
                     ) : null}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      color="danger"
+                      isDisabled={busy}
+                      onPress={() =>
                         void run(
                           { action: "delete", name: b.name },
                           () => "The backup was deleted.",
                         )
                       }
                     >
-                      Delete {b.name}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+                      {`Delete ${b.name}`}
+                    </Button>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </section>
 
       {asking ? (
-        <section
-          aria-labelledby="restore-title"
-          style={{ marginBlockStart: "2rem", maxInlineSize: "46rem" }}
-        >
+        <section aria-labelledby="restore-title">
           <h2 id="restore-title">Put the whole site back</h2>
           <p>
             This puts the site back as it was at{" "}
@@ -226,11 +228,11 @@ export function BackupsScreen({
               <span>I understand this replaces the site as it is now.</span>
             </label>
           </p>
-          <p>
-            <button
-              type="button"
-              disabled={!sure || busy}
-              onClick={() =>
+          <span className="oks-row-actions">
+            <Button
+              color="danger"
+              isDisabled={!sure || busy}
+              onPress={() =>
                 void run(
                   { action: "restore", name: asking, confirm: true },
                   (r) =>
@@ -239,11 +241,11 @@ export function BackupsScreen({
               }
             >
               {busy ? "Putting it back…" : "Put the site back"}
-            </button>{" "}
-            <button type="button" disabled={busy} onClick={() => setAsking(null)}>
+            </Button>
+            <Button variant="bordered" isDisabled={busy} onPress={() => setAsking(null)}>
               Cancel
-            </button>
-          </p>
+            </Button>
+          </span>
         </section>
       ) : null}
     </>
