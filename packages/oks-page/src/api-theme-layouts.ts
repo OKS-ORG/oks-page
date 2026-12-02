@@ -8,13 +8,12 @@ import {
   publishLayouts,
   typesWithoutLayout,
 } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
-import { refreshEntry } from "./refresh-cache";
+import { refreshEntry, refreshTags } from "./refresh-cache";
 
 type Context = { params: Promise<{ id: string }> };
 export const LAYOUT_STATUS = { forbidden: 403, invalid: 400, not_found: 404 } as const;
@@ -51,7 +50,7 @@ export async function POST(request: Request, context: Context) {
     if (!made.ok) return reply(made, LAYOUT_STATUS[made.code]);
     // A layout for a content type is used by its entries at once.
     if (input.for !== "pages" && (await loadThemeVersion(getRunner(), member.siteId, id))?.isActive)
-      revalidateTag("theme", { expire: 0 });
+      refreshTags("theme");
     return NextResponse.json({ ok: true, layout: made.layout }, { status: 201 });
   }
   if (input.action !== "publish")
@@ -63,7 +62,7 @@ export async function POST(request: Request, context: Context) {
     (result.published.length > 0 || result.sections.length > 0) &&
     (await loadThemeVersion(getRunner(), member.siteId, id))?.isActive
   )
-    revalidateTag("theme", { expire: 0 });
+    refreshTags("theme");
   // The pages and posts that link to a section just published were written again: their caches are made fresh.
   for (const entry of result.entries) refreshEntry(entry.id, entry.slug);
   return NextResponse.json({ ok: true, published: result.published, sections: result.sections });

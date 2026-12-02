@@ -17,13 +17,13 @@ import {
   saveSectionDraft,
   updateSavedSection,
 } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { LAYOUT_STATUS } from "./api-theme-layouts";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -110,7 +110,7 @@ export async function DELETE(request: Request, context: Context) {
   const result = await deleteSavedSection(getRunner(), actor, member.siteId, id);
   if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
   // Every page looks the same afterwards, but the stored layouts changed (links became copies).
-  if (result.copied.length > 0) revalidateTag("theme", { expire: 0 });
+  if (result.copied.length > 0) refreshTags("theme");
   return NextResponse.json({ ok: true, copied: result.copied });
 }
 

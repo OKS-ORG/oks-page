@@ -377,6 +377,30 @@ for (const { kind, open, skip } of openers) {
         expect([a, b].filter(Boolean)).toHaveLength(1);
       });
 
+      test("a stopping server finishes the job in hand and leaves the rest queued", async () => {
+        for (const n of [1, 2, 3]) await enqueueJob(db.runner, siteId, "y", { n });
+        let stop = false;
+        const seen: number[] = [];
+        const result = await drainJobs(
+          db.runner,
+          {
+            y: {
+              run: async (job) => {
+                seen.push(Number((job.payload as { n: number }).n));
+                stop = true; // the stop signal comes while the first job runs
+              },
+            },
+          },
+          { concurrency: 1, shouldStop: () => stop },
+        );
+        expect(result).toEqual({ done: 1, failed: 0 });
+        expect(seen).toHaveLength(1);
+        const left = await db.run(
+          `select count(*) as n from jobs where kind = 'y' and status = 'queued'`,
+        );
+        expect(Number(left[0]!["n"])).toBe(2);
+      });
+
       test("a job left running by a stopped server is put back", async () => {
         await enqueueJob(db.runner, siteId, "x", {});
         const job = (await claimJob(db.runner, "w1", ["x"]))!;

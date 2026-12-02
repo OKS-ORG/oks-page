@@ -304,10 +304,15 @@ for (const { kind, skip } of openers) {
       await expect.poll(() => text("/about"), { timeout: 15_000 }).toContain("About v2");
     });
 
-    test("SEO-04 revalidateTag with expire 0 makes the next visit fresh", async () => {
-      await retitle(ids["about"]!, "About v3");
-      await refresh({ tag: `entry:${ids["about"]}`, mode: "expire0" });
-      expect(await text("/about")).toContain("About v3");
+    test("SEO-04 a save makes the very next visit fresh, every time (the refresh is applied before the answer)", async () => {
+      // Ten saves, each followed at once by a visit. Before step 263 a quick visit could still get the old page: the
+      // cache handler let SEO-03's "max" refresh (an expiry a year away) hide every later "expire now", and the refresh
+      // was applied only after the answer.
+      for (let i = 1; i <= 10; i++) {
+        await retitle(ids["about"]!, `About v3.${i}`);
+        await refresh({ tag: `entry:${ids["about"]}`, mode: "expire0" });
+        expect(await text("/about")).toContain(`About v3.${i}`);
+      }
     });
 
     test("SEO-05 refreshing one entry does not refresh the others", async () => {

@@ -12,6 +12,7 @@ import {
 import { localAdapter, s3Adapter, s3OptionsFromEnv, type StorageAdapter } from "@oks-page/media";
 import { getRunner } from "./db";
 import { expireTags } from "./expire-tags";
+import { isStopping, track } from "./stopping";
 
 const shared = globalThis as typeof globalThis & {
   __oksStorage?: { from: string; storage: StorageAdapter };
@@ -57,7 +58,8 @@ export function kickMediaJobs(): void {
         await expireTags(String(p["site_id"]), String(p["id"]), String(p["slug"]));
     },
   };
-  void drainJobs(runner, { [MEDIA_JOB]: withRefresh }).catch((error: unknown) =>
-    console.error("[oks] A media job failed to run:", error),
+  // A stop waits for the image being worked on and leaves the others queued for the next start (stopping.ts).
+  void track(drainJobs(runner, { [MEDIA_JOB]: withRefresh }, { shouldStop: isStopping })).catch(
+    (error: unknown) => console.error("[oks] A media job failed to run:", error),
   );
 }

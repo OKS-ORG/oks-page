@@ -1,12 +1,12 @@
 // /api/admin/settings/screens (Settings > Screen sizes): GET the sizes that are on; PUT to change them. Only people who
 // manage the settings. Public pages draw the change at once.
 import { loadScreenSizes, saveScreenSizes } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -29,6 +29,6 @@ export async function PUT(request: Request) {
   }
   const result = await saveScreenSizes(getRunner(), await actorOf(member), member.siteId, input);
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true, sizes: result.sizes });
 }

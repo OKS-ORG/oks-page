@@ -5,7 +5,6 @@
 //   schedule { daily }           turns the daily backup (03:00, site time) on or off
 // GET /api/admin/backups/<name> (api-backup-file.ts) downloads one. Only people who manage the settings.
 import { deleteBackup, makeBackup, restoreBackup, saveDailyBackupOn } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
@@ -13,7 +12,7 @@ import { backupContext } from "./backup-context";
 import { slugTag } from "./cache-tags";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
-import { refreshArchives, refreshPlugins } from "./refresh-cache";
+import { refreshArchives, refreshPlugins, refreshTags } from "./refresh-cache";
 
 const STATUS = { forbidden: 403, invalid: 400, not_found: 404 } as const;
 
@@ -47,10 +46,10 @@ export async function POST(request: Request) {
       );
       if (!done.ok) return reply(done, STATUS[done.code]);
       // Every page, menu, the look and the settings are made fresh at once.
-      for (const tag of ["settings", "theme", "site", "menus"]) revalidateTag(tag, { expire: 0 });
+      for (const tag of ["settings", "theme", "site", "menus"]) refreshTags(tag);
       refreshPlugins();
       refreshArchives();
-      for (const slug of done.slugs) revalidateTag(slugTag(slug), { expire: 0 });
+      for (const slug of done.slugs) refreshTags(slugTag(slug));
       return NextResponse.json({
         ok: true,
         rows: done.rows,

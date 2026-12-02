@@ -8,13 +8,12 @@ import {
   replyToComment,
   saveCommentSettings,
 } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
-import { refreshEntry } from "./refresh-cache";
+import { refreshEntry, refreshTags } from "./refresh-cache";
 
 const STATUS = { forbidden: 403, invalid: 400, not_found: 404, closed: 400 } as const;
 
@@ -48,7 +47,7 @@ export async function PUT(request: Request) {
   });
   if (!result.ok) return reply(result, STATUS[result.code]);
   // Posts show the comment form and the comments (or not) from the settings.
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true, enabled: result.enabled, hold: result.hold });
 }
 

@@ -2,14 +2,13 @@
 // plugin file and to add it; PATCH {id, enabled} to switch one on or off; DELETE ?id=... to remove one. Only people who
 // manage plugins.
 import { fetchPluginFromNpm } from "@oks-page/sandbox";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { BUNDLED_PLUGINS } from "./first-party-plugins";
 import { getRunner } from "./db";
-import { refreshPlugins } from "./refresh-cache";
+import { refreshPlugins, refreshTags } from "./refresh-cache";
 import {
   hostFacts,
   installPlugin,
@@ -135,7 +134,7 @@ export async function POST(request: Request) {
     );
     if (!result.ok) return reply(result, STATUS[result.code]);
     // A plugin's details may be in the structured data of every page (the Business plugin), and its blocks draw from its settings.
-    revalidateTag("settings", { expire: 0 });
+    refreshTags("settings");
     refreshPlugins();
     return NextResponse.json({ ok: true });
   }
@@ -155,7 +154,7 @@ export async function POST(request: Request) {
     const host = await hostOrNull();
     if (host) await syncPlugin(getRunner(), host, member.siteId, result.extensionId);
     refreshPlugins();
-    revalidateTag("settings", { expire: 0 });
+    refreshTags("settings");
     return NextResponse.json({ ok: true, id: result.file.manifest.id, running: host !== null });
   }
   return reply({ code: "invalid", message: "The request was not understood." }, 400);
@@ -183,7 +182,7 @@ export async function PATCH(request: Request) {
   const host = await hostOrNull();
   if (host) await syncPlugin(getRunner(), host, member.siteId, result.extensionId);
   refreshPlugins();
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true });
 }
 
@@ -198,6 +197,6 @@ export async function DELETE(request: Request) {
   if (!result.ok) return reply(result, STATUS[result.code]);
   host?.disable(id);
   refreshPlugins();
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true });
 }

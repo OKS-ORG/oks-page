@@ -3,13 +3,13 @@
 // POST { action: "roll-back" } goes back to the version before, DELETE removes a theme that is not in use.
 // Only people who may change the design (`themes.manage`).
 import { planThemeSwitch, removeTheme, rollBackTheme, useTheme } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
 import { mediaContext } from "./uploads";
+import { refreshTags } from "./refresh-cache";
 
 type Context = { params: Promise<{ id: string }> };
 const STATUS = { forbidden: 403, invalid: 400, not_found: 404 } as const;
@@ -47,7 +47,7 @@ export async function POST(request: Request, context: Context) {
     });
     if (!result.ok) return reply(result, STATUS[result.code]);
     // Every public page carries the theme, so all of them are written again at the next request.
-    revalidateTag("theme", { expire: 0 });
+    refreshTags("theme");
     return NextResponse.json({
       ok: true,
       active: result.active,
@@ -57,7 +57,7 @@ export async function POST(request: Request, context: Context) {
   if (input.action === "roll-back") {
     const result = await rollBackTheme(getRunner(), actor, member.siteId, id);
     if (!result.ok) return reply(result, STATUS[result.code]);
-    if (result.theme.isActive) revalidateTag("theme", { expire: 0 });
+    if (result.theme.isActive) refreshTags("theme");
     return NextResponse.json({ ok: true, theme: result.theme });
   }
   return reply({ code: "invalid", message: "Say what to do: use or roll-back." }, 400);

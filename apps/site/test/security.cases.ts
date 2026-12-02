@@ -170,4 +170,14 @@ describe("security of a running site", () => {
     const robots = await send(`${site.base}/robots.txt`, { headers: { host: "evil.example" } });
     expect(robots.body).not.toContain("evil.example");
   });
+
+  test("ST-10 a running site stops at once when the host sends the stop signal and nothing is running", async () => {
+    // Last in this block: the site is stopped here.
+    const exited = new Promise<number>((resolve) =>
+      site.server.once("exit", () => resolve(Date.now())),
+    );
+    const sent = Date.now();
+    site.server.kill("SIGTERM");
+    expect((await exited) - sent).toBeLessThan(5000);
+  });
 });

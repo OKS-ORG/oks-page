@@ -7,6 +7,9 @@ export async function register(): Promise<void> {
   // The visitor's real address and the size limit on requests, before any request is answered (peer-stamp.ts).
   const { stampPeers } = await import("./peer-stamp");
   await stampPeers();
+  // A clean stop: background work is finished (or left safe) before the server exits (stopping.ts).
+  const { watchStop } = await import("./stopping");
+  watchStop();
   // The site's own address, as saved at setup, so links never come from a header a visitor wrote (site-address.ts).
   try {
     const { loadSiteAddress } = await import("./site-address");

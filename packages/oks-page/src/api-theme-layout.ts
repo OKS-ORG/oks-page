@@ -18,14 +18,13 @@ import {
   restoreLayoutVersion,
   saveLayoutDraft,
 } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { LAYOUT_STATUS } from "./api-theme-layouts";
 import { getRunner } from "./db";
-import { refreshEntry } from "./refresh-cache";
+import { refreshEntry, refreshTags } from "./refresh-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -121,16 +120,14 @@ export async function POST(request: Request, context: Context) {
   if (body["action"] === "reset") {
     const result = await resetLayout(runner, actor, member.siteId, id, key);
     if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
-    if ((await loadThemeVersion(runner, member.siteId, id))?.isActive)
-      revalidateTag("theme", { expire: 0 });
+    if ((await loadThemeVersion(runner, member.siteId, id))?.isActive) refreshTags("theme");
     return NextResponse.json({ ok: true });
   }
   if (body["action"] === "delete") {
     const result = await deleteOwnerLayout(runner, actor, member.siteId, id, key);
     if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
     for (const page of result.moved) refreshEntry(page.id, page.slug);
-    if ((await loadThemeVersion(runner, member.siteId, id))?.isActive)
-      revalidateTag("theme", { expire: 0 });
+    if ((await loadThemeVersion(runner, member.siteId, id))?.isActive) refreshTags("theme");
     return NextResponse.json({ ok: true, moved: result.moved });
   }
   if (body["action"] === "restore") {

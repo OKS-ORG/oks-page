@@ -2,12 +2,12 @@
 // public page, so the next visit to each one is made fresh (for when a change does not show). Only people who manage
 // the settings; written to the audit log.
 import { newId } from "@oks-page/db";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 export const COPIES_CLEARED_KEY = "copies-cleared";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (input["action"] !== "clear-copies")
     return reply({ code: "invalid", message: "Say what to do: clear-copies." }, 400);
   // Every saved answer of the public pages carries the tag "site".
-  revalidateTag("site", { expire: 0 });
+  refreshTags("site");
   const at = Date.now();
   const runner = getRunner();
   await runner.all(

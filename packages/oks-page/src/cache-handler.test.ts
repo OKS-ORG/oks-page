@@ -127,6 +127,34 @@ describe("shared tag state (SEO-59)", () => {
     expect(await read(await b.get("page:/about", []))).toBe("new");
   });
 
+  test("an 'expire now' refresh after a long one ('max', a year away) still expires the old page, in both processes (step 263)", async () => {
+    const { a, b, tick, now } = pair();
+    tick(10);
+    await a.updateTags(["entry:1"], { expire: 365 * 24 * 3600 }); // the "max" profile
+    tick(10);
+    await a.set("page:/about", entry(["entry:1"], now(), "v2"));
+    await b.set("page:/about", entry(["entry:1"], now(), "v2"));
+    tick(10);
+    await a.updateTags(["entry:1"], { expire: 0 }); // a save
+    expect(await a.get("page:/about", [])).toBeUndefined();
+    await b.refreshTags();
+    expect(await b.get("page:/about", [])).toBeUndefined();
+    // The expiry to come still counts once its time has come.
+    tick(1);
+    await a.set("page:/x", entry(["entry:1"], now(), "made after"));
+    expect(await read(await a.get("page:/x", []))).toBe("made after");
+  });
+
+  test("a long expiry set later does not hide one that has already happened", async () => {
+    const { a, tick, now } = pair();
+    await a.set("page:/about", entry(["entry:1"], now(), "old"));
+    tick(10);
+    await a.updateTags(["entry:1"]); // expired now
+    tick(10);
+    await a.updateTags(["entry:1"], { expire: 3600 }); // then a refresh with a lifetime
+    expect(await a.get("page:/about", [])).toBeUndefined();
+  });
+
   test("refreshing the same tag twice keeps the later time", async () => {
     const { a, b, tick } = pair();
     await a.updateTags(["entry:1"]);

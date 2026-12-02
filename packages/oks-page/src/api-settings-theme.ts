@@ -1,11 +1,11 @@
 // /api/admin/settings/theme: GET the look (main color and fonts), PUT to change it. Only people who manage the settings.
 import { loadThemeStyles, saveThemeStyles } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -47,6 +47,6 @@ export async function PUT(request: Request) {
   const result = await saveThemeStyles(getRunner(), await actorOf(member), member.siteId, patch);
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
   // Every public page carries the look, so all of them are written again at the next request.
-  revalidateTag("theme", { expire: 0 });
+  refreshTags("theme");
   return NextResponse.json({ ok: true, styles: result.styles });
 }

@@ -1,12 +1,12 @@
 // /api/admin/settings/language (Settings > Languages): GET the site language with the languages to choose from; PUT to
 // change it. Only people who manage the settings. Every public page shows the change at once.
 import { loadSiteLanguage, saveSiteLanguage, SITE_LANGUAGES } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -35,6 +35,6 @@ export async function PUT(request: Request) {
     direction: input["direction"],
   });
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true, language: result.language });
 }

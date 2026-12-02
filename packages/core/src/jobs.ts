@@ -138,12 +138,18 @@ let active = 0;
 
 /**
  * Runs due jobs until none are left, with at most `concurrency` at once in this process (spec 09: 2 image jobs).
- * Resolves when the workers started by this call have finished.
+ * Resolves when the workers started by this call have finished. `shouldStop` is asked before each job is taken: when it
+ * says yes (the server is stopping), the job in hand is finished and the rest stay queued.
  */
 export async function drainJobs(
   runner: SqlRunner,
   handlers: Record<string, JobHandler>,
-  options: { concurrency?: number; workerId?: string; now?: () => number } = {},
+  options: {
+    concurrency?: number;
+    workerId?: string;
+    now?: () => number;
+    shouldStop?: () => boolean;
+  } = {},
 ): Promise<{ done: number; failed: number }> {
   const concurrency = options.concurrency ?? 2;
   const workerId = options.workerId ?? `worker-${process.pid}`;
@@ -153,6 +159,7 @@ export async function drainJobs(
 
   const worker = async () => {
     for (;;) {
+      if (options.shouldStop?.()) return;
       const job = await claimJob(runner, workerId, kinds, now);
       if (!job) return;
       const handler = handlers[job.kind]!;

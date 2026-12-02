@@ -1,13 +1,13 @@
 // /api/admin/settings/reading (Settings > Reading): GET the settings and the published pages to choose from; PUT to change
 // them (only what is sent changes). Only people who manage the settings. Every public page shows the change at once.
 import { listPageChoices, loadReadingSettings, saveReadingSettings } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
 import { forgetSetting } from "./settings";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -40,6 +40,6 @@ export async function PUT(request: Request) {
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
   forgetSetting("reading");
   forgetSetting("reading-routes");
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true, settings: result.settings });
 }

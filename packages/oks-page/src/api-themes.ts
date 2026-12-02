@@ -2,13 +2,13 @@
 // and stores it. A new theme is not used until the owner says so; a new version of the theme in use is used at once.
 // Only people who may change the design (`themes.manage`).
 import { installTheme, listThemes, THEME_UPLOAD_MAX_BYTES } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
 import { mediaContext } from "./uploads";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       { status: result.code === "forbidden" ? 403 : 400 },
     );
   // A new version of the theme in use changes every public page.
-  if (result.theme.isActive && result.change === "update") revalidateTag("theme", { expire: 0 });
+  if (result.theme.isActive && result.change === "update") refreshTags("theme");
   return NextResponse.json({
     ok: true,
     change: result.change,

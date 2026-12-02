@@ -24,7 +24,9 @@ import {
   runDailyDomainCheck,
   type MayPublish,
 } from "@oks-page/core";
-import { backupContext } from "./backup-context";
+import { readdir, rm, stat } from "node:fs/promises";
+import path from "node:path";
+import { backupContext, backupDir } from "./backup-context";
 import { getRunner, getSiteId } from "./db";
 import { expireTags } from "./expire-tags";
 import { kickEmailJobs, runEmailJobs, siteSecrets } from "./mail";
@@ -33,6 +35,7 @@ import { purgePrivacyRequests, sendPrivacyReminders } from "./privacy-visitor";
 import { runPluginJobs } from "./plugin-jobs";
 import { pluginHost } from "./plugin-runtime";
 import { coreVersion, updateUrl, urgentUpdateUrl, userAgent } from "./updates-context";
+import { isStopping, track } from "./stopping";
 
 const SECOND = 1000;
 const PURGE_EVERY = 60 * 60 * SECOND;
@@ -182,9 +185,10 @@ export async function runScheduledWork(now: () => number = Date.now): Promise<vo
   await emailUpkeep(now).catch((error: unknown) =>
     console.error("[oks] The email checks could not run:", error),
   );
-  // The daily backup. It runs apart from the rest of this round, so a long backup never holds the round up.
-  void backupUpkeep(now);
-  void updateUpkeep(now);
+  // The daily backup. It runs apart from the rest of this round, so a long backup never holds the round up. A stop waits
+  // for it (stopping.ts).
+  void track(backupUpkeep(now));
+  void track(updateUpkeep(now));
   const result = await publishDue(getRunner(), mayPublish, now);
   for (const entry of [...result.published, ...result.blocked, ...result.held])
     await expireTags(entry.siteId, entry.id, entry.slug);
@@ -243,6 +247,28 @@ export async function runScheduledWork(now: () => number = Date.now): Promise<vo
   }
 }
 
+/**
+ * A backup cut off by a hard stop leaves a half-written "<name>.part" file (the whole file is renamed only when it is done).
+ * Ones older than six hours are removed at start; a newer one may belong to another server process still writing it.
+ */
+export async function removeLeftoverBackupParts(now: () => number = Date.now): Promise<number> {
+  const dir = backupDir();
+  let removed = 0;
+  try {
+    for (const name of await readdir(dir)) {
+      if (!name.endsWith(".part")) continue;
+      const file = path.join(dir, name);
+      if (now() - (await stat(file)).mtimeMs < 6 * 60 * 60 * SECOND) continue;
+      await rm(file, { force: true });
+      removed += 1;
+    }
+  } catch {
+    // No backups folder yet: nothing to remove.
+  }
+  if (removed > 0) console.log(`[oks] Removed ${removed} unfinished backup file(s).`);
+  return removed;
+}
+
 /** Starts the timer. OKS_SCHEDULER_SECONDS changes how often it looks (default 30). Calling it twice does nothing. */
 export function startScheduler(): void {
   const state = globalThis as { __oksScheduler?: boolean };
@@ -251,10 +277,11 @@ export function startScheduler(): void {
   const every = Math.max(1, Number(process.env["OKS_SCHEDULER_SECONDS"]) || 30) * SECOND;
   let running = false;
   const tick = async () => {
-    if (running) return;
+    // Once the server is stopping, no new round starts; a round under way is waited for.
+    if (running || isStopping()) return;
     running = true;
     try {
-      await runScheduledWork();
+      await track(runScheduledWork());
     } catch (error) {
       console.error("[oks] The scheduled work failed, will try again:", error);
     } finally {
@@ -262,5 +289,6 @@ export function startScheduler(): void {
     }
   };
   setInterval(() => void tick(), every).unref();
+  void removeLeftoverBackupParts();
   void tick();
 }

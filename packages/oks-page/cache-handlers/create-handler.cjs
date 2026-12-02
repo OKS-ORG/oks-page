@@ -33,15 +33,34 @@ function createHandler({
   /** @type {Map<string, any>} */
   const entries = new Map();
   const pending = new Map();
-  /** tag -> { stale, expired } in milliseconds */
+  /**
+   * tag -> times in milliseconds:
+   *   stale    the last refresh (a copy made before it is served once more while a new one is made)
+   *   expired  the last moment the tag expired at once (a copy made before it is never served again)
+   *   later    an expiry still to come (a refresh with a lifetime, such as "max"), and when it was set
+   * An expiry to come never hides one that already happened: before step 263 both were one number, kept at its
+   * largest, so after a "max" refresh (a year away) every "expire now" refresh was ignored and the old page was served once more.
+   */
   const tagTimes = new Map();
   let cursor = startedAt - 60_000;
 
-  const merge = (tag, stale, expired) => {
+  const merge = (tag, stale, expired, at) => {
     const t = tagTimes.get(tag) ?? {};
     if (stale != null) t.stale = Math.max(t.stale ?? 0, stale);
-    if (expired != null) t.expired = Math.max(t.expired ?? 0, expired);
+    if (expired != null) {
+      if (expired <= at) t.expired = Math.max(t.expired ?? 0, expired);
+      // The newest refresh decides the expiry to come, as in Next.js's own handler.
+      else if (t.laterSetAt == null || at >= t.laterSetAt) {
+        t.later = expired;
+        t.laterSetAt = at;
+      }
+    }
     tagTimes.set(tag, t);
+  };
+  /** The last expiry of the tag that has happened by `time`. */
+  const expiredBy = (tag, time) => {
+    const { expired = 0, later = 0 } = tagTimes.get(tag) ?? {};
+    return Math.max(expired, later <= time ? later : 0);
   };
 
   return {
@@ -55,10 +74,10 @@ function createHandler({
       entries.delete(cacheKey);
       entries.set(cacheKey, entry);
       let revalidate = entry.revalidate;
+      const time = now();
       for (const tag of entry.tags) {
-        const { stale = 0, expired = 0 } = tagTimes.get(tag) ?? {};
-        if (expired > entry.timestamp && expired <= now()) return undefined;
-        if (stale > entry.timestamp) revalidate = -1;
+        if (expiredBy(tag, time) > entry.timestamp) return undefined;
+        if ((tagTimes.get(tag)?.stale ?? 0) > entry.timestamp) revalidate = -1;
       }
       return { ...entry, revalidate, value: streamFromBytes(entry.value) };
     },
@@ -85,7 +104,7 @@ function createHandler({
       try {
         const events = await store.readSince(cursor - OVERLAP_MS);
         for (const e of events) {
-          merge(e.tag, e.stale, e.expired);
+          merge(e.tag, e.stale, e.expired, e.updatedAt);
           if (e.updatedAt > cursor) cursor = e.updatedAt;
         }
       } catch (e) {
@@ -94,7 +113,8 @@ function createHandler({
     },
 
     async getExpiration(tags) {
-      return Math.max(...tags.map((tag) => tagTimes.get(tag)?.expired ?? 0), 0);
+      const time = now();
+      return Math.max(...tags.map((tag) => expiredBy(tag, time)), 0);
     },
 
     async updateTags(tags, durations) {
@@ -105,9 +125,15 @@ function createHandler({
           ? t + durations.expire * 1000
           : null
         : t;
-      for (const tag of tags) merge(tag, stale, expired);
+      for (const tag of tags) merge(tag, stale, expired, t);
       try {
-        await store.write(tags, { stale, expired }, t);
+        // The shared table keeps one expiry per tag: only one that has happened is written, so an expiry to come can
+        // never hide it from the other processes (they treat such a refresh as "stale", which is what it means until then).
+        await store.write(
+          tags,
+          { stale, expired: expired != null && expired <= t ? expired : null },
+          t,
+        );
       } catch (e) {
         onError(e); // this process still knows; the others will learn when the store is back and the tag is refreshed again
       }

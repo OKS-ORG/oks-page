@@ -1,11 +1,11 @@
 // /api/admin/settings/general: GET the general settings, PUT to change them. Only people who manage the settings.
 import { loadGeneralSettings, saveGeneralSettings, type GeneralSettings } from "@oks-page/core";
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -38,6 +38,6 @@ export async function PUT(request: Request) {
   );
   if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
   // The site's name and tagline are in every page's title and tags (and in the feeds).
-  revalidateTag("settings", { expire: 0 });
+  refreshTags("settings");
   return NextResponse.json({ ok: true, settings: result.settings });
 }

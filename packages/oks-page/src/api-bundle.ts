@@ -7,9 +7,8 @@ import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
-import { revalidateTag } from "next/cache";
 import { slugTag } from "./cache-tags";
-import { refreshArchives, refreshPlugins } from "./refresh-cache";
+import { refreshArchives, refreshPlugins, refreshTags } from "./refresh-cache";
 import { mediaContext } from "./uploads";
 
 /** The largest bundle file taken in one upload. */
@@ -62,10 +61,10 @@ export async function POST(request: Request) {
   );
   if (!result.ok) return reply(result, STATUS[result.code]);
   // Every public page, menu, the look and the settings are made fresh at once.
-  for (const tag of ["settings", "theme", "site", "menus"]) revalidateTag(tag, { expire: 0 });
+  for (const tag of ["settings", "theme", "site", "menus"]) refreshTags(tag);
   refreshPlugins();
   refreshArchives();
-  for (const slug of result.slugs) revalidateTag(slugTag(slug), { expire: 0 });
+  for (const slug of result.slugs) refreshTags(slugTag(slug));
   return NextResponse.json({
     ok: true,
     counts: result.counts,
