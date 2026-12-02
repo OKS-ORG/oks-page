@@ -15,7 +15,15 @@ import {
 } from "@oks-page/core/theme";
 import { contrastWarnings } from "@oks-page/core/contrast";
 import type { ThemeTokens } from "@oks-page/core/theme";
-import { Alert, Button } from "oks-ui";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  RadioGroupField,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { LookPreview } from "./look-preview";
 import { MediaPicker } from "./media-picker";
@@ -243,18 +251,18 @@ export function LookForm({
           <p>{dirty ? "Not live until you save." : "This is what visitors see now."}</p>
         </div>
         {presets.length > 0 ? (
-          <fieldset style={{ border: 0, padding: 0 }}>
+          <fieldset className="oks-look-group">
             <legend>{themeName ? `Start from a look of ${themeName}` : "Start from a look"}</legend>
-            <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div className="oks-row-actions">
               {presets.map((preset) => (
                 <Button key={preset.name} onPress={() => applyPreset(preset)}>
                   {preset.name}
                 </Button>
               ))}
-            </p>
+            </div>
           </fieldset>
         ) : null}
-        <fieldset style={{ border: 0, padding: 0 }}>
+        <fieldset className="oks-look-group">
           <legend>Main color</legend>
           <div role="group" aria-label="Colors to start from" className="oks-custom-swatches">
             {SWATCHES.map((swatch) => (
@@ -297,7 +305,7 @@ export function LookForm({
             ))}
         </fieldset>
 
-        <fieldset style={{ border: 0, padding: 0 }}>
+        <fieldset className="oks-look-group">
           <legend>Fonts</legend>
           {(
             [
@@ -367,39 +375,26 @@ export function LookForm({
           ) : null}
         </fieldset>
 
-        <fieldset style={{ border: 0, padding: 0 }}>
-          <legend>Light and dark</legend>
-          {COLOR_MODES.map((mode) => (
-            <p key={mode} style={{ margin: "0.25rem 0" }}>
-              <label style={{ display: "inline-block", minBlockSize: "24px" }}>
-                <input
-                  type="radio"
-                  name="look-color-mode"
-                  value={mode}
-                  checked={colorMode === mode}
-                  onChange={() => setColorMode(mode)}
-                />{" "}
-                {MODE_LABELS[mode]}
-              </label>
-            </p>
-          ))}
-          <p>
-            <label style={{ display: "inline-block", minBlockSize: "24px" }}>
-              <input
-                type="checkbox"
-                checked={modeSwitch}
-                onChange={(event) => setModeSwitch(event.target.checked)}
-              />{" "}
-              Show visitors a switch to choose light or dark for themselves
-            </label>
-          </p>
+        <fieldset className="oks-look-group">
+          <RadioGroupField
+            label="Light and dark"
+            name="look-color-mode"
+            value={colorMode}
+            onChange={(value) => setColorMode(value as ColorMode)}
+            options={COLOR_MODES.map((mode) => ({ value: mode, label: MODE_LABELS[mode] }))}
+          />
+          <Checkbox
+            label="Show visitors a switch to choose light or dark for themselves"
+            checked={modeSwitch}
+            onChange={setModeSwitch}
+          />
           <p>
             A visitor's choice is kept only in their own browser and is never sent to anyone. No
             cookie is set.
           </p>
         </fieldset>
 
-        <fieldset style={{ border: 0, padding: 0 }}>
+        <fieldset className="oks-look-group">
           <legend>Logo</legend>
           {logoShown ? (
             <p>
@@ -412,10 +407,10 @@ export function LookForm({
           ) : (
             <p>No logo yet. The site shows only its name.</p>
           )}
-          <p>
-            <Button onPress={() => setPicking(true)}>
+          <div className="oks-row-actions">
+            <Button variant="bordered" onPress={() => setPicking(true)}>
               {logoShown ? "Change the logo" : "Choose a logo"}
-            </Button>{" "}
+            </Button>
             {logoShown ? (
               <Button
                 onPress={() => {
@@ -426,7 +421,7 @@ export function LookForm({
                 Remove the logo
               </Button>
             ) : null}
-          </p>
+          </div>
           <MediaPicker
             isOpen={picking}
             onClose={() => setPicking(false)}
@@ -442,42 +437,30 @@ export function LookForm({
 
         <details open={customCss.length > 0}>
           <summary>For developers: your own CSS</summary>
-          <p>
-            <label htmlFor="look-css">CSS for the public pages</label>
-            <br />
-            <textarea
-              id="look-css"
-              rows={10}
-              spellCheck={false}
-              aria-describedby="look-css-hint"
-              style={{
-                inlineSize: "100%",
-                maxInlineSize: "48rem",
-                fontFamily: FONT_STACKS["system-mono"],
-                paddingInline: "0.5rem",
-              }}
-              value={customCss}
-              onChange={(event) => setCustomCss(event.target.value)}
-            />
-          </p>
+          <TextAreaField
+            id="look-css"
+            label="CSS for the public pages"
+            rows={10}
+            spellCheck={false}
+            aria-describedby="look-css-hint"
+            className="oks-look-css"
+            value={customCss}
+            onChange={setCustomCss}
+          />
           {customCss.length > 0 ? (
-            <p>
-              <label style={{ display: "inline-block", minBlockSize: "24px" }}>
-                <input
-                  type="checkbox"
-                  checked={customCssOn}
-                  onChange={(event) => setCustomCssOn(event.target.checked)}
-                />{" "}
-                Use my own CSS on the public pages
-              </label>
-              <br />
+            <>
+              <Checkbox
+                label="Use my own CSS on the public pages"
+                checked={customCssOn}
+                onChange={setCustomCssOn}
+              />
               {customCssOn ? null : (
                 <small>
                   It is switched off and kept. It switches off when the theme changes, because it
                   was written for the theme before. Look at the site, then tick this and save.
                 </small>
               )}
-            </p>
+            </>
           ) : null}
           <p id="look-css-hint">
             It is checked when you save, and comes after the look above. Up to 50 KB. These are not
@@ -531,66 +514,45 @@ export function LookForm({
             onChange={(event) => setFontFile(event.target.files?.[0] ?? null)}
           />
         </p>
-        <p>
-          <label htmlFor="own-font-name">Name of the font</label>
-          <br />
-          <input
-            id="own-font-name"
-            type="text"
-            maxLength={40}
-            value={fontName}
-            style={{ minBlockSize: "36px" }}
-            onChange={(event) => setFontName(event.target.value)}
-          />
-        </p>
-        <p>
-          <label htmlFor="own-font-kind">What kind of font is it</label>
-          <br />
-          <select
-            id="own-font-kind"
-            value={fontKind}
-            style={{ minBlockSize: "36px" }}
-            onChange={(event) => setFontKind(event.target.value as FontKind)}
-          >
-            {(Object.keys(KIND_LABELS) as FontKind[]).map((kind) => (
-              <option key={kind} value={kind}>
-                {KIND_LABELS[kind]}
-              </option>
-            ))}
-          </select>
-        </p>
-        <p>
-          <label htmlFor="own-font-weight">Which weight does the file have</label>
-          <br />
-          <select
-            id="own-font-weight"
-            value={fontWeight}
-            style={{ minBlockSize: "36px" }}
-            onChange={(event) => setFontWeight(event.target.value)}
-          >
-            {Object.entries(WEIGHT_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </p>
-        <p>
-          <label htmlFor="own-font-licence">
-            <input
-              id="own-font-licence"
-              type="checkbox"
-              checked={fontLicence}
-              onChange={(event) => setFontLicence(event.target.checked)}
-            />{" "}
-            I have the right to use this font on my site
-          </label>
-        </p>
-        <p>
+        <TextField
+          id="own-font-name"
+          label="Name of the font"
+          maxLength={40}
+          value={fontName}
+          onChange={setFontName}
+        />
+        <SelectField
+          native
+          placeholderOption={null}
+          id="own-font-kind"
+          label="What kind of font is it"
+          value={fontKind}
+          onChange={(value) => setFontKind(String(value) as FontKind)}
+          options={(Object.keys(KIND_LABELS) as FontKind[]).map((kind) => ({
+            value: kind,
+            label: KIND_LABELS[kind],
+          }))}
+        />
+        <SelectField
+          native
+          placeholderOption={null}
+          id="own-font-weight"
+          label="Which weight does the file have"
+          value={fontWeight}
+          onChange={(value) => setFontWeight(String(value))}
+          options={Object.entries(WEIGHT_LABELS).map(([value, label]) => ({ value, label }))}
+        />
+        <Checkbox
+          id="own-font-licence"
+          label="I have the right to use this font on my site"
+          checked={fontLicence}
+          onChange={setFontLicence}
+        />
+        <div>
           <Button color="primary" onPress={() => void addFont()}>
             Add the font
           </Button>
-        </p>
+        </div>
         <p role="status">{fontNote}</p>
         {fontProblem ? (
           <Alert color="danger" title="The font was not added" description={fontProblem} />

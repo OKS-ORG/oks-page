@@ -5688,10 +5688,11 @@ describe.skipIf(!findBrowser())(
         expect((await fetch(site.base + bad)).status).toBe(404);
 
       // Dark mode: the owner chooses the mode and may give visitors a switch; the page is drawn dark before it is shown.
-      await page.getByLabel("Like the visitor's device (light or dark)").check();
-      await page
-        .getByLabel("Show visitors a switch to choose light or dark for themselves")
-        .check();
+      await tickBox(page.getByLabel("Like the visitor's device (light or dark)"), true);
+      await tickBox(
+        page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
+        true,
+      );
       await page.getByRole("button", { name: "Save the look" }).click();
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="system"');
       const night = await (await browser.newContext({ colorScheme: "dark" })).newPage();
@@ -5736,10 +5737,11 @@ describe.skipIf(!findBrowser())(
       expect(await themeOf(day)).toBe("dark");
       await day.context().close();
       // Always dark, no switch: a light device sees dark, and there is no button.
-      await page.getByLabel("Always dark").check();
-      await page
-        .getByLabel("Show visitors a switch to choose light or dark for themselves")
-        .uncheck();
+      await tickBox(page.getByLabel("Always dark"), true);
+      await tickBox(
+        page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
+        false,
+      );
       await page.getByRole("button", { name: "Save the look" }).click();
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="dark"');
       const always = await (await browser.newContext({ colorScheme: "light" })).newPage();
@@ -5747,7 +5749,7 @@ describe.skipIf(!findBrowser())(
       expect(await themeOf(always)).toBe("dark");
       expect(await always.getByRole("button", { name: "Dark mode" }).count()).toBe(0);
       await always.context().close();
-      await page.getByLabel("Always light").check();
+      await tickBox(page.getByLabel("Always light"), true);
 
       await page.getByRole("button", { name: "Remove the logo" }).click();
       await page.getByRole("button", { name: "Use the built-in color" }).click();
@@ -7454,7 +7456,7 @@ describe.skipIf(!findBrowser())(
         buffer: Buffer.from("<svg onload=alert(1)>".padEnd(120)),
       });
       await page.locator("#own-font-name").fill("Garden Sans");
-      await page.getByLabel("I have the right to use this font on my site").check();
+      await tickBox(page.getByLabel("I have the right to use this font on my site"), true);
       await page.getByRole("button", { name: "Add the font" }).click();
       await page.getByText("This is not a .woff2 font file.").waitFor();
 
@@ -7464,14 +7466,14 @@ describe.skipIf(!findBrowser())(
         mimeType: "font/woff2",
         buffer: font,
       });
-      await page.getByLabel("I have the right to use this font on my site").uncheck();
+      await tickBox(page.getByLabel("I have the right to use this font on my site"), false);
       await page.getByRole("button", { name: "Add the font" }).click();
       await page
         .getByText("Confirm that you have the right to use this font on your site.")
         .waitFor();
 
       // A real one: added, listed, and offered in the font lists.
-      await page.getByLabel("I have the right to use this font on my site").check();
+      await tickBox(page.getByLabel("I have the right to use this font on my site"), true);
       await page.getByRole("button", { name: "Add the font" }).click();
       await page
         .getByText("Garden Sans is added. Choose it in the lists above, then save.")
@@ -11221,11 +11223,11 @@ describe.skipIf(!findBrowser())(
       }
       await page.setViewportSize({ width: 1280, height: 900 });
       // Always light: dark cannot be reached, so the warning goes. Always dark: it comes back.
-      await page.getByLabel("Always light").check();
+      await tickBox(page.getByLabel("Always light"), true);
       await warning.waitFor({ state: "detached" });
-      await page.getByLabel("Always dark").check();
+      await tickBox(page.getByLabel("Always dark"), true);
       await warning.waitFor();
-      await page.getByLabel("Like the visitor's device (light or dark)").check();
+      await tickBox(page.getByLabel("Like the visitor's device (light or dark)"), true);
 
       // Back to the built-in design and remove Dusk: the warning is gone.
       await page.goto(site.base + "/admin/settings/themes");

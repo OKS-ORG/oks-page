@@ -20,7 +20,7 @@
   "packages/oks-page/src/entry-edit-screen.tsx": 1,
   "packages/oks-page/src/handoff-screen.tsx": 1,
   "packages/oks-page/src/login-form.tsx": 2,
-  "packages/oks-page/src/look-form.tsx": 35,
+  "packages/oks-page/src/look-form.tsx": 13,
   "packages/oks-page/src/look-preview.tsx": 2,
   "packages/oks-page/src/media-library.tsx": 1,
   "packages/oks-page/src/plugin-page-screen.tsx": 7,

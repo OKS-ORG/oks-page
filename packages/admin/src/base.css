@@ -5716,3 +5716,20 @@ img.oks-profile-face[width="80"] {
   gap: 8px;
   font-weight: 600;
 }
+
+/* ---- Look: a group of choices without the browser's own frame, and the developer's CSS in a monospace face. ---- */
+.oks-look-group {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.oks-look-group > legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-look-css textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
