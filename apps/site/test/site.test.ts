@@ -9458,6 +9458,12 @@ describe.skipIf(!findBrowser())(
 
         // The screen: the New list, then Anna is marked as read and moves to the Read list.
         await page.goto(site.base + "/admin/tools/plugins/forms/messages");
+        await page.waitForLoadState("networkidle");
+        if (process.env["OKS_SHOTS"])
+          await page.screenshot({
+            path: `${process.env["OKS_SHOTS"]}/plugin-page.png`,
+            fullPage: true,
+          });
         await page.getByRole("heading", { name: "Form messages", level: 2 }).waitFor();
         const rows = page.getByRole("row");
         await page.getByRole("row", { name: /Hello from Anna/ }).waitFor();
@@ -14772,6 +14778,8 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await owners.goto(site.base + href);
     await owners.getByRole("heading", { name: "Put the earlier version back", level: 1 }).waitFor();
+    if (process.env["OKS_SHOTS"])
+      await owners.screenshot({ path: `${process.env["OKS_SHOTS"]}/restore.png`, fullPage: true });
     await owners.getByText(/Removed:.*We grow roses\./).waitFor();
     await owners.getByText(/Added:.*We sell cars now\./).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
@@ -16248,6 +16256,11 @@ describe.skipIf(!findBrowser())(
       // The report for the client: counts, the pages read, the state of the site, and a way to print or send it.
       await page.getByRole("link", { name: "Report for Weber Garden online" }).click();
       await page.getByRole("heading", { name: "Report for Weber Garden", level: 1 }).waitFor();
+      if (process.env["OKS_SHOTS"])
+        await page.screenshot({
+          path: `${process.env["OKS_SHOTS"]}/agency-report.png`,
+          fullPage: true,
+        });
       await page.getByText(/page views by .* visitors/).waitFor();
       await page.getByRole("heading", { name: "The most read pages", level: 2 }).waitFor();
       await page.getByText(/published pages\./).waitFor();

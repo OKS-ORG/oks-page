@@ -5797,3 +5797,12 @@ img.oks-profile-face[width="80"] {
   min-block-size: 44px;
   max-inline-size: 100%;
 }
+
+/* ---- A screen a plugin described: its table scrolls inside its card and reads from the top of each row. ---- */
+.oks-plugin-table {
+  overflow-x: auto;
+}
+.oks-plugin-table td,
+.oks-plugin-table th {
+  vertical-align: top;
+}

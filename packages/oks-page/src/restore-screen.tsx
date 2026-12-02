@@ -2,7 +2,7 @@
 // The restore screen (decision D60): the page, what the client's change was (the earlier text against the text now), and the button
 // that puts the earlier version back. The page stays live.
 import type { ClientEditView } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { Alert, Button } from "oks-ui";
 import { useState } from "react";
 
 export function RestoreScreen({ token, view }: { token: string; view: ClientEditView }) {
@@ -34,8 +34,8 @@ export function RestoreScreen({ token, view }: { token: string; view: ClientEdit
   }
 
   return (
-    <>
-      <h2>{view.title}</h2>
+    <section aria-labelledby="restore-heading">
+      <h2 id="restore-heading">{view.title}</h2>
       <p>
         A client changed this live page. Below is what the client did to the text: a line marked{" "}
         <strong>Removed</strong> was taken out, and a line marked <strong>Added</strong> was put in.
@@ -56,9 +56,9 @@ export function RestoreScreen({ token, view }: { token: string; view: ClientEdit
       {view.compare.lines.length === 0 ? (
         <p>The text is the same; the change was in the layout or the pictures.</p>
       ) : (
-        <ul style={{ listStyle: "none", padding: 0, maxInlineSize: "46rem" }}>
+        <ul className="oks-link-rows">
           {view.compare.lines.map((line, i) => (
-            <li key={i} style={{ padding: ".2rem 0" }}>
+            <li key={i}>
               <strong>
                 {line.kind === "removed" ? "Removed" : line.kind === "added" ? "Added" : "Same"}:
               </strong>{" "}
@@ -74,12 +74,12 @@ export function RestoreScreen({ token, view }: { token: string; view: ClientEdit
           <a href={`/admin/pages/${view.entryId}`}>Open the page</a>
         </p>
       ) : (
-        <p>
-          <button type="button" disabled={busy} onClick={() => void restore()}>
+        <div>
+          <Button color="primary" isDisabled={busy} onPress={() => void restore()}>
             {busy ? "Putting it back…" : "Put the earlier version back"}
-          </button>
-        </p>
+          </Button>
+        </div>
       )}
-    </>
+    </section>
   );
 }

@@ -74,13 +74,19 @@ export function PluginPageScreen({
         <small>From the plugin {view.pluginName}.</small>
       </p>
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status" style={{ minBlockSize: "1.5rem" }}>
+      <p role="status" className="oks-menu-note">
         {note}
       </p>
       {view.filters.length > 0 ? (
-        <div role="group" aria-label="Show">
+        <div role="group" aria-label="Show" className="oks-row-actions">
           {view.filters.map((label, i) => (
-            <Button key={label} onPress={() => void load(i)} aria-pressed={filter === i}>
+            <Button
+              key={label}
+              variant={filter === i ? "solid" : "bordered"}
+              color={filter === i ? "primary" : "default"}
+              onPress={() => void load(i)}
+              aria-pressed={filter === i}
+            >
               {label}
             </Button>
           ))}
@@ -96,7 +102,7 @@ export function PluginPageScreen({
       {rows.length === 0 ? (
         <p>{view.empty}</p>
       ) : (
-        <div style={{ overflowX: "auto" }}>
+        <div className="oks-plugin-table">
           <table>
             <caption className="oks-sr-only">{view.title}</caption>
             <thead>
@@ -113,7 +119,7 @@ export function PluginPageScreen({
               {rows.map((row) => (
                 <tr key={row.key}>
                   {row.cells.map((cell, i) => (
-                    <td key={i} style={{ verticalAlign: "top" }}>
+                    <td key={i}>
                       {cell.links ? (
                         cell.links.map((l, n) => (
                           <span key={l.href}>
@@ -126,7 +132,7 @@ export function PluginPageScreen({
                       ) : cell.full !== undefined ? (
                         <details>
                           <summary>{cell.text}</summary>
-                          <div style={{ whiteSpace: "pre-wrap" }}>{cell.full}</div>
+                          <div className="oks-inbox-text">{cell.full}</div>
                         </details>
                       ) : (
                         cell.text
@@ -134,7 +140,7 @@ export function PluginPageScreen({
                     </td>
                   ))}
                   {view.actions.length > 0 ? (
-                    <td style={{ verticalAlign: "top" }}>
+                    <td>
                       {asking?.key === row.key ? (
                         <>
                           <span>Are you sure? </span>
