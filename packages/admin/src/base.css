@@ -5733,3 +5733,33 @@ img.oks-profile-face[width="80"] {
 .oks-look-css textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* ---- Theme preview: the page and width to look at, and the page in a framed card. ---- */
+.oks-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+.oks-preview-frame {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
+}
+.oks-preview-frame iframe {
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  block-size: 70vh;
+  min-block-size: 480px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-card);
+}
+
+.oks-preview-bar > :first-child:not([role="group"]) {
+  flex: 0 1 420px;
+}

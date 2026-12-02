@@ -49,6 +49,7 @@ export default async function ThemePreviewPage({ params }: Props) {
         { label: "Themes", href: "/admin/settings/themes" },
         { label: "Try" },
       ]}
+      ownHead
     >
       <ThemePreviewScreen
         themeId={theme.id}
