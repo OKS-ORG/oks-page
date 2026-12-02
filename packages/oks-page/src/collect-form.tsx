@@ -1,6 +1,7 @@
 "use client";
 // The form of /collect/<token>: a name, some text and files. It sends them as one form and tells the client, in words, what
 // arrived or what was wrong.
+import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useState } from "react";
 
 export function CollectForm({
@@ -51,31 +52,21 @@ export function CollectForm({
   }
 
   return (
-    <form onSubmit={(event) => void send(event)} style={{ display: "grid", gap: "1rem" }}>
-      {problem ? <p role="alert">{problem}</p> : null}
-      {done ? <p role="status">{done}</p> : null}
-      <label>
-        Your name (so we know who sent it)
-        <br />
-        <input
-          name="sender"
-          type="text"
-          maxLength={80}
-          autoComplete="name"
-          style={{ inlineSize: "100%" }}
-        />
-      </label>
+    <form onSubmit={(event) => void send(event)}>
+      {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+      {done ? <Alert color="success" title="Sent" description={done} /> : null}
+      <TextField
+        name="sender"
+        label="Your name (so we know who sent it)"
+        maxLength={80}
+        autoComplete="name"
+      />
       {textLeft > 0 ? (
-        <label>
-          Text for the page
-          <br />
-          <textarea name="text" rows={8} maxLength={textLeft} style={{ inlineSize: "100%" }} />
-        </label>
+        <TextAreaField name="text" label="Text for the page" rows={8} maxLength={textLeft} />
       ) : null}
       {filesLeft > 0 && megabytesLeft > 0 ? (
-        <label>
+        <label className="oks-visitor-file">
           Pictures and files (up to {filesLeft}, {megabytesLeft} MB together)
-          <br />
           <input name="files" type="file" multiple />
         </label>
       ) : null}
@@ -87,11 +78,11 @@ export function CollectForm({
         aria-hidden="true"
         style={{ position: "absolute", insetInlineStart: "-9999px" }}
       />
-      <p>
-        <button type="submit" disabled={busy}>
+      <div>
+        <Button type="submit" color="primary" isDisabled={busy}>
           {busy ? "Sending…" : "Send"}
-        </button>
-      </p>
+        </Button>
+      </div>
     </form>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 // The visitor's form: an address and what they would like. The answer is always the same: an email with a link is on its way.
+import { Alert, Button, RadioGroupField, TextField } from "oks-ui";
 import { useState } from "react";
 
 export function PrivacyRequestForm() {
@@ -30,7 +31,7 @@ export function PrivacyRequestForm() {
   if (sentTo)
     return (
       <div role="status">
-        <h2>Check your email</h2>
+        <h2 style={{ fontSize: "16px" }}>Check your email</h2>
         <p>
           We sent a message to {sentTo} with a link. Open the link to confirm that this request is
           yours. It works for 7 days, and nothing happens until you do.
@@ -47,50 +48,25 @@ export function PrivacyRequestForm() {
         void send();
       }}
     >
-      {problem ? (
-        <p role="alert">
-          <strong>{problem}</strong>
-        </p>
-      ) : null}
-      <p>
-        <label>
-          Your email address
-          <br />
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            style={{ inlineSize: "100%", maxInlineSize: "24rem" }}
-          />
-        </label>
-      </p>
-      <fieldset style={{ border: 0, padding: 0, margin: "1rem 0" }}>
-        <legend>What would you like?</legend>
-        <p>
-          <label>
-            <input
-              type="radio"
-              name="kind"
-              checked={kind === "export"}
-              onChange={() => setKind("export")}
-            />{" "}
-            Send me a copy of my personal data
-          </label>
-        </p>
-        <p>
-          <label>
-            <input
-              type="radio"
-              name="kind"
-              checked={kind === "delete"}
-              onChange={() => setKind("delete")}
-            />{" "}
-            Delete my personal data
-          </label>
-        </p>
-      </fieldset>
+      {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+      <TextField
+        type="email"
+        label="Your email address"
+        required
+        autoComplete="email"
+        value={email}
+        onChange={setEmail}
+      />
+      <RadioGroupField
+        label="What would you like?"
+        name="kind"
+        value={kind}
+        onChange={(value) => setKind(value as "export" | "delete")}
+        options={[
+          { value: "export", label: "Send me a copy of my personal data" },
+          { value: "delete", label: "Delete my personal data" },
+        ]}
+      />
       {/* A field no person sees or reaches; a program that fills in everything fills this in too. */}
       <div aria-hidden="true" style={{ position: "absolute", insetInlineStart: "-9999px" }}>
         <label>
@@ -104,11 +80,11 @@ export function PrivacyRequestForm() {
           />
         </label>
       </div>
-      <p>
-        <button type="submit" disabled={busy || email.trim() === ""}>
+      <div>
+        <Button type="submit" color="primary" isDisabled={busy || email.trim() === ""}>
           Send me the confirmation link
-        </button>
-      </p>
+        </Button>
+      </div>
     </form>
   );
 }

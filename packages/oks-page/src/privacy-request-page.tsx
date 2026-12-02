@@ -13,14 +13,7 @@ export default async function PrivacyRequestPage() {
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
   const name = (await loadGeneralSettings(getRunner(), await getSiteId())).siteName;
   return (
-    <main
-      style={{
-        maxInlineSize: "40rem",
-        margin: "4rem auto",
-        padding: "0 1rem",
-        fontFamily: "system-ui, sans-serif",
-      }}
-    >
+    <main className="oks-visitor">
       <h1>Your personal data</h1>
       <p>
         {name} may keep some information about you, for example the messages you sent through a

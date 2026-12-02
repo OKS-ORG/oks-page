@@ -13187,7 +13187,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await visitor.getByRole("heading", { name: "Your personal data", level: 1 }).waitFor();
     expect(await axeViolations(visitor)).toEqual([]);
     await visitor.getByLabel("Your email address").fill(mia);
-    await visitor.getByLabel("Delete my personal data").check();
+    await visitor.getByLabel("Delete my personal data").check({ force: true });
     await visitor.getByRole("button", { name: "Send me the confirmation link" }).click();
     await visitor.getByRole("heading", { name: "Check your email" }).waitFor();
     const mail = await arrived(mia, confirmSubject, 1);

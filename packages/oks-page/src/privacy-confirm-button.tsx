@@ -1,6 +1,7 @@
 "use client";
 // The button that confirms a request. Opening the link only shows this page; the request is confirmed when the person
 // presses the button, so a program that fetches the link (an email scanner) confirms nothing.
+import { Alert, Button } from "oks-ui";
 import { useState } from "react";
 
 export function PrivacyConfirmButton({ token }: { token: string }) {
@@ -40,23 +41,17 @@ export function PrivacyConfirmButton({ token }: { token: string }) {
   }
 
   if (state.kind === "done")
-    return (
-      <p role="status">
-        <strong>{state.text}</strong>
-      </p>
-    );
+    return <Alert color="success" title="Confirmed" description={state.text} />;
   return (
     <>
       {state.kind === "problem" ? (
-        <p role="alert">
-          <strong>{state.text}</strong>
-        </p>
+        <Alert color="danger" title="Not confirmed" description={state.text} />
       ) : null}
-      <p>
-        <button type="button" disabled={busy} onClick={() => void confirm()}>
+      <div>
+        <Button color="primary" isDisabled={busy} onPress={() => void confirm()}>
           Yes, this request is mine
-        </button>
-      </p>
+        </Button>
+      </div>
     </>
   );
 }

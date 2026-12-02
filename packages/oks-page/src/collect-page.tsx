@@ -13,13 +13,6 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const MAIN = {
-  maxInlineSize: "40rem",
-  margin: "4rem auto",
-  padding: "0 1rem",
-  fontFamily: "system-ui, sans-serif",
-} as const;
-
 export default async function CollectPage({ params }: { params: Promise<{ token: string }> }) {
   await connection();
   const { token } = await params;
@@ -35,14 +28,14 @@ export default async function CollectPage({ params }: { params: Promise<{ token:
   }
   if (!opened.ok)
     return (
-      <main style={MAIN}>
+      <main className="oks-visitor">
         <h1>Send your content</h1>
         <p role="alert">{opened.message}</p>
       </main>
     );
   const link = opened.link;
   return (
-    <main style={MAIN}>
+    <main className="oks-visitor">
       <h1>Send your content</h1>
       <p>
         <strong>{link.label}</strong>

@@ -17,14 +17,7 @@ export default async function PrivacyConfirmPage({
   await connection();
   const { token } = await params;
   return (
-    <main
-      style={{
-        maxInlineSize: "40rem",
-        margin: "4rem auto",
-        padding: "0 1rem",
-        fontFamily: "system-ui, sans-serif",
-      }}
-    >
+    <main className="oks-visitor">
       <h1>Confirm your request</h1>
       <p>
         You asked about the personal data this site keeps about you. To make sure the request is
