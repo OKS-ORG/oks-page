@@ -29,7 +29,7 @@ import { openSqlite } from "@oks-page/db/testing";
 import axe from "axe-core";
 import { generateSync } from "otplib";
 import sharp from "sharp";
-import { chromium, type Browser, type BrowserContext } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type Locator } from "playwright-core";
 import { SMTPServer } from "smtp-server";
 import {
   TEST_HOST_KEY,
@@ -118,6 +118,13 @@ async function interactive(page: Awaited<ReturnType<Browser["newPage"]>>): Promi
 }
 
 type TestPage = Awaited<ReturnType<Browser["newPage"]>>;
+
+/** Ticks or unticks a design-system box through its visible label: the box's own input is drawn over and cannot be pressed. */
+async function tickBox(box: Locator, on: boolean): Promise<void> {
+  await interactive(box.page());
+  if ((await box.isChecked()) !== on) await box.locator("xpath=ancestor::label[1]").click();
+  expect(await box.isChecked()).toBe(on);
+}
 
 /** Opens the dialog of Settings > Themes that takes a theme file, unless it is open (it stays open after a refused file). */
 async function openInstall(page: TestPage): Promise<void> {
@@ -14463,7 +14470,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.getByText("0 of 9 done").waitFor();
     await owners.getByText(/Looks done: .*two-factor|Not yet: .*two-factor/).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
-    await owners.getByLabel(/Passwords are changed/).check();
+    await tickBox(owners.getByLabel(/Passwords are changed/), true);
     await owners.getByText("Saved. 1 of 9 done.").waitFor();
     await owners.reload();
     await owners.getByText("1 of 9 done").waitFor();
@@ -14495,7 +14502,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(await button.isDisabled()).toBe(true);
     await owners.getByLabel(/Bundle file/).setInputFiles(saved);
     expect(await button.isDisabled()).toBe(true);
-    await owners.getByLabel(/I understand this replaces/).check();
+    await tickBox(owners.getByLabel(/I understand this replaces/), true);
     await button.click();
     await owners.getByText(/^Imported: \d+ pages and posts/).waitFor();
     expect(await pageCount()).toBe(before);
@@ -14507,7 +14514,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       mimeType: "application/gzip",
       buffer: Buffer.from("this is not a bundle"),
     });
-    await owners.getByLabel(/I understand this replaces/).check();
+    await tickBox(owners.getByLabel(/I understand this replaces/), true);
     await button.click();
     await owners.getByText(/is not a \.tgz file/).waitFor();
     expect(await pageCount()).toBe(before);
@@ -14746,7 +14753,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const href = (await link.getAttribute("href"))!;
     expect(href).toMatch(/^\/admin\/restore\/[A-Za-z0-9_-]{40,}$/);
     // The notice can be turned off and on.
-    await owners.getByLabel(/Email me when a client changes a live page/).uncheck();
+    await tickBox(owners.getByLabel(/Email me when a client changes a live page/), false);
     await expect
       .poll(async () =>
         String(
@@ -14756,7 +14763,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
         ),
       )
       .toContain("false");
-    await owners.getByLabel(/Email me when a client changes a live page/).check();
+    await tickBox(owners.getByLabel(/Email me when a client changes a live page/), true);
 
     // A client cannot use the link; the owner sees what changed and nothing changes by looking.
     await eli.goto(site.base + href);
@@ -14827,11 +14834,11 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     // The daily backup is on until it is turned off, and the choice is kept.
     const dailyBox = owners.getByLabel(/Make a backup every day at 03:00/);
     expect(await dailyBox.isChecked()).toBe(true);
-    await dailyBox.uncheck();
+    await tickBox(dailyBox, false);
     await owners.getByText("The daily backup is off.").waitFor();
     await owners.reload();
     expect(await owners.getByLabel(/Make a backup every day at 03:00/).isChecked()).toBe(false);
-    await owners.getByLabel(/Make a backup every day at 03:00/).check();
+    await tickBox(owners.getByLabel(/Make a backup every day at 03:00/), true);
     await owners.getByText("A backup will be made every day.").waitFor();
     expect(await axeViolations(owners)).toEqual([]);
 
@@ -14875,7 +14882,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.getByRole("heading", { name: "Put the whole site back", level: 2 }).waitFor();
     const go = owners.getByRole("button", { name: "Put the site back" });
     expect(await go.isDisabled()).toBe(true);
-    await owners.getByLabel(/I understand this replaces the site as it is now/).check();
+    await tickBox(owners.getByLabel(/I understand this replaces the site as it is now/), true);
     await go.click();
     await owners
       .getByText(/The site was put back\. The site as it was before is kept as safety-/)
@@ -14895,7 +14902,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .replace("Download ", "")
       .trim();
     await owners.getByRole("button", { name: `Restore ${safety}` }).click();
-    await owners.getByLabel(/I understand this replaces the site as it is now/).check();
+    await tickBox(owners.getByLabel(/I understand this replaces the site as it is now/), true);
     await owners.getByRole("button", { name: "Put the site back" }).click();
     await owners.getByText(/The site was put back\./).waitFor();
     expect(await titles()).toContain("Later page");
@@ -14994,7 +15001,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.getByText("This site has no address to look at yet", { exact: false }).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
     // Off: kept after a reload, the button is disabled and the banner says so.
-    await box.uncheck();
+    await tickBox(box, false);
     await owners.getByText("Update checks are off.", { exact: true }).waitFor();
     await owners.reload();
     expect(
@@ -15003,7 +15010,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(await owners.getByRole("button", { name: "Look now" }).isDisabled()).toBe(true);
     expect(await axeViolations(owners)).toEqual([]);
     await interactive(owners); // a press before the reloaded page is awake is lost
-    await owners.getByLabel(/Look for updates and security warnings once a day/).check();
+    await tickBox(owners.getByLabel(/Look for updates and security warnings once a day/), true);
     await owners.getByText("Update checks are on.", { exact: true }).waitFor();
     // Someone who is not signed in gets nothing, and a request from another address is refused.
     const bare = await fetch(site.base + "/api/admin/updates", {

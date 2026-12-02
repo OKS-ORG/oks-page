@@ -3,7 +3,7 @@
 // the site uses. The list is checked on the site itself; nothing about the site is sent (UP-01).
 import type { UpdateView } from "@oks-page/core";
 import { ScreenHead } from "@oks-page/admin";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, Checkbox } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -100,28 +100,22 @@ export function UpdatesScreen({ view, hasServer }: { view: UpdateView; hasServer
         </p>
       ) : null}
 
-      <p>
-        <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-          <input
-            type="checkbox"
-            checked={on}
-            disabled={busy}
-            onChange={async (event) => {
-              const next = event.target.checked;
-              setOn(next);
-              const r = await post({ action: "switch", on: next });
-              if (!r.ok) {
-                setOn(!next);
-                setProblem(r.message);
-              } else {
-                setNote(next ? "Update checks are on." : "Update checks are off.");
-                router.refresh();
-              }
-            }}
-          />
-          <span>Look for updates and security warnings once a day</span>
-        </label>
-      </p>
+      <Checkbox
+        label="Look for updates and security warnings once a day"
+        checked={on}
+        disabled={busy}
+        onChange={async (next) => {
+          setOn(next);
+          const r = await post({ action: "switch", on: next });
+          if (!r.ok) {
+            setOn(!next);
+            setProblem(r.message);
+          } else {
+            setNote(next ? "Update checks are on." : "Update checks are off.");
+            router.refresh();
+          }
+        }}
+      />
 
       {c && c.warnings.length > 0 ? (
         <section aria-labelledby="updates-warnings">

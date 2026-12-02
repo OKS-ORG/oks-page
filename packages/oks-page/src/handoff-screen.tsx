@@ -2,7 +2,8 @@
 // Tools > Handoff (spec 11, section 9): the checklist for giving a site to a client. Each item has a plain explanation, a link
 // to the place where it is done, a note when the site can already tell, and a tick that is saved at once.
 import type { HandoffView } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { ScreenHead } from "@oks-page/admin";
+import { Alert, Button, Checkbox } from "oks-ui";
 import { useState } from "react";
 
 export interface ClientChange {
@@ -54,57 +55,34 @@ export function HandoffScreen({
 
   return (
     <>
-      <p>
-        Go through this list before you give the site to its owner. Giving a site away never needs a
-        licence. Tick an item when it is really done; the site only tells you what it can see.
-      </p>
+      <ScreenHead
+        title="Handoff"
+        subtitle="Go through this list before you give the site to its owner. Giving a site away never needs a licence. Tick an item when it is really done; the site only tells you what it can see."
+      />
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <p>
-        <strong>
+      <section aria-labelledby="handoff-list">
+        <h2 id="handoff-list">
           {done.length} of {initial.total} done
-        </strong>
-        {done.length === initial.total ? " — ready to hand over." : "."}
-      </p>
-      <ul
-        style={{
-          listStyle: "none",
-          padding: 0,
-          display: "grid",
-          gap: "1rem",
-          maxInlineSize: "46rem",
-        }}
-      >
-        {initial.items.map((item) => (
-          <li key={item.id}>
-            <label style={{ display: "flex", gap: ".6rem", alignItems: "flex-start" }}>
-              <input
-                type="checkbox"
+          {done.length === initial.total ? " — ready to hand over" : ""}
+        </h2>
+        <ul className="oks-link-rows">
+          {initial.items.map((item) => (
+            <li key={item.id} className="oks-handoff-item">
+              <Checkbox
+                label={item.title}
                 checked={done.includes(item.id)}
-                onChange={(event) => void toggle(item.id, event.target.checked)}
-                style={{ inlineSize: "1.25rem", blockSize: "1.25rem", marginBlockStart: ".2rem" }}
+                onChange={(on) => void toggle(item.id, on)}
               />
-              <span>
-                <strong>{item.title}</strong>
-                <br />
-                {item.why}
-                {item.hint ? (
-                  <>
-                    <br />
-                    <em>{item.hint}</em>
-                  </>
-                ) : null}
-                {item.href ? (
-                  <>
-                    <br />
-                    <a href={item.href}>Open the place to do it</a>
-                  </>
-                ) : null}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <p role="status">{note}</p>
+              <p>{item.why}</p>
+              {item.hint ? <p className="oks-handoff-hint">{item.hint}</p> : null}
+              {item.href ? <a href={item.href}>Open the place to do it</a> : null}
+            </li>
+          ))}
+        </ul>
+        <p role="status" className="oks-menu-note">
+          {note}
+        </p>
+      </section>
       <ClientChangesSection edits={edits} noticeOn={noticeOn} />
       {bundle ? <BundleSection /> : null}
     </>
@@ -132,35 +110,24 @@ function ClientChangesSection({ edits, noticeOn }: { edits: ClientChange[]; noti
   }
 
   return (
-    <section
-      aria-labelledby="client-changes-title"
-      style={{ maxInlineSize: "46rem", marginBlockStart: "2rem" }}
-    >
+    <section aria-labelledby="client-changes-title">
       <h2 id="client-changes-title">Changes by clients to live pages</h2>
       <p>
         When someone with the Client role changes a page that is already live, the change goes live
         at once. You are told, and you can put the earlier version back with one click.
       </p>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <p>
-        <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-          <input
-            type="checkbox"
-            checked={on}
-            onChange={(event) => void change(event.target.checked)}
-          />
-          <span>
-            Email me when a client changes a live page (at most one email for a page in half an
-            hour)
-          </span>
-        </label>
-      </p>
+      <Checkbox
+        label="Email me when a client changes a live page (at most one email for a page in half an hour)"
+        checked={on}
+        onChange={(next) => void change(next)}
+      />
       {edits.length === 0 ? (
         <p>No client has changed a live page yet.</p>
       ) : (
-        <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: ".6rem" }}>
+        <ul className="oks-link-rows">
           {edits.map((e, i) => (
-            <li key={`${e.entryId}-${e.at}-${i}`}>
+            <li key={`${e.entryId}-${e.at}-${i}`} className="oks-handoff-item">
               <strong>{e.title}</strong> by {e.client || "a client"} on{" "}
               {new Date(e.at).toISOString().replace("T", " ").slice(0, 16)} UTC.{" "}
               {e.restored ? (
@@ -225,10 +192,7 @@ function BundleSection() {
   }
 
   return (
-    <section
-      aria-labelledby="bundle-title"
-      style={{ maxInlineSize: "46rem", marginBlockStart: "2rem" }}
-    >
+    <section aria-labelledby="bundle-title">
       <h2 id="bundle-title">Site bundle</h2>
       <p>
         A bundle is the whole site in one file: its pages and posts, pictures and other files,
@@ -240,11 +204,11 @@ function BundleSection() {
         history of changes, plugins, email and publishing settings, the licence, privacy records and
         statistics, and every secret and password. The site that takes the bundle keeps its own.
       </p>
-      <p>
-        <a href="/api/admin/bundle" download>
+      <div>
+        <Button variant="bordered" href="/api/admin/bundle" download>
           Download the site bundle
-        </a>
-      </p>
+        </Button>
+      </div>
       <h3>Import a bundle</h3>
       <p>
         <strong>This replaces</strong> the pages, posts, media, menus, redirects, saved sections and
@@ -252,32 +216,24 @@ function BundleSection() {
         you may want it back.
       </p>
       {problem ? <Alert color="danger" title="Not imported" description={problem} /> : null}
-      <p>
-        <label>
-          Bundle file (.tgz)
-          <br />
-          <input
-            type="file"
-            accept=".tgz,.gz,application/gzip"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-        </label>
-      </p>
-      <p>
-        <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-          <input
-            type="checkbox"
-            checked={sure}
-            onChange={(event) => setSure(event.target.checked)}
-          />
-          <span>I understand this replaces what is on this site now.</span>
-        </label>
-      </p>
-      <p>
-        <button type="button" disabled={!file || !sure || busy} onClick={() => void send()}>
+      <label className="oks-handoff-file">
+        Bundle file (.tgz)
+        <input
+          type="file"
+          accept=".tgz,.gz,application/gzip"
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+        />
+      </label>
+      <Checkbox
+        label="I understand this replaces what is on this site now."
+        checked={sure}
+        onChange={setSure}
+      />
+      <div>
+        <Button color="danger" isDisabled={!file || !sure || busy} onPress={() => void send()}>
           {busy ? "Importing…" : "Import the bundle"}
-        </button>
-      </p>
+        </Button>
+      </div>
       <p role="status">{done}</p>
     </section>
   );

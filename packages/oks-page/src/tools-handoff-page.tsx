@@ -64,6 +64,7 @@ export default async function ToolsHandoffPage() {
       selectedKey="handoff"
       title="Handoff"
       breadcrumbs={[{ label: "Tools" }, { label: "Handoff" }]}
+      ownHead
     >
       <HandoffScreen
         initial={view}

@@ -2,7 +2,7 @@
 // Tools > Backups (spec 14, part 2): make a backup, download it, put the whole site back as it was at one, or delete one.
 import type { BackupInfo } from "@oks-page/core";
 import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, Checkbox } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -100,27 +100,21 @@ export function BackupsScreen({
       <p role="status">{note}</p>
       <section aria-labelledby="backup-daily">
         <h2 id="backup-daily">Every day</h2>
-        <p>
-          <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-            <input
-              type="checkbox"
-              checked={dailyOn}
-              disabled={busy}
-              onChange={async (event) => {
-                const next = event.target.checked;
-                setDailyOn(next);
-                const r = await post({ action: "schedule", daily: next });
-                if (!r.ok) {
-                  setDailyOn(!next);
-                  setProblem(r.message);
-                } else {
-                  setNote(next ? "A backup will be made every day." : "The daily backup is off.");
-                }
-              }}
-            />
-            <span>Make a backup every day at 03:00 (the site&apos;s time)</span>
-          </label>
-        </p>
+        <Checkbox
+          label="Make a backup every day at 03:00 (the site's time)"
+          checked={dailyOn}
+          disabled={busy}
+          onChange={async (next) => {
+            setDailyOn(next);
+            const r = await post({ action: "schedule", daily: next });
+            if (!r.ok) {
+              setDailyOn(!next);
+              setProblem(r.message);
+            } else {
+              setNote(next ? "A backup will be made every day." : "The daily backup is off.");
+            }
+          }}
+        />
         <p>
           The last 14 daily backups are kept, and the newest of each of the last 6 months. Backups
           you make yourself, the safety copies made before a restore and the ones an agency asks for
@@ -222,12 +216,11 @@ export function BackupsScreen({
             undone by restoring that one. People who are still in the backup stay signed in. If you
             use plugins, restart the site afterwards so they start from the restored state.
           </p>
-          <p>
-            <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start" }}>
-              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-              <span>I understand this replaces the site as it is now.</span>
-            </label>
-          </p>
+          <Checkbox
+            label="I understand this replaces the site as it is now."
+            checked={sure}
+            onChange={setSure}
+          />
           <span className="oks-row-actions">
             <Button
               color="danger"

@@ -5692,3 +5692,27 @@ img.oks-profile-face[width="80"] {
 .oks-me-main:has(.oks-profile) {
   max-width: none;
 }
+
+/* ---- Handoff: one item of the list, its words and where to do it. ---- */
+.oks-link-rows > li.oks-handoff-item {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 16px 0;
+}
+.oks-handoff-item > p {
+  margin: 0;
+  padding-inline-start: 32px;
+  color: var(--adm-muted);
+}
+.oks-handoff-item > .oks-handoff-hint {
+  font-style: italic;
+}
+.oks-handoff-item > a {
+  margin-inline-start: 32px;
+}
+.oks-handoff-file {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}

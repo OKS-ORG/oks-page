@@ -2,7 +2,7 @@
 // The client report (spec 11, section 3), as a page that prints well and a form to send it by email. The numbers are drawn as bars
 // with the same numbers in a table, so nothing depends on seeing the picture.
 import type { ClientReport } from "@oks-page/core";
-import { Alert } from "oks-ui";
+import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useState } from "react";
 
 const n = (v: number) => v.toLocaleString("en");
@@ -20,7 +20,7 @@ function Bars({ perDay }: { perDay: ClientReport["perDay"] }) {
       viewBox={`0 0 ${w} ${h}`}
       role="img"
       aria-label={`Page views for each day from ${perDay[0]!.day} to ${perDay[perDay.length - 1]!.day}. The most on one day was ${n(top.views)}, on ${top.day}.`}
-      style={{ inlineSize: "100%", maxInlineSize: "40rem", blockSize: "auto" }}
+      style={{ inlineSize: "100%", maxInlineSize: "640px", blockSize: "auto" }}
     >
       {perDay.map((d, i) => {
         const bh = Math.max(d.views > 0 ? 2 : 0, (d.views / max) * (h - 4));
@@ -38,6 +38,19 @@ function Bars({ perDay }: { perDay: ClientReport["perDay"] }) {
     </svg>
   );
 }
+
+/** The report is a page of its own that prints: a white card on the light ground, Inter, a hairline, 24 inside. */
+const REPORT_CSS = `
+.oks-report { box-sizing: border-box; max-inline-size: 832px; margin: 32px auto; padding: 32px; background: #fff; border: 1px solid #e4e7eb; border-radius: 12px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #16191d; }
+.oks-report h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.3; }
+.oks-report h2 { margin: 32px 0 8px; font-size: 16px; }
+.oks-report p { margin: 8px 0; }
+.oks-report small { color: #5b636e; }
+.oks-report table { inline-size: 100%; border-collapse: collapse; }
+.oks-report th, .oks-report td { padding: 12px 8px; border-block-end: 1px solid #e4e7eb; text-align: start; }
+.oks-report-form { display: grid; gap: 16px; max-inline-size: 544px; }
+@media print { .no-print { display: none !important; } .oks-report { margin: 0 !important; border: 0; padding: 0; } }
+`;
 
 export function AgencyReportScreen({
   id,
@@ -83,16 +96,8 @@ export function AgencyReportScreen({
   }
 
   return (
-    <main
-      style={{
-        maxInlineSize: "52rem",
-        margin: "2rem auto",
-        padding: "0 1rem",
-        fontFamily: "system-ui, sans-serif",
-        lineHeight: 1.5,
-      }}
-    >
-      <style>{`@media print { .no-print { display: none !important; } main { margin: 0 !important; } }`}</style>
+    <main className="oks-report">
+      <style>{REPORT_CSS}</style>
       <p className="no-print">
         <a href="/admin/tools/agency">Back to the agency dashboard</a>
       </p>
@@ -190,50 +195,35 @@ export function AgencyReportScreen({
             </small>
           </p>
 
-          <section
-            aria-labelledby="report-send"
-            className="no-print"
-            style={{ marginBlockStart: "2rem" }}
-          >
+          <section aria-labelledby="report-send" className="no-print">
             <h2 id="report-send">Send it to the client</h2>
-            <p>
-              <button type="button" onClick={() => window.print()}>
+            <div>
+              <Button variant="bordered" onPress={() => window.print()}>
                 Print or save as PDF
-              </button>
-            </p>
+              </Button>
+            </div>
             {trouble ? <Alert color="danger" title="Not sent" description={trouble} /> : null}
             {done ? <p role="status">{done}</p> : null}
-            <form
-              onSubmit={(e) => void send(e)}
-              style={{ display: "grid", gap: ".8rem", maxInlineSize: "34rem" }}
-            >
-              <label>
-                The client&apos;s email address
-                <br />
-                <input
-                  type="email"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                  required
-                  style={{ inlineSize: "100%" }}
-                />
-              </label>
-              <label>
-                A few words to go with it (optional)
-                <br />
-                <textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  rows={3}
-                  maxLength={1000}
-                  style={{ inlineSize: "100%" }}
-                />
-              </label>
-              <p>
-                <button type="submit" disabled={busy}>
+            <form className="oks-report-form" onSubmit={(e) => void send(e)}>
+              <TextField
+                type="email"
+                label="The client's email address"
+                value={to}
+                onChange={setTo}
+                required
+              />
+              <TextAreaField
+                label="A few words to go with it (optional)"
+                value={note}
+                onChange={setNote}
+                rows={3}
+                maxLength={1000}
+              />
+              <div>
+                <Button type="submit" color="primary" isDisabled={busy}>
                   {busy ? "Sending…" : "Email the report"}
-                </button>
-              </p>
+                </Button>
+              </div>
             </form>
           </section>
         </>
