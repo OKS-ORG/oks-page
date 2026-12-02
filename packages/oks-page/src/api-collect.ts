@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { isSameOrigin } from "./api-entries";
 import { getRunner } from "./db";
 import { tooOften } from "./visitor-limit";
+import { visitorAddress } from "./visitor";
 
 const HEADERS = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 const answer = (status: number, body: Record<string, unknown>) =>
@@ -18,7 +19,7 @@ export async function POST(request: Request, context: Context) {
   if (!isSameOrigin(request))
     return answer(403, { message: "This request came from another address." });
   const { token } = await context.params;
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   // Ten tries a minute for the link (whoever sends), and sixty for one visitor over all links.
   const key = createHash("sha256").update(token).digest("hex");
   if (tooOften(`collect-link\n${key}`, 10, 60_000) || tooOften(`collect-who\n${who}`, 60, 60_000))

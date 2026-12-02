@@ -8,6 +8,7 @@ import { consentInfoOf, recordConsent } from "./consent-record";
 import { loadConsentNeeds } from "./consent-needs";
 import { getRunner, getSiteId } from "./db";
 import { tooOften } from "./visitor-limit";
+import { visitorAddress } from "./visitor";
 
 const base = { "x-content-type-options": "nosniff" };
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
       { message: "This request came from another address." },
       { status: 403, headers },
     );
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   if (tooOften(`consent\n${who}`, 20, 60 * 60 * 1000))
     return NextResponse.json({ message: "Too many requests." }, { status: 429, headers });
   let input: { accepted?: unknown; version?: unknown };

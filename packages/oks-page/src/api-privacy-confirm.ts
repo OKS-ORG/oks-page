@@ -3,12 +3,13 @@
 // nothing. The owner is told by email.
 import { queueEmail } from "@oks-page/core";
 import { NextResponse } from "next/server";
-import { requestOrigin } from "./auth";
+import { siteOrigin } from "./site-origin";
 import { isSameOrigin } from "./api-entries";
 import { getRunner } from "./db";
 import { kickEmailJobs, siteSecrets } from "./mail";
 import { confirmPrivacyRequest } from "./privacy-visitor";
 import { tooOften } from "./visitor-limit";
+import { visitorAddress } from "./visitor";
 
 const HEADERS = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 const answer = (status: number, body: Record<string, unknown>) =>
@@ -17,7 +18,7 @@ const answer = (status: number, body: Record<string, unknown>) =>
 export async function POST(request: Request) {
   if (!isSameOrigin(request))
     return answer(403, { message: "This request came from another address." });
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   if (tooOften(`privacy-confirm\n${who}`, 20, 60 * 60 * 1000))
     return answer(429, { message: "Too many tries. Please try again later." });
   let input: { token?: unknown };
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   }
   const runner = getRunner();
   const result = await confirmPrivacyRequest(runner, String(input.token ?? ""), {
-    origin: process.env["OKS_SITE_URL"] ?? requestOrigin(request),
+    origin: siteOrigin(request),
     notify: async (siteId, to, subject, text) => {
       const queued = await queueEmail(runner, siteId, siteSecrets(), {
         key: "privacy-request-confirmed",

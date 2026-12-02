@@ -42,6 +42,22 @@ for (const { kind, open, skip } of openers) {
       expect(Math.abs(created - Date.now())).toBeLessThan(60_000);
     });
 
+    test("AU-60 nobody can make an account through the HTTP route; the site's own call still can", async () => {
+      const res = await a.handler(
+        new Request("http://localhost:3000/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+          body: JSON.stringify({ email: "stranger@example.com", password: PASSWORD, name: "X" }),
+        }),
+        { remoteAddress: "203.0.113.5" },
+      );
+      expect(res.status).toBe(403);
+      expect(
+        await db.run("select id from users where email = ?", ["stranger@example.com"]),
+      ).toEqual([]);
+      expect((await signUp()).user.email).toBe("anna@example.com");
+    });
+
     test("AU-02 sign-in with the right password gives a session cookie; the session can be read", async () => {
       await signUp();
       const res = await signIn();

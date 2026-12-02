@@ -9,6 +9,7 @@ import { getRunner, getSiteId } from "./db";
 import { kickEmailJobs, siteSecrets } from "./mail";
 import { refreshEntry } from "./refresh-cache";
 import { siteOrigin } from "./site-origin";
+import { visitorAddress } from "./visitor";
 
 const LIMIT = 5;
 const HOUR = 60 * 60 * 1000;
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
         );
   // The hidden field: a robot fills it, a person never sees it. It gets the same answer as a real comment.
   if (typeof input["website"] === "string" && input["website"] !== "") return thanks();
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   if (tooMany(who))
     return json
       ? NextResponse.json(

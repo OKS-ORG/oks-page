@@ -2,9 +2,9 @@
 // POST { action: "remove", id } removes a key. For people who manage the settings.
 import { addConnectorKey, removeConnectorKey } from "@oks-page/core";
 import { NextResponse } from "next/server";
+import { siteOrigin } from "./site-origin";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
-import { requestOrigin } from "./auth";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
 import { siteSecrets } from "./mail";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const actor = await actorOf(member);
   const runner = getRunner();
   if (input["action"] === "make") {
-    const origin = (process.env["OKS_SITE_URL"] ?? requestOrigin(request)).replace(/\/$/, "");
+    const origin = siteOrigin(request).replace(/\/$/, "");
     const made = await addConnectorKey(runner, actor, member.siteId, siteSecrets(), origin);
     if (!made.ok) return reply(made, STATUS[made.code]);
     return NextResponse.json({ ok: true, id: made.id, code: made.code });

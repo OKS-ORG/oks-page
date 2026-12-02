@@ -11,7 +11,12 @@ export const next = join(siteDir, "node_modules", "next", "dist", "bin", "next")
 export const T = new Date(1_700_000_000_000);
 
 /** One build serves both databases: the pages read the database only when they are asked for. OKS_REUSE_BUILD=1 keeps an existing build. */
+let built = false;
+
 export function buildSite() {
+  // Once per test process: a file that brings in more tests (security.cases.ts) shares the build.
+  if (built) return;
+  built = true;
   if (process.env["OKS_REUSE_BUILD"] && existsSync(join(siteDir, ".next", "BUILD_ID"))) return;
   execFileSync(process.execPath, [next, "build"], {
     cwd: siteDir,
@@ -42,10 +47,13 @@ export async function startSite(kind: string, db: TestDb, extra: Record<string, 
     OKS_BACKUP_DIR: mkdtempSync(join(tmpdir(), "oks-backups-")),
     // The daily backup is off in the tests unless a test turns it on.
     OKS_BACKUP_DAILY: "off",
+    // The site's address, as a production site sets it (a test can leave it out with OKS_SITE_URL: "").
+    OKS_SITE_URL: base,
     ...Object.fromEntries(
       Object.entries(extra).map(([k, v]) => [k, v.replaceAll("{port}", String(port))]),
     ),
   };
+  for (const [k, v] of Object.entries(env)) if (v === "") delete env[k];
   if (kind === "sqlite") env["OKS_SQLITE_PATH"] = db.location;
   else {
     env["OKS_DATABASE_URL"] = process.env["DATABASE_URL"]!;

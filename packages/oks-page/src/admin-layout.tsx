@@ -30,6 +30,7 @@ import { signedInMember } from "./admin-session";
 import { getRunner, getSiteId } from "./db";
 import { licencePublicKeys } from "./licence-keys";
 import { siteAppearance } from "./site-appearance";
+import { hasSiteAddress, saveSiteAddress } from "./site-address";
 import { mediaContext } from "./uploads";
 import { currentUpdateView } from "./updates-context";
 import { UpdateBanner } from "./update-banner";
@@ -103,6 +104,11 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {
+        // A site set up before its address was saved: the address a signed-in administrator uses becomes it (site-address.ts).
+        if (!hasSiteAddress()) {
+          const proto = (await headers()).get("x-forwarded-proto") ?? "http";
+          await saveSiteAddress(`${proto}://${host}`, member.siteId).catch(() => undefined);
+        }
         const view = await currentUpdateView(runner, member.siteId).catch(() => null);
         const behind = view?.comparison?.items.filter((i) => i.behind) ?? [];
         hints.updateWaiting = Boolean(view?.comparison?.core.behind) || behind.length > 0;

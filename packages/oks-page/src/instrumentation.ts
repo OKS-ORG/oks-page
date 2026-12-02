@@ -2,9 +2,19 @@
 // It makes the tables of a new database. Set OKS_AUTO_MIGRATE=0 to run migrations yourself.
 export async function register(): Promise<void> {
   if (process.env["NEXT_RUNTIME"] !== "nodejs") return;
-  if (process.env["OKS_AUTO_MIGRATE"] === "0") return;
   // `next build` starts the server code too, with no database; only a running server migrates.
   if (process.env["NEXT_PHASE"] === "phase-production-build") return;
+  // The visitor's real address and the size limit on requests, before any request is answered (peer-stamp.ts).
+  const { stampPeers } = await import("./peer-stamp");
+  await stampPeers();
+  // The site's own address, as saved at setup, so links never come from a header a visitor wrote (site-address.ts).
+  try {
+    const { loadSiteAddress } = await import("./site-address");
+    await loadSiteAddress();
+  } catch {
+    // A database that is not there yet: the address is read again later.
+  }
+  if (process.env["OKS_AUTO_MIGRATE"] === "0") return;
   const { migrateDatabase } = await import("./db");
   const applied = await migrateDatabase();
   if (applied.length > 0) console.log(`[oks] Applied ${applied.length} database migration(s).`);

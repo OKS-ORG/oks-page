@@ -16,6 +16,7 @@ import {
   type StatView,
 } from "@oks-page/core";
 import { getRunner, getSiteId } from "./db";
+import { visitorAddress } from "./visitor";
 
 /** How long views wait in memory before they are written (one write for many views). */
 export const FLUSH_MS = 1000;
@@ -90,8 +91,7 @@ export async function trackView(
     const siteId = await getSiteId();
     if (!(await enabled(siteId, now))) return;
     const day = statDayOf(now);
-    const address =
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+    const address = visitorAddress(h);
     const view: StatView = {
       day,
       hash: visitorHash(dailySecret(secret, siteId, day), address, userAgent),

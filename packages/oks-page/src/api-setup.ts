@@ -3,7 +3,9 @@ import { runSetup, SetupError, type SetupInput } from "@oks-page/core";
 import { isTimeZone } from "@oks-page/content-safety";
 import { NextResponse } from "next/server";
 import { CLIENT_HEADER, getAuth, requestOrigin } from "./auth";
+import { visitorAddress } from "./visitor";
 import { getRunner } from "./db";
+import { saveSiteAddress } from "./site-address";
 import { installDefaultPlugins } from "./first-party-plugins";
 import { pluginSettingsService } from "./plugin-runtime";
 
@@ -31,8 +33,8 @@ export async function POST(request: Request) {
   }
   try {
     const auth = getAuth(requestOrigin(request)).auth;
-    // Until trusted proxies are set up, every setup request counts as one client.
-    const headers = { [CLIENT_HEADER]: "unknown" };
+    // The visitor's own address (visitor.ts), for the library's limit on sign-up and sign-in tries.
+    const headers = { [CLIENT_HEADER]: visitorAddress(request.headers) };
     const made = await runSetup(
       getRunner(),
       async ({ name, email, password }) => {
@@ -41,6 +43,8 @@ export async function POST(request: Request) {
       },
       input,
     );
+    // The address the owner set the site up at becomes the site's address (site-address.ts): links and sign-in use it.
+    await saveSiteAddress(requestOrigin(request), made.siteId);
     // New sites start with the Forms plugin on (spec 16). If it cannot be installed the site is still made.
     const plugins = await installDefaultPlugins(
       getRunner(),

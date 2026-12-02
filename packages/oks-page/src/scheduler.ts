@@ -2,6 +2,7 @@
 // (spec 03, EC-39) and empties the trash after 30 days. It starts once, from instrumentation. Every tick asks the
 // database, so a server that was off at the time simply catches up when it starts, and two servers on one database
 // do not publish an entry twice (the update itself decides who gets it).
+import { siteAddressNow } from "./site-address";
 import { capabilitiesOf } from "@oks-page/auth";
 import {
   alertAdministrators,
@@ -77,7 +78,7 @@ async function backupUpkeep(now: () => number): Promise<void> {
         const sent = await sendBackupFailedEmails(runner, siteId, siteSecrets(), {
           reason,
           siteName: general.siteName,
-          link: `${process.env["OKS_SITE_URL"] ?? ""}/admin/tools/backups`,
+          link: `${siteAddressNow() ?? ""}/admin/tools/backups`,
         });
         if (sent > 0) kickEmailJobs();
       },
@@ -120,7 +121,7 @@ async function updateUpkeep(now: () => number): Promise<void> {
       {
         core: coreVersion(),
         siteName: general.siteName,
-        link: `${process.env["OKS_SITE_URL"] ?? ""}/admin/tools/updates`,
+        link: `${siteAddressNow() ?? ""}/admin/tools/updates`,
       },
       now,
     );
@@ -202,7 +203,7 @@ export async function runScheduledWork(now: () => number = Date.now): Promise<vo
     );
     // The administrators are reminded of privacy requests that are nearly due or overdue.
     await sendPrivacyReminders(getRunner(), {
-      origin: process.env["OKS_SITE_URL"],
+      origin: siteAddressNow() ?? undefined,
       now,
       queue: async (siteId, to, subject, text) => {
         const queued = await queueEmail(getRunner(), siteId, siteSecrets(), {

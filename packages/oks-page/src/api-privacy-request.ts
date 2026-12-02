@@ -4,13 +4,14 @@
 // for each visitor, and one email an hour for each address.
 import { loadGeneralSettings } from "@oks-page/core";
 import { NextResponse } from "next/server";
-import { requestOrigin } from "./auth";
+import { siteOrigin } from "./site-origin";
 import { isSameOrigin } from "./api-entries";
 import { getRunner, getSiteId } from "./db";
 import { kickEmailJobs, siteSecrets } from "./mail";
 import { createPrivacyRequest } from "./privacy-visitor";
 import { queueEmail } from "@oks-page/core";
 import { tooOften } from "./visitor-limit";
+import { visitorAddress } from "./visitor";
 
 const HEADERS = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 const answer = (status: number, body: Record<string, unknown>) =>
@@ -19,7 +20,7 @@ const answer = (status: number, body: Record<string, unknown>) =>
 export async function POST(request: Request) {
   if (!isSameOrigin(request))
     return answer(403, { message: "This request came from another address." });
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   if (tooOften(`privacy-request\n${who}`, 5, 60 * 60 * 1000))
     return answer(429, { message: "Too many requests. Please try again later." });
   let input: { email?: unknown; kind?: unknown; _hp?: unknown };
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     { email: input.email, kind: input.kind },
     {
       secrets: siteSecrets(),
-      origin: process.env["OKS_SITE_URL"] ?? requestOrigin(request),
+      origin: siteOrigin(request),
       siteName: (await loadGeneralSettings(runner, siteId)).siteName,
       queue: async (to, subject, text, expiresAt) => {
         const queued = await queueEmail(runner, siteId, siteSecrets(), {

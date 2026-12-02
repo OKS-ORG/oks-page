@@ -4,6 +4,7 @@
 import { acceptInvitation } from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { CLIENT_HEADER, getAuth, requestOrigin } from "./auth";
+import { visitorAddress } from "./visitor";
 import { isSameOrigin, reply } from "./api-entries";
 import { USER_STATUS } from "./api-users";
 import { getRunner, getSiteId } from "./db";
@@ -18,8 +19,8 @@ export async function POST(request: Request) {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
   }
   const auth = getAuth(requestOrigin(request)).auth;
-  // Until trusted proxies are set up, every request counts as one client (as in the setup wizard).
-  const headers = { [CLIENT_HEADER]: "unknown" };
+  // The visitor's own address (visitor.ts), for the library's limit on sign-up and sign-in tries.
+  const headers = { [CLIENT_HEADER]: visitorAddress(request.headers) };
   const password = String(input["password"] ?? "");
   const result = await acceptInvitation(
     getRunner(),

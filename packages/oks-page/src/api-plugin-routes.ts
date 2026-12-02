@@ -14,6 +14,7 @@ import { isSameOrigin } from "./api-entries";
 import { getRunner } from "./db";
 import { receiveFiles } from "./plugin-files";
 import { pluginHost } from "./plugin-runtime";
+import { visitorAddress } from "./visitor";
 
 const MINUTE = 60 * 1000;
 const PER_MINUTE = 60;
@@ -166,7 +167,7 @@ async function handle(
   if (info.method !== method) return fail(405, "This address does not take this kind of request.");
   if (method === "POST" && !isSameOrigin(request))
     return fail(403, "This request came from another address.");
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const who = visitorAddress(request.headers);
   if (tooOften(`${plugin}\n${who}`)) return fail(429, "Too many requests. Try again in a minute.");
   let user: RouteRequest["user"];
   if (info.signedIn) {

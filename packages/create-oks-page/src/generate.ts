@@ -72,12 +72,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     pnpm: { onlyBuiltDependencies: ["better-sqlite3"] },
     dependencies: {
       next: NEXT,
-      [PRODUCT]: options.workspace ? "workspace:*" : `^${own.version}`,
+      // The exact version: a site changes version only when its owner upgrades it (a range would take a newer beta on any
+      // reinstall).
+      [PRODUCT]: options.workspace ? "workspace:*" : own.version,
       react: REACT,
       "react-dom": REACT,
     },
     devDependencies: {
-      [`@${PRODUCT}/cli`]: options.workspace ? "workspace:*" : `^${own.version}`,
+      [`@${PRODUCT}/cli`]: options.workspace ? "workspace:*" : own.version,
       "@types/node": "^22.20.5",
       "@types/react": "^19.3.0",
       typescript: "~5.9.3",

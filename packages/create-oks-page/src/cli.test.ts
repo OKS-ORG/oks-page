@@ -119,7 +119,8 @@ describe("the project", () => {
     );
     const pkg = JSON.parse(readFileSync(join(made.dir, "package.json"), "utf8"));
     expect(pkg.name).toBe("my-site");
-    expect(pkg.dependencies[PRODUCT]).toMatch(/^\^\d/);
+    // The exact version: a reinstall never moves the site to a newer release on its own.
+    expect(pkg.dependencies[PRODUCT]).toMatch(/^\d+\.\d+\.\d+/);
     expect(pkg.dependencies.next).toBe("16.4.6");
     // pnpm 10 must be allowed to build the SQLite driver.
     expect(pkg.pnpm.onlyBuiltDependencies).toEqual(["better-sqlite3"]);
@@ -138,7 +139,7 @@ describe("the project", () => {
     );
     const pkg = JSON.parse(files["package.json"]!);
     expect(pkg.scripts.export).toBe("oks export . --uploads uploads");
-    expect(pkg.devDependencies[`@${PRODUCT}/cli`]).toMatch(/^\^\d/);
+    expect(pkg.devDependencies[`@${PRODUCT}/cli`]).toMatch(/^\d+\.\d+\.\d+/);
     // The list in a new project is the one this repository's own site uses, so what `oks export --check` reads is the same.
     const own = JSON.parse(
       readFileSync(new URL("../../../apps/site/export/removed.json", import.meta.url), "utf8"),

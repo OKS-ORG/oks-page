@@ -48,6 +48,8 @@ import {
   type TestGithubServer,
 } from "@oks-page/core/testing/github-server";
 import { buildExport, buildSite, findBrowser, seed, siteDir, startSite } from "./helpers";
+// The attacks of the December audit (SEC-10 to SEC-15), on their own site, sharing this file's build.
+import "./security.cases";
 
 /** The title of the dashboard: a greeting by the time of day ("Welcome back" until the browser knows the time). */
 const GREETING = /^(Good (morning|afternoon|evening)|Welcome back), /;
@@ -10662,10 +10664,14 @@ describe.skipIf(!findBrowser())(
 
         // The screen answers a waiting comment: approved and replied to in one go; ticked ones are decided together.
         await call(page, "PUT", "/api/admin/comments", { hold: "all" });
-        for (const name of ["Cleo", "Dev", "Eve"]) {
+        for (const [n, name] of ["Cleo", "Dev", "Eve"].entries()) {
+          // Three visitors, each at its own address behind the (trusted, same machine) proxy.
           const waits = await fetch(site.base + "/api/comments", {
             method: "POST",
-            headers: { "content-type": "application/json", "x-forwarded-for": name },
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": `203.0.113.${n + 20}`,
+            },
             body: JSON.stringify({ entryId: id, name, content: `A question from ${name}` }),
           });
           expect(waits.status).toBe(200);

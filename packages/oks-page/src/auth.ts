@@ -14,11 +14,14 @@ import {
 import { getDrizzle, getRunner, getSiteId } from "./db";
 import { kickEmailJobs, siteSecrets } from "./mail";
 import { passkeyOptions } from "./passkey-options";
+import { siteAddressNow } from "./site-address";
+import { trustedProxies } from "./visitor";
 
 /** The header our auth wrapper reads for the client's address (the library's own forwarding headers are ignored). */
 export const CLIENT_HEADER = "x-oks-client-ip";
 
-const shared = globalThis as typeof globalThis & { __oksAuth?: OksAuth };
+const shared = globalThis as typeof globalThis & { __oksAuth?: OksAuth; __oksAuthBase?: string };
+let refusedOnce = false;
 
 /**
  * The address the visitor used, from the request's own headers. Next.js gives `request.url` its own idea of the host
@@ -32,23 +35,42 @@ export function requestOrigin(request: Request): string {
   return `${proto}://${host}`;
 }
 
-/** `origin` is the address the visitor used; it is only used when `OKS_SITE_URL` is not set. */
+/**
+ * The sign-in system, for the site's own address (site-address.ts). `origin` is the address the visitor used: it is only
+ * used while the site has no address yet (before setup), and then nothing is kept and no email with a link is sent, so a
+ * request with a made-up host can neither become the site's address nor put its host in a link.
+ */
 export function getAuth(origin: string): OksAuth {
-  if (shared.__oksAuth) return shared.__oksAuth;
+  const known = siteAddressNow();
+  if (shared.__oksAuth && known && shared.__oksAuthBase === known) return shared.__oksAuth;
   const secret = process.env["OKS_SECRET"];
   if (!secret || secret.length < 32)
     throw new Error(
       "OKS_SECRET is not set. It must be a secret of at least 32 characters (the installer writes one).",
     );
-  const baseUrl = process.env["OKS_SITE_URL"] ?? origin;
+  const baseUrl = known ?? origin;
   const site = new URL(baseUrl).origin;
+  /** Emails with links go out only when the site's address is known (never with a host a request made up). */
+  const linksSafe = (): boolean => {
+    if (known) return true;
+    if (!refusedOnce) {
+      refusedOnce = true;
+      console.error(
+        "[oks] An email with a link was not sent: the site's address is not known yet. Open the admin once as an administrator, or set OKS_SITE_URL.",
+      );
+    }
+    return false;
+  };
   const siteName = async (siteId: string) =>
     (await loadGeneralSettings(getRunner(), siteId)).siteName;
-  shared.__oksAuth = createAuth({
+  const made = createAuth({
     db: getDrizzle(),
     runner: getRunner(),
     secret,
     baseUrl,
+    trustedProxies: trustedProxies(),
+    // Accounts are made by the setup and by invitations; the test builds also make them directly.
+    publicSignUp: process.env["OKS_TEST"] === "1" && process.env["OKS_TEST_SIGN_UP"] !== "off",
     ...(passkeyOptions(baseUrl) ? { passkey: passkeyOptions(baseUrl)! } : {}),
     passwordMinNow: async () => {
       try {
@@ -62,6 +84,7 @@ export function getAuth(origin: string): OksAuth {
     },
     // Password reset and the security emails (spec 13). When email is not set up, nothing is queued.
     sendResetPassword: async ({ email, name, token }) => {
+      if (!linksSafe()) return;
       const siteId = await getSiteId();
       const sent = await sendPasswordResetEmail(getRunner(), siteId, siteSecrets(), {
         to: email,
@@ -72,6 +95,7 @@ export function getAuth(origin: string): OksAuth {
       if (sent.sent) kickEmailJobs();
     },
     onAccountChange: async ({ email, name, change, previous, address }) => {
+      if (!linksSafe()) return;
       const siteId = await getSiteId();
       const sent = await sendAccountChangeEmail(getRunner(), siteId, siteSecrets(), {
         to: email,
@@ -86,6 +110,7 @@ export function getAuth(origin: string): OksAuth {
     },
     // Confirming and changing an email address (spec 13, section 5); only while email works (EM-02).
     sendAddressLink: async ({ email, name, kind, url, address }) => {
+      if (!linksSafe()) return;
       const siteId = await getSiteId();
       const sent = await sendAddressLinkEmail(getRunner(), siteId, siteSecrets(), {
         kind,
@@ -100,6 +125,7 @@ export function getAuth(origin: string): OksAuth {
     emailReady: async () => emailWorks(getRunner(), await getSiteId()),
     // Sign-in links (spec 13, section 5): only for a confirmed address without two-factor; otherwise the reason.
     sendSignInLink: async (data) => {
+      if (!linksSafe()) return;
       const siteId = await getSiteId();
       const common = {
         to: data.email,
@@ -116,6 +142,7 @@ export function getAuth(origin: string): OksAuth {
       if (sent.sent) kickEmailJobs();
     },
     onNewDevice: async ({ email, name, when, browser, address }) => {
+      if (!linksSafe()) return;
       const siteId = await getSiteId();
       const sent = await sendNewDeviceEmail(getRunner(), siteId, siteSecrets(), {
         to: email,
@@ -129,5 +156,10 @@ export function getAuth(origin: string): OksAuth {
       if (sent.sent) kickEmailJobs();
     },
   });
-  return shared.__oksAuth;
+  // Kept only for the site's own address: until it is known, each request gets its own short-lived instance.
+  if (known) {
+    shared.__oksAuth = made;
+    shared.__oksAuthBase = known;
+  }
+  return made;
 }

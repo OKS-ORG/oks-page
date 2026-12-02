@@ -28,6 +28,11 @@ export interface CreateAuthOptions {
   trustedOrigins?: string[];
   /** Reverse proxies whose forwarding headers may be believed (addresses or ranges such as 10.0.0.0/8). */
   trustedProxies?: TrustedProxies;
+  /**
+   * Whether anyone may make an account through the HTTP route `/sign-up/email`. Off by default: accounts are made by the
+   * site's own code (setup, invitations), which calls the library directly and is not affected.
+   */
+  publicSignUp?: boolean;
   passwordMinLength?: number;
   /** The shortest password the site asks for now (Settings > Security); looked up when a password is chosen. */
   passwordMinNow?: () => Promise<number>;
@@ -333,6 +338,13 @@ export function createAuth(options: CreateAuthOptions): OksAuth {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // A request from outside (it has an HTTP request) may not make an account unless the site allows it. The site's
+        // own calls (setup, accepting an invitation) have no request and go on.
+        if (ctx.path === "/sign-up/email" && ctx.request && !options.publicSignUp) {
+          throw new APIError("FORBIDDEN", {
+            message: "Accounts are made by invitation. Ask the site's administrator for one.",
+          });
+        }
         if (ctx.path === "/sign-in/email") {
           const email = (ctx.body as { email?: string } | undefined)?.email;
           if (typeof email !== "string") return;

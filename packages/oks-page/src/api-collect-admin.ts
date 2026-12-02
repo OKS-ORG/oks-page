@@ -11,9 +11,9 @@ import {
   setCollectLinkOn,
 } from "@oks-page/core";
 import { NextResponse } from "next/server";
+import { siteOrigin } from "./site-origin";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
-import { requestOrigin } from "./auth";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
 import { mediaContext } from "./uploads";
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     case "make": {
       const made = await createCollectLink(runner, actor, member.siteId, input);
       if (!made.ok) return reply(made, STATUS[made.code]);
-      const origin = process.env["OKS_SITE_URL"] ?? requestOrigin(request);
+      const origin = siteOrigin(request);
       return NextResponse.json({
         ok: true,
         id: made.id,

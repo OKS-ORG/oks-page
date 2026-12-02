@@ -1,5 +1,7 @@
-// The public address of the site, for canonical links. (Later it is a setting; for now it comes from OKS_SITE_URL.)
+// The public address of the site, for canonical links (site-address.ts).
+import { siteAddressNow } from "./site-address";
+
 export function canonicalFor(slug: string): string {
-  const base = process.env["OKS_SITE_URL"] ?? "http://localhost:3000";
+  const base = siteAddressNow() ?? "http://localhost:3000";
   return new URL(slug === "home" ? "/" : `/${slug}`, base).toString();
 }
