@@ -5763,3 +5763,37 @@ img.oks-profile-face[width="80"] {
 .oks-preview-bar > :first-child:not([role="group"]) {
   flex: 0 1 420px;
 }
+
+/* ---- Site editor: the panels' headings, groups and lists without inline styles; plain fields are 44 high. ---- */
+.oks-site-editor h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.oks-site-editor h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.oks-se-group {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+}
+.oks-se-group > legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.oks-se-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-site-editor select,
+.oks-site-editor input[type="text"],
+.oks-site-editor input:not([type]) {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+}

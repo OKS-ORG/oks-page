@@ -785,7 +785,7 @@ export function SiteEditor({
               <strong>{themeName}</strong>
             </p>
             {making ? (
-              <fieldset style={{ border: "1px solid currentColor", padding: "0.5rem" }}>
+              <fieldset className="oks-se-group">
                 <legend>New layout</legend>
                 <p>
                   <label htmlFor="se-new-for">What is it for?</label>
@@ -794,7 +794,6 @@ export function SiteEditor({
                     id="se-new-for"
                     value={making.for}
                     onChange={(e) => setMaking({ ...making, for: e.target.value })}
-                    style={{ minBlockSize: "32px", maxInlineSize: "100%" }}
                   >
                     <option value="pages">A layout pages can choose (like a landing page)</option>
                     {types.map((t) => (
@@ -813,7 +812,6 @@ export function SiteEditor({
                       value={making.name}
                       maxLength={60}
                       onChange={(e) => setMaking({ ...making, name: e.target.value })}
-                      style={{ minBlockSize: "32px", inlineSize: "100%" }}
                     />
                   </p>
                 ) : (
@@ -826,7 +824,6 @@ export function SiteEditor({
                     id="se-new-from"
                     value={making.from}
                     onChange={(e) => setMaking({ ...making, from: e.target.value })}
-                    style={{ minBlockSize: "32px", maxInlineSize: "100%" }}
                   >
                     <option value="blank">A blank page (only the title and the content)</option>
                     {layouts
@@ -838,7 +835,7 @@ export function SiteEditor({
                       ))}
                   </select>
                 </p>
-                <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div className="oks-row-actions">
                   <Button
                     color="primary"
                     isDisabled={
@@ -872,7 +869,7 @@ export function SiteEditor({
                     Make the layout
                   </Button>
                   <Button onPress={() => setMaking(null)}>Cancel</Button>
-                </p>
+                </div>
               </fieldset>
             ) : (
               <p>
@@ -888,8 +885,8 @@ export function SiteEditor({
             {groups.map(([label, list]) =>
               list.length > 0 ? (
                 <div key={label}>
-                  <h2 style={{ fontSize: "1rem" }}>{label}</h2>
-                  <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                  <h2>{label}</h2>
+                  <ul className="oks-se-list">
                     {list.map((l) => (
                       <li key={l.key}>
                         <button
@@ -920,8 +917,8 @@ export function SiteEditor({
             )}
             {saved.length > 0 ? (
               <div>
-                <h2 style={{ fontSize: "1rem" }}>My sections</h2>
-                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                <h2>My sections</h2>
+                <ul className="oks-se-list">
                   {saved.map((s) => (
                     <li key={s.id}>
                       <button
@@ -947,7 +944,7 @@ export function SiteEditor({
             ) : null}
           </nav>
           <section aria-label={`Outline of ${title}`}>
-            <h2 style={{ fontSize: "1rem" }}>{`Outline of ${title}`}</h2>
+            <h2>{`Outline of ${title}`}</h2>
             {blocks.length === 0 ? (
               <p>{isSection ? "This section is empty." : "This layout is empty."}</p>
             ) : (
@@ -969,7 +966,7 @@ export function SiteEditor({
             />
           ) : null}
           {detail?.state === "owner-outdated" ? (
-            <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div className="oks-row-actions">
               <Button
                 onPress={() =>
                   void run(async () => {
@@ -1001,16 +998,11 @@ export function SiteEditor({
               <Button onPress={() => setComparing((c) => !c)}>
                 {comparing ? "Stop comparing" : "Compare"}
               </Button>
-            </p>
+            </div>
           ) : null}
           <p>
             <label htmlFor="site-editor-page">Show this page in the preview</label>{" "}
-            <select
-              id="site-editor-page"
-              value={page}
-              onChange={(e) => setPage(e.target.value)}
-              style={{ minBlockSize: "32px" }}
-            >
+            <select id="site-editor-page" value={page} onChange={(e) => setPage(e.target.value)}>
               {pages.map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.label}
@@ -1036,7 +1028,7 @@ export function SiteEditor({
                 <iframe title="The theme's new layout" src={previewUrl("theme")} />
               </div>
               <div>
-                <h2 style={{ fontSize: "1rem" }}>Yours</h2>
+                <h2>Yours</h2>
                 <iframe title="Your layout" src={previewUrl("published")} />
               </div>
             </div>
@@ -1062,13 +1054,13 @@ export function SiteEditor({
         <aside aria-label="Tools" className="oks-site-editor-tools">
           {chosen ? (
             <section aria-label="Selected block">
-              <h2 style={{ fontSize: "1rem" }}>{`Selected: ${labelOf(chosen)}`}</h2>
+              <h2>{`Selected: ${labelOf(chosen)}`}</h2>
               {chosen.type === LINKED ? (
                 <p className="oks-linked-badge">
                   {`Linked section · ${placesWords(saved.find((s) => s.id === chosen.props["id"])?.places ?? 0)}. It is the same everywhere; change it once with "Edit the linked section".`}
                 </p>
               ) : null}
-              <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              <div className="oks-row-actions">
                 <Button onPress={() => change(moveBlock(blocks, chosen.id, -1))}>Move up</Button>
                 <Button onPress={() => change(moveBlock(blocks, chosen.id, 1))}>Move down</Button>
                 <Button
@@ -1089,14 +1081,14 @@ export function SiteEditor({
                 >
                   Delete
                 </Button>
-              </p>
+              </div>
               {isContentBlock(chosen) ? (
                 <p>
                   <Button onPress={() => setEditingText(chosen)}>Edit the text</Button>
                 </p>
               ) : null}
               {chosen.type === LINKED ? (
-                <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div className="oks-row-actions">
                   <Button
                     isDisabled={pending !== null || !saved.some((s) => s.id === chosen.props["id"])}
                     onPress={() => setOpenKey(`${SECTION_KEY}${String(chosen.props["id"])}`)}
@@ -1104,9 +1096,9 @@ export function SiteEditor({
                     Edit the linked section
                   </Button>
                   <Button onPress={() => void detach(chosen)}>Detach</Button>
-                </p>
+                </div>
               ) : saving2 ? (
-                <fieldset style={{ border: "1px solid currentColor", padding: "0.5rem" }}>
+                <fieldset className="oks-se-group">
                   <legend>Save as a section</legend>
                   <p>
                     <label htmlFor="se-save-name">Name</label>
@@ -1116,7 +1108,6 @@ export function SiteEditor({
                       value={saving2.name}
                       maxLength={80}
                       onChange={(e) => setSaving2({ ...saving2, name: e.target.value })}
-                      style={{ minBlockSize: "32px", inlineSize: "100%" }}
                     />
                   </p>
                   <p>
@@ -1126,7 +1117,6 @@ export function SiteEditor({
                       id="se-save-group"
                       value={saving2.group}
                       onChange={(e) => setSaving2({ ...saving2, group: e.target.value })}
-                      style={{ minBlockSize: "32px" }}
                     >
                       {sectionGroups.map((g) => (
                         <option key={g.value} value={g.value}>
@@ -1145,7 +1135,7 @@ export function SiteEditor({
                       Link this place to the saved section
                     </label>
                   </p>
-                  <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div className="oks-row-actions">
                     <Button
                       color="primary"
                       isDisabled={saving2.name.trim() === "" || pending !== null}
@@ -1154,7 +1144,7 @@ export function SiteEditor({
                       Save the section
                     </Button>
                     <Button onPress={() => setSaving2(null)}>Cancel</Button>
-                  </p>
+                  </div>
                 </fieldset>
               ) : (
                 <p>
@@ -1173,7 +1163,6 @@ export function SiteEditor({
                       typeof chosen.props["place"] === "string" ? chosen.props["place"] : "primary"
                     }
                     onChange={(e) => change(setProps(blocks, chosen.id, { place: e.target.value }))}
-                    style={{ minBlockSize: "32px" }}
                   >
                     <option value="primary">Main menu</option>
                     <option value="footer">Footer menu</option>
@@ -1197,7 +1186,6 @@ export function SiteEditor({
                         }),
                       )
                     }
-                    style={{ minBlockSize: "32px" }}
                   />
                 </p>
               ) : null}
@@ -1230,7 +1218,6 @@ export function SiteEditor({
                     id="se-section-tag"
                     value={typeof chosen.props["tag"] === "string" ? chosen.props["tag"] : "div"}
                     onChange={(e) => change(setProps(blocks, chosen.id, { tag: e.target.value }))}
-                    style={{ minBlockSize: "32px" }}
                   >
                     {SECTION_TAGS.map(([value, label]) => (
                       <option key={value} value={value}>
@@ -1240,7 +1227,7 @@ export function SiteEditor({
                   </select>
                 </p>
               ) : null}
-              <fieldset style={{ border: 0, padding: 0, margin: "0 0 1rem" }}>
+              <fieldset className="oks-look-group">
                 <legend>Show this block on</legend>
                 {SCREEN_SIZES.map((screen) => {
                   const hidden = hiddenScreens(chosen);
@@ -1277,7 +1264,6 @@ export function SiteEditor({
                     id="se-part"
                     value={typeof chosen.props["name"] === "string" ? chosen.props["name"] : ""}
                     onChange={(e) => change(setProps(blocks, chosen.id, { name: e.target.value }))}
-                    style={{ minBlockSize: "32px" }}
                   >
                     {parts.map((name) => (
                       <option key={name} value={name}>
@@ -1293,18 +1279,13 @@ export function SiteEditor({
           )}
 
           <section aria-label="Add a block">
-            <h2 style={{ fontSize: "1rem" }}>Add</h2>
+            <h2>Add</h2>
             <p>
               <label htmlFor="se-add">
                 {chosen ? "Add after the selected block" : "Add at the end"}
               </label>
               <br />
-              <select
-                id="se-add"
-                value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-                style={{ minBlockSize: "32px", maxInlineSize: "100%" }}
-              >
+              <select id="se-add" value={adding} onChange={(e) => setAdding(e.target.value)}>
                 <optgroup label="Blocks">
                   {ADDABLE.map((a) => (
                     <option key={a.value} value={a.value}>
@@ -1333,13 +1314,13 @@ export function SiteEditor({
 
           {isSection && savedOpen ? (
             <section aria-label="This saved section">
-              <h2 style={{ fontSize: "1rem" }}>This saved section</h2>
+              <h2>This saved section</h2>
               <p>
                 {`"${savedOpen.name}" is ${usedWords(savedPlaces.length, savedPages.length)}. Changes stay a draft until you publish; then every place shows them.`}
               </p>
               {savedPages.length > 0 ? (
                 <>
-                  <h3 style={{ fontSize: "0.9rem" }}>Pages and posts that use it</h3>
+                  <h3>Pages and posts that use it</h3>
                   <ul>
                     {savedPages.map((e) => (
                       <li key={e.id}>
@@ -1350,7 +1331,7 @@ export function SiteEditor({
                 </>
               ) : null}
               {renaming ? (
-                <fieldset style={{ border: "1px solid currentColor", padding: "0.5rem" }}>
+                <fieldset className="oks-se-group">
                   <legend>Name and group</legend>
                   <p>
                     <label htmlFor="se-rename">Name</label>
@@ -1360,7 +1341,6 @@ export function SiteEditor({
                       value={renaming.name}
                       maxLength={80}
                       onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
-                      style={{ minBlockSize: "32px", inlineSize: "100%" }}
                     />
                   </p>
                   <p>
@@ -1370,7 +1350,6 @@ export function SiteEditor({
                       id="se-regroup"
                       value={renaming.group}
                       onChange={(e) => setRenaming({ ...renaming, group: e.target.value })}
-                      style={{ minBlockSize: "32px" }}
                     >
                       {sectionGroups.map((g) => (
                         <option key={g.value} value={g.value}>
@@ -1379,7 +1358,7 @@ export function SiteEditor({
                       ))}
                     </select>
                   </p>
-                  <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div className="oks-row-actions">
                     <Button
                       color="primary"
                       onPress={() =>
@@ -1404,7 +1383,7 @@ export function SiteEditor({
                       Save the name
                     </Button>
                     <Button onPress={() => setRenaming(null)}>Cancel</Button>
-                  </p>
+                  </div>
                 </fieldset>
               ) : deleting ? (
                 <div role="group" aria-label="Delete this section">
@@ -1437,7 +1416,7 @@ export function SiteEditor({
                   ) : (
                     <p>It is not linked anywhere, so nothing else changes.</p>
                   )}
-                  <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div className="oks-row-actions">
                     <Button
                       color="danger"
                       isDisabled={pending !== null}
@@ -1469,10 +1448,10 @@ export function SiteEditor({
                         : "Yes, delete it"}
                     </Button>
                     <Button onPress={() => setDeleting(false)}>Keep it</Button>
-                  </p>
+                  </div>
                 </div>
               ) : (
-                <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div className="oks-row-actions">
                   <Button
                     onPress={() => setRenaming({ name: savedOpen.name, group: savedOpen.group })}
                   >
@@ -1481,14 +1460,14 @@ export function SiteEditor({
                   <Button color="danger" onPress={() => setDeleting(true)}>
                     Delete this section
                   </Button>
-                </p>
+                </div>
               )}
             </section>
           ) : null}
 
           <section aria-label={isSection ? "Draft and history" : "This layout"}>
-            <h2 style={{ fontSize: "1rem" }}>{isSection ? "Draft and history" : "This layout"}</h2>
-            <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            <h2>{isSection ? "Draft and history" : "This layout"}</h2>
+            <div className="oks-row-actions">
               {open.hasDraft ? (
                 <Button
                   onPress={() =>
@@ -1552,7 +1531,7 @@ export function SiteEditor({
                   <Button onPress={() => setResetting(true)}>Reset to the theme's layout</Button>
                 )
               ) : null}
-            </p>
+            </div>
             {removing ? (
               <div role="group" aria-label="Delete this layout">
                 {layoutPages.length > 0 ? (
@@ -1573,7 +1552,7 @@ export function SiteEditor({
                     .
                   </p>
                 )}
-                <p style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div className="oks-row-actions">
                   <Button
                     color="danger"
                     isDisabled={pending !== null}
@@ -1602,7 +1581,7 @@ export function SiteEditor({
                       : "Yes, delete it"}
                   </Button>
                   <Button onPress={() => setRemoving(false)}>Keep it</Button>
-                </p>
+                </div>
               </div>
             ) : null}
             <details>
@@ -1677,7 +1656,7 @@ export function SiteEditor({
             .filter((s) => !isSection || s.id !== savedId)
             .map((s) => (
               <li key={`saved-${s.id}`}>
-                <h3 style={{ fontSize: "1rem", margin: 0 }}>{s.name}</h3>
+                <h3>{s.name}</h3>
                 <small>{`My sections · ${usedWords(s.places, s.pages)}`}</small>
                 <div className="oks-library-picture">
                   <iframe
@@ -1693,7 +1672,7 @@ export function SiteEditor({
                     }}
                   />
                 </div>
-                <p style={{ margin: 0 }}>
+                <p>
                   <Button
                     onPress={() => void placeSaved(s.id, "copy")}
                     aria-label={`Copy ${s.name}`}
@@ -1702,7 +1681,7 @@ export function SiteEditor({
                   </Button>{" "}
                   <small>Copy: change it here only</small>
                 </p>
-                <p style={{ margin: 0 }}>
+                <p>
                   <Button
                     onPress={() => void placeSaved(s.id, "linked")}
                     aria-label={`Linked ${s.name}`}
@@ -1718,7 +1697,7 @@ export function SiteEditor({
             .filter((s) => libraryGroup === "all" || s.group === libraryGroup)
             .map((s) => (
               <li key={s.name}>
-                <h3 style={{ fontSize: "1rem", margin: 0 }}>{s.title}</h3>
+                <h3>{s.title}</h3>
                 <small>{s.group}</small>
                 <div className="oks-library-picture">
                   <iframe

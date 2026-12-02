@@ -31,7 +31,7 @@
   "packages/oks-page/src/relation-field.tsx": 1,
   "packages/oks-page/src/restore-screen.tsx": 3,
   "packages/oks-page/src/sign-in-link-form.tsx": 2,
-  "packages/oks-page/src/site-editor.tsx": 69,
+  "packages/oks-page/src/site-editor.tsx": 27,
   "packages/oks-page/src/theme-preview-screen.tsx": 1,
   "packages/oks-page/src/themes-screen.tsx": 9,
   "packages/oks-page/src/tools-search-page.tsx": 3,
