@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { listWhen, monthOf, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
+import {
+  listWhen,
+  monthOf,
+  monthRange,
+  postDate,
+  postMoment,
+  waitingLine,
+  wordsLine,
+} from "./list-words";
 
 const zone = "Europe/Berlin";
 const at = (iso: string) => Date.parse(iso);
@@ -52,5 +60,31 @@ describe("the short dates of the lists", () => {
     expect(waitingLine(0)).toBe("");
     expect(waitingLine(1)).toBe("1 comment is waiting.");
     expect(waitingLine(3)).toBe("3 comments are waiting.");
+  });
+});
+
+describe("the months of the list's date filter", () => {
+  test("a month begins and ends at midnight in the site's time zone, also across a clock change", () => {
+    expect(monthRange("2026-11", "UTC")).toEqual({
+      from: new Date("2026-11-01T00:00:00Z"),
+      to: new Date("2026-12-01T00:00:00Z"),
+    });
+    // Kolkata is 5 h 30 ahead; New York changes its clocks in March (the month starts at UTC-5, the next at UTC-4).
+    expect(monthRange("2026-12", "Asia/Kolkata")).toEqual({
+      from: new Date("2026-11-30T18:30:00Z"),
+      to: new Date("2026-12-31T18:30:00Z"),
+    });
+    expect(monthRange("2026-03", "America/New_York")).toEqual({
+      from: new Date("2026-03-01T05:00:00Z"),
+      to: new Date("2026-04-01T04:00:00Z"),
+    });
+    // Every moment of a month is inside its range, as monthOf names it.
+    const range = monthRange("2026-03", "America/New_York")!;
+    expect(monthOf(range.from.toISOString(), "America/New_York").value).toBe("2026-03");
+    expect(monthOf(new Date(range.to.getTime() - 1).toISOString(), "America/New_York").value).toBe(
+      "2026-03",
+    );
+    expect(monthRange("2026-13", "UTC")).toBeNull();
+    expect(monthRange("March", "UTC")).toBeNull();
   });
 });

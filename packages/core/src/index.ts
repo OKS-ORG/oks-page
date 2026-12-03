@@ -1,5 +1,6 @@
 export const packageName = "core";
 export * from "./content.js";
+export * from "./entry-list.js";
 export * from "./content-types.js";
 export * from "./comments.js";
 export * from "./admin-search.js";

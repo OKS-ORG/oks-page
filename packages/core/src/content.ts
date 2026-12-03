@@ -875,6 +875,20 @@ export async function listEntries(
       order by e."updated_at" desc, e."id" limit ${Math.min(Math.max(Math.trunc(limit), 1), 500)}`,
     everyone ? [siteId, type] : [siteId, type, actor.userId],
   );
+  const readable = rows.filter((r) =>
+    mayReadPrivate(actor, type, String(r["author_id"]), String(r["status"])),
+  );
+  return await listedFrom(runner, readable);
+}
+
+/**
+ * The rows of a list (id, title, slug, status, updated_at, published_at, scheduled_at, plain_text, meta, author_name) as the
+ * list shows them, with each one's categories and approved comments.
+ */
+export async function listedFrom(
+  runner: SqlRunner,
+  rows: Record<string, unknown>[],
+): Promise<ListedEntry[]> {
   const ids = rows.map((r) => String(r["id"]));
   const categories = new Map<string, string[]>();
   const comments = new Map<string, number>();
@@ -897,10 +911,7 @@ export async function listEntries(
     ))
       comments.set(String(r["entry_id"]), Number(r["n"]));
   }
-  const readable = rows.filter((r) =>
-    mayReadPrivate(actor, type, String(r["author_id"]), String(r["status"])),
-  );
-  return readable.map((r) => {
+  return rows.map((r) => {
     const id = String(r["id"]);
     return {
       id,

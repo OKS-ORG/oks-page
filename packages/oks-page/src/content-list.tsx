@@ -16,10 +16,11 @@ import {
   TextField,
   type TableColumn,
 } from "oks-ui";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { ListFilter, type FilterChoice } from "./list-filter";
 import { RowMenu } from "./row-menu";
-import { listWhen, monthOf, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
+import { listWhen, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
 import { useInBrowser, useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
 
@@ -30,7 +31,17 @@ export interface ContentListProps {
   type: string;
   segment: string;
   singular: string;
+  /** One page of the list, found by the server in the order asked for. */
   entries: ListedEntry[];
+  /** How many match the view, the search and the filters, and which page this is. */
+  total: number;
+  page: number;
+  /** How many there are in each status, for the views. */
+  counts: Record<string, number>;
+  /** What the posts' filters offer: what the entries themselves have. */
+  choices: { categories: string[]; authors: string[]; months: FilterChoice[] };
+  /** What the address asks for. */
+  address: ListAddress;
   /** What is in the trash, for the Trash view. */
   trashed: TrashedEntry[];
   view: "all" | "trash";
@@ -43,6 +54,19 @@ export interface ContentListProps {
   waiting?: number;
   /** Whether the screen offers the way to categories and tags. */
   canManageTerms?: boolean;
+}
+
+/** A list's view, search, filters, order and page, as the address holds them ("" when not chosen). */
+export interface ListAddress {
+  status: string;
+  q: string;
+  category: string;
+  author: string;
+  month: string;
+  /** A column the server orders by (core, EntrySortColumn), and "asc" for A to Z or oldest first. */
+  sort: string;
+  dir: string;
+  page: string;
 }
 
 interface ImportReply {
@@ -154,6 +178,11 @@ export function ContentList({
   segment,
   singular,
   entries,
+  total,
+  page,
+  counts,
+  choices,
+  address,
   trashed,
   view,
   canAdd,
@@ -167,9 +196,8 @@ export function ContentList({
   const posts = type === "post";
   const inBrowser = useInBrowser();
   const zone = timeZone ?? undefined;
-  const [category, setCategory] = useState("");
-  const [author, setAuthor] = useState("");
-  const [month, setMonth] = useState("");
+  const router = useRouter();
+  const [, startLoading] = useTransition();
   const [title, setTitle] = useState("");
   const [editor, setEditor] = useState("layout");
   const [problem, setProblem] = useState<string | null>(null);
@@ -183,47 +211,47 @@ export function ContentList({
   const [markdownFiles, setMarkdownFiles] = useState<File[]>([]);
   const [adding, setAdding] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [filter, setFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<ListSort | null>(SORTS[0]!.sort);
-  const counts = useMemo(() => {
-    const by: Record<string, number> = {};
-    for (const e of entries) by[e.status] = (by[e.status] ?? 0) + 1;
-    return by;
-  }, [entries]);
-  const shownEntries = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    return entries.filter(
-      (e) =>
-        (filter === "all" || e.status === filter) &&
-        (category === "" || e.categories.includes(category)) &&
-        (author === "" || e.authorName === author) &&
-        (month === "" || monthOf(postMoment(e), zone).value === month) &&
-        (words === "" ||
-          e.title.toLowerCase().includes(words) ||
-          e.slug.toLowerCase().includes(words)),
+  const filter = address.status || "all";
+  const [search, setSearch] = useState(address.q);
+  const { category, author, month } = address;
+  // The server orders the list. A post's Date column is its own date ("moment"); every other column is itself.
+  const sort: ListSort = address.sort
+    ? {
+        column: address.sort === "moment" ? "updated" : address.sort,
+        direction: address.dir === "asc" ? "ascending" : "descending",
+      }
+    : SORTS[0]!.sort;
+  const named = (names: string[]): FilterChoice[] =>
+    names.map((name) => ({ value: name, label: name }));
+  const allCount = Object.values(counts).reduce((sum, n) => sum + n, 0);
+
+  /** Loads the list again with some choices changed; any change but the page itself starts again on page 1. */
+  function go(change: Partial<ListAddress>) {
+    const next: ListAddress = { ...address, page: "", ...change };
+    const query = new URLSearchParams(
+      Object.entries(next).filter(([, value]) => value !== "" && value !== "all"),
+    ).toString();
+    startLoading(() =>
+      router.replace(`/admin/${segment}${query ? `?${query}` : ""}`, { scroll: false }),
     );
-  }, [entries, filter, search, category, author, month, zone]);
-  // What the posts' filters offer: only what the posts themselves have.
-  const choices = useMemo(() => {
-    const named = (names: string[]): FilterChoice[] =>
-      [...new Set(names.filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b))
-        .map((name) => ({ value: name, label: name }));
-    const months = new Map(
-      entries.map((e) => {
-        const m = monthOf(postMoment(e), zone);
-        return [m.value, m.label] as const;
-      }),
+  }
+  function setSort(next: ListSort | null) {
+    if (!next) return go({ sort: "", dir: "" });
+    const column = posts && next.column === "updated" ? "moment" : next.column;
+    const newest = column === "updated" || column === "moment";
+    const plain = newest && next.direction === "descending";
+    go(
+      plain
+        ? { sort: "", dir: "" }
+        : { sort: column, dir: next.direction === "ascending" ? "asc" : "" },
     );
-    return {
-      categories: named(entries.flatMap((e) => e.categories)),
-      authors: named(entries.map((e) => e.authorName)),
-      months: [...months]
-        .sort(([a], [b]) => b.localeCompare(a))
-        .map(([value, label]) => ({ value, label })),
-    };
-  }, [entries, zone]);
+  }
+  // Words typed in the search box are asked for once the typing stops.
+  useEffect(() => {
+    if (search.trim() === address.q.trim()) return;
+    const later = setTimeout(() => go({ q: search.trim() }), 300);
+    return () => clearTimeout(later);
+  }, [search, address.q]);
   const sortKey = SORTS.find(
     (s) => s.sort.column === sort?.column && s.sort.direction === sort?.direction,
   )?.key;
@@ -338,9 +366,9 @@ export function ContentList({
 
   const inTrashView = view === "trash";
   const counted =
-    entries.length === 0
+    allCount === 0
       ? `No ${segment} yet.`
-      : `${entries.length} ${entries.length === 1 ? singular : segment}: ${
+      : `${allCount} ${allCount === 1 ? singular : segment}: ${
           FILTERS.filter((f) => counts[f.key])
             .map((f) => {
               const words =
@@ -352,7 +380,7 @@ export function ContentList({
   const summary = [counted, waitingLine(waiting)].filter(Boolean).join(" ");
   const selected = inTrashView ? "trash" : filter;
   const views = [
-    { key: "all", label: "All", count: entries.length },
+    { key: "all", label: "All", count: allCount },
     // "Waiting for review" and "Private" are offered only when something is in them.
     ...FILTERS.filter(
       (f) => (f.key !== "pending" && f.key !== "private") || counts[f.key] || filter === f.key,
@@ -368,7 +396,7 @@ export function ContentList({
     if (key === "trash") {
       if (!inTrashView) window.location.assign(`/admin/${segment}?view=trash`);
     } else if (inTrashView) window.location.assign(`/admin/${segment}`);
-    else setFilter(key);
+    else go({ status: key === "all" ? "" : key });
   }
 
   const trashList: ReactNode =
@@ -555,19 +583,20 @@ export function ContentList({
       ];
 
   const liveList: ReactNode =
-    entries.length === 0 ? (
+    allCount === 0 ? (
       <EmptyState title="Nothing here yet." />
     ) : (
       <>
         <ListTable
           label={segment}
-          rows={shownEntries as Row[]}
+          rows={entries as Row[]}
           getRowKey={(row) => row.id}
           sort={sort}
           onSortChange={setSort}
           columns={columns}
+          paged={{ total, page, onPageChange: (next) => go({ page: String(next) }) }}
         />
-        {shownEntries.length === 0 ? <p role="status">{`No ${segment} match that.`}</p> : null}
+        {total === 0 ? <p role="status">{`No ${segment} match that.`}</p> : null}
       </>
     );
 
@@ -678,23 +707,23 @@ export function ContentList({
             <ListFilter
               label="Category"
               all="All categories"
-              choices={choices.categories}
+              choices={named(choices.categories)}
               value={category}
-              onChange={setCategory}
+              onChange={(value) => go({ category: value })}
             />
             <ListFilter
               label="Author"
               all="All authors"
-              choices={choices.authors}
+              choices={named(choices.authors)}
               value={author}
-              onChange={setAuthor}
+              onChange={(value) => go({ author: value })}
             />
             <ListFilter
               label="Date"
               all="Any date"
               choices={choices.months}
               value={month}
-              onChange={setMonth}
+              onChange={(value) => go({ month: value })}
             />
           </div>
         )}

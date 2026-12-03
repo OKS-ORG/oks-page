@@ -80,6 +80,51 @@ export function monthOf(iso: string, timeZone: string | undefined) {
   };
 }
 
+/** How far a time zone's clock is ahead of UTC at a moment, in milliseconds. */
+function offsetAt(ms: number, timeZone: string): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    })
+      .formatToParts(ms)
+      .map((part) => [part.type, part.value]),
+  );
+  const shown = Date.UTC(
+    Number(p["year"]),
+    Number(p["month"]) - 1,
+    Number(p["day"]),
+    Number(p["hour"]),
+    Number(p["minute"]),
+    Number(p["second"]),
+  );
+  return shown - Math.floor(ms / 1000) * 1000;
+}
+
+/** The moment a month's first day begins in a time zone. */
+function monthBegins(year: number, month: number, timeZone: string): Date {
+  const guess = Date.UTC(year, month - 1, 1);
+  return new Date(guess - offsetAt(guess - offsetAt(guess, timeZone), timeZone));
+}
+
+/** When a month ("2026-11", as monthOf gives it) begins and ends in a time zone; null for anything else. */
+export function monthRange(value: string, timeZone: string): { from: Date; to: Date } | null {
+  const found = /^(\d{4})-(\d{2})$/.exec(value);
+  const year = Number(found?.[1]);
+  const month = Number(found?.[2]);
+  if (!found || month < 1 || month > 12) return null;
+  return {
+    from: monthBegins(year, month, timeZone),
+    to: month === 12 ? monthBegins(year + 1, 1, timeZone) : monthBegins(year, month + 1, timeZone),
+  };
+}
+
 /** "1 word", "1,240 words". */
 export const wordsLine = (words: number): string =>
   `${words.toLocaleString("en")} ${words === 1 ? "word" : "words"}`;

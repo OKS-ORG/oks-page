@@ -2473,6 +2473,57 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("LIST-06 a long list: 260 posts are counted and paged by the server, the oldest one can be reached and found, and the address keeps the search", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    // Made through the admin's own route, one change a minute apart, so the newest change is the last one made.
+    const start = Date.now() - 300 * 60_000;
+    for (let i = 1; i <= 260; i++) {
+      const title = `Long ${String(i).padStart(3, "0")}`;
+      const made = await page.request.post(site.base + "/api/admin/entries", {
+        headers: { origin: site.base },
+        data: { type: "post", title },
+      });
+      expect(made.status(), title).toBe(200);
+      await db.run("update entries set updated_at = ? where title = ?", [
+        new Date(start + i * 60_000),
+        title,
+      ]);
+    }
+    const others = Number(
+      (
+        await db.run(
+          "select count(*) as n from entries where type_key = 'post' and status <> 'trash'",
+        )
+      )[0]!["n"],
+    );
+    await page.goto(site.base + "/admin/posts");
+    await hydrated(page);
+    await page.getByText(`Showing 1 to 50 of ${others}`).waitFor();
+    await page.getByRole("table").getByRole("link", { name: "Long 260", exact: true }).waitFor();
+    // The last page holds the oldest of them, which a list of the first 200 never showed.
+    const pages = Math.ceil(others / 50);
+    await page
+      .getByRole("navigation", { name: "posts pages" })
+      .getByRole("button", { name: `Go to page ${pages}`, exact: true })
+      .click();
+    await page.getByText(`Showing ${(pages - 1) * 50 + 1} to ${others} of ${others}`).waitFor();
+    expect(new URL(page.url()).searchParams.get("page")).toBe(String(pages));
+    // The search asks the server, starts again on page 1 and is kept in the address.
+    await page.getByRole("searchbox", { name: "Search posts" }).fill("long 003");
+    await page.getByText("Showing 1 to 1 of 1").waitFor();
+    await page.getByRole("table").getByRole("link", { name: "Long 003", exact: true }).waitFor();
+    expect(new URL(page.url()).searchParams.get("q")).toBe("long 003");
+    expect(new URL(page.url()).searchParams.get("page")).toBeNull();
+    await page.reload();
+    await page.getByText("Showing 1 to 1 of 1").waitFor();
+    expect(await page.getByRole("searchbox", { name: "Search posts" }).inputValue()).toBe(
+      "long 003",
+    );
+    await db.run("delete from entries where title like 'Long %'");
+    await page.close();
+  });
+
   test("trash: a published page leaves the site, can be restored as a draft, and can be deleted for good", async () => {
     const page = await browser.newPage();
     await signIn(page);
