@@ -7,11 +7,20 @@
 // - something was saved since the last move: the menu's counts, the site's name and the admin's look come with the layout,
 //   which a move inside the app does not fetch again;
 // - the link opens elsewhere (a new tab, a download, a modifier key, another site, or the public site).
+// While the next screen loads, a thin bar shows across the top (audit Q2). Next.js keeps the screens left behind in the page,
+// hidden, ready for the Back button, so "the screen" here is always the main area that is shown.
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { Progress } from "oks-ui";
+import { useCallback, useEffect, useRef, useTransition, type RefObject } from "react";
 
 const holds = new Set<symbol>();
 let changedSinceMove = false;
+/** The event `useAdminMove` sends to the one handler in the layout, which shows the bar while the screen loads. */
+const MOVE = "oks:admin-move";
+
+/** The main area of the screen shown (the hidden ones Next.js keeps have their own). */
+const shownMain = (): HTMLElement | undefined =>
+  [...document.querySelectorAll<HTMLElement>("main#main")].find((m) => m.checkVisibility());
 
 /** Whether the next move may stay inside the app. */
 function softMoveAllowed(): boolean {
@@ -42,16 +51,12 @@ export function useLeaveGuard(active: boolean, unless?: RefObject<boolean>) {
 
 /** Goes to an admin address: inside the app when it can, with a full page load when it must (see the top of this file). */
 export function useAdminMove(): (href: string) => void {
-  const router = useRouter();
-  return useCallback(
-    (href: string) => {
-      const url = new URL(href, window.location.href);
-      if (url.origin === window.location.origin && isAdminPath(url.pathname) && softMoveAllowed())
-        router.push(url.pathname + url.search + url.hash);
-      else window.location.assign(href);
-    },
-    [router],
-  );
+  return useCallback((href: string) => {
+    const url = new URL(href, window.location.href);
+    if (url.origin === window.location.origin && isAdminPath(url.pathname) && softMoveAllowed())
+      window.dispatchEvent(new CustomEvent(MOVE, { detail: url.pathname + url.search + url.hash }));
+    else window.location.assign(href);
+  }, []);
 }
 
 /** Notes every request that may change something, so the move after it loads the whole page with fresh counts and looks. */
@@ -74,6 +79,8 @@ export function AdminLinks() {
   const router = useRouter();
   const path = usePathname();
   const first = useRef(true);
+  const [moving, startMoving] = useTransition();
+  const go = useCallback((to: string) => startMoving(() => router.push(to)), [router]);
   useEffect(() => watchChanges(), []);
   // After a move inside the app, the keyboard and a screen reader start at the new screen, as after a page load.
   useEffect(() => {
@@ -81,11 +88,7 @@ export function AdminLinks() {
       first.current = false;
       return;
     }
-    // Next.js keeps the screens left behind in the page, hidden, so the one shown is looked for.
-    const shown = [...document.querySelectorAll<HTMLElement>("main#main")].find((m) =>
-      m.checkVisibility(),
-    );
-    shown?.focus({ preventScroll: true });
+    shownMain()?.focus({ preventScroll: true });
   }, [path]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -112,10 +115,24 @@ export function AdminLinks() {
         return;
       if (!softMoveAllowed()) return;
       event.preventDefault();
-      router.push(url.pathname + url.search + url.hash);
+      go(url.pathname + url.search + url.hash);
     };
+    const onMove = (event: Event) => go((event as CustomEvent<string>).detail);
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, [router]);
-  return null;
+    window.addEventListener(MOVE, onMove);
+    return () => {
+      document.removeEventListener("click", onClick);
+      window.removeEventListener(MOVE, onMove);
+    };
+  }, [go]);
+  // While the next screen loads: a thin bar across the top, and the screen shown is marked busy for screen readers.
+  useEffect(() => {
+    const shown = moving ? shownMain() : undefined;
+    if (!shown) return;
+    shown.setAttribute("aria-busy", "true");
+    return () => shown.removeAttribute("aria-busy");
+  }, [moving]);
+  return moving ? (
+    <Progress className="oks-moving" size="sm" color="primary" aria-label="Opening the screen" />
+  ) : null;
 }

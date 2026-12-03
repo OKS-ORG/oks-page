@@ -2546,6 +2546,33 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-02 a screen that fails says so in plain words, offers the details, and opens on Try again once the fault is gone", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    // The table the Redirects screen reads is out of reach for a moment.
+    await db.run("alter table redirects rename to redirects_away");
+    try {
+      await page.goto(site.base + "/admin/settings/redirects");
+      await page
+        .getByRole("heading", { level: 1, name: "This screen could not be opened" })
+        .waitFor();
+      await hydrated(page);
+      expect(await page.title()).toBe("This screen could not be opened");
+      await page.getByText("Nothing you saved is lost.", { exact: false }).waitFor();
+      await page.getByRole("button", { name: "Copy the details" }).waitFor();
+      expect(
+        await page.getByRole("link", { name: "Go to the dashboard" }).getAttribute("href"),
+      ).toBe("/admin");
+      // No code or message from the server is shown on the screen itself.
+      expect(await page.locator("main").innerText()).not.toMatch(/redirects_away|sql|error:/i);
+    } finally {
+      await db.run("alter table redirects_away rename to redirects");
+    }
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("heading", { level: 1, name: "Redirects" }).waitFor();
+    await page.close();
+  });
+
   test("trash: a published page leaves the site, can be restored as a draft, and can be deleted for good", async () => {
     const page = await browser.newPage();
     await signIn(page);

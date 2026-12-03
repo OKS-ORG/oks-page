@@ -189,6 +189,11 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default } from ${from("admin-not-found")};\n`,
     },
     {
+      path: "app/admin/error.tsx",
+      // Next.js wants the error screen's own file to be a client one.
+      content: `"use client";\nexport { default } from ${from("admin-error")};\n`,
+    },
+    {
       path: "app/admin/[...missing]/page.tsx",
       content: `export { default, metadata } from ${from("admin-missing-page")};\n`,
     },

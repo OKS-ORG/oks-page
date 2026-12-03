@@ -5814,3 +5814,38 @@ img.oks-profile-face[width="80"] {
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-card);
 }
+
+/* ---- While the next screen loads (audit Q2): a thin bar across the top; and the screen that could not be opened. ---- */
+.oks-moving {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1000;
+}
+.oks-error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-error-actions > .oksButton {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+.oks-admin > main > .oks-error-note {
+  margin-top: -8px;
+  color: var(--adm-muted);
+  font-size: 14px;
+}
+.oks-admin > main > .oks-error-note:empty {
+  display: none;
+}
+.oks-error-details {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--adm-ground);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius);
+}
