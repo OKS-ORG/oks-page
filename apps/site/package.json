@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "analyze": "next analyze"
   },
   "dependencies": {
     "@oks-page/core": "workspace:*",

@@ -2,7 +2,13 @@
 // POST { action: "use" } uses the theme ("default" as the id goes back to the built-in design),
 // POST { action: "roll-back" } goes back to the version before, DELETE removes a theme that is not in use.
 // Only people who may change the design (`themes.manage`).
-import { planThemeSwitch, removeTheme, rollBackTheme, useTheme } from "@oks-page/core";
+// The core's "use this theme" is not a React hook: named so here, React's rules leave it be.
+import {
+  planThemeSwitch,
+  removeTheme,
+  rollBackTheme,
+  useTheme as switchTheme,
+} from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
@@ -42,9 +48,15 @@ export async function POST(request: Request, context: Context) {
   }
   const actor = await actorOf(member);
   if (input.action === "use") {
-    const result = await useTheme(getRunner(), actor, member.siteId, id === "default" ? null : id, {
-      starter: input.starter === true,
-    });
+    const result = await switchTheme(
+      getRunner(),
+      actor,
+      member.siteId,
+      id === "default" ? null : id,
+      {
+        starter: input.starter === true,
+      },
+    );
     if (!result.ok) return reply(result, STATUS[result.code]);
     // Every public page carries the theme, so all of them are written again at the next request.
     refreshTags("theme");
