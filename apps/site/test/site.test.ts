@@ -4240,13 +4240,14 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
       `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /search\n\nSitemap: ${site.base}/sitemap.xml\n`,
     );
 
-    // The sitemap of the starter site: Home, About, Contact and the first post.
+    // The sitemap of the starter site: Home, About, Contact, the first post and the list of posts at /blog.
     const first = await get("/sitemap.xml");
     expect(first.response.status).toBe(200);
     expect(first.response.headers.get("content-type")).toContain("application/xml");
     expect(locs(first.body)).toEqual([
       `${site.base}/`,
       `${site.base}/about`,
+      `${site.base}/blog`,
       `${site.base}/blog/hello-world`,
       `${site.base}/contact`,
     ]);
@@ -4263,7 +4264,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
         urls: doc.getElementsByTagName("url").length,
       };
     });
-    expect(parsed).toEqual({ error: null, urls: 4 });
+    expect(parsed).toEqual({ error: null, urls: 5 });
 
     // Sign in to change things through the API.
     await page.getByLabel("Email").fill(owner.email);
@@ -13470,6 +13471,10 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     const feed = await (await fetch(site.base + "/feed.xml")).text();
     expect(feed).not.toContain("content:encoded");
     expect(feed).toContain("<description>About Summer pots.</description>");
+    // The word in front of the posts' addresses leads to the list: "/" here.
+    const toHome = await visible("/blog");
+    expect(toHome.status).toBe(308);
+    expect(new URL(toHome.location!, site.base).pathname).toBe("/");
 
     // A page you choose as home, and About as the posts page; the chosen page's own address leads to "/".
     await page.getByText("A page you choose", { exact: true }).click();
@@ -13485,6 +13490,10 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     const contact = await visible("/contact");
     expect(contact.status).toBe(308);
     expect(contact.location).toMatch(/\/$/);
+    // /blog leads to the chosen posts page.
+    const toAbout = await visible("/blog");
+    expect(toAbout.status).toBe(308);
+    expect(new URL(toAbout.location!, site.base).pathname).toBe("/about");
     // The same page cannot be both.
     await page.getByLabel("Posts page", { exact: true }).selectOption({ label: "Contact" });
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -13508,6 +13517,146 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     );
     expect(reset).toBe(200);
     expect((await visible("/")).html).toContain("This is your home page.");
+  });
+
+  test("Post addresses: /blog lists the newest posts; a new shape moves every post, and old addresses lead to the new ones", async () => {
+    // With no posts page chosen, /blog lists the newest posts (it was "not found" before step 264).
+    let blog = await visible("/blog");
+    expect(blog.status).toBe(200);
+    expect(blog.html).toMatch(/<h1[^>]*>Blog<\/h1>/);
+    expect(blog.html).toContain("Summer pots");
+    expect(blog.html).toContain("Hello world");
+    expect((await visible("/blog/summer-pots")).status).toBe(200);
+
+    const page = await browser.newPage();
+    await page.goto(site.base + "/admin/login");
+    await page.getByLabel("Email").fill(owner.email);
+    await page.getByLabel(/^Password/).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    await page.goto(site.base + "/admin/settings/reading");
+    await page.getByRole("heading", { name: "Post addresses", level: 2 }).waitFor();
+    await interactive(page);
+    await page.getByText("Your newest posts are listed at /blog.").waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+
+    // A word of the owner's own.
+    await page.getByLabel("Word", { exact: true }).fill("news");
+    await page.getByText("/news/my-post (a word first)", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page
+      .getByText(
+        "Reading settings saved. Your posts have their new addresses, and the old ones lead to them.",
+      )
+      .waitFor();
+    expect((await visible("/news/summer-pots")).html).toMatch(/<h1[^>]*>Summer pots<\/h1>/);
+    const old = await visible("/blog/summer-pots?utm_source=mail");
+    expect(old.status).toBe(301);
+    expect(old.location).toMatch(/\/news\/summer-pots\?utm_source=mail$/);
+    const news = await visible("/news");
+    expect(news.html).toMatch(/<h1[^>]*>News<\/h1>/);
+    expect(news.html).toContain('href="/news/summer-pots"');
+    expect((await visible("/blog")).status).toBe(404);
+    // The sitemap and the feed have the new addresses.
+    const sitemap = await (await fetch(site.base + "/sitemap.xml")).text();
+    expect(sitemap).toContain("/news/summer-pots</loc>");
+    expect(sitemap).not.toContain("/blog/summer-pots</loc>");
+    expect(await (await fetch(site.base + "/feed.xml")).text()).toContain("/news/summer-pots");
+
+    // The year and month each post went live.
+    await page.getByText(/\(the year and month\)$/).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Your posts have their new addresses", { exact: false }).waitFor();
+    const dated = await visible("/blog/summer-pots");
+    expect(dated.status).toBe(301);
+    const datedPath = new URL(dated.location!, site.base).pathname;
+    expect(datedPath).toMatch(/^\/\d{4}\/\d{2}\/summer-pots$/);
+    expect((await visible(datedPath)).html).toMatch(/<h1[^>]*>Summer pots<\/h1>/);
+    expect((await visible("/news/summer-pots")).location).toMatch(
+      new RegExp(`${datedPath.replace(/\//g, "\\/")}$`),
+    );
+    // A new post gets a dated address of its own in the editor.
+    const made = await page.evaluate(async () => {
+      const r = await fetch("/api/admin/entries", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "post", title: "Autumn bulbs" }),
+      });
+      return (await r.json()) as { slug: string };
+    });
+    expect(made.slug).toMatch(/^\d{4}\/\d{2}\/autumn-bulbs$/);
+
+    // A post's address may not be a page's: the post's name only is refused while a page has the same address.
+    const clash = await page.evaluate(async () => {
+      const r = await fetch("/api/admin/entries", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "page", title: "Summer pots" }),
+      });
+      const made = (await r.json()) as { id: string; revision: number };
+      const saved = await fetch(`/api/admin/entries/${made.id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Summer pots",
+          slugPart: "summer-pots",
+          status: "published",
+          blocks: [
+            {
+              id: "p1",
+              type: "paragraph",
+              props: {},
+              content: [{ type: "text", text: "A page of the same name." }],
+              children: [],
+            },
+          ],
+          revision: made.revision,
+        }),
+      });
+      return { id: made.id, status: saved.status };
+    });
+    expect(clash.status).toBe(200);
+    await page.getByText("/my-post (the post's name only)", { exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page
+      .getByText("these addresses would be used twice: /summer-pots", { exact: false })
+      .waitFor();
+    expect((await visible(datedPath)).status).toBe(200);
+    // The page goes to the trash, and the post's name only works.
+    expect(
+      await page.evaluate(
+        async (id) => (await fetch(`/api/admin/entries/${id}`, { method: "DELETE" })).status,
+        clash.id,
+      ),
+    ).toBe(200);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Your posts have their new addresses", { exact: false }).waitFor();
+    expect((await visible("/summer-pots")).html).toMatch(/<h1[^>]*>Summer pots<\/h1>/);
+    expect(new URL((await visible(datedPath)).location!, site.base).pathname).toBe("/summer-pots");
+    expect(new URL((await visible("/blog/summer-pots")).location!, site.base).pathname).toBe(
+      "/summer-pots",
+    );
+
+    // Back to /blog/ for the next tests: every old address leads there, and /blog lists the posts again.
+    const back = await page.evaluate(
+      async () =>
+        (
+          await fetch("/api/admin/settings/reading", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ postAddress: { shape: "word", word: "blog" } }),
+          })
+        ).status,
+    );
+    expect(back).toBe(200);
+    expect((await visible("/blog/summer-pots")).status).toBe(200);
+    expect(new URL((await visible("/summer-pots")).location!, site.base).pathname).toBe(
+      "/blog/summer-pots",
+    );
+    blog = await visible("/blog");
+    expect(blog.status).toBe(200);
+    expect(blog.html).toContain("Summer pots");
+    await page.close();
   });
 
   test("Languages: the site's language and direction on public pages; the admin stays English and left to right", async () => {

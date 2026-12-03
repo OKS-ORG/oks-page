@@ -106,6 +106,9 @@ export async function allSlugParams(): Promise<{ slug: string[] }[]> {
   if (!slugs.includes("home")) slugs.push("home");
   // The later pages of every list: the newest posts, the posts page and each archive.
   const reading = await loadReading();
+  // The newest posts at the posts' word ("blog") when no posts page is chosen.
+  if (reading.postsAuto && reading.postsSlug && !slugs.includes(reading.postsSlug))
+    slugs.push(reading.postsSlug);
   for (const list of [
     "home",
     ...(reading.postsSlug ? [reading.postsSlug] : []),

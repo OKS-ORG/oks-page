@@ -13,6 +13,7 @@ import {
 } from "@oks-page/content-safety";
 import { newId, saveEntry, type SqlRunner } from "@oks-page/db";
 import { recordSlugChange } from "./redirects.js";
+import { DATED_RULE, partOfSlug, prefixOfRule, siteTimeZone } from "./post-addresses.js";
 import { sectionsForContent, writeContentBlocks } from "./saved-sections.js";
 import { canonicalJson, pruneRevisions, summarise } from "./revision-parts.js";
 import { loadScreenSizes } from "./screen-sizes.js";
@@ -129,12 +130,16 @@ const fail = (
   ...extra,
 });
 
-/** The part of an address a content type puts in front of the slug, from its address rule ("/blog/{slug}" gives "blog/"). */
+/**
+ * The part of an address a content type puts in front of the slug, from its address rule ("/blog/{slug}" gives "blog/"),
+ * and the rule itself. Posts may have a dated rule (Settings > Reading): "2026/12/", from `when` in the site's time zone.
+ */
 async function addressPrefix(
   runner: SqlRunner,
   siteId: string,
   type: string,
-): Promise<string | null> {
+  when: number = Date.now(),
+): Promise<{ prefix: string; rule: string } | null> {
   const row = (
     await runner.all(`select "url_rule" from "content_types" where "site_id" = ? and "key" = ?`, [
       siteId,
@@ -142,20 +147,22 @@ async function addressPrefix(
     ])
   )[0];
   if (!row) return null;
-  const match = /^\/((?:[a-z0-9-]+\/)*)\{slug\}$/.exec(String(row["url_rule"]));
-  return match ? match[1]! : null;
+  const rule = String(row["url_rule"]);
+  const zone = rule === DATED_RULE ? await siteTimeZone(runner, siteId) : null;
+  const prefix = prefixOfRule(rule, when, zone);
+  return prefix === null ? null : { prefix, rule };
 }
 
+/** Whether another entry has this address. Every type counts: pages and posts can share the address space. */
 async function slugTaken(
   runner: SqlRunner,
   siteId: string,
-  type: string,
   slug: string,
   exceptId?: string,
 ): Promise<boolean> {
   const rows = await runner.all(
-    `select "id" from "entries" where "site_id" = ? and "type_key" = ? and "locale" = '' and "slug" = ? and "status" <> 'trash'`,
-    [siteId, type, slug],
+    `select "id" from "entries" where "site_id" = ? and "locale" = '' and "slug" = ? and "status" <> 'trash'`,
+    [siteId, slug],
   );
   return rows.some((r) => String(r["id"]) !== exceptId);
 }
@@ -230,7 +237,7 @@ async function usedMedia(
 }
 
 /** A new draft with a title and nothing else. The address is made from the title, with -2, -3 on a clash. */
-/** The part of an address made from a title that no other entry of this type has. */
+/** The part of an address made from a title that no other entry has. */
 async function freeSlugPart(
   runner: SqlRunner,
   siteId: string,
@@ -240,9 +247,17 @@ async function freeSlugPart(
 ): Promise<string> {
   const base = slugFromTitle(title);
   let part = RESERVED.has(base) ? `${base}-page` : base;
-  for (let n = 2; await slugTaken(runner, siteId, type, prefix + part); n++) part = `${base}-${n}`;
+  for (
+    let n = 2;
+    frontOnly(type, prefix + part) || (await slugTaken(runner, siteId, prefix + part));
+    n++
+  )
+    part = `${base}-${n}`;
   return part;
 }
+
+/** "home" is the front page's address: only a page may have it (a post may share the address space, Settings > Reading). */
+const frontOnly = (type: string, slug: string): boolean => slug === "home" && type !== "page";
 
 export async function createDraft(
   runner: SqlRunner,
@@ -257,8 +272,9 @@ export async function createDraft(
   if (!title) return fail("invalid", "Give it a title.", { field: "title" });
   if (title.length > 200)
     return fail("invalid", "The title can be at most 200 characters.", { field: "title" });
-  const prefix = await addressPrefix(runner, siteId, input.type);
-  if (prefix === null) return fail("no_such_type", "This kind of content does not exist.");
+  const address = await addressPrefix(runner, siteId, input.type, now());
+  if (address === null) return fail("no_such_type", "This kind of content does not exist.");
+  const prefix = address.prefix;
   const part = await freeSlugPart(runner, siteId, input.type, prefix, title);
   const at = new Date(now());
   const id = newId();
@@ -321,8 +337,9 @@ export async function duplicateEntry(
     !actor.can("content.create", type)
   )
     return fail("forbidden", "You may not copy this.");
-  const prefix = await addressPrefix(runner, siteId, type);
-  if (prefix === null) return fail("no_such_type", "This kind of content does not exist.");
+  const address = await addressPrefix(runner, siteId, type, now());
+  if (address === null) return fail("no_such_type", "This kind of content does not exist.");
+  const prefix = address.prefix;
   const title = Array.from(`Copy of ${String(row["title"])}`)
     .slice(0, 200)
     .join("");
@@ -409,6 +426,20 @@ const mayEdit = (actor: Actor, type: string, authorId: string, status: string): 
 
 const toDate = (value: unknown): Date => (value instanceof Date ? value : new Date(Number(value)));
 
+/**
+ * The moment a dated post address counts by (Settings > Reading): when the entry went live, else when it is scheduled to,
+ * else `fallback` (now: a draft gets the month it goes live in when it is published).
+ */
+const dateOfAddress = (
+  row: { published_at?: unknown; scheduled_at?: unknown },
+  fallback: number,
+): number =>
+  row.published_at != null
+    ? toDate(row.published_at).getTime()
+    : row.scheduled_at != null
+      ? toDate(row.scheduled_at).getTime()
+      : fallback;
+
 const parseJson = (value: unknown): unknown =>
   typeof value === "string" ? JSON.parse(value) : value;
 
@@ -429,7 +460,7 @@ export async function loadForEdit(
 ): Promise<ContentResult<{ entry: EntryForEdit }>> {
   const row = (
     await runner.all(
-      `select "id", "type_key", "title", "slug", "status", "revision", "body", "meta", "author_id", "scheduled_at", "fields", "updated_at" from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
+      `select "id", "type_key", "title", "slug", "status", "revision", "body", "meta", "author_id", "scheduled_at", "published_at", "fields", "updated_at" from "entries" where "id" = ? and "site_id" = ? and "status" <> 'trash'`,
       [id, siteId],
     )
   )[0];
@@ -438,7 +469,8 @@ export async function loadForEdit(
   const authorId = String(row["author_id"]);
   if (!mayEdit(actor, type, authorId, String(row["status"])))
     return fail("forbidden", "You may not edit this.");
-  const prefix = (await addressPrefix(runner, siteId, type)) ?? "";
+  const address = await addressPrefix(runner, siteId, type, dateOfAddress(row, Date.now()));
+  const prefix = address?.prefix ?? "";
   const slug = String(row["slug"]);
   const body = parseJson(row["body"]) as { blocks?: Block[] } | Block[] | null;
   const blocks = Array.isArray(body) ? body : Array.isArray(body?.blocks) ? body.blocks : [];
@@ -449,7 +481,7 @@ export async function loadForEdit(
       id,
       type,
       title: String(row["title"]),
-      slugPart: slug.startsWith(prefix) ? slug.slice(prefix.length) : slug,
+      slugPart: address ? partOfSlug(address.rule, slug) : slug,
       prefix,
       status: String(row["status"]),
       scheduledAt: row["scheduled_at"] == null ? null : toDate(row["scheduled_at"]).toISOString(),
@@ -611,9 +643,17 @@ export async function saveContent(
   if (scheduledAt && options.publishAnyway === true) meta["publishAnyway"] = true;
   else delete meta["publishAnyway"];
 
-  const prefix = (await addressPrefix(runner, siteId, type)) ?? "";
-  const slug = prefix + slugPart;
-  if (slug !== String(row["slug"]) && (await slugTaken(runner, siteId, type, slug, id)))
+  // A dated post address counts by when it went live, or by when it is scheduled to, or by today.
+  const address = await addressPrefix(
+    runner,
+    siteId,
+    type,
+    dateOfAddress({ published_at: row["published_at"], scheduled_at: scheduledAt }, now()),
+  );
+  const slug = (address?.prefix ?? "") + slugPart;
+  if (frontOnly(type, slug))
+    return fail("invalid", "This address is kept for the home page.", { field: "slug" });
+  if (slug !== String(row["slug"]) && (await slugTaken(runner, siteId, slug, id)))
     return fail("slug_taken", "Another entry already has this address.", { field: "slug" });
 
   // The same checks every other path uses, then our own writer for the stored HTML and text.

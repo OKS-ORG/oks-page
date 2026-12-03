@@ -168,6 +168,18 @@ export async function proxy(request: NextRequest) {
     void trackView(request, path, visitor);
     return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
   }
+  // The word in front of every post's address ("blog" of /blog/my-post) lists the newest posts when no posts page is
+  // chosen (Settings > Reading). When the home page or a chosen page lists them, the word leads there (one address per
+  // list). A published page at that address, or a redirect set by hand, comes first.
+  if (!moved && reading.postsWord !== null && slug === reading.postsWord) {
+    if (reading.postsAuto) {
+      const tags = [`site:${await getSiteId()}`, "feed", ...MENU_TAGS];
+      void trackView(request, path, visitor);
+      return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+    }
+    const to = reading.homeShows === "posts" ? "/" : `/${reading.postsSlug ?? ""}`;
+    return apply(NextResponse.redirect(new URL(to, request.url), 308), {});
+  }
   const paging = pagingOf(slug);
   if (paging && paged) {
     // Page 1 is the list's own address: one address per page.

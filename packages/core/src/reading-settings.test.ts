@@ -128,11 +128,14 @@ for (const { kind, open, skip } of openers) {
         "contact",
         "home",
       ]);
+      // With no posts page chosen, the newest posts are listed at the word in front of their addresses.
       expect(await loadReadingRoutes(db.runner, siteId)).toEqual({
         homeShows: "page",
         homeSlug: "home",
-        postsSlug: null,
-        postsTitle: "",
+        postsSlug: "blog",
+        postsTitle: "Blog",
+        postsAuto: true,
+        postsWord: "blog",
         perPage: 10,
       });
       await saveReadingSettings(db.runner, admin, siteId, {
@@ -145,11 +148,23 @@ for (const { kind, open, skip } of openers) {
         homeSlug: "contact",
         postsSlug: "about",
         postsTitle: "About",
+        postsAuto: false,
+        postsWord: "blog",
         perPage: 3,
       });
-      // A chosen page that is no longer published is left out.
+      // A chosen page that is no longer published is left out: the list is at the word again.
       await db.run("update entries set status = 'draft' where slug = 'about'");
-      expect((await loadReadingRoutes(db.runner, siteId)).postsSlug).toBeNull();
+      expect(await loadReadingRoutes(db.runner, siteId)).toMatchObject({
+        postsSlug: "blog",
+        postsAuto: true,
+      });
+      // When the home page lists the posts, the word has no list of its own.
+      await saveReadingSettings(db.runner, admin, siteId, { homeShows: "posts" });
+      expect(await loadReadingRoutes(db.runner, siteId)).toMatchObject({
+        postsSlug: null,
+        postsAuto: false,
+        postsWord: "blog",
+      });
     });
 
     test("the checks: who may, the numbers, the pages, and home and posts page not the same", async () => {

@@ -158,7 +158,12 @@ async function readingPage(
         "home",
       ),
     };
-  if (reading.postsSlug && slug === reading.postsSlug)
+  // The list at the posts' word ("blog") gives way to a published page of that address.
+  if (
+    reading.postsSlug &&
+    slug === reading.postsSlug &&
+    !(reading.postsAuto && (await getPublishedEntry(slug)))
+  )
     return {
       posts: await postsPage(reading.perPage, reading.postsTitle, false, reading.postsSlug),
     };

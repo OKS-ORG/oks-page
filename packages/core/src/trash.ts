@@ -67,15 +67,16 @@ export async function restoreEntry(
   if (!row || row.status !== "trash") return fail("not_found", "This is not in the trash.");
   if (!mayDelete(actor, row.type, row.authorId))
     return fail("forbidden", "You may not restore this.");
+  // Any other entry counts: pages and posts can share the address space (Settings > Reading, posts by name only).
   let slug = row.slug;
   for (let n = 2; ; n++) {
     const clash = (
       await runner.all(
-        `select "id" from "entries" where "site_id" = ? and "type_key" = ? and "locale" = '' and "slug" = ? and "status" <> 'trash'`,
-        [siteId, row.type, slug],
+        `select "id" from "entries" where "site_id" = ? and "locale" = '' and "slug" = ? and "status" <> 'trash'`,
+        [siteId, slug],
       )
     )[0];
-    if (!clash) break;
+    if (!clash && !(slug === "home" && row.type !== "page")) break;
     slug = `${row.slug}-${n}`;
   }
   const at = new Date(now());

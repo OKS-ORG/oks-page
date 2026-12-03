@@ -2,6 +2,7 @@
 // that are not set to `noindex`, and the category and tag pages that have posts. `robots.txt` lists the sitemap and keeps
 // crawlers out of the admin, the API and the search page; it never blocks CSS, scripts or images.
 import type { SqlRunner } from "@oks-page/db";
+import { loadReadingRoutes } from "./reading-settings.js";
 import { pathOfSlug } from "./redirects.js";
 
 /** The most addresses in one sitemap file (the limit of the sitemap standard). */
@@ -60,6 +61,13 @@ export async function loadSitemapUrls(runner: SqlRunner, siteId: string): Promis
     const path = m ? `/${m[1]!.slice(0, -1)}` : null;
     if (path && newest !== undefined && !urls.some((u) => u.path === path))
       urls.push({ path, lastModified: newest });
+  }
+  // The newest posts at the posts' word ("/blog") when no posts page is chosen (Settings > Reading).
+  const reading = await loadReadingRoutes(runner, siteId);
+  const newestPost = typeNewest.get("post");
+  if (reading.postsAuto && reading.postsSlug && newestPost !== undefined) {
+    const path = `/${reading.postsSlug}`;
+    if (!urls.some((u) => u.path === path)) urls.push({ path, lastModified: newestPost });
   }
   // Category and tag pages: the newest change among their posts.
   const links = await runner.all(

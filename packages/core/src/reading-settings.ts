@@ -5,6 +5,7 @@
 //   screen readers and search engines read the text right (spec 12). Several languages per site come later (M5).
 import type { SqlRunner } from "@oks-page/db";
 import type { Actor } from "./content.js";
+import { addressOfRule } from "./post-addresses.js";
 
 export const READING_SETTINGS_KEY = "reading";
 export const LANGUAGE_SETTINGS_KEY = "site-language";
@@ -107,8 +108,22 @@ export interface ReadingRoutes {
   /** The address of the posts page, or null. */
   postsSlug: string | null;
   postsTitle: string;
+  /**
+   * True when `postsSlug` is not a chosen page but the word in front of every post's address ("blog" of /blog/my-post):
+   * with no posts page chosen, and the home page showing a page, the newest posts are listed there. A page of the
+   * same address, if one is published, is shown instead.
+   */
+  postsAuto: boolean;
+  /** The word in front of every post's address ("blog"), or null when post addresses have none. */
+  postsWord: string | null;
   perPage: number;
 }
+
+/** "Blog" for "blog", "Latest news" for "latest-news": the title of the list at a word's address. */
+export const titleOfWord = (word: string): string => {
+  const spaced = word.replace(/-/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
 
 /** The reading settings with the addresses of the chosen pages (a page that is no longer published is left out). */
 export async function loadReadingRoutes(runner: SqlRunner, siteId: string): Promise<ReadingRoutes> {
@@ -116,11 +131,23 @@ export async function loadReadingRoutes(runner: SqlRunner, siteId: string): Prom
   const pages = await listPageChoices(runner, siteId);
   const home = s.homePageId ? pages.find((p) => p.id === s.homePageId) : undefined;
   const posts = s.postsPageId ? pages.find((p) => p.id === s.postsPageId) : undefined;
+  const rule = (
+    await runner.all(
+      `select "url_rule" from "content_types" where "site_id" = ? and "key" = 'post'`,
+      [siteId],
+    )
+  )[0]?.["url_rule"];
+  const address = addressOfRule(String(rule ?? ""));
+  const postsWord = rule != null && address.shape === "word" ? address.word : null;
+  const postsSlug = posts && posts.slug !== (home?.slug ?? "home") ? posts.slug : null;
+  const postsAuto = postsSlug === null && postsWord !== null && s.homeShows === "page";
   return {
     homeShows: s.homeShows,
     homeSlug: home?.slug ?? "home",
-    postsSlug: posts && posts.slug !== (home?.slug ?? "home") ? posts.slug : null,
-    postsTitle: posts?.title ?? "",
+    postsSlug: postsAuto ? postsWord : postsSlug,
+    postsTitle: postsAuto ? titleOfWord(postsWord!) : (posts?.title ?? ""),
+    postsAuto,
+    postsWord,
     perPage: s.perPage,
   };
 }

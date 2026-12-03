@@ -164,8 +164,19 @@ for (const { kind, open, skip } of openers) {
       await add("blog/trash", { status: "trash" });
       await add("blog/noindex", { seo: { noindex: true } });
       const urls = await loadSitemapUrls(db.runner, siteId);
-      expect(urls.map((u) => u.path)).toEqual(["/", "/about", "/blog/ok"]);
+      // With no posts page chosen, the newest posts are listed at /blog, which changes with its newest post.
+      expect(urls.map((u) => u.path)).toEqual(["/", "/about", "/blog", "/blog/ok"]);
       expect(urls[0]!.lastModified).toBe(9_000);
+    });
+
+    test("the list at /blog is left out when the home page lists the posts, and when there are none", async () => {
+      expect((await loadSitemapUrls(db.runner, siteId)).map((u) => u.path)).not.toContain("/blog");
+      await add("blog/ok");
+      await db.run(
+        `insert into settings (site_id, key, value, revision, updated_at) values (?, 'reading', ?, 1, ?)`,
+        [siteId, JSON.stringify({ homeShows: "posts" }), T],
+      );
+      expect((await loadSitemapUrls(db.runner, siteId)).map((u) => u.path)).toEqual(["/blog/ok"]);
     });
 
     test("the list of a custom type is listed once it has an entry in the sitemap, at its prefix without the last slash", async () => {
@@ -204,6 +215,7 @@ for (const { kind, open, skip } of openers) {
       await link(draft, draftOnly);
       const urls = await loadSitemapUrls(db.runner, siteId);
       expect(urls.map((u) => u.path)).toEqual([
+        "/blog",
         "/blog/a",
         "/category/news",
         "/category/sport",

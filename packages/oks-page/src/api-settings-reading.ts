@@ -1,13 +1,21 @@
-// /api/admin/settings/reading (Settings > Reading): GET the settings and the published pages to choose from; PUT to change
-// them (only what is sent changes). Only people who manage the settings. Every public page shows the change at once.
-import { listPageChoices, loadReadingSettings, saveReadingSettings } from "@oks-page/core";
+// /api/admin/settings/reading (Settings > Reading): GET the settings, the published pages to choose from and the post
+// address shape; PUT to change them (only what is sent changes). Only people who manage the settings. Every public page
+// shows the change at once. A new post address shape moves every post first; if that is refused, nothing is saved.
+import {
+  changePostAddress,
+  listPageChoices,
+  loadPostAddress,
+  loadReadingSettings,
+  saveReadingSettings,
+} from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
+import { slugTag } from "./cache-tags";
 import { getRunner } from "./db";
 import { forgetSetting } from "./settings";
-import { refreshTags } from "./refresh-cache";
+import { refreshArchives, refreshTags } from "./refresh-cache";
 
 export async function GET() {
   const member = await signedInMember();
@@ -17,6 +25,7 @@ export async function GET() {
   return NextResponse.json({
     settings: await loadReadingSettings(getRunner(), member.siteId),
     pages: await listPageChoices(getRunner(), member.siteId),
+    postAddress: await loadPostAddress(getRunner(), member.siteId),
   });
 }
 
@@ -31,15 +40,31 @@ export async function PUT(request: Request) {
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
   }
-  const result = await saveReadingSettings(
-    getRunner(),
-    await actorOf(member),
-    member.siteId,
-    input,
-  );
-  if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
+  const actor = await actorOf(member);
+  const { postAddress, ...reading } = input;
+  // Checked before anything is saved: a refused move leaves the other settings unsaved too.
+  if (!actor.can("settings.manage"))
+    return reply({ code: "forbidden", message: "You may not change the site settings." }, 403);
+  let moved: string[] = [];
+  if (postAddress !== undefined) {
+    const change = await changePostAddress(getRunner(), actor, member.siteId, postAddress);
+    if (!change.ok) return reply(change, change.code === "forbidden" ? 403 : 400);
+    moved = change.slugs;
+  }
+  const result = await saveReadingSettings(getRunner(), actor, member.siteId, reading);
   forgetSetting("reading");
   forgetSetting("reading-routes");
-  refreshTags("settings");
-  return NextResponse.json({ ok: true, settings: result.settings });
+  refreshTags("settings", "sitemap");
+  if (postAddress !== undefined) {
+    // Every post's address may have changed: the pages at the old and new addresses, the lists, the feeds, the menus
+    // and the search index are made fresh.
+    refreshArchives();
+    if (moved.length > 0) refreshTags(...[...new Set(moved)].map(slugTag));
+  }
+  if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
+  return NextResponse.json({
+    ok: true,
+    settings: result.settings,
+    postAddress: await loadPostAddress(getRunner(), member.siteId),
+  });
 }

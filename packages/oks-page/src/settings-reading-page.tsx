@@ -1,5 +1,5 @@
 // Settings > Reading (design batch 5), for a signed-in member who may manage the settings.
-import { isSetupDone, listPageChoices, loadReadingSettings } from "@oks-page/core";
+import { isSetupDone, listPageChoices, loadPostAddress, loadReadingSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -28,13 +28,14 @@ export default async function ReadingSettingsPage() {
       version={process.env["OKS_VERSION"] ?? ""}
       selectedKey="settings"
       title="Reading"
-      subtitle="What visitors see first, and how lists and feeds show your posts."
+      subtitle="What visitors see first, how your posts' addresses look, and how lists and feeds show your posts."
       breadcrumbs={[{ label: "Settings" }, { label: "Reading" }]}
     >
       <SettingsLinks current="reading" />
       <ReadingSettingsScreen
         initial={await loadReadingSettings(getRunner(), member.siteId)}
         pages={await listPageChoices(getRunner(), member.siteId)}
+        postAddress={await loadPostAddress(getRunner(), member.siteId)}
       />
     </AdminFrame>
   );

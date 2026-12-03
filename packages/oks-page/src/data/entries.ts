@@ -557,7 +557,10 @@ export async function listPages(
   const siteId = await getSiteId();
   if (
     (base === "home" && reading.homeShows === "posts") ||
-    (reading.postsSlug && base === reading.postsSlug)
+    (reading.postsSlug &&
+      base === reading.postsSlug &&
+      // The list at the posts' word gives way to a published page of that address.
+      !(reading.postsAuto && (await publishedAt(siteId, base))))
   ) {
     const hidden = await unlistedPostIds(siteId);
     const marks = hidden.map(() => "?").join(", ");
@@ -580,6 +583,15 @@ export async function listPages(
   if (!type) return null;
   const { total } = await typeListWhere(siteId, type.key);
   return { pages: pageCount(total, perPage), archiveId: null, typeKey: type.key };
+}
+
+/** Whether a published entry has this address. */
+async function publishedAt(siteId: string, slug: string): Promise<boolean> {
+  const rows = await getRunner().all(
+    `select 1 as "found" from "entries" where "site_id" = ? and "slug" = ? and "status" = 'published' and "locale" = '' limit 1`,
+    [siteId, slug],
+  );
+  return rows.length > 0;
 }
 
 /**
