@@ -2,6 +2,7 @@
 // The state of a library list in the browser: the search and filters, the open folder, paging, and uploads with their
 // messages. The library screen and the picker in the editor both use it.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { announce } from "./admin-notes";
 import {
   loadLibrary,
   uploadFile,
@@ -100,6 +101,7 @@ export function useLibrary(initial?: {
   const upload = useCallback(
     async (files: File[]): Promise<string[]> => {
       const made: string[] = [];
+      const names: string[] = [];
       for (const file of files) {
         const key = ++counter.current;
         const patch = (change: Partial<UploadNote>) =>
@@ -112,10 +114,16 @@ export function useLibrary(initial?: {
           });
           patch({ state: "done", progress: 1 });
           made.push(result.id);
+          names.push(file.name);
         } catch (error) {
           patch({ state: "failed", message: (error as Error).message });
         }
       }
+      // Said once for the whole batch (each line under the upload button shows its own progress; a failure is an alert there).
+      if (made.length > 0)
+        announce(
+          made.length === 1 ? `${names[0]} is uploaded.` : `${made.length} files are uploaded.`,
+        );
       // The new files are shown: the search and the filters are cleared, the open folder stays.
       if (made.length > 0)
         await reload({ folder }).then(() => {

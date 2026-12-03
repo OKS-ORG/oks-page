@@ -13,6 +13,7 @@ import {
 } from "oks-ui";
 import { Modal } from "@oks-page/admin";
 import { useEffect, useState } from "react";
+import { announce } from "./admin-notes";
 import {
   deleteFile,
   editAddress,
@@ -160,6 +161,7 @@ export function MediaDetails({
     setConfirming(false);
     const result = await deleteFile(id);
     if (result.ok) {
+      announce(`${item?.fileName ?? "The file"} is deleted.`);
       onChanged(true);
       return;
     }

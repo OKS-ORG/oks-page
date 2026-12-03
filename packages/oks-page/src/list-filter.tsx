@@ -28,7 +28,8 @@ export function ListFilter({
   useEffect(() => setHost(document.querySelector(".oks-admin")), []);
   const chosen = choices.find((c) => c.value === value);
   return (
-    <Dropdown placement="bottom-end" {...(host ? { portalContainer: host } : {})}>
+    // The filters sit at the start of the list's bar, so the menu opens under the button and grows away from the side list.
+    <Dropdown placement="bottom-start" {...(host ? { portalContainer: host } : {})}>
       <DropdownTrigger>
         <Button variant="bordered" className="oks-list-chooser">
           {chosen ? `${label}: ${chosen.label}` : label}

@@ -230,11 +230,11 @@ export function MediaLibraryScreen({
         {lib.uploads.map((u) => (
           <li key={u.key}>
             {u.state === "uploading" ? (
-              <span role="status">
+              <span>
                 Uploading {u.name}… {Math.round(u.progress * 100)}%
               </span>
             ) : null}
-            {u.state === "done" ? <span role="status">Uploaded {u.name}.</span> : null}
+            {u.state === "done" ? <span>Uploaded {u.name}.</span> : null}
             {u.state === "failed" ? (
               <span role="alert">
                 {u.name} was not uploaded: {u.message}

@@ -18,11 +18,21 @@ export default function AdminError({
   const router = useRouter();
   const [trying, startTrying] = useTransition();
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  useEffect(() => console.error(error), [error]);
+  // The tab must say what is shown. The failed screen's own title can reach the page after this one, at any moment while
+  // the screen streams in (seen on GitHub's machines after steps 274 and 275), so it is put back for as long as this
+  // screen is shown: this screen's title is kept first in the head, which is the one the tab shows. The failed screen's
+  // title is left as it is, so the tab says its name again once "Try again" opens it.
   useEffect(() => {
-    console.error(error);
-    // The failed screen's own title can reach the page after this one's: the tab must say what is shown.
-    document.title = TITLE;
-  }, [error]);
+    const keep = () => {
+      const mine = document.head.querySelector("title[data-oks-error]");
+      if (mine && document.head.querySelector("title") !== mine) document.head.prepend(mine);
+    };
+    keep();
+    const watch = new MutationObserver(keep);
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, []);
 
   /** What the person can send to whoever looks after the site: where, when, and the reference in the server's log. */
   const details = () =>
@@ -44,7 +54,7 @@ export default function AdminError({
 
   return (
     <main id="main" tabIndex={-1}>
-      <title>{TITLE}</title>
+      <title data-oks-error="">{TITLE}</title>
       <h1>{TITLE}</h1>
       <p>
         Something went wrong on the site while making this screen. Nothing you saved is lost. Try

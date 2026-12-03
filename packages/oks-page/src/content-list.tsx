@@ -18,11 +18,15 @@ import {
 } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { announceAfterLoad } from "./admin-notes";
 import { ListFilter, type FilterChoice } from "./list-filter";
 import { RowMenu } from "./row-menu";
 import { listWhen, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
 import { useInBrowser, useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
+
+/** An entry's title for a sentence: “About”, or "The entry with no title". */
+const quoted = (title: string) => (title.trim() ? `“${title.trim()}”` : "The entry with no title");
 
 export interface ContentListProps {
   /** The screen's title ("Pages"). */
@@ -307,6 +311,11 @@ export function ContentList({
             })
           : await fetch(`/api/admin/entries/${entry.id}?forever=1`, { method: "DELETE" });
       if (response.ok) {
+        announceAfterLoad(
+          what === "restore"
+            ? `${quoted(entry.title)} is back from the trash, as a draft.`
+            : `${quoted(entry.title)} is deleted for good.`,
+        );
         window.location.assign(`/admin/${segment}?view=trash`);
         return;
       }
@@ -331,6 +340,11 @@ export function ContentList({
             })
           : await fetch(`/api/admin/entries/${entry.id}`, { method: "DELETE" });
       if (response.ok) {
+        announceAfterLoad(
+          what === "duplicate"
+            ? `${quoted(entry.title)} is copied. The copy is a draft.`
+            : `${quoted(entry.title)} is in the trash. You can restore it from there for 30 days.`,
+        );
         window.location.assign(`/admin/${segment}`);
         return;
       }
@@ -596,7 +610,10 @@ export function ContentList({
           columns={columns}
           paged={{ total, page, onPageChange: (next) => go({ page: String(next) }) }}
         />
-        {total === 0 ? <p role="status">{`No ${segment} match that.`}</p> : null}
+        {/* Always there (empty and hidden while something matches): a status that appears with its words is often not read. */}
+        <p role="status" className={total === 0 ? undefined : "oks-sr-only"}>
+          {total === 0 ? `No ${segment} match that.` : ""}
+        </p>
       </>
     );
 

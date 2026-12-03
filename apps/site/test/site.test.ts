@@ -2435,6 +2435,16 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     );
     await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await page.getByRole("link", { name: "Copy of Menu me", exact: true }).waitFor();
+    // What was done is said after the list loads again, in the admin's toast area that screen readers announce (audit Q5).
+    const said = async (words: string) => {
+      const note = page.locator(".oks-notes").getByText(words, { exact: true });
+      await note.waitFor();
+      expect(
+        await note.evaluate((el) => Boolean(el.closest('[aria-live="polite"], [role="status"]'))),
+        words,
+      ).toBe(true);
+    };
+    await said("“Menu me” is copied. The copy is a draft.");
     expect(
       await db.run("select status, slug from entries where title = 'Copy of Menu me'"),
     ).toEqual([{ status: "draft", slug: "copy-of-menu-me" }]);
@@ -2454,6 +2464,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await db.run("select status from entries where title = 'Copy of Menu me'")).toEqual([
       { status: "trash" },
     ]);
+    await said("“Copy of Menu me” is in the trash. You can restore it from there for 30 days.");
 
     // The posts: words, categories and comments in their own columns; a filter writes its choice on its button.
     await page.goto(site.base + "/admin/posts");
@@ -2464,6 +2475,13 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const all = await rows.count();
     expect(await rows.first().textContent()).toMatch(/\d+ words?/);
     await page.getByRole("button", { name: "Category", exact: true }).click();
+    // The menu opens under its button, not over the side list.
+    await page.getByRole("menuitemradio", { name: "All categories" }).waitFor();
+    const choiceBox = await page.getByRole("menu").boundingBox();
+    const buttonBox = await page
+      .getByRole("button", { name: "Category", exact: true })
+      .boundingBox();
+    expect(Math.round(choiceBox!.x)).toBeGreaterThanOrEqual(Math.round(buttonBox!.x) - 1);
     await page.getByRole("menuitemradio", { name: "Uncategorised" }).click();
     await page.getByRole("button", { name: "Category: Uncategorised" }).waitFor();
     expect(await rows.count()).toBeGreaterThan(0);
@@ -2512,6 +2530,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     // The search asks the server, starts again on page 1 and is kept in the address.
     await page.getByRole("searchbox", { name: "Search posts" }).fill("long 003");
     await page.getByText("Showing 1 to 1 of 1").waitFor();
+    // The count is a status that was there all along, so a screen reader says the new one (audit Q5).
+    await page.getByRole("status").filter({ hasText: "Showing 1 to 1 of 1" }).waitFor();
     await page.getByRole("table").getByRole("link", { name: "Long 003", exact: true }).waitFor();
     expect(new URL(page.url()).searchParams.get("q")).toBe("long 003");
     expect(new URL(page.url()).searchParams.get("page")).toBeNull();
@@ -2645,8 +2665,16 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await expect
         .poll(() => page.title(), { timeout: 5000 })
         .toBe("This screen could not be opened");
-      await page.waitForTimeout(1000);
+      // As seen on GitHub's machines: the failed screen's title arrives last, at the top of the head.
+      await page.evaluate(() => {
+        const late = document.createElement("title");
+        late.textContent = "Redirects";
+        late.id = "late-title";
+        document.head.prepend(late);
+      });
+      await page.waitForTimeout(500);
       expect(await page.title()).toBe("This screen could not be opened");
+      await page.evaluate(() => document.getElementById("late-title")?.remove());
       await page.getByText("Nothing you saved is lost.", { exact: false }).waitFor();
       await page.getByRole("button", { name: "Copy the details" }).waitFor();
       expect(
@@ -2659,6 +2687,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
     await page.getByRole("button", { name: "Try again" }).click();
     await page.getByRole("heading", { level: 1, name: "Redirects" }).waitFor();
+    // The tab is named after the screen again.
+    await expect.poll(() => page.title(), { timeout: 5000 }).toMatch(/^Redirects/);
     await page.close();
   });
 
@@ -3539,6 +3569,11 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
         buffer: await png("#0a0"),
       });
     await page.getByText("Uploaded Fresh upload.png.").waitFor();
+    // Said once in the admin's toast area, which screen readers announce (audit Q5).
+    await page
+      .locator(".oks-notes")
+      .getByText("Fresh upload.png is uploaded.", { exact: true })
+      .waitFor();
     await tile(page, /^Fresh-upload\.png/).waitFor();
     await page.getByRole("heading", { name: "Fresh-upload.png", level: 2 }).waitFor();
     // Making the sizes can take a while when the whole suite runs at once.
@@ -3685,7 +3720,13 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.getByText("Moved to the folder.").waitFor();
       await page.getByRole("button", { name: "Bakery 2", exact: true }).waitFor();
       expect(await violations(page), "library with the panel open").toEqual([]);
-      await page.getByRole("button", { name: "Close", exact: true }).click();
+      // The file panel's own Close (the upload's toast has one too).
+      const closePanel = () =>
+        page
+          .getByRole("region", { name: "File details" })
+          .getByRole("button", { name: "Close", exact: true })
+          .click();
+      await closePanel();
 
       // Described, it leaves the "No description" view.
       await page.getByRole("button", { name: /^No description \(\d+\)$/ }).click();
@@ -3693,7 +3734,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.getByRole("textbox", { name: "Description", exact: true }).fill("A rye loaf");
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect.poll(() => tile(page, /^Loaf-in-folder/).count()).toBe(0);
-      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await closePanel();
       await page.getByRole("button", { name: "All", exact: true }).click();
 
       // The list view: ticked files are taken out of the folder together, and the view is remembered.

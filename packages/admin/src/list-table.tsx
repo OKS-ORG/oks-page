@@ -82,7 +82,8 @@ export function ListTable<Row extends Record<string, unknown>>({
         />
       </div>
       <div className="oks-list-foot">
-        <p className="oks-list-count">{`Showing ${first} to ${last} of ${total}`}</p>
+        {/* Always on the screen, so a screen reader says the new count after a search, a filter, an order or a page. */}
+        <p className="oks-list-count" role="status">{`Showing ${first} to ${last} of ${total}`}</p>
         {pages > 1 ? (
           <Pagination
             aria-label={`${label} pages`}
