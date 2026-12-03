@@ -5,9 +5,13 @@
   "type": "module",
   "files": [
     "dist",
+    "bin",
     "cache-handlers",
     "src/site.css"
   ],
+  "bin": {
+    "oks-page-start": "bin/start.mjs"
+  },
   "exports": {
     "./*": {
       "types": "./dist/*.d.ts",

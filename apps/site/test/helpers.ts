@@ -1,7 +1,7 @@
 // Shared by the site tests: building the app, starting it, and putting data in the database.
 import type { TestDb } from "@oks-page/db/testing";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -33,7 +33,22 @@ export const freePort = () =>
     });
   });
 
-export async function startSite(kind: string, db: TestDb, extra: Record<string, string> = {}) {
+/** The launcher a new site's `npm start` runs: every processor core (step 266). */
+export const launcher = join(
+  siteDir,
+  "node_modules",
+  (JSON.parse(readFileSync(join(siteDir, "..", "..", "brand.json"), "utf8")) as { product: string })
+    .product,
+  "bin",
+  "start.mjs",
+);
+
+export async function startSite(
+  kind: string,
+  db: TestDb,
+  extra: Record<string, string> = {},
+  how: { launcher?: boolean } = {},
+) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const env: NodeJS.ProcessEnv = {
@@ -59,11 +74,18 @@ export async function startSite(kind: string, db: TestDb, extra: Record<string, 
     env["OKS_DATABASE_URL"] = process.env["DATABASE_URL"]!;
     env["OKS_PG_SEARCH_PATH"] = db.location;
   }
-  const server = spawn(process.execPath, [next, "start", "-p", String(port), "-H", "127.0.0.1"], {
-    cwd: siteDir,
-    env,
-    stdio: "pipe",
-  });
+  const server = spawn(
+    process.execPath,
+    [
+      how.launcher ? launcher : next,
+      ...(how.launcher ? [] : ["start"]),
+      "-p",
+      String(port),
+      "-H",
+      "127.0.0.1",
+    ],
+    { cwd: siteDir, env, stdio: "pipe" },
+  );
   let log = "";
   server.stdout?.on("data", (d) => (log += d));
   server.stderr?.on("data", (d) => (log += d));

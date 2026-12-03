@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { projectFiles } from "../../create-oks-page/src/generate";
-import { upgradeCommand } from "./cli-commands";
+import { START_SCRIPT, upgradeCommand } from "./cli-commands";
 import { SITE_FILES } from "./site-files";
 
 describe("oks upgrade", () => {
@@ -68,6 +68,30 @@ describe("oks upgrade", () => {
     expect(readFileSync(page, "utf8")).toBe(SITE_FILES["app/[[...slug]]/page.tsx"]);
     expect(first.out.at(-1)).toMatch(/files added, 1 file updated\. Build the site again/);
     writeFileSync(page, 'export { default, generateMetadata } from "oks-page/site"; // mine\n');
+    const second = lines();
+    upgradeCommand(second.say, dir);
+    expect(second.out).toEqual([
+      "The site has every file this version needs. Nothing was changed.",
+    ]);
+  });
+
+  test("UPG-05: a start script still as the installer wrote it now uses every core; one the owner changed is left (step 266)", () => {
+    mkdirSync(join(dir, "app"));
+    upgradeCommand(() => {}, dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "s", scripts: { build: "next build", start: "next start" } }, null, 2),
+    );
+    const first = lines();
+    expect(upgradeCommand(first.say, dir)).toBe(0);
+    expect(first.out).toContain("Updated package.json (npm start now uses every processor core)");
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    expect(pkg.scripts).toEqual({ build: "next build", start: START_SCRIPT });
+    expect(pkg.name).toBe("s");
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ scripts: { start: "next start -p 4000" } }),
+    );
     const second = lines();
     upgradeCommand(second.say, dir);
     expect(second.out).toEqual([

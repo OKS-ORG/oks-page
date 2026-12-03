@@ -26,6 +26,9 @@ export async function migrateCommand(out: Out): Promise<number> {
   }
 }
 
+/** The start script of a new site (bin/start.mjs): every processor core. */
+export const START_SCRIPT = "oks-page-start";
+
 /**
  * Site files an older version wrote with other words. A file that still reads exactly so was never changed by the owner, and is
  * brought up to date. Step 265: the public pages tell Next.js to keep finished pages (generateStaticParams).
@@ -57,6 +60,18 @@ export function upgradeCommand(out: Out, folder: string = process.cwd()): number
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
     added.push(path);
+  }
+  // Step 266: `npm start` uses every processor core. Only a start script still as the installer wrote it is changed.
+  const pkgFile = join(folder, "package.json");
+  try {
+    const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as { scripts?: Record<string, string> };
+    if (pkg.scripts?.["start"] === "next start") {
+      pkg.scripts["start"] = START_SCRIPT;
+      writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
+      updated.push("package.json (npm start now uses every processor core)");
+    }
+  } catch {
+    // A package.json that is not plain JSON is the owner's own: left as it is.
   }
   if (added.length + updated.length === 0) {
     out("The site has every file this version needs. Nothing was changed.");

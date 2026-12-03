@@ -33,6 +33,7 @@ export const FILES = {
   "@oks-page/db": ["dist", "drizzle"],
   [JSON.parse(readFileSync(join(root, "brand.json"), "utf8")).product]: [
     "dist",
+    "bin",
     "cache-handlers",
     "src/site.css",
   ],

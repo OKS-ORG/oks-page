@@ -1,5 +1,20 @@
 // Runs once when the server starts (Next.js "instrumentation"). A project re-exports it from its own instrumentation.ts.
 // It makes the tables of a new database. Set OKS_AUTO_MIGRATE=0 to run migrations yourself.
+
+/**
+ * Whether this process brings the database up to date and runs the scheduler and the background jobs: the only one, or the
+ * first of several (OKS_WORKER, set by bin/start.mjs).
+ */
+export function doesSiteWork(env: NodeJS.ProcessEnv = process.env): boolean {
+  const n = env["OKS_WORKER"];
+  return n === undefined || n === "" || n === "1";
+}
+
+/** The database is up to date: the launcher (bin/start.mjs) starts the other server processes, which never migrate. */
+function tellLauncher(): void {
+  if (process.env["OKS_WORKER"] === "1") process.send?.({ oks: "site-ready" });
+}
+
 export async function register(): Promise<void> {
   if (process.env["NEXT_RUNTIME"] !== "nodejs") return;
   // `next build` starts the server code too, with no database; only a running server migrates.
@@ -17,10 +32,13 @@ export async function register(): Promise<void> {
   } catch {
     // A database that is not there yet: the address is read again later.
   }
-  if (process.env["OKS_AUTO_MIGRATE"] === "0") return;
+  // With several server processes (bin/start.mjs), the first one does the site's own work; the others only answer visitors.
+  if (!doesSiteWork()) return;
+  if (process.env["OKS_AUTO_MIGRATE"] === "0") return tellLauncher();
   const { migrateDatabase } = await import("./db");
   const applied = await migrateDatabase();
   if (applied.length > 0) console.log(`[oks] Applied ${applied.length} database migration(s).`);
+  tellLauncher();
   // Image sizes that were being made when the last server stopped are queued again, and waiting ones are run.
   try {
     const [{ recoverStaleJobs }, { getRunner }, { kickMediaJobs }] = await Promise.all([

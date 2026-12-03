@@ -64,7 +64,8 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     scripts: {
       dev: "next dev",
       build: "next build",
-      start: "next start",
+      // Every processor core, as far as the memory allows (OKS_WORKERS sets how many); "next start" uses one.
+      start: `${PRODUCT}-start`,
       // Static mode: make the exported site in `out`, then send it to a place (Tools > Publish, or `oks publish`).
       export: "oks export . --uploads uploads",
     },

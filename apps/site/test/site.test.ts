@@ -20,7 +20,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createServer as createHttpServer, type Server } from "node:http";
+import { createServer as createHttpServer, get as httpGet, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, relative, sep } from "node:path";
 import { gzipSync, inflateRawSync } from "node:zlib";
@@ -573,6 +573,14 @@ for (const { kind, skip } of openers) {
       expect(res.headers.get("cache-tag")).toBe(
         `site:${siteId},entry:${entryId},type:page,menu:primary,menu:footer`,
       );
+      // Step 266: the page Next.js keeps after a visit (step 265) goes out with the same header and tags.
+      for (let i = 0; i < 3; i++) {
+        const again = await get("/about");
+        expect(again.headers.get("cache-control")).toBe(
+          "public, s-maxage=300, stale-while-revalidate=3600",
+        );
+        expect(again.headers.get("cache-tag")).toBe(res.headers.get("cache-tag"));
+      }
     });
 
     test("a public page sets no cookie", async () => {
@@ -17083,3 +17091,147 @@ describe(
     });
   },
 );
+
+// Step 266 (audit gap P1): `npm start` runs one server process per processor core (bin/start.mjs). Only the first brings
+// the database up to date and runs the scheduler and the background jobs; one that stops is started again; a stop ends all.
+describe("the site on several server processes (ST-21)", { timeout: 300_000 }, () => {
+  let db: TestDb;
+  let site: Awaited<ReturnType<typeof startSite>>;
+  let cookie = "";
+  const owner = { email: "anna@example.com", password: "a-long-password" };
+  type Answer = { pid: number; worker: string | null; scheduler: boolean; body: string };
+
+  /** One request on a connection of its own: each new connection may go to another process. */
+  const fresh = (path: string) =>
+    new Promise<Answer>((resolve, reject) => {
+      httpGet(site.base + path, { agent: false }, (res) => {
+        let body = "";
+        res.on("data", (d) => (body += d));
+        res.on("end", () => {
+          const who = path.startsWith("/api/test/process")
+            ? (JSON.parse(body) as Omit<Answer, "body">)
+            : { pid: 0, worker: null, scheduler: false };
+          resolve({ ...who, body });
+        });
+      }).on("error", reject);
+    });
+  const until = async (what: string, ok: () => boolean | Promise<boolean>, ms = 30_000) => {
+    const started = Date.now();
+    while (!(await ok())) {
+      if (Date.now() - started > ms) throw new Error(`${what}, after ${ms} ms:\n${site.log()}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
+  /** worker number -> pid, from the processes that answered */
+  const processes = new Map<string, Answer>();
+  const look = async (times: number) => {
+    for (let i = 0; i < times; i++) {
+      const a = await fresh("/api/test/process");
+      processes.set(String(a.worker), a);
+    }
+  };
+
+  beforeAll(async () => {
+    buildSite();
+    db = await openSqlite(join(mkdtempSync(join(tmpdir(), "oks-cores-")), "site.sqlite"));
+    site = await startSite(
+      "sqlite",
+      db,
+      { OKS_SECRET: "c".repeat(40), OKS_WORKERS: "3" },
+      { launcher: true },
+    );
+    const made = await fetch(site.base + "/api/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        siteName: "Three",
+        starterContent: true,
+        admin: { name: "Anna", ...owner },
+      }),
+    });
+    expect(made.status).toBe(200);
+    const signIn = await fetch(site.base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: site.base },
+      body: JSON.stringify(owner),
+    });
+    expect(signIn.status).toBe(200);
+    cookie = signIn.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+  }, 300_000);
+
+  afterAll(async () => {
+    if (site?.server.exitCode === null) site.server.kill("SIGKILL");
+    for (const a of processes.values()) {
+      try {
+        process.kill(a.pid, "SIGKILL");
+      } catch {
+        /* already gone */
+      }
+    }
+    await db?.close();
+  });
+
+  test("three processes answer; only the first runs the scheduler", async () => {
+    await until("three processes answered", async () => {
+      await look(6);
+      return processes.size === 3;
+    });
+    expect([...processes.keys()].sort()).toEqual(["1", "2", "3"]);
+    expect(new Set([...processes.values()].map((a) => a.pid)).size).toBe(3);
+    expect(processes.get("1")!.scheduler).toBe(true);
+    expect(processes.get("2")!.scheduler).toBe(false);
+    expect(processes.get("3")!.scheduler).toBe(false);
+    expect(site.log()).toContain("with 3 server processes");
+  });
+
+  test("a save through one process shows at once on every process", async () => {
+    const about = (await db.run("select id, revision from entries where slug = 'about'"))[0]!;
+    for (let i = 0; i < 6; i++) await fresh("/about");
+    const put = await fetch(`${site.base}/api/admin/entries/${String(about["id"])}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", origin: site.base, cookie },
+      body: JSON.stringify({
+        title: "About",
+        slugPart: "about",
+        status: "published",
+        revision: Number(about["revision"]),
+        blocks: [
+          {
+            id: "p1",
+            type: "paragraph",
+            props: {},
+            children: [],
+            content: [{ type: "text", text: "Seen by all three." }],
+          },
+        ],
+      }),
+    });
+    expect(put.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 1000));
+    for (let i = 0; i < 9; i++)
+      expect((await fresh("/about")).body, `visit ${i}`).toContain("Seen by all three.");
+  });
+
+  test("a process that stops is started again in its place", async () => {
+    const before = processes.get("2")!.pid;
+    process.kill(before, "SIGKILL");
+    await until("process 2 said it stopped", () => site.log().includes("Server process 2 stopped"));
+    await until("a new process 2 answered", async () => {
+      await look(3);
+      return processes.get("2")!.pid !== before;
+    });
+    expect(processes.get("2")!.scheduler).toBe(false);
+  });
+
+  test("a stop ends every process, with code 0", async () => {
+    const exited = new Promise<number | null>((r) => site.server.once("exit", (code) => r(code)));
+    site.server.kill("SIGTERM");
+    expect(await exited).toBe(0);
+    for (const a of processes.values()) {
+      expect(() => process.kill(a.pid, 0), `process ${a.worker}`).toThrow();
+    }
+  });
+});

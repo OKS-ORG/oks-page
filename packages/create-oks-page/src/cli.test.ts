@@ -139,6 +139,8 @@ describe("the project", () => {
     );
     const pkg = JSON.parse(files["package.json"]!);
     expect(pkg.scripts.export).toBe("oks export . --uploads uploads");
+    // Step 266: `npm start` uses every processor core (the product's bin/start.mjs).
+    expect(pkg.scripts.start).toBe(`${PRODUCT}-start`);
     expect(pkg.devDependencies[`@${PRODUCT}/cli`]).toMatch(/^\d+\.\d+\.\d+/);
     // The list in a new project is the one this repository's own site uses, so what `oks export --check` reads is the same.
     const own = JSON.parse(
