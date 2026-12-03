@@ -2,6 +2,8 @@
 // The form of /collect/<token>: a name, some text and files. It sends them as one form and tells the client, in words, what
 // arrived or what was wrong.
 import { Alert, Button, TextAreaField, TextField } from "oks-ui";
+// A public page: the root layout does not bring the parts' styles (layout.tsx).
+import "oks-ui/components.css";
 import { useState } from "react";
 
 export function CollectForm({

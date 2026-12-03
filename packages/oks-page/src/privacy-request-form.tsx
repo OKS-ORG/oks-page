@@ -1,6 +1,8 @@
 "use client";
 // The visitor's form: an address and what they would like. The answer is always the same: an email with a link is on its way.
 import { Alert, Button, RadioGroupField, TextField } from "oks-ui";
+// A public page: the root layout does not bring the parts' styles (layout.tsx).
+import "oks-ui/components.css";
 import { useState } from "react";
 
 export function PrivacyRequestForm() {

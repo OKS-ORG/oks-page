@@ -20,6 +20,8 @@ import {
 import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+// The parts' own styles: the public pages leave them out (layout.tsx).
+import "oks-ui/components.css";
 import "@oks-page/admin/shell.css";
 import "@oks-page/admin/looks.css";
 import "@oks-page/admin/base.css";

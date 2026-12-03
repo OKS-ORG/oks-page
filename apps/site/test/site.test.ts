@@ -397,6 +397,25 @@ for (const { kind, skip } of openers) {
         expect(prerendered, slug).not.toContain(slug);
       expect(existsSync(join(siteDir, ".next", "server", "app", "about.html"))).toBe(false);
     });
+
+    test("SEO-56 a public page stays light: its styles and scripts, compressed, stay under a budget", async () => {
+      // Measured 3 Dec 2026: 10 KB of styles (the admin's parts' sheet left out) and 186 KB of scripts (about 165 KB of it is
+      // Next.js and React). A heavier page fails here, so a large part cannot reach every visitor unnoticed.
+      for (const path of ["/", "/about"]) {
+        const html = await text(path);
+        const files = (pattern: RegExp) => [...html.matchAll(pattern)].map((m) => m[1]!);
+        const weigh = async (list: string[]) => {
+          let total = 0;
+          for (const src of list)
+            total += gzipSync(Buffer.from(await (await get(src)).arrayBuffer())).length;
+          return Math.round(total / 1024);
+        };
+        const css = await weigh(files(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g));
+        const js = await weigh(files(/<script[^>]+src="([^"]+)"/g));
+        expect(css, `${path}: styles in KB`).toBeLessThanOrEqual(16);
+        expect(js, `${path}: scripts in KB`).toBeLessThanOrEqual(200);
+      }
+    });
   });
 }
 

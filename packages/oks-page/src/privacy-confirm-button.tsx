@@ -2,6 +2,8 @@
 // The button that confirms a request. Opening the link only shows this page; the request is confirmed when the person
 // presses the button, so a program that fetches the link (an email scanner) confirms nothing.
 import { Alert, Button } from "oks-ui";
+// A public page: the root layout does not bring the parts' styles (layout.tsx).
+import "oks-ui/components.css";
 import { useState } from "react";
 
 export function PrivacyConfirmButton({ token }: { token: string }) {
