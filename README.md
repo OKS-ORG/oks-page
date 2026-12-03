@@ -18,6 +18,19 @@ npm run dev
 
 Then open <http://localhost:3000/admin/setup> and follow the three steps. PostgreSQL instead of SQLite: `npm create oks-page@beta my-site -- --db postgres --database-url postgres://user:password@host/db`.
 
+## Run it on a server
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` runs one server process for each processor core, as many as the memory allows (`OKS_WORKERS` sets how many). Plan on up to about 770 MB for each process under heavy use; `OKS_HEAP_MB` changes its JavaScript limit (384 by default). Put a web server such as nginx or Caddy in front for HTTPS. If visitors reach the site through a CDN, or through a proxy on another machine outside your private network, list that proxy's addresses in `OKS_TRUSTED_PROXIES` (for example `203.0.113.0/24`), so the limits on sign-in and comments see each visitor's real address.
+
+## Update a site
+
+Set the new version for `oks-page` and `@oks-page/cli` in `package.json` and run `npm install`, then run `npx oks upgrade`, `npm run build`, and start the site again. `oks upgrade` adds the files of screens added since your version and brings up to date the files you never changed; it leaves your own changes alone. The database is brought up to date when the site starts.
+
 ## What is in it
 
 - **Writing:** pages and posts, a writing editor and a layout editor made of blocks, saved copies you can go back to, scheduled publishing, a trash, and comments.

@@ -74,11 +74,15 @@ try {
   const port = 4100 + (process.pid % 800);
   const base = `http://127.0.0.1:${port}`;
   let log = "";
-  // Next.js itself, not through npm: killing npm would leave the server running.
-  const nextBin = join(project, "node_modules", "next", "dist", "bin", "next");
-  server = spawn(process.execPath, [nextBin, "start", "-p", String(port), "-H", "127.0.0.1"], {
+  // What `npm start` runs in a new site (step 266): the launcher, here with two server processes. Run with node, not through
+  // npm: killing npm would leave the server running.
+  const start = JSON.parse(readFileSync(pkgFile, "utf8")).scripts?.start;
+  if (start !== `${product}-start`) throw new Error(`the start script is "${start}"`);
+  const launcher = join(project, "node_modules", product, "bin", "start.mjs");
+  server = spawn(process.execPath, [launcher, "-p", String(port), "-H", "127.0.0.1"], {
     cwd: project,
     stdio: "pipe",
+    env: { ...process.env, OKS_WORKERS: "2" },
   });
   server.stdout.on("data", (d) => (log += d));
   server.stderr.on("data", (d) => (log += d));
@@ -93,6 +97,10 @@ try {
   }
   if (!/\[oks\] Applied \d+ database migration/.test(log))
     throw new Error(`the first start did not make the tables:\n${log}`);
+  for (let i = 0; !log.includes("with 2 server processes"); i++) {
+    if (i > 150) throw new Error(`the second server process did not start:\n${log}`);
+    await sleep(200);
+  }
 
   say("setup wizard in a browser");
   const { chromium } = createRequire(join(root, "apps/site/package.json"))("playwright-core");
@@ -138,7 +146,11 @@ try {
   await page.getByRole("heading", { name: "This page does not exist" }).waitFor();
   await browser.close();
   browser = undefined;
-  server.kill();
+  // A stop ends both processes, and the launcher with code 0.
+  const exited = new Promise((resolve) => server.once("exit", resolve));
+  server.kill("SIGTERM");
+  const code = await exited;
+  if (code !== 0) throw new Error(`the site stopped with code ${code}:\n${log}`);
   server = undefined;
 
   say("oks export and oks publish");
