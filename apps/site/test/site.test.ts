@@ -17099,7 +17099,14 @@ describe("the site on several server processes (ST-21)", { timeout: 300_000 }, (
   let site: Awaited<ReturnType<typeof startSite>>;
   let cookie = "";
   const owner = { email: "anna@example.com", password: "a-long-password" };
-  type Answer = { pid: number; worker: string | null; scheduler: boolean; body: string };
+  type Answer = {
+    pid: number;
+    worker: string | null;
+    scheduler: boolean;
+    arenas?: string | null;
+    heapLimitMb?: number;
+    body: string;
+  };
 
   /** One request on a connection of its own: each new connection may go to another process. */
   const fresh = (path: string) =>
@@ -17137,7 +17144,12 @@ describe("the site on several server processes (ST-21)", { timeout: 300_000 }, (
     site = await startSite(
       "sqlite",
       db,
-      { OKS_SECRET: "c".repeat(40), OKS_WORKERS: "3" },
+      {
+        OKS_SECRET: "c".repeat(40),
+        OKS_WORKERS: "3",
+        // The 100 photos below go to a folder of their own: in the shared one, every later backup test would pack them.
+        OKS_UPLOADS_DIR: mkdtempSync(join(tmpdir(), "oks-cores-uploads-")),
+      },
       { launcher: true },
     );
     const made = await fetch(site.base + "/api/setup", {
@@ -17185,6 +17197,12 @@ describe("the site on several server processes (ST-21)", { timeout: 300_000 }, (
     expect(processes.get("2")!.scheduler).toBe(false);
     expect(processes.get("3")!.scheduler).toBe(false);
     expect(site.log()).toContain("with 3 server processes");
+    // Step 267 (audit gap P2): each process gives memory back and has a JavaScript limit of about 384 MB.
+    for (const a of processes.values()) {
+      expect(a.arenas, `process ${a.worker}`).toBe("2");
+      expect(a.heapLimitMb, `process ${a.worker}`).toBeGreaterThanOrEqual(384);
+      expect(a.heapLimitMb, `process ${a.worker}`).toBeLessThan(600);
+    }
   });
 
   test("a save through one process shows at once on every process", async () => {
@@ -17213,6 +17231,51 @@ describe("the site on several server processes (ST-21)", { timeout: 300_000 }, (
     await new Promise((r) => setTimeout(r, 1000));
     for (let i = 0; i < 9; i++)
       expect((await fresh("/about")).body, `visit ${i}`).toContain("Seen by all three.");
+  });
+
+  test("100 large photos: the memory used to make their sizes is given back (step 267, audit gap P2)", async () => {
+    const rss = (pid: number) =>
+      Math.round(
+        Number(readFileSync(`/proc/${pid}/status`, "utf8").match(/VmRSS:\s+(\d+)/)?.[1] ?? 0) /
+          1024,
+      );
+    const pids = [...processes.values()].map((a) => a.pid);
+    const before = pids.map(rss);
+    const upload = async (i: number) => {
+      const buf = await sharp({
+        create: { width: 2400, height: 1600, channels: 3, background: { r: i, g: 90, b: 200 - i } },
+      })
+        .jpeg({ quality: 85 })
+        .toBuffer();
+      const form = new FormData();
+      form.append("file", new Blob([new Uint8Array(buf)], { type: "image/jpeg" }), `p-${i}.jpg`);
+      const r = await fetch(site.base + "/api/admin/media", {
+        method: "POST",
+        headers: { origin: site.base, cookie },
+        body: form,
+      });
+      expect(r.status, `photo ${i}`).toBeLessThan(300);
+    };
+    for (let i = 0; i < 100; i += 5)
+      await Promise.all(Array.from({ length: 5 }, (_, k) => upload(i + k)));
+    await until(
+      "every photo has its sizes",
+      async () =>
+        Number(
+          (await db.run("select count(*) as n from media where status <> 'ready'"))[0]!["n"],
+        ) === 0,
+      240_000,
+    );
+    const after = pids.map(rss);
+    // Measured here (a process's first photos also load the image library and the admin code): without the fix one
+    // process grew 1,140 MB (190 to 1,330 MB); with it, 339 MB (181 to 520 MB).
+    for (const [i, pid] of pids.entries()) {
+      expect(
+        after[i]! - before[i]!,
+        `process ${pid}: ${before[i]} MB, then ${after[i]} MB`,
+      ).toBeLessThan(500);
+      expect(after[i], `process ${pid}`).toBeLessThan(700);
+    }
   });
 
   test("a process that stops is started again in its place", async () => {

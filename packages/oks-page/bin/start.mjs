@@ -3,7 +3,8 @@
 // the same port. `npm start` runs it in a new site ("start": "oks-page-start"); `next start` still works, on one core.
 //
 // - How many: OKS_WORKERS (a number, or "auto", the default): the cores, but no more than the memory allows (each process
-//   needs about 450 MB; 640 MB is set aside for each, and 512 MB for the system), and at least one.
+//   needs 450 to 770 MB; 768 MB is set aside for each, and 512 MB for the system), and at least one.
+// - Memory: each process gives back what it used for photos, and its JavaScript memory is limited (memorySettings).
 // - The first process starts alone and does the work done once for the site: it brings the database up to date, then runs
 //   the scheduler and the background jobs. The others start when it answers, and only answer visitors (OKS_WORKER=2, 3...).
 // - A process that stops by itself is started again, after a second, in its place (the first one's work included). One
@@ -20,7 +21,8 @@ import { setTimeout } from "node:timers";
 import { fileURLToPath } from "node:url";
 
 const MB = 1024 * 1024;
-const PER_PROCESS = 640 * MB;
+// Step 267: measured up to 770 MB for one process under heavy load (photos, then 200 visitors at once).
+const PER_PROCESS = 768 * MB;
 const FOR_THE_SYSTEM = 512 * MB;
 
 /** How many server processes to start. */
@@ -36,6 +38,25 @@ export function workerCount(
   }
   const byMemory = Math.floor((memory - FOR_THE_SYSTEM) / PER_PROCESS);
   return Math.max(1, Math.min(cores, byMemory));
+}
+
+/**
+ * The memory settings of each server process (audit gap P2, step 267). Measured with 3,000 posts, 400 large photos and
+ * 200 visitors at once: one process grew to 1.4 to 1.8 GB and stayed there, of which JavaScript held only 150 to 250 MB.
+ * - MALLOC_ARENA_MAX=2: Linux's memory allocator otherwise keeps a pool of memory per thread and seldom gives it back,
+ *   so the memory used once to resize photos stayed taken (1.3 GB after the photos; 400 MB with this setting).
+ * - A limit on JavaScript's memory (OKS_HEAP_MB, 384 by default): otherwise Node lets it grow to a share of the
+ *   machine's memory before cleaning up (up to 650 MB measured), which a small server does not have.
+ * A setting the owner made (MALLOC_ARENA_MAX, or --max-old-space-size in NODE_OPTIONS) is kept.
+ */
+export function memorySettings(env = process.env) {
+  const asked = Number((env.OKS_HEAP_MB ?? "").trim() || 384);
+  const heapMb = Number.isInteger(asked) && asked >= 64 ? asked : 384;
+  const own = /--max-old-space-size/.test(env.NODE_OPTIONS ?? "");
+  return {
+    env: env.MALLOC_ARENA_MAX ? {} : { MALLOC_ARENA_MAX: "2" },
+    execArgv: own ? [] : [`--max-old-space-size=${heapMb}`],
+  };
 }
 
 /** The port and host, from `-p`/`--port` and `-H`/`--hostname`, else PORT and HOSTNAME, else 3000 and every address. */
@@ -71,8 +92,10 @@ export function startSite({
   const next = createRequire(path.join(path.resolve(folder), "package.json")).resolve(
     "next/dist/bin/next",
   );
+  const memory = memorySettings(env);
   cluster.setupPrimary({
     exec: next,
+    execArgv: [...process.execArgv, ...memory.execArgv],
     args: ["start", "-p", String(port), ...(host ? ["-H", host] : [])],
     cwd: folder,
   });
@@ -88,6 +111,7 @@ export function startSite({
   const fork = (n) => {
     const worker = cluster.fork({
       ...env,
+      ...memory.env,
       OKS_WORKER: String(n),
       OKS_WORKERS_TOTAL: String(count),
     });

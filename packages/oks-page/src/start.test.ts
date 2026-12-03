@@ -2,7 +2,7 @@
 // processes, which port, and that only the first one does the site's own work.
 import { describe, expect, test } from "vitest";
 // @ts-expect-error plain JavaScript, with no type file: it runs before anything is built
-import { listenOptions, workerCount } from "../bin/start.mjs";
+import { listenOptions, memorySettings, workerCount } from "../bin/start.mjs";
 import { doesSiteWork } from "./instrumentation";
 
 const GB = 1024 * 1024 * 1024;
@@ -11,8 +11,9 @@ describe("the launcher (step 266)", () => {
   test("START-01: by default one process per core, as far as the memory allows, and at least one", () => {
     expect(workerCount({}, 6, 16 * GB)).toBe(6);
     expect(workerCount({ OKS_WORKERS: "auto" }, 6, 16 * GB)).toBe(6);
-    // 2 GB: (2048 - 512) / 640 = 2 processes, though there are 8 cores.
+    // 2 GB: (2048 - 512) / 768 = 2 processes, though there are 8 cores; 1.5 GB: one.
     expect(workerCount({}, 8, 2 * GB)).toBe(2);
+    expect(workerCount({}, 8, 1.5 * GB)).toBe(1);
     expect(workerCount({}, 4, 0.5 * GB)).toBe(1);
     expect(workerCount({}, 1, 64 * GB)).toBe(1);
   });
@@ -40,6 +41,18 @@ describe("the launcher (step 266)", () => {
       host: "localhost",
     });
     expect(() => listenOptions(["-p", "x"], {})).toThrow(/is not a port number/);
+  });
+
+  test("START-05: each process gives memory back (MALLOC_ARENA_MAX=2) and has a JavaScript limit; the owner's own settings stay (step 267)", () => {
+    expect(memorySettings({})).toEqual({
+      env: { MALLOC_ARENA_MAX: "2" },
+      execArgv: ["--max-old-space-size=384"],
+    });
+    expect(memorySettings({ OKS_HEAP_MB: "1024" }).execArgv).toEqual(["--max-old-space-size=1024"]);
+    expect(memorySettings({ OKS_HEAP_MB: "lots" }).execArgv).toEqual(["--max-old-space-size=384"]);
+    expect(memorySettings({ OKS_HEAP_MB: "10" }).execArgv).toEqual(["--max-old-space-size=384"]);
+    expect(memorySettings({ MALLOC_ARENA_MAX: "4" }).env).toEqual({});
+    expect(memorySettings({ NODE_OPTIONS: "--max-old-space-size=2048" }).execArgv).toEqual([]);
   });
 
   test("START-04: only the first process (or the only one) migrates and runs the scheduler and background jobs", () => {

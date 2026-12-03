@@ -47,9 +47,14 @@ function limitMessage(max: number): string {
 
 type Sharp = typeof SharpFactory;
 let sharpLoaded: Promise<Sharp> | null = null;
-// sharp is a large native library: it is loaded when the first image arrives, not when the site starts.
+// sharp is a large native library: it is loaded when the first image arrives, not when the site starts. Its own cache of
+// finished steps is off (step 267, memory): each picture is read once, so it only kept up to 50 MB taken after the work.
 const loadSharp = (): Promise<Sharp> =>
-  (sharpLoaded ??= import("sharp").then((m) => m.default as unknown as Sharp));
+  (sharpLoaded ??= import("sharp").then((m) => {
+    const sharp = m.default as unknown as Sharp;
+    sharp.cache(false);
+    return sharp;
+  }));
 
 /** Runs the image work. Any failure while decoding means the file is damaged. */
 async function guarded<T>(work: () => Promise<T>): Promise<T> {
