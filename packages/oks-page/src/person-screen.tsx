@@ -160,6 +160,14 @@ export function PersonScreen({
               ))}
             </ul>
           )}
+          {person.entries > entries.length ? (
+            <p className="oks-list-path">
+              {`The ${entries.length} changed last of ${person.entries}. `}
+              <a href={`/admin/posts?author=${encodeURIComponent(person.name)}`}>
+                {`All posts by ${person.name}`}
+              </a>
+            </p>
+          ) : null}
         </Card>
         {you ? null : (
           <Card as="section" aria-label="Remove" className="oks-person-card">

@@ -20,13 +20,22 @@ const STATUS = { forbidden: 403, invalid: 400, not_found: 404, closed: 400 } as 
 export async function GET(request: Request) {
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
-  const status = new URL(request.url).searchParams.get("status") ?? "pending";
-  const listed = await listComments(getRunner(), await actorOf(member), member.siteId, status);
+  const asked = new URL(request.url).searchParams;
+  const status = asked.get("status") ?? "pending";
+  const page = Number(asked.get("page") ?? "1");
+  const listed = await listComments(
+    getRunner(),
+    await actorOf(member),
+    member.siteId,
+    status,
+    Number.isFinite(page) ? page : 1,
+  );
   if (!listed.ok) return reply(listed, STATUS[listed.code]);
   return NextResponse.json({
     ...(await commentSettings(getRunner(), member.siteId)),
     comments: listed.comments,
     counts: listed.counts,
+    page: listed.page,
   });
 }
 

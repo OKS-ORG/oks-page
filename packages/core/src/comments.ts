@@ -310,30 +310,47 @@ export interface ListedComment {
   links: number;
 }
 
-/** The comments with one status, newest first, for the moderation screen. */
+/** The comments a page of the moderation screen holds. */
+export const COMMENT_PAGE_SIZE = 50;
+
+/** One page of the comments with one status, newest first, for the moderation screen; a page past the end gives the last. */
 export async function listComments(
   runner: SqlRunner,
   actor: Actor,
   siteId: string,
   status: string,
-): Promise<{ ok: true; comments: ListedComment[]; counts: Record<CommentStatus, number> } | Fail> {
+  page = 1,
+): Promise<
+  | {
+      ok: true;
+      comments: ListedComment[];
+      counts: Record<CommentStatus, number>;
+      /** The page given, from 1. */
+      page: number;
+    }
+  | Fail
+> {
   if (!actor.can("comments.moderate")) return fail("forbidden", "You may not moderate comments.");
   const wanted = (COMMENT_STATUSES as readonly string[]).includes(status) ? status : "pending";
-  const rows = await runner.all(
-    `select c."id", c."author_name", c."author_user_id", c."content", c."created_at", c."status", c."entry_id", e."title", e."slug", e."author_id" as "post_author", p."author_name" as "parent_name"
-       from "comments" c join "entries" e on e."id" = c."entry_id" left join "comments" p on p."id" = c."parent_id"
-      where c."site_id" = ? and c."status" = ? order by c."created_at" desc, c."id" limit 200`,
-    [siteId, wanted],
-  );
   const counts: Record<CommentStatus, number> = { pending: 0, approved: 0, spam: 0, trash: 0 };
   for (const r of await runner.all(
     `select "status", count(*) as n from "comments" where "site_id" = ? group by "status"`,
     [siteId],
   ))
     counts[String(r["status"]) as CommentStatus] = Number(r["n"]);
+  const pages = Math.max(1, Math.ceil(counts[wanted as CommentStatus] / COMMENT_PAGE_SIZE));
+  const shown = Math.min(Math.max(Math.trunc(page) || 1, 1), pages);
+  const rows = await runner.all(
+    `select c."id", c."author_name", c."author_user_id", c."content", c."created_at", c."status", c."entry_id", e."title", e."slug", e."author_id" as "post_author", p."author_name" as "parent_name"
+       from "comments" c join "entries" e on e."id" = c."entry_id" left join "comments" p on p."id" = c."parent_id"
+      where c."site_id" = ? and c."status" = ? order by c."created_at" desc, c."id"
+      limit ${COMMENT_PAGE_SIZE} offset ${(shown - 1) * COMMENT_PAGE_SIZE}`,
+    [siteId, wanted],
+  );
   return {
     ok: true,
     counts,
+    page: shown,
     comments: rows.map((r) => ({
       id: String(r["id"]),
       name: String(r["author_name"]),

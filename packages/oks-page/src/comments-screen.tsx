@@ -11,6 +11,7 @@ import {
   Checkbox,
   Chip,
   EmptyState,
+  Pagination,
   Tab,
   Tabs,
   TextAreaField,
@@ -62,7 +63,12 @@ const OFFERED: Record<CommentStatus, { action: Action; label: string; danger?: b
 export interface Listing {
   comments: ListedComment[];
   counts: Record<CommentStatus, number>;
+  /** Which page of the view this is, from 1. */
+  page?: number;
 }
+
+/** The comments on a page of a view (core, COMMENT_PAGE_SIZE). */
+const PAGE_SIZE = 50;
 
 const face = (name: string) => (
   // The name beside it says who: the picture is not read out.
@@ -125,8 +131,8 @@ export function CommentsScreen({
   const current = listing.comments.find((c) => c.id === chosen) ?? listing.comments[0];
   const marked = ticked.filter((id) => listing.comments.some((c) => c.id === id));
 
-  async function show(next: CommentStatus) {
-    const response = await fetch(`/api/admin/comments?status=${next}`);
+  async function show(next: CommentStatus, page = 1) {
+    const response = await fetch(`/api/admin/comments?status=${next}&page=${page}`);
     const body = (await response.json().catch(() => null)) as
       (Listing & { error?: { message?: string } }) | null;
     if (!response.ok || !body?.comments) {
@@ -134,7 +140,7 @@ export function CommentsScreen({
       return;
     }
     setStatus(next);
-    setListing({ comments: body.comments, counts: body.counts });
+    setListing({ comments: body.comments, counts: body.counts, page: body.page ?? 1 });
     setTicked([]);
     setReply(null);
   }
@@ -165,7 +171,8 @@ export function CommentsScreen({
     }
     setDeleting(null);
     if (done > 0) setNote(done === 1 ? DONE[action][0] : DONE[action][1](done));
-    await show(status);
+    // The same page again: the server gives the last one when fewer are left.
+    await show(status, listing.page ?? 1);
     // The menu's count of waiting comments is drawn with the page: ask for it again.
     router.refresh();
     setBusy(false);
@@ -261,6 +268,15 @@ export function CommentsScreen({
               </li>
             ))}
           </ul>
+          {listing.counts[status] > PAGE_SIZE ? (
+            <Pagination
+              aria-label="Comment pages"
+              total={listing.counts[status]}
+              pageSize={PAGE_SIZE}
+              page={listing.page ?? 1}
+              onChange={(page) => void show(status, page)}
+            />
+          ) : null}
         </Card>
         {current ? (
           <Card as="section" aria-label="The chosen comment" className="oks-moderate-one">

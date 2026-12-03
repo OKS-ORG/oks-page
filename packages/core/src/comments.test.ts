@@ -6,6 +6,7 @@ import {
   addComment,
   approvedComments,
   checkCommentInput,
+  COMMENT_PAGE_SIZE,
   commentSettings,
   commentsEnabled,
   countLinks,
@@ -22,6 +23,7 @@ import { DEFAULT_ROLES } from "./roles.js";
 import { runSetup } from "./setup.js";
 
 const T = new Date(1_700_000_000_000);
+const DAYS_AGO_120 = 120 * 86_400_000;
 const actorOf = (userId: string, role: string): Actor => {
   const caps = DEFAULT_ROLES.find((r) => r.key === role)!.capabilities;
   return { userId, can: (capability) => caps.includes(capability) };
@@ -187,6 +189,38 @@ for (const { kind, open, skip } of openers) {
       expect((await approvedComments(db.runner, siteId, postId)).comments).toEqual([]);
       await moderateComment(db.runner, anna, siteId, sent.id, "restore");
       expect(await pendingCommentCount(db.runner, siteId)).toBe(1);
+    });
+
+    test("LIST-07 the moderation list comes in pages of 50, newest first, and every waiting comment is on one of them", async () => {
+      const start = Date.now() - DAYS_AGO_120;
+      for (let i = 1; i <= 120; i++)
+        await db.run(
+          "insert into comments (id, site_id, entry_id, author_name, content, status, created_at) values (?, ?, ?, ?, 'Hi', 'pending', ?)",
+          [
+            newId(),
+            siteId,
+            postId,
+            `Visitor ${String(i).padStart(3, "0")}`,
+            new Date(start + i * 60_000),
+          ],
+        );
+      const names: string[] = [];
+      for (const page of [1, 2, 3]) {
+        const listed = await listComments(db.runner, anna, siteId, "pending", page);
+        if (!listed.ok) throw new Error("not listed");
+        expect(listed.page).toBe(page);
+        expect(listed.counts.pending).toBe(120);
+        expect(listed.comments).toHaveLength(page < 3 ? COMMENT_PAGE_SIZE : 20);
+        names.push(...listed.comments.map((c) => c.name));
+      }
+      expect(new Set(names).size).toBe(120);
+      expect([names[0], names.at(-1)]).toEqual(["Visitor 120", "Visitor 001"]);
+      // A page past the end, as after the last comments of a page were decided on, gives the last one.
+      expect(await listComments(db.runner, anna, siteId, "pending", 7)).toMatchObject({ page: 3 });
+      expect(await listComments(db.runner, anna, siteId, "approved", 2)).toMatchObject({
+        page: 1,
+        comments: [],
+      });
     });
 
     test("a comment is deleted for good only from the trash; turning comments off hides them", async () => {
