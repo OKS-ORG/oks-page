@@ -33,8 +33,22 @@ import { ThemedPage, type ThemedPageInfo } from "./theme-layout";
 
 type Props = { params: Promise<{ slug?: string[] }> };
 
+/** The one address made while the site is built (no database then): it is never a page. See generateStaticParams. */
+export const BUILD_PLACEHOLDER = "oks-build-placeholder";
+
+/**
+ * Why this exists: with an address list, Next.js keeps each finished page after its first visit and makes it again only
+ * when a save marks it out of date (the cache tags, decision D82). Without one, every visit made the whole page again
+ * (about 70 pages a second per server, audit gap P1). Next.js needs at least one address here; the real ones are only
+ * known at run time, so it gets a placeholder that answers "not found" without asking the database.
+ */
+export function generateStaticParams(): { slug: string[] }[] {
+  return [{ slug: [BUILD_PLACEHOLDER] }];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const asked = slugOf((await params).slug);
+  if (asked === BUILD_PLACEHOLDER) return {};
   // The later pages of a list ("page/2", "category/news/page/2") unless an entry has that very address.
   const paging = pagingOf(asked);
   if (paging && !(await getPublishedEntry(asked))) return pagedMetadata(paging.base, paging.page);
@@ -60,6 +74,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const asked = slugOf((await params).slug);
+  if (asked === BUILD_PLACEHOLDER) notFound();
   const paging = pagingOf(asked);
   if (paging && !(await getPublishedEntry(asked))) return pagedPage(paging.base, paging.page);
   const route = await readingPage(asked);

@@ -22,8 +22,9 @@ export function visitorOf(cookieNames: string[]): Visitor {
 }
 
 /**
- * Headers for a published page. With the CDN setting off, anonymous visitors get what Next.js sends on its own
- * (private, no-cache), so nothing changes for sites without a CDN.
+ * Headers for a published page. With the CDN setting off, anonymous visitors get "private, no-cache" whatever Next.js
+ * would send: since step 265 Next.js keeps finished pages and would offer them to every cache on the way for 15 minutes,
+ * which no refresh reaches without the CDN setting.
  */
 export function pageHeaders(o: {
   cdn: boolean;
@@ -31,7 +32,7 @@ export function pageHeaders(o: {
   tags: string[];
 }): Record<string, string> {
   if (o.visitor !== "anonymous") return { "cache-control": PRIVATE };
-  if (!o.cdn) return {};
+  if (!o.cdn) return { "cache-control": PRIVATE_PAGE };
   return { "cache-control": PUBLIC_PAGE, "cache-tag": o.tags.join(",") };
 }
 

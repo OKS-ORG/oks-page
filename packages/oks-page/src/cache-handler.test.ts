@@ -166,6 +166,98 @@ describe("shared tag state (SEO-59)", () => {
   });
 });
 
+describe("Next.js's store of finished pages hears of every refresh (step 265)", () => {
+  test("once per refresh, dated when this process learns it; reading the same events again tells nothing new", async () => {
+    let clock = 1_000_000;
+    const store = fakeStore();
+    const heard: { process: string; tag: string; stale?: number; expired?: number }[] = [];
+    const make = (name: string) =>
+      createHandler({
+        store,
+        now: () => clock,
+        startedAt: clock,
+        onTag: (tag: string, t: { stale?: number; expired?: number }) =>
+          heard.push({ process: name, tag, ...t }),
+      }) as Handler;
+    const a = make("a");
+    const b = make("b");
+    clock += 10;
+    const savedAt = clock;
+    await a.updateTags(["entry:1"], { expire: 0 }); // a save in process A
+    expect(heard).toEqual([{ process: "a", tag: "entry:1", stale: savedAt, expired: savedAt }]);
+    // Process B learns it 40 ms later: dated then, so a page B made in between, from data B had cached before it knew,
+    // is not served again.
+    clock += 40;
+    await b.refreshTags();
+    expect(heard.slice(1)).toEqual([
+      { process: "b", tag: "entry:1", stale: savedAt + 40, expired: savedAt + 40 },
+    ]);
+    // The store is read with an overlap: the same event again is not news.
+    clock += 100;
+    await b.refreshTags();
+    await b.refreshTags();
+    expect(heard).toHaveLength(2);
+    // A refresh with a lifetime ("max") is only "stale" until then: no expiry is told.
+    clock += 10;
+    await a.updateTags(["entry:2"], { expire: 3600 });
+    expect(heard.at(-1)).toEqual({ process: "a", tag: "entry:2", stale: clock });
+  });
+
+  test("a failing listener never fails the handler", async () => {
+    const errors: unknown[] = [];
+    const h = createHandler({
+      store: fakeStore(),
+      onError: (e: unknown) => errors.push(e),
+      onTag: () => {
+        throw new Error("listener broke");
+      },
+    }) as Handler;
+    await h.updateTags(["entry:1"]);
+    expect(await h.getExpiration(["entry:1"])).toBeGreaterThan(0);
+    expect(errors).toHaveLength(1);
+  });
+});
+
+describe("a refresh covers pages stored just after it (step 265)", () => {
+  const { widenRefreshes } = require("../cache-handlers/widen-refreshes.cjs") as {
+    widenRefreshes: (
+      m: Map<string, { stale?: number; expired?: number }>,
+      o: { now: () => number; windowMs?: number },
+    ) => (tag: string) => { stale?: number; expired?: number } | undefined;
+  };
+
+  test("for a second after it, an expiry reads as now; then as the end of that second; 'stale' is left as it is", () => {
+    let clock = 10_000;
+    const list = new Map<string, { stale?: number; expired?: number }>();
+    const plain = widenRefreshes(list, { now: () => clock });
+    list.set("entry:1", { stale: 10_000, expired: 10_000 });
+    clock += 5; // a page finished storing 5 ms after the save: it is out of date too
+    expect(list.get("entry:1")).toEqual({ stale: 10_000, expired: 10_005 });
+    clock += 5000;
+    expect(list.get("entry:1")).toEqual({ stale: 10_000, expired: 11_000 });
+    expect(plain("entry:1")).toEqual({ stale: 10_000, expired: 10_000 });
+  });
+
+  test("Next.js's file store is told of no expiry, so it hands the page over and the page is made again while the visitor waits", () => {
+    const { lookingUp } = require("../cache-handlers/widen-refreshes.cjs") as {
+      lookingUp: { run: <T>(v: boolean, f: () => T) => T };
+    };
+    const list = new Map<string, { stale?: number; expired?: number }>();
+    widenRefreshes(list, { now: () => 1000 });
+    list.set("entry:1", { stale: 900, expired: 900 });
+    expect(lookingUp.run(true, () => list.get("entry:1"))).toEqual({ stale: 900 });
+    expect(list.get("entry:1")).toEqual({ stale: 900, expired: 1000 });
+  });
+
+  test("an expiry still to come is left alone, and unknown tags stay unknown", () => {
+    const list = new Map<string, { stale?: number; expired?: number }>();
+    widenRefreshes(list, { now: () => 1000 });
+    list.set("entry:2", { stale: 900, expired: 999_999 });
+    expect(list.get("entry:2")).toEqual({ stale: 900, expired: 999_999 });
+    expect(list.get("entry:3")).toBeUndefined();
+  });
+});
+
 describe("when the shared store fails", () => {
   test("refreshTags does not throw, reports the error, and the last known state still applies", async () => {
     const { store, errors, a, b, tick, now } = pair();

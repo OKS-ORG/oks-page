@@ -1,1 +1,1 @@
-export { default, generateMetadata } from "oks-page/site";
+export { default, generateMetadata, generateStaticParams } from "oks-page/site";

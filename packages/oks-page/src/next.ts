@@ -49,6 +49,8 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
           cacheHandlers: {
             default: fileURLToPath(new URL("../cache-handlers/shared-tags.cjs", import.meta.url)),
           },
+          // Finished pages: Next.js's own store, but a page a save made out of date is made again while the visitor waits.
+          cacheHandler: fileURLToPath(new URL("../cache-handlers/page-store.cjs", import.meta.url)),
         }),
     ...config,
     // The admin footer shows these.

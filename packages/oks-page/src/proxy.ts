@@ -23,6 +23,16 @@ import {
   styleHosts,
 } from "./settings";
 
+type SharedTags = { refreshTags(): Promise<void> };
+
+/** Asks the site's cache handler for the refreshes written by other processes (a failure never fails the page). */
+async function refreshSharedTags(): Promise<void> {
+  const handler = (globalThis as Record<symbol, SharedTags | undefined>)[
+    Symbol.for("oks.cache-handler")
+  ];
+  await handler?.refreshTags().catch(() => undefined);
+}
+
 /** Every page shows the header and footer menus, so a CDN purge of a menu reaches every page. */
 const MENU_TAGS = ["menu:primary", "menu:footer"];
 
@@ -58,6 +68,9 @@ export async function proxy(request: NextRequest) {
       seoSettings(),
       readingRoutes(),
       styleHosts(),
+      // The refreshes other server processes made since the last look, so a finished page this process keeps is not
+      // served after a save made elsewhere (cache-handlers/shared-tags.cjs). Alongside the reads above: no extra wait.
+      refreshSharedTags(),
     ]);
     found = address.entry;
     // Not an entry: it may be a category or tag archive. Only addresses of that shape cost a second read.

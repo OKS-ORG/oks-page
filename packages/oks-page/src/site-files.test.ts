@@ -57,6 +57,24 @@ describe("oks upgrade", () => {
     expect(first.out.at(-1)).toMatch(/files added\. Build the site again/);
   });
 
+  test("UPG-04: a page file still exactly as an older version wrote it is brought up to date; a changed one is left (step 265)", () => {
+    writeFileSync(join(dir, "package.json"), "{}");
+    mkdirSync(join(dir, "app/[[...slug]]"), { recursive: true });
+    const page = join(dir, "app/[[...slug]]/page.tsx");
+    writeFileSync(page, 'export { default, generateMetadata } from "oks-page/site";\n');
+    const first = lines();
+    expect(upgradeCommand(first.say, dir)).toBe(0);
+    expect(first.out).toContain("Updated app/[[...slug]]/page.tsx");
+    expect(readFileSync(page, "utf8")).toBe(SITE_FILES["app/[[...slug]]/page.tsx"]);
+    expect(first.out.at(-1)).toMatch(/files added, 1 file updated\. Build the site again/);
+    writeFileSync(page, 'export { default, generateMetadata } from "oks-page/site"; // mine\n');
+    const second = lines();
+    upgradeCommand(second.say, dir);
+    expect(second.out).toEqual([
+      "The site has every file this version needs. Nothing was changed.",
+    ]);
+  });
+
   test("UPG-03: with everything there it says so and changes nothing; outside a site it says what is wrong", () => {
     writeFileSync(join(dir, "package.json"), "{}");
     mkdirSync(join(dir, "app"));

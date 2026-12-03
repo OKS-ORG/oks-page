@@ -29,6 +29,9 @@ function createHandler({
   maxEntries = 1000,
   onError = () => {},
   startedAt = now(),
+  // Told every tag state this handler learns, so Next.js's own store of finished pages (which keeps its tag list in
+  // each process) hears of a refresh made through another process too. See shared-tags.cjs.
+  onTag = () => {},
 } = {}) {
   /** @type {Map<string, any>} */
   const entries = new Map();
@@ -46,6 +49,7 @@ function createHandler({
 
   const merge = (tag, stale, expired, at) => {
     const t = tagTimes.get(tag) ?? {};
+    const before = { stale: t.stale ?? 0, expired: t.expired ?? 0 };
     if (stale != null) t.stale = Math.max(t.stale ?? 0, stale);
     if (expired != null) {
       if (expired <= at) t.expired = Math.max(t.expired ?? 0, expired);
@@ -56,6 +60,21 @@ function createHandler({
       }
     }
     tagTimes.set(tag, t);
+    // Next.js's store of finished pages hears of a refresh once, when this process first learns it, dated the moment it
+    // learns it: a page this process made before then may have been made from data it had cached before the refresh
+    // (it did not know yet), even if the page itself is newer than the refresh. Measured with two servers: dated by the
+    // refresh, 1 save in 5 was never shown on the other server.
+    const learned = now();
+    const news = {
+      ...((t.stale ?? 0) > before.stale ? { stale: Math.max(t.stale, learned) } : {}),
+      ...((t.expired ?? 0) > before.expired ? { expired: Math.max(t.expired, learned) } : {}),
+    };
+    if (news.stale === undefined && news.expired === undefined) return;
+    try {
+      onTag(tag, news);
+    } catch (e) {
+      onError(e);
+    }
   };
   /** The last expiry of the tag that has happened by `time`. */
   const expiredBy = (tag, time) => {

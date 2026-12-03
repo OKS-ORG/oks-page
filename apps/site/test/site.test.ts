@@ -16937,3 +16937,149 @@ describe.skipIf(!findBrowser())("import and export", { timeout: 150_000 }, () =>
     await page.close();
   });
 });
+
+// Step 265 (audit gap P1): a finished public page is kept after its first visit and made again only when a save marks it
+// out of date. With several server processes on one database (as on a server with several cores) a save made through
+// one must reach the pages every other one keeps.
+describe(
+  "finished pages are kept, and a save reaches every server process (ST-20)",
+  { timeout: 300_000 },
+  () => {
+    let db: TestDb;
+    let a: Awaited<ReturnType<typeof startSite>>;
+    let b: Awaited<ReturnType<typeof startSite>>;
+    let cookie = "";
+    const owner = { email: "anna@example.com", password: "a-long-password" };
+
+    beforeAll(async () => {
+      db = await openSqlite(join(mkdtempSync(join(tmpdir(), "oks-two-")), "site.sqlite"));
+      a = await startSite("sqlite", db, { OKS_SECRET: "q".repeat(40) });
+      const made = await fetch(a.base + "/api/setup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          siteName: "Two servers",
+          starterContent: true,
+          admin: { name: "Anna", ...owner },
+        }),
+      });
+      expect(made.status).toBe(200);
+      b = await startSite("sqlite", db, { OKS_SECRET: "q".repeat(40) });
+      const signIn = await fetch(a.base + "/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: a.base },
+        body: JSON.stringify(owner),
+      });
+      expect(signIn.status).toBe(200);
+      cookie = signIn.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+    }, 300_000);
+
+    afterAll(async () => {
+      a?.server.kill();
+      b?.server.kill();
+      await db?.close();
+    });
+
+    const text = async (base: string, path: string) => (await fetch(base + path)).text();
+
+    test("a kept page still goes to visitors with the headers of before: without the CDN setting, never stored by others", async () => {
+      await text(a.base, "/about");
+      const again = await fetch(a.base + "/about");
+      expect(await again.text()).toMatch(/<h1[^>]*>About<\/h1>/);
+      expect(again.headers.get("cache-control")).toContain("no-store");
+    });
+
+    test("ten saves through one server, each seen at once there and within a second on the other, which has visitors all the time", async () => {
+      const about = (await db.run("select id from entries where slug = 'about'"))[0]!;
+      for (const s of [a, b]) for (let k = 0; k < 3; k++) await text(s.base, "/about");
+      let busy = true;
+      const visitors = Promise.all(
+        Array.from({ length: 4 }, async () => {
+          while (busy) await text(b.base, "/about");
+        }),
+      );
+      try {
+        for (let round = 1; round <= 10; round++) {
+          const revision = Number(
+            (await db.run("select revision from entries where id = ?", [about["id"]]))[0]![
+              "revision"
+            ],
+          );
+          const put = await fetch(`${a.base}/api/admin/entries/${String(about["id"])}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json", origin: a.base, cookie },
+            body: JSON.stringify({
+              title: "About",
+              slugPart: "about",
+              status: "published",
+              revision,
+              blocks: [
+                {
+                  id: "p1",
+                  type: "paragraph",
+                  props: {},
+                  children: [],
+                  content: [{ type: "text", text: `Changed ${round}.` }],
+                },
+              ],
+            }),
+          });
+          expect(put.status).toBe(200);
+          expect(await text(a.base, "/about"), `round ${round}, same server`).toContain(
+            `Changed ${round}.`,
+          );
+          const started = Date.now();
+          let seen = false;
+          while (!seen && Date.now() - started < 1000) {
+            seen = (await text(b.base, "/about")).includes(`Changed ${round}.`);
+            if (!seen) await new Promise((r) => setTimeout(r, 20));
+          }
+          expect(seen, `round ${round}, the other server`).toBe(true);
+        }
+      } finally {
+        busy = false;
+        await visitors;
+      }
+    });
+
+    test("a page visited once and saved at once shows the save on the very next visit (never the page from before the save)", async () => {
+      // Before the fix Next.js answered a first visit with a stand-in page and made the page to keep in the background; a
+      // visit right after a save was given that page, made from the content before the save (5 of 5 here).
+      const send = (method: string, path: string, body: object) =>
+        fetch(a.base + path, {
+          method,
+          headers: { "content-type": "application/json", origin: a.base, cookie },
+          body: JSON.stringify(body),
+        });
+      const page = (text: string) => [
+        {
+          id: "p1",
+          type: "paragraph",
+          props: {},
+          children: [],
+          content: [{ type: "text", text }],
+        },
+      ];
+      for (let round = 1; round <= 5; round++) {
+        const made = await send("POST", "/api/admin/entries", { type: "page", title: "Once" });
+        expect(made.status).toBe(200);
+        const id = String(((await made.json()) as { id: string }).id);
+        const save = (revision: number, text: string) =>
+          send("PUT", `/api/admin/entries/${id}`, {
+            title: "Once",
+            slugPart: `once-${round}`,
+            status: "published",
+            revision,
+            blocks: page(text),
+          });
+        expect((await save(1, "Before.")).status).toBe(200);
+        expect(await text(a.base, `/once-${round}`)).toContain("Before.");
+        expect((await save(2, "After.")).status).toBe(200);
+        expect(await text(a.base, `/once-${round}`), `round ${round}`).toContain("After.");
+      }
+    });
+  },
+);

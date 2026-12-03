@@ -2,7 +2,7 @@
 // `oks user reset <email>`. The settings (the database and the secret key) are read from the environment, which the
 // command line fills from the project's `.env` first.
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAuth } from "./auth";
 import { getRunner, migrateDatabase } from "./db";
@@ -27,9 +27,17 @@ export async function migrateCommand(out: Out): Promise<number> {
 }
 
 /**
+ * Site files an older version wrote with other words. A file that still reads exactly so was never changed by the owner, and is
+ * brought up to date. Step 265: the public pages tell Next.js to keep finished pages (generateStaticParams).
+ */
+export const OLDER_SITE_FILES: Record<string, string[]> = {
+  "app/[[...slug]]/page.tsx": ['export { default, generateMetadata } from "oks-page/site";\n'],
+};
+
+/**
  * `oks upgrade`: adds the files of the site (its pages and routes under app/) that this version has and the site does not. A
- * site made by an older version lacks the screens added since; without their files the menu leads to "not found". Nothing that
- * is there is touched, so a file the owner changed stays as it is.
+ * site made by an older version lacks the screens added since; without their files the menu leads to "not found". A file the
+ * owner changed stays as it is; one still exactly as an older version wrote it is updated.
  */
 export function upgradeCommand(out: Out, folder: string = process.cwd()): number {
   if (!existsSync(join(folder, "package.json")) || !existsSync(join(folder, "app"))) {
@@ -37,21 +45,33 @@ export function upgradeCommand(out: Out, folder: string = process.cwd()): number
     return 1;
   }
   const added: string[] = [];
+  const updated: string[] = [];
   for (const [path, content] of Object.entries(SITE_FILES)) {
     const file = join(folder, path);
-    if (existsSync(file)) continue;
+    if (existsSync(file)) {
+      if (!(OLDER_SITE_FILES[path] ?? []).includes(readFileSync(file, "utf8"))) continue;
+      writeFileSync(file, content);
+      updated.push(path);
+      continue;
+    }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
     added.push(path);
   }
-  if (added.length === 0) {
+  if (added.length + updated.length === 0) {
     out("The site has every file this version needs. Nothing was changed.");
     return 0;
   }
   for (const path of added) out(`Added ${path}`);
-  out(
-    `${added.length} file${added.length === 1 ? "" : "s"} added. Build the site again (npm run build) and restart it.`,
-  );
+  for (const path of updated) out(`Updated ${path}`);
+  const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+  const done = [
+    added.length ? `${files(added.length)} added` : "",
+    updated.length ? `${files(updated.length)} updated` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  out(`${done}. Build the site again (npm run build) and restart it.`);
   return 0;
 }
 

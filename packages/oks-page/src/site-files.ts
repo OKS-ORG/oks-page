@@ -1,7 +1,8 @@
 // Written by scripts/write-site-files.mjs: do not edit by hand. The files of a new site under app/ (what `oks upgrade` adds).
 export const SITE_FILES: Record<string, string> = {
   "app/layout.tsx": 'export { default } from "oks-page/layout";\n',
-  "app/[[...slug]]/page.tsx": 'export { default, generateMetadata } from "oks-page/site";\n',
+  "app/[[...slug]]/page.tsx":
+    'export { default, generateMetadata, generateStaticParams } from "oks-page/site";\n',
   "app/preview/[id]/page.tsx": 'export { default, metadata } from "oks-page/preview-page";\n',
   "app/search/page.tsx": 'export { default, metadata } from "oks-page/search-page";\n',
   "app/maintenance-handler/route.ts": 'export { GET } from "oks-page/maintenance-handler";\n',

@@ -4,6 +4,7 @@ import {
   notFoundHeaders,
   pageHeaders,
   PRIVATE,
+  PRIVATE_PAGE,
   PUBLIC_NOT_FOUND,
   PUBLIC_PAGE,
   visitorOf,
@@ -25,8 +26,10 @@ describe("visitorOf", () => {
 
 describe("pageHeaders", () => {
   const tags = ["site:S", "entry:E", "type:page"];
-  test("CDN off, anonymous: nothing changes (Next.js sends its own private headers)", () =>
-    expect(pageHeaders({ cdn: false, visitor: "anonymous", tags })).toEqual({}));
+  test("CDN off, anonymous: private, no-cache, even for a page Next.js keeps (step 265)", () =>
+    expect(pageHeaders({ cdn: false, visitor: "anonymous", tags })).toEqual({
+      "cache-control": PRIVATE_PAGE,
+    }));
   test("CDN on, anonymous: public with a tag list", () =>
     expect(pageHeaders({ cdn: true, visitor: "anonymous", tags })).toEqual({
       "cache-control": PUBLIC_PAGE,

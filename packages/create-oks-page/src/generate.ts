@@ -165,7 +165,7 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     { path: "app/layout.tsx", content: `export { default } from ${from("layout")};\n` },
     {
       path: "app/[[...slug]]/page.tsx",
-      content: `export { default, generateMetadata } from ${from("site")};\n`,
+      content: `export { default, generateMetadata, generateStaticParams } from ${from("site")};\n`,
     },
     {
       path: "app/preview/[id]/page.tsx",
