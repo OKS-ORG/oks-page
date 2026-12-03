@@ -1071,6 +1071,18 @@ main form > div:not([class]):not(:has(> br)) > label {
 .oks-list-title:hover {
   text-decoration: underline;
 }
+/* Touch targets at least 24 px (audit Q4, WCAG 2.5.8): the list titles, the dashboard's "All …" links, the sort buttons of a
+   table and its tick boxes take 4 px more on each side to be pressed, given back by the margin, so nothing moves. */
+.oks-list-title,
+.oks-shell-body > main a.oks-dcard-link,
+.oks-admin .oksTableSortButton {
+  padding-block: 4px;
+  margin-block: -4px;
+}
+.oks-admin .oksTable .oksCheckboxItem {
+  padding: 4px;
+  margin: -4px;
+}
 .oks-list-path {
   display: block;
   margin-top: 2px;

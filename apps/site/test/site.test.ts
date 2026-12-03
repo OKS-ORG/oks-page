@@ -2546,6 +2546,90 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-03 Escape closes the window for a new page: at once, after typing, on the editor choice, after a move inside the app, and on a phone", async () => {
+    // The keyboard check of 2 December saw it stay open once (audit Q3); none of these ways shows it now, so they are kept.
+    const page = await browser.newPage();
+    await signIn(page);
+    const dialog = page.getByRole("dialog", { name: "New page" });
+    const newPage = page.getByRole("button", { name: "New page", exact: true });
+    const closesOnEscape = async (how: string) => {
+      await newPage.click();
+      await dialog.waitFor();
+      if (how === "after typing") await page.getByLabel(/^Title of the new page/).fill("Draft");
+      if (how === "on the editor choice") await page.getByLabel("Start in").focus();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached", timeout: 5000 }).catch(() => {
+        throw new Error(`The window stayed open (${how})`);
+      });
+      // The keyboard is back on the button that opened it.
+      expect(await page.evaluate(() => document.activeElement?.textContent), how).toBe("New page");
+    };
+    await page.goto(site.base + "/admin/pages");
+    await hydrated(page);
+    for (const how of ["at once", "after typing", "on the editor choice"])
+      await closesOnEscape(how);
+    // Reached from another screen inside the app, after a window was opened and closed there.
+    await page.goto(site.base + "/admin/posts");
+    await hydrated(page);
+    await page.getByRole("button", { name: "New post", exact: true }).click();
+    await page.getByRole("dialog", { name: "New post" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator('a[href="/admin/pages"]').first().click();
+    await page.waitForURL(site.base + "/admin/pages");
+    await closesOnEscape("after a move inside the app");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await hydrated(page);
+    await closesOnEscape("on a phone");
+    await page.close();
+  });
+
+  test("TOUCH-01 on a phone, everything that can be pressed on the main admin screens is at least 24 px each way, and a list's tick box ticks from the edge of its target", async () => {
+    // WCAG 2.5.8 (audit Q4). A tick box's own input is an invisible layer over its label: the two together are the target.
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await signIn(page);
+    for (const path of [
+      "/admin",
+      "/admin/pages",
+      "/admin/posts",
+      "/admin/media",
+      "/admin/comments",
+      "/admin/users",
+      "/admin/settings/general",
+    ]) {
+      await page.goto(site.base + path);
+      await hydrated(page);
+      const small = await page.evaluate(() => {
+        const found: string[] = [];
+        const targets = document.querySelectorAll<HTMLElement>(
+          "main a[href], main button, main input, main select, main textarea, main label:has(> input[type=checkbox])",
+        );
+        for (const el of targets) {
+          if (!el.checkVisibility() || getComputedStyle(el).opacity === "0") continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0) continue;
+          if (r.height < 24 || r.width < 24)
+            found.push(
+              `${Math.round(r.width)}×${Math.round(r.height)} ${el.outerHTML.slice(0, 90)}`,
+            );
+        }
+        return found;
+      });
+      expect(small, path).toEqual([]);
+    }
+    await page.goto(site.base + "/admin/pages");
+    await hydrated(page);
+    const label = page.locator(".oksTable tbody .oksCheckboxItem").first();
+    const box = (await label.boundingBox())!;
+    await page.touchscreen.tap(box.x + 1, box.y + box.height - 1);
+    expect(await label.locator("input").isChecked()).toBe(true);
+    await page.close();
+  });
+
   test("NAV-02 a screen that fails says so in plain words, offers the details, and opens on Try again once the fault is gone", async () => {
     const page = await browser.newPage();
     await signIn(page);
@@ -2557,6 +2641,11 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         .getByRole("heading", { level: 1, name: "This screen could not be opened" })
         .waitFor();
       await hydrated(page);
+      // The tab says what is shown, even when the failed screen's own title reaches the page later.
+      await expect
+        .poll(() => page.title(), { timeout: 5000 })
+        .toBe("This screen could not be opened");
+      await page.waitForTimeout(1000);
       expect(await page.title()).toBe("This screen could not be opened");
       await page.getByText("Nothing you saved is lost.", { exact: false }).waitFor();
       await page.getByRole("button", { name: "Copy the details" }).waitFor();

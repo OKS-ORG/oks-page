@@ -6,6 +6,8 @@ import { Button } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
+const TITLE = "This screen could not be opened";
+
 export default function AdminError({
   error,
   reset,
@@ -18,6 +20,8 @@ export default function AdminError({
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   useEffect(() => {
     console.error(error);
+    // The failed screen's own title can reach the page after this one's: the tab must say what is shown.
+    document.title = TITLE;
   }, [error]);
 
   /** What the person can send to whoever looks after the site: where, when, and the reference in the server's log. */
@@ -40,8 +44,8 @@ export default function AdminError({
 
   return (
     <main id="main" tabIndex={-1}>
-      <title>This screen could not be opened</title>
-      <h1>This screen could not be opened</h1>
+      <title>{TITLE}</title>
+      <h1>{TITLE}</h1>
       <p>
         Something went wrong on the site while making this screen. Nothing you saved is lost. Try
         again; if it keeps happening, copy the details and send them to whoever looks after the
