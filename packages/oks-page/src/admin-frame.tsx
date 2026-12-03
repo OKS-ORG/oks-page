@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
 import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, type NavItem } from "./admin-nav";
+import { useAdminMove } from "./admin-navigation";
 import { navIcon } from "./nav-icons";
 
 async function signOut() {
@@ -163,6 +164,7 @@ export function AdminFrame({
   const [remembered, remember] = useRememberedCollapse();
   const [unfolded, setUnfolded] = useState(false);
   const hints = useMenuHints();
+  const move = useAdminMove();
   return (
     <Shell
       nav={nav.map((n) => {
@@ -220,7 +222,7 @@ export function AdminFrame({
         : {})}
       searchItems={items}
       {...(canSearch ? { onSearch } : {})}
-      onNavigate={(href) => window.location.assign(href)}
+      onNavigate={move}
     >
       {children}
     </Shell>

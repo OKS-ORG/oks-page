@@ -2524,6 +2524,28 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-01 a menu link moves inside the app without loading the page again; the move after a save loads it whole", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.goto(site.base + "/admin");
+    await hydrated(page);
+    // A mark on the window lasts only as long as the page is not loaded again.
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await page.locator('a[href="/admin/posts"]').first().click();
+    await page.waitForURL(site.base + "/admin/posts");
+    await page.getByRole("heading", { level: 1, name: "Posts" }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    // The keyboard starts at the new screen, as after a page load.
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
+    // After something is sent that may change the site, the next move loads the page, so counts and looks are fresh.
+    await page.evaluate(() => fetch("/api/admin/no-such-thing", { method: "POST" }));
+    await page.locator('a[href="/admin/pages"]').first().click();
+    await page.waitForURL(site.base + "/admin/pages");
+    await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(false);
+    await page.close();
+  });
+
   test("trash: a published page leaves the site, can be restored as a draft, and can be deleted for good", async () => {
     const page = await browser.newPage();
     await signIn(page);
@@ -11032,7 +11054,8 @@ describe.skipIf(!findBrowser())(
       // An editor fills the screen, without the menu and its bar: its search is the keyboard's.
       await page.locator(".oks-editbar").waitFor();
       // A key pressed before the page listens for it is lost, so it is pressed until the search is there.
-      const search = page.getByPlaceholder("Search the admin");
+      // The screen left behind stays in the page, hidden, with its own search: only the one shown counts.
+      const search = page.locator('[placeholder="Search the admin"]:visible');
       await expect
         .poll(
           async () => {
@@ -11048,6 +11071,12 @@ describe.skipIf(!findBrowser())(
         .getByText(/No results|Nothing/i)
         .first()
         .waitFor();
+      // Back to the screen the search was used on: its search window is closed, not left open from before.
+      await page.keyboard.press("Escape");
+      await page.goBack();
+      await page.waitForURL((url) => !/\/admin\/pages\/[^/]+$/.test(url.pathname));
+      await page.waitForTimeout(1000);
+      expect(await page.locator('[role="dialog"]:visible').count()).toBe(0);
     });
 
     test("security headers: every page and API answer says where it may be framed, its base address and where forms may send; the upload and font files keep their own stricter policy", async () => {
@@ -12793,7 +12822,8 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await visitor.getByRole("link", { name: "Forgot your password?" }).click();
     await visitor.getByRole("heading", { name: "Forgot your password?", level: 1 }).waitFor();
     expect(await axeViolations(visitor)).toEqual([]);
-    await visitor.getByLabel("Email").fill("nobody@example.com");
+    // The sign-in screen left behind stays in the page, hidden: the field is looked for among those shown.
+    await visitor.getByRole("textbox", { name: "Email" }).fill("nobody@example.com");
     await visitor.getByRole("button", { name: "Send me a link" }).click();
     await visitor
       .getByText("If an account uses nobody@example.com, an email with a link is on its way.", {

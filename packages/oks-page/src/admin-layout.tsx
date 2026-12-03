@@ -26,6 +26,7 @@ import "@oks-page/admin/shell.css";
 import "@oks-page/admin/looks.css";
 import "@oks-page/admin/base.css";
 import { actorOf } from "./admin-actor";
+import { AdminLinks } from "./admin-navigation";
 import { AdminAppearanceProvider, NO_HINTS, type MenuHints } from "./admin-appearance-context";
 import { AdminBrandProvider, NO_BRAND, type AdminBrandValue } from "./admin-brand-context";
 import { signedInMember } from "./admin-session";
@@ -152,6 +153,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           {...(custom ? { "data-appearance": "custom" } : {})}
           data-branded={brand.name || brand.logoUrl ? "true" : "false"}
         >
+          <AdminLinks />
           <UpdateBanner />
           {children}
         </div>

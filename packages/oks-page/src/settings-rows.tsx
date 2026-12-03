@@ -2,7 +2,8 @@
 // The rows of a settings screen, drawn as the boards show: a card with a title, one row for each setting (its name and help on
 // the left, the control on the right), and a bar at the foot that says whether anything is unsaved.
 import { Button, Chip } from "oks-ui";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useLeaveGuard } from "./admin-navigation";
 
 export function SettingsCard({
   title,
@@ -116,10 +117,5 @@ export function ChangesBar({
 
 /** Leaving with changes that were not saved asks first. */
 export function useLeaveWarning(unsaved: boolean) {
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [unsaved]);
+  useLeaveGuard(unsaved);
 }

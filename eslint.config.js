@@ -40,8 +40,9 @@ export default tseslint.config(
     rules: {
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
-      // The admin's plain links reload the whole page (audit Q1); a warning until they move to Next.js navigation.
-      "@next/next/no-html-link-for-pages": "warn",
+      // Off: the admin's links are oks-ui parts drawing plain links, and one click handler in the admin layout hands each of
+      // them to Next.js (admin-navigation.tsx, audit Q1). The public pages link to pages the site makes, not Next.js routes.
+      "@next/next/no-html-link-for-pages": "off",
     },
     settings: { next: { rootDir: ["apps/site/", "packages/oks-page/"] } },
   },

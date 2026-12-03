@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 152",
+    "lint": "eslint . --max-warnings 77",
     "format": "prettier --check .",
     "typecheck": "tsc -b",
     "build": "tsc -b",

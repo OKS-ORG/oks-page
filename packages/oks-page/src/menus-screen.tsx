@@ -4,7 +4,8 @@
 import type { MenuChoices, MenuItem, MenuView } from "@oks-page/core";
 import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useLeaveGuard } from "./admin-navigation";
 import {
   addItem,
   canIndent,
@@ -44,12 +45,7 @@ export function MenusScreen({
   const [addProblem, setAddProblem] = useState("");
 
   // Leaving with changes that were not saved asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  useLeaveGuard(dirty);
 
   const entryById = useMemo(() => new Map(choices.entries.map((e) => [e.id, e])), [choices]);
   const termById = useMemo(() => new Map(choices.terms.map((t) => [t.id, t])), [choices]);

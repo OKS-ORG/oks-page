@@ -16,6 +16,7 @@ import {
 } from "./entry-editing";
 import { allIds, copyWithNewIds, newBlockId, type LayoutBlock } from "./layout-tree";
 import { EntryAccessibility } from "./entry-accessibility";
+import { useLeaveGuard } from "./admin-navigation";
 import { EntryRevisions } from "./entry-revisions";
 import { EntryPreview } from "./entry-preview";
 import { useEntryExtras } from "./entry-extras";
@@ -354,14 +355,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const [unsaved, forgetUnsaved] = useUnsavedCopy(props.id);
   // Leaving with changes in the panel that were never saved asks first (the text itself is kept as a copy).
   const leavingForGood = useRef(false);
-  useEffect(() => {
-    if (!extras.dirty) return;
-    const ask = (event: BeforeUnloadEvent) => {
-      if (!leavingForGood.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [extras.dirty]);
+  useLeaveGuard(extras.dirty, leavingForGood);
   const otherEditor = useEditingNotice(props.id);
 
   async function moveToTrash() {
