@@ -4,6 +4,7 @@
 import type { CommentSettings, LayoutChoice, WritingSettings } from "@oks-page/core";
 import { Alert, RadioGroupField, SelectField, SwitchField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 type Reply = {
@@ -14,12 +15,10 @@ type Reply = {
 } | null;
 
 async function put(url: string, body: unknown): Promise<{ ok: boolean; body: Reply }> {
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { ok: response.ok, body: (await response.json().catch(() => null)) as Reply };
+  const answer = await request<NonNullable<Reply>>(url, { method: "PUT", json: body });
+  // A site that cannot be reached answers with the same words every screen uses.
+  const reply: Reply = answer.status === 0 ? { error: { message: answer.message } } : answer.body;
+  return { ok: answer.ok, body: reply };
 }
 
 const differences = <T extends object>(now: T, saved: T): number =>

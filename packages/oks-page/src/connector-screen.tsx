@@ -5,25 +5,17 @@ import { ListTable, ScreenHead } from "@oks-page/admin";
 import { Alert, Button, TextAreaField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 async function post(body: Record<string, unknown>) {
-  const response = await fetch("/api/admin/connector", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => null)) as {
-    ok?: boolean;
-    code?: string;
-    error?: { message?: string };
-  } | null;
-  return {
-    ok: response.ok && data?.ok === true,
-    data,
-    message: data?.error?.message ?? "That did not work.",
-  };
+  const answer = await request<{ ok?: boolean; code?: string; error?: { message?: string } }>(
+    "/api/admin/connector",
+    { json: body, fallback: "That did not work." },
+  );
+  const data = answer.body;
+  return { ok: answer.ok && data?.ok === true, data, message: answer.message };
 }
 
 export function ConnectorScreen({ keys }: { keys: ConnectorKeyView[] }) {

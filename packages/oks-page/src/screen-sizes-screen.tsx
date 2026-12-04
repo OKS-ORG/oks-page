@@ -4,6 +4,7 @@
 import { BREAKPOINTS, screenSizesOf } from "@oks-page/content-safety";
 import { Alert, SwitchField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function ScreenSizesScreen({ initial }: { initial: string[] }) {
@@ -32,19 +33,16 @@ export function ScreenSizesScreen({ initial }: { initial: string[] }) {
     setProblem(null);
     setNote("Saving…");
     setSaving(true);
-    const response = await fetch("/api/admin/settings/screens", {
+    const answer = await request<{ sizes?: string[] }>("/api/admin/settings/screens", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sizes: on }),
+      json: { sizes: on },
+      fallback: "The screen sizes could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      sizes?: string[];
-      error?: { message?: string };
-    } | null;
+    const body = answer.body;
     setSaving(false);
-    if (!response.ok || !body?.sizes) {
+    if (!answer.ok || !body?.sizes) {
       setNote("");
-      setProblem(body?.error?.message ?? "The screen sizes could not be saved.");
+      setProblem(answer.message || "The screen sizes could not be saved.");
       return;
     }
     setSaved(body.sizes);

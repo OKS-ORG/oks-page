@@ -6,25 +6,18 @@ import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, Checkbox } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 const when = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
 async function post(body: Record<string, unknown>) {
-  const response = await fetch("/api/admin/updates", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => null)) as {
+  const answer = await request<{
     ok?: boolean;
     error?: { message?: string };
     outcome?: { status: string; reason?: string };
-  } | null;
-  return {
-    ok: response.ok && data?.ok === true,
-    data,
-    message: data?.error?.message ?? "That did not work.",
-  };
+  }>("/api/admin/updates", { json: body, fallback: "That did not work." });
+  const data = answer.body;
+  return { ok: answer.ok && data?.ok === true, data, message: answer.message };
 }
 
 const HEALTH = {

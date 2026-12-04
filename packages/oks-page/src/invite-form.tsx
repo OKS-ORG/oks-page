@@ -2,6 +2,7 @@
 // The form on the invitation page: the invited person's name (they may change it) and the password they choose.
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { PasswordStrength } from "./password-strength";
 
 export function InviteForm({
@@ -27,23 +28,15 @@ export function InviteForm({
     if (password.length < shortest)
       return setProblem(`The password needs at least ${shortest} characters.`);
     setBusy(true);
-    try {
-      const response = await fetch("/api/invite/accept", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, name, password }),
-      });
-      if (response.ok) {
-        window.location.assign("/admin");
-        return;
-      }
-      const body = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setProblem(body?.error?.message ?? "It did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request("/api/invite/accept", {
+      json: { token, name, password },
+      fallback: "It did not work. Try again.",
+    });
+    if (answer.ok) {
+      window.location.assign("/admin");
+      return;
     }
+    setProblem(answer.message);
     setBusy(false);
   }
 

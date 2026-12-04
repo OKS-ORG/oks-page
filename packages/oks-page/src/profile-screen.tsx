@@ -6,6 +6,7 @@ import type { Profile } from "@oks-page/core";
 import { Alert, Button, Chip, SelectField, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { loadFile } from "./media-client";
 import { MediaPicker } from "./media-picker";
 import { ChangesBar, useLeaveWarning } from "./settings-rows";
@@ -78,29 +79,21 @@ export function ProfileScreen({ initial, zones }: { initial: Profile; zones: str
     setProblem(null);
     setNote("Saving…");
     setSaving(true);
-    try {
-      const response = await fetch("/api/admin/profile", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        profile?: Profile;
-        error?: { message?: string };
-      } | null;
-      if (!response.ok || !body?.profile) {
-        setNote("");
-        setProblem(body?.error?.message ?? "It could not be saved.");
-      } else {
-        const next = fieldsOf(body.profile);
-        setSaved(next);
-        setForm(next);
-        setNote("Saved.");
-        router.refresh();
-      }
-    } catch {
+    const answer = await request<{ profile?: Profile }>("/api/admin/profile", {
+      method: "PUT",
+      json: form,
+      fallback: "It could not be saved.",
+    });
+    const profile = answer.body?.profile;
+    if (!answer.ok || !profile) {
       setNote("");
-      setProblem("The site could not be reached. Try again.");
+      setProblem(answer.message);
+    } else {
+      const next = fieldsOf(profile);
+      setSaved(next);
+      setForm(next);
+      setNote("Saved.");
+      router.refresh();
     }
     setSaving(false);
   }

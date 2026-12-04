@@ -5,6 +5,7 @@
 import type { SiteLanguage, SiteLanguageChoice } from "@oks-page/core";
 import { Alert, RadioGroupField, SelectField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function LanguageSettingsScreen({
@@ -34,19 +35,16 @@ export function LanguageSettingsScreen({
     setProblem(null);
     setNote("Saving…");
     setSaving(true);
-    const response = await fetch("/api/admin/settings/language", {
+    const answer = await request<{ language?: SiteLanguage }>("/api/admin/settings/language", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(form),
+      json: form,
+      fallback: "The language could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      language?: SiteLanguage;
-      error?: { message?: string };
-    } | null;
+    const body = answer.body;
     setSaving(false);
-    if (!response.ok || !body?.language) {
+    if (!answer.ok || !body?.language) {
       setNote("");
-      setProblem(body?.error?.message ?? "The language could not be saved.");
+      setProblem(answer.message || "The language could not be saved.");
       return;
     }
     setSaved(body.language);

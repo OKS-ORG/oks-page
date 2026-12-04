@@ -13,6 +13,7 @@ import type {
 } from "@oks-page/core";
 import { Alert, Button, SelectField, SwitchField, TextAreaField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import type { ConsentNeeds } from "./consent-needs";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
@@ -25,13 +26,13 @@ type Answer = {
 } | null;
 
 async function send(method: "PUT" | "POST", body?: unknown) {
-  const response = await fetch("/api/admin/settings/privacy", {
+  const answer = await request<NonNullable<Answer>>("/api/admin/settings/privacy", {
     method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { json: body }),
   });
-  return { ok: response.ok, body: (await response.json().catch(() => null)) as Answer };
+  // A site that cannot be reached answers with the same words every screen uses.
+  const reply: Answer = answer.status === 0 ? { error: { message: answer.message } } : answer.body;
+  return { ok: answer.ok, body: reply };
 }
 
 export function PrivacySettingsScreen({

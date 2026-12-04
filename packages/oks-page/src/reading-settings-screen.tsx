@@ -5,6 +5,7 @@
 import type { PageChoice, PostAddressInfo, ReadingSettings } from "@oks-page/core";
 import { Alert, RadioGroupField, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 type Shape = "word" | "plain" | "dated";
@@ -64,23 +65,19 @@ export function ReadingSettingsScreen({
     setProblem(null);
     setNote("Saving…");
     setSaving(true);
-    const response = await fetch("/api/admin/settings/reading", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        ...(addressChanged ? { postAddress: address } : {}),
-      }),
-    });
-    const body = (await response.json().catch(() => null)) as {
-      settings?: ReadingSettings;
-      postAddress?: PostAddressInfo;
-      error?: { message?: string };
-    } | null;
+    const answer = await request<{ settings?: ReadingSettings; postAddress?: PostAddressInfo }>(
+      "/api/admin/settings/reading",
+      {
+        method: "PUT",
+        json: { ...form, ...(addressChanged ? { postAddress: address } : {}) },
+        fallback: "The settings could not be saved.",
+      },
+    );
+    const body = answer.body;
     setSaving(false);
-    if (!response.ok || !body?.settings) {
+    if (!answer.ok || !body?.settings) {
       setNote("");
-      setProblem(body?.error?.message ?? "The settings could not be saved.");
+      setProblem(answer.message || "The settings could not be saved.");
       return;
     }
     setSaved(body.settings);

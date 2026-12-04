@@ -4,6 +4,7 @@
 import type { ClientEditView } from "@oks-page/core";
 import { Alert, Button } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 export function RestoreScreen({ token, view }: { token: string; view: ClientEditView }) {
   const [busy, setBusy] = useState(false);
@@ -13,24 +14,16 @@ export function RestoreScreen({ token, view }: { token: string; view: ClientEdit
   async function restore() {
     setBusy(true);
     setProblem("");
-    try {
-      const response = await fetch("/api/admin/restore", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: { message?: string };
-      } | null;
-      if (!response.ok || !body?.ok) {
-        setProblem(body?.error?.message ?? "It could not be put back.");
-        return;
-      }
-      setDone(true);
-    } finally {
-      setBusy(false);
+    const answer = await request<{ ok?: boolean }>("/api/admin/restore", {
+      json: { token },
+      fallback: "It could not be put back.",
+    });
+    setBusy(false);
+    if (!answer.ok || !answer.body?.ok) {
+      setProblem(answer.message);
+      return;
     }
+    setDone(true);
   }
 
   return (

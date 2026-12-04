@@ -3,6 +3,7 @@
 // part of what the bar at the foot saves.
 import { Alert, Button } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
 import { useWhen } from "./time-format";
 
@@ -19,19 +20,14 @@ export function AdvancedSettingsScreen({
   async function clear() {
     setProblem(null);
     setNote("Clearing…");
-    const response = await fetch("/api/admin/settings/advanced", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "clear-copies" }),
+    const answer = await request<{ at?: number; by?: string }>("/api/admin/settings/advanced", {
+      json: { action: "clear-copies" },
+      fallback: "The saved copies could not be cleared.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      at?: number;
-      by?: string;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || !body?.at) {
+    const body = answer.body;
+    if (!answer.ok || !body?.at) {
       setNote("");
-      setProblem(body?.error?.message ?? "The saved copies could not be cleared.");
+      setProblem(answer.message || "The saved copies could not be cleared.");
       return;
     }
     setCleared({ at: body.at, by: body.by ?? "" });

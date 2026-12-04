@@ -4,6 +4,7 @@
 // both links were opened. All of it needs email to work on the site (EM-02).
 import { Alert, Button } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 
 const FIELD: React.CSSProperties = {
   minBlockSize: "32px",
@@ -55,19 +56,12 @@ export function AccountEmail({
     setProblem(null);
     setNote("");
     setBusy(true);
-    try {
-      const response = await fetch(`/api/auth/${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const answer = (await response.json().catch(() => null)) as { message?: string } | null;
-      if (!response.ok)
-        setProblem(answer?.message ?? "The link could not be sent. Try again later.");
-      else setNote(done);
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request(`/api/auth/${path}`, {
+      json: body,
+      fallback: "The link could not be sent. Try again later.",
+    });
+    if (!answer.ok) setProblem(answer.message);
+    else setNote(done);
     setBusy(false);
   }
 

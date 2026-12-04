@@ -6,26 +6,19 @@ import { ListTable, ScreenHead } from "@oks-page/admin";
 import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 const when = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 const gb = (bytes: number | null) =>
   bytes === null ? "not known" : `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB free`;
 
 async function post(body: Record<string, unknown>) {
-  const response = await fetch("/api/admin/agency", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => null)) as {
-    ok?: boolean;
-    error?: { message?: string };
-  } | null;
-  return {
-    ok: response.ok && data?.ok === true,
-    data,
-    message: data?.error?.message ?? "That did not work.",
-  };
+  const answer = await request<{ ok?: boolean; error?: { message?: string } }>(
+    "/api/admin/agency",
+    { json: body, fallback: "That did not work." },
+  );
+  const data = answer.body;
+  return { ok: answer.ok && data?.ok === true, data, message: answer.message };
 }
 
 function State({ site }: { site: AgencySiteView }) {

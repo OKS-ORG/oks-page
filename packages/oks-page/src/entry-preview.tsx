@@ -3,6 +3,7 @@
 // "Preview" opens the saved version for the writer.)
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 import { ClosedSection } from "./panel-section";
 
 const DAYS = [1, 7, 14, 30];
@@ -16,24 +17,17 @@ export function EntryPreview({ id }: { id: string }) {
   async function make() {
     setProblem(null);
     setNote("");
-    try {
-      const response = await fetch(`/api/admin/entries/${id}/preview-link`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ days: Number(days) }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        url?: string;
-        expiresAt?: string;
-        error?: { message?: string };
-      } | null;
-      if (!response.ok || !body?.url || !body.expiresAt)
-        throw new Error(body?.error?.message ?? "The link could not be made.");
-      setLink({ url: body.url, expiresAt: body.expiresAt });
-    } catch (error) {
+    const answer = await request<{ url?: string; expiresAt?: string }>(
+      `/api/admin/entries/${id}/preview-link`,
+      { json: { days: Number(days) }, fallback: "The link could not be made." },
+    );
+    const body = answer.body;
+    if (!answer.ok || !body?.url || !body.expiresAt) {
       setLink(null);
-      setProblem((error as Error).message);
+      setProblem(answer.message || "The link could not be made.");
+      return;
     }
+    setLink({ url: body.url, expiresAt: body.expiresAt });
   }
 
   async function copy() {

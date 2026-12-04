@@ -5,6 +5,7 @@
 import type { WhiteLabel } from "@oks-page/core";
 import { Alert, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function BrandingScreen({
@@ -42,18 +43,15 @@ export function BrandingScreen({
     setProblem(null);
     setNote("Saving…");
     setSaving(true);
-    const response = await fetch("/api/admin/settings/branding", {
+    const answer = await request("/api/admin/settings/branding", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...form, logoId: form.logoId === "" ? null : form.logoId }),
+      json: { ...form, logoId: form.logoId === "" ? null : form.logoId },
+      fallback: "The branding could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
     setSaving(false);
-    if (!response.ok) {
+    if (!answer.ok) {
       setNote("");
-      setProblem(body?.error?.message ?? "The branding could not be saved.");
+      setProblem(answer.message);
       return;
     }
     setSaved(form);

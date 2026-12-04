@@ -4,6 +4,7 @@
 import type { ClientReport } from "@oks-page/core";
 import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 const n = (v: number) => v.toLocaleString("en");
 const PERIODS = [7, 30, 90];
@@ -74,25 +75,17 @@ export function AgencyReportScreen({
     setBusy(true);
     setDone("");
     setTrouble("");
-    try {
-      const response = await fetch("/api/admin/agency", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "email-report", id, days, to, note }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: { message?: string };
-      } | null;
-      if (!response.ok || !body?.ok) {
-        setTrouble(body?.error?.message ?? "The report could not be sent.");
-        return;
-      }
-      setDone(`The report was handed to the mail queue for ${to}.`);
-      setNote("");
-    } finally {
-      setBusy(false);
+    const answer = await request<{ ok?: boolean }>("/api/admin/agency", {
+      json: { action: "email-report", id, days, to, note },
+      fallback: "The report could not be sent.",
+    });
+    setBusy(false);
+    if (!answer.ok || !answer.body?.ok) {
+      setTrouble(answer.message);
+      return;
     }
+    setDone(`The report was handed to the mail queue for ${to}.`);
+    setNote("");
   }
 
   return (

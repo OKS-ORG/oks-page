@@ -6,6 +6,7 @@ import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { useLeaveGuard } from "./admin-navigation";
+import { request } from "./admin-request";
 import {
   addItem,
   canIndent,
@@ -119,31 +120,19 @@ export function MenusScreen({
   async function save() {
     setProblem(null);
     setNote("Saving…");
-    try {
-      const response = await fetch(`/api/admin/menus/${menu.place}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items, updatedAt: version }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        updatedAt?: number;
-        error?: { message?: string };
-      } | null;
-      if (!response.ok) {
-        setNote("");
-        setProblem({
-          text: body?.error?.message ?? "It could not be saved.",
-          conflict: response.status === 409,
-        });
-        return;
-      }
-      setVersion(body?.updatedAt ?? version);
-      setDirty(false);
-      setNote("Menu saved.");
-    } catch {
+    const answer = await request<{ updatedAt?: number }>(`/api/admin/menus/${menu.place}`, {
+      method: "PUT",
+      json: { items, updatedAt: version },
+      fallback: "It could not be saved.",
+    });
+    if (!answer.ok) {
       setNote("");
-      setProblem({ text: "The site could not be reached. Try again.", conflict: false });
+      setProblem({ text: answer.message, conflict: answer.status === 409 });
+      return;
     }
+    setVersion(answer.body?.updatedAt ?? version);
+    setDirty(false);
+    setNote("Menu saved.");
   }
 
   const list = (level: MenuItem[], depth: number) => (

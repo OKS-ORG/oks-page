@@ -6,6 +6,7 @@ import type { Member, MemberEntry, RoleChoice } from "@oks-page/core";
 import { Alert, Button, Card, Chip, SelectField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { request } from "./admin-request";
 import { lastSignedIn, roleLine } from "./people-words";
 import { useInBrowser, useWhen } from "./time-format";
 
@@ -48,20 +49,13 @@ export function PersonScreen({
   async function send(method: "PATCH" | "DELETE", body?: unknown): Promise<boolean> {
     setProblem(null);
     setNote("");
-    try {
-      const response = await fetch(`/api/admin/users/${person.userId}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      if (response.ok) return true;
-      const answer = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setProblem(answer?.error?.message ?? "It did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request(`/api/admin/users/${person.userId}`, {
+      method,
+      ...(body === undefined ? {} : { json: body }),
+      fallback: "It did not work. Try again.",
+    });
+    if (answer.ok) return true;
+    setProblem(answer.message);
     return false;
   }
 
