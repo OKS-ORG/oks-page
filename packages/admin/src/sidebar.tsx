@@ -217,13 +217,18 @@ export function AccountBlock({
   const initial = account.name.trim().slice(0, 1).toUpperCase() || "?";
   const content = (
     <span className="oks-account-line">
-      <span className="oks-avatar" aria-hidden="true">
-        {initial}
-      </span>
+      {/* The letter is drawn by the style sheet: as text it would read "A Anna…", not the words the button's name says. */}
+      <span className="oks-avatar" aria-hidden="true" data-initial={initial} />
       {collapsed ? null : (
         <span className="oks-account-text">
           <b>{account.name}</b>
-          {account.detail ? <span>{account.detail}</span> : null}
+          {/* A space, so the words read apart ("Anna Administrator"), as the button's name says them. */}
+          {account.detail ? (
+            <>
+              {" "}
+              <span>{account.detail}</span>
+            </>
+          ) : null}
         </span>
       )}
       {/* A menu opens above: the arrow says so. */}
@@ -233,16 +238,15 @@ export function AccountBlock({
   // The menu is drawn inside the admin, so the look's colours and font reach it.
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => setHost(document.querySelector(".oks-admin")), []);
-  const named = account.detail
-    ? `Account: ${account.name}, ${account.detail}`
-    : `Account: ${account.name}`;
+  // The name starts with the words shown (WCAG 2.5.3), so a person who says what they see reaches the button.
+  const shown = account.detail ? `${account.name} ${account.detail}` : account.name;
   if (!account.menu || account.menu.length === 0)
     return (
       <Button
         variant="ghost"
         href={account.href}
         className="oks-account"
-        aria-label={account.name}
+        aria-label={`${shown}, account`}
         fullWidth
       >
         {content}
@@ -251,7 +255,12 @@ export function AccountBlock({
   return (
     <Dropdown placement="top-start" {...(host ? { portalContainer: host } : {})}>
       <DropdownTrigger>
-        <Button variant="ghost" className="oks-account" aria-label={named} fullWidth={!collapsed}>
+        <Button
+          variant="ghost"
+          className="oks-account"
+          aria-label={`${shown}, account menu`}
+          fullWidth={!collapsed}
+        >
           {content}
         </Button>
       </DropdownTrigger>

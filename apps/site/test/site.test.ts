@@ -1249,7 +1249,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await page.locator(".oks-site", { hasText: "Anna's Garden" }).waitFor();
     expect(await page.getByRole("link", { name: "View site" }).getAttribute("href")).toBe("/");
     // The menu, with the account at its foot, is drawn in the browser a moment after the heading.
-    const account = page.getByRole("button", { name: "Account: Anna, Administrator" });
+    const account = page.getByRole("button", { name: "Anna Administrator, account menu" });
     await account.waitFor();
     expect(await account.count()).toBe(1);
     expect(
@@ -1289,7 +1289,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
   test("signing out goes back to the sign-in page, and /admin needs a session again", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await page.getByRole("button", { name: /^Account: / }).click();
+    await page.getByRole("button", { name: /, account menu$/ }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
     await page.goto(site.base + "/admin");

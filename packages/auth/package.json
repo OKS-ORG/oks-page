@@ -16,10 +16,10 @@
     }
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.12",
-    "@better-auth/passkey": "1.7.12",
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "@better-auth/passkey": "1.7.29",
     "@simplewebauthn/browser": "^14.0.0",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {

@@ -699,6 +699,11 @@ main dt {
 main dd {
   margin: 0;
 }
+/* ---- toasts: oks-ui draws the message at 95% opacity, which takes the green "done" text to 4.42:1, under the 4.5:1
+   WCAG asks for (axe-core 4.14 measures it). Full opacity gives the colours oks-ui chose. Listed for the oks-ui team. ---- */
+.oks-admin .oksToastMessage {
+  opacity: 1;
+}
 /* ---- alerts: a soft tint with an accent bar (the colour still says warning, danger, success or information) ---- */
 main .oksAlert[data-variant="solid"] {
   --oks-alert-bg: color-mix(in srgb, var(--oks-alert-accent) 9%, var(--adm-card));

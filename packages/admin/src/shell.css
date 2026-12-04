@@ -116,6 +116,9 @@
   border-radius: 50%;
   border: 1px solid currentColor;
 }
+.oks-avatar::before {
+  content: attr(data-initial);
+}
 
 /* The tab strip and the footer (D111, D112). */
 .oks-tabs {
