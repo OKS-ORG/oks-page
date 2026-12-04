@@ -17,7 +17,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SiteEditor, type PreviewPage, type SavedSection } from "./site-editor";
@@ -81,11 +80,6 @@ export default async function SiteEditorPage() {
   const editing = Boolean(themeId && found && layouts?.ok && layouts.layouts.length > 0);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="site-editor"
       title="Site editor"
       breadcrumbs={[{ label: "Design" }, { label: "Site editor" }]}
       rail={editing}

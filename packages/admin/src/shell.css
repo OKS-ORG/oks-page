@@ -21,6 +21,11 @@
   padding: 16px;
   border-inline-end: 1px solid var(--oks-color-border, currentColor);
 }
+/* An editor draws its own bar: the side menu, which stays from screen to screen, is not shown beside it. Next.js keeps a
+   screen left behind in the page, hidden with `display: none`, for the Back button: a hidden editor does not count. */
+.oks-shell:has(> .oks-shell-body[data-bar="own"]:not([style*="display: none"])) > .oks-sidebar {
+  display: none;
+}
 .oks-shell-body {
   flex: 1 1 auto;
   min-width: 0;

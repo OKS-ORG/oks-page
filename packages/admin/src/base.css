@@ -2166,13 +2166,13 @@ main .oks-list-tabs > a[aria-current="page"] {
 }
 /* An editor takes the whole right side: no panel with round corners around it. */
 @media (min-width: 1025px) {
-  .oks-admin .oks-shell[data-bar="own"] .oks-shell-body {
+  .oks-admin .oks-shell-body[data-bar="own"] {
     margin: 0;
     min-height: 100vh;
     border-radius: 0;
   }
 }
-.oks-shell[data-bar="own"] .oks-shell-body > main {
+.oks-shell-body[data-bar="own"] > main {
   gap: 0;
   padding: 0;
 }

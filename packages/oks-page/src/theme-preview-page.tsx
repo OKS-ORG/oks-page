@@ -6,7 +6,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ThemePreviewScreen } from "./theme-preview-screen";
@@ -38,11 +37,6 @@ export default async function ThemePreviewPage({ params }: Props) {
   }));
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="themes"
       title={`Try ${theme.name}`}
       breadcrumbs={[
         { label: "Settings" },

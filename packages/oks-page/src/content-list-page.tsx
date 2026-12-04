@@ -16,7 +16,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { ContentList, type ListAddress } from "./content-list";
 import { libraryPictures } from "./data/entries";
@@ -98,16 +97,7 @@ export async function ContentListPage({
       ? await pendingCommentCount(getRunner(), member.siteId)
       : 0;
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey={kind.segment.startsWith("content/") ? "content" : kind.segment}
-      title={kind.title}
-      ownHead
-      breadcrumbs={[{ label: kind.title }]}
-    >
+    <AdminFrame title={kind.title} ownHead breadcrumbs={[{ label: kind.title }]}>
       <ContentList
         title={kind.title}
         type={kind.type}

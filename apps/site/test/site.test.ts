@@ -2566,6 +2566,48 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-04 the menu stays while the person moves between screens: the same menu, the new place marked, hidden beside an editor", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.goto(site.base + "/admin");
+    await hydrated(page);
+    const made = await page.evaluate(async () => {
+      const r = await fetch("/api/admin/entries", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "page", title: "Menu stays" }),
+      });
+      return (await r.json()) as { id: string };
+    });
+    // Loaded again: after a request that may change the site, the next move would load the whole page (NAV-01).
+    await page.goto(site.base + "/admin/pages");
+    await hydrated(page);
+    const marked = () =>
+      page
+        .locator(".oks-sidebar a[aria-current]")
+        .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    expect(await marked()).toEqual(["/admin/pages"]);
+    // A mark on the menu lasts only as long as the menu is not drawn again.
+    await page.locator(".oks-sidebar").evaluate((menu) => menu.setAttribute("data-kept", "yes"));
+    await page.locator('.oks-sidebar a[href="/admin/media"]').click();
+    await page.waitForURL(site.base + "/admin/media");
+    await page.getByRole("heading", { level: 1, name: "Media" }).waitFor();
+    expect(await page.locator('.oks-sidebar[data-kept="yes"]').count()).toBe(1);
+    await expect.poll(marked).toEqual(["/admin/media"]);
+    // An editor draws its own bar: the menu is not shown beside it, and is back, the same one, on the way out.
+    await page.locator('.oks-sidebar a[href="/admin/pages"]').click();
+    await page.waitForURL(site.base + "/admin/pages");
+    await page.locator(`a.oks-list-title[href="/admin/pages/${made.id}"]`).click();
+    await page.waitForURL(site.base + `/admin/pages/${made.id}`);
+    await expect.poll(() => page.locator(".oks-sidebar").isVisible()).toBe(false);
+    await page.goBack();
+    await page.waitForURL(site.base + "/admin/pages");
+    await expect.poll(() => page.locator('.oks-sidebar[data-kept="yes"]').isVisible()).toBe(true);
+    await expect.poll(marked).toEqual(["/admin/pages"]);
+    await db.run("delete from entries where title = 'Menu stays'");
+    await page.close();
+  });
+
   test("NAV-03 Escape closes the window for a new page: at once, after typing, on the editor choice, after a move inside the app, and on a phone", async () => {
     // The keyboard check of 2 December saw it stay open once (audit Q3); none of these ways shows it now, so they are kept.
     const page = await browser.newPage();

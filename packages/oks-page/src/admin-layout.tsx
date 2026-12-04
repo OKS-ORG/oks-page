@@ -26,6 +26,8 @@ import "@oks-page/admin/shell.css";
 import "@oks-page/admin/looks.css";
 import "@oks-page/admin/base.css";
 import { actorOf } from "./admin-actor";
+import { AdminMenu } from "./admin-frame";
+import { navFor, type NavItem } from "./admin-nav";
 import { AdminLinks } from "./admin-navigation";
 import { AdminNotes } from "./admin-notes";
 import { AdminAppearanceProvider, NO_HINTS, type MenuHints } from "./admin-appearance-context";
@@ -84,8 +86,12 @@ async function roleLabelOf(siteId: string, userId: string): Promise<string> {
  * menu shows beside its items: the comments waiting for those who may decide on them, an update waiting for those who manage the
  * settings. A failure in any part leaves that part out: the admin must always open.
  */
-async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints }> {
-  const plain = { appearance: DEFAULT_APPEARANCE, hints: NO_HINTS };
+async function loadPerson(): Promise<{
+  appearance: Appearance;
+  hints: MenuHints;
+  menu: { user: { name: string; email: string }; nav: NavItem[] } | null;
+}> {
+  const plain = { appearance: DEFAULT_APPEARANCE, hints: NO_HINTS, menu: null };
   try {
     const member = await signedInMember({ allowSetup: true });
     if (!member) return plain;
@@ -103,8 +109,15 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
       roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
       site: general?.siteName ? { name: general.siteName, address: host } : null,
     };
+    // The menu for this person, drawn once around every screen (audit Q1); each screen still checks its own rule. Someone who
+    // must still set up two-step sign-in gets it empty: only their own account is open to them.
+    const menu: { user: { name: string; email: string }; nav: NavItem[] } = {
+      user: { name: member.user.name, email: member.user.email },
+      nav: [],
+    };
     if (!member.mustSetUpTwoFactor) {
       const actor = await actorOf(member);
+      menu.nav = navFor((c) => actor.can(c));
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {
@@ -119,7 +132,7 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
         hints.pluginUpdates = behind.filter((i) => i.kind === "plugin").length;
       }
     }
-    return { appearance, hints };
+    return { appearance, hints, menu };
   } catch {
     return plain;
   }
@@ -127,7 +140,7 @@ async function loadPerson(): Promise<{ appearance: Appearance; hints: MenuHints 
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const [brand, person] = await Promise.all([loadBrand(), loadPerson()]);
-  const { appearance, hints } = person;
+  const { appearance, hints, menu } = person;
   const look = LOOKS[appearance.look];
   const custom = needsAppearanceCss(appearance);
   return (
@@ -157,7 +170,18 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <AdminLinks />
           <AdminNotes />
           <UpdateBanner />
-          {children}
+          {menu ? (
+            <AdminMenu
+              user={menu.user}
+              nav={menu.nav}
+              product={process.env["OKS_PRODUCT"] ?? ""}
+              version={process.env["OKS_VERSION"] ?? ""}
+            >
+              {children}
+            </AdminMenu>
+          ) : (
+            children
+          )}
         </div>
       </AdminAppearanceProvider>
     </AdminBrandProvider>

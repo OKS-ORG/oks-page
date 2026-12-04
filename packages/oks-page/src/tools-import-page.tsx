@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ImportExportScreen } from "./import-export-screen";
@@ -24,11 +23,6 @@ export async function ImportExportPage() {
   const mayAdd = actor.can("content.create", "page") || actor.can("content.create", "post");
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="import"
       title="Import and export"
       subtitle="Bring content in from another site, or take a full copy of this one."
       breadcrumbs={[{ label: "Tools" }, { label: "Import and export" }]}

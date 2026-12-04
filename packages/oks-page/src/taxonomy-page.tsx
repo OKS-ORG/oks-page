@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { TaxonomyScreen } from "./taxonomy-screen";
@@ -21,11 +20,6 @@ export async function TaxonomyPage({ taxonomyKey }: { taxonomyKey: "category" | 
   if (!taxonomy) notFound();
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="taxonomies"
       title={taxonomy.label}
       breadcrumbs={[{ label: "Posts" }, { label: taxonomy.label }]}
       ownHead

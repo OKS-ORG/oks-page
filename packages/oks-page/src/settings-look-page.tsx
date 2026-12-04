@@ -11,7 +11,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { LookForm, type LogoPreview } from "./look-form";
@@ -45,15 +44,7 @@ export default async function LookSettingsPage() {
       };
   }
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="look"
-      title="Look of the site"
-      breadcrumbs={[{ label: "Design" }, { label: "Look" }]}
-    >
+    <AdminFrame title="Look of the site" breadcrumbs={[{ label: "Design" }, { label: "Look" }]}>
       <LookForm
         initial={styles}
         logo={logo}

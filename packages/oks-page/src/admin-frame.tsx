@@ -1,14 +1,24 @@
 "use client";
-// The admin shell around a screen: the menu, the top bar, the footer, and the account menu with Sign out.
-import { Shell } from "@oks-page/admin";
+// The admin shell: the menu with the account menu and Sign out (`AdminMenu`, drawn once by the layout), and one screen inside
+// it with its top bar, title and footer (`AdminFrame`, drawn by each screen).
+import { ShellFrame, ShellScreen, useInShellFrame } from "@oks-page/admin";
 import "@oks-page/admin/shell.css";
 import "@oks-page/admin/base.css";
+import { usePathname } from "next/navigation";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
 import { request } from "./admin-request";
 import { useAdminBrand } from "./admin-brand-context";
-import { navHas, navLeaves, type NavItem } from "./admin-nav";
+import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
 import { useAdminMove } from "./admin-navigation";
 import { navIcon } from "./nav-icons";
 
@@ -111,13 +121,122 @@ function useRememberedCollapse(): [boolean | undefined, (next: boolean) => void]
   return [value, remember];
 }
 
-export interface AdminFrameProps {
+/** A screen that wants the icon rail (an editor) tells the menu around it while it is shown. */
+const RailContext = createContext<((on: boolean) => void) | null>(null);
+
+export interface AdminMenuProps {
   user: { name: string; email: string };
   /** The menu for this person (see `navFor`). */
   nav: NavItem[];
   product: string;
   version: string;
-  selectedKey: string;
+  children: ReactNode;
+}
+
+/**
+ * The menu, drawn once by the admin layout around every screen (audit Q1): it stays while the person moves between screens,
+ * so it keeps its place, its open groups and its rail. The screen inside is an `AdminFrame`. The addresses drawn without
+ * a menu (signing in and the like, see `withoutMenu`) get the screen alone.
+ */
+export function AdminMenu({ user, nav, product, version, children }: AdminMenuProps) {
+  const path = usePathname() ?? "/admin";
+  const brand = useAdminBrand();
+  const items = useMemo(() => paletteItems(nav), [nav]);
+  const canSearch = navHas(nav, "pages") || navHas(nav, "posts");
+  const onSearch = useCallback(searchEntries, []);
+  // The menu starts as the icon rail below 1100 px unless the person chose; a choice is remembered.
+  const narrow = useMediaQuery("(max-width: 1100px)");
+  const [remembered, remember] = useRememberedCollapse();
+  // An editor asks for the rail while it is open; unfolding it there is not remembered.
+  const [rail, setRailState] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const setRail = useCallback((on: boolean) => {
+    setRailState(on);
+    setUnfolded(false);
+  }, []);
+  const hints = useMenuHints();
+  const move = useAdminMove();
+  const place = placeOf(path);
+  const shellNav = useMemo(
+    () =>
+      nav.map((n) => {
+        const icon = navIcon(n.key);
+        // What is waiting, beside the place that deals with it.
+        const waiting =
+          n.key === "comments"
+            ? hints.commentsWaiting
+            : n.key === "plugins"
+              ? hints.pluginUpdates
+              : 0;
+        return {
+          ...n,
+          ...(icon ? { icon } : {}),
+          ...(waiting > 0 ? { badge: String(waiting) } : {}),
+        };
+      }),
+    [nav, hints.commentsWaiting, hints.pluginUpdates],
+  );
+  const account = useMemo(
+    () => ({
+      name: user.name,
+      detail: hints.roleLabel || user.email,
+      href: "/admin/account",
+      menu: [
+        { key: "profile", label: "Profile", href: "/admin/account/profile" },
+        { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
+        { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
+      ],
+    }),
+    [user.name, user.email, hints.roleLabel],
+  );
+  const footer = useMemo(
+    () => ({
+      product: brand.name || product,
+      version,
+      ...(brand.footerText ? { text: brand.footerText } : {}),
+      ...(brand.helpHref ? { helpHref: brand.helpHref } : {}),
+    }),
+    [brand.name, brand.footerText, brand.helpHref, product, version],
+  );
+  const shellBrand = useMemo(
+    () =>
+      brand.name || brand.logoUrl
+        ? { name: brand.name, ...(brand.logoUrl ? { logoUrl: brand.logoUrl } : {}) }
+        : undefined,
+    [brand.name, brand.logoUrl],
+  );
+  if (withoutMenu(path)) return <>{children}</>;
+  return (
+    <ShellFrame
+      nav={shellNav}
+      {...(hints.updateWaiting
+        ? {
+            notice: {
+              text: "Update available. Open Updates to see what is new.",
+              href: "/admin/tools/updates",
+            },
+          }
+        : {})}
+      collapsed={rail ? !unfolded : (remembered ?? narrow)}
+      onCollapsedChange={rail ? (collapsed) => setUnfolded(!collapsed) : remember}
+      account={account}
+      siteLink={SITE_LINK}
+      {...(hints.site ? { site: { ...hints.site, href: "/admin" } } : {})}
+      selectedKey={nav.find((n) => n.covers?.includes(place))?.key ?? place}
+      footer={footer}
+      {...(shellBrand ? { brand: shellBrand } : {})}
+      searchItems={items}
+      {...(canSearch ? { onSearch } : {})}
+      onNavigate={move}
+    >
+      <RailContext.Provider value={setRail}>{children}</RailContext.Provider>
+    </ShellFrame>
+  );
+}
+
+const SITE_LINK = { label: "View site", href: "/" };
+
+export interface AdminFrameProps {
   title: string;
   /** A line under the title, and buttons at the end of its line. */
   subtitle?: ReactNode;
@@ -132,12 +251,8 @@ export interface AdminFrameProps {
   children: ReactNode;
 }
 
+/** One screen of the admin, inside the menu that the layout draws (`AdminMenu`): its header, title and body. */
 export function AdminFrame({
-  user,
-  nav,
-  product,
-  version,
-  selectedKey,
   title,
   subtitle,
   actions,
@@ -147,76 +262,42 @@ export function AdminFrame({
   ownBar = false,
   children,
 }: AdminFrameProps) {
-  const brand = useAdminBrand();
-  const items = useMemo(() => paletteItems(nav), [nav]);
-  const canSearch = navHas(nav, "pages") || navHas(nav, "posts");
-  const onSearch = useCallback(searchEntries, []);
-  // The menu starts as the icon rail below 1100 px unless the person chose; a choice is remembered.
-  const narrow = useMediaQuery("(max-width: 1100px)");
-  const [remembered, remember] = useRememberedCollapse();
-  const [unfolded, setUnfolded] = useState(false);
-  const hints = useMenuHints();
-  const move = useAdminMove();
+  const setRail = useContext(RailContext);
+  // Before the screen is painted, so the menu does not show unfolded first; a screen left behind gives the rail back.
+  useLayoutEffect(() => {
+    if (!rail || !setRail) return;
+    setRail(true);
+    return () => setRail(false);
+  }, [rail, setRail]);
   return (
-    <Shell
-      nav={nav.map((n) => {
-        const icon = navIcon(n.key);
-        // What is waiting, beside the place that deals with it.
-        const waiting =
-          n.key === "comments"
-            ? hints.commentsWaiting
-            : n.key === "plugins"
-              ? hints.pluginUpdates
-              : 0;
-        return {
-          ...n,
-          ...(icon ? { icon } : {}),
-          ...(waiting > 0 ? { badge: String(waiting) } : {}),
-        };
-      })}
-      {...(hints.updateWaiting
-        ? {
-            notice: {
-              text: "Update available. Open Updates to see what is new.",
-              href: "/admin/tools/updates",
-            },
-          }
-        : {})}
-      collapsed={rail ? !unfolded : (remembered ?? narrow)}
-      onCollapsedChange={rail ? (collapsed) => setUnfolded(!collapsed) : remember}
-      account={{
-        name: user.name,
-        detail: hints.roleLabel || user.email,
-        href: "/admin/account",
-        menu: [
-          { key: "profile", label: "Profile", href: "/admin/account/profile" },
-          { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
-          { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
-        ],
-      }}
-      siteLink={{ label: "View site", href: "/" }}
-      {...(hints.site ? { site: { ...hints.site, href: "/admin" } } : {})}
-      selectedKey={nav.find((n) => n.covers?.includes(selectedKey))?.key ?? selectedKey}
+    <ShellScreen
       title={title}
       {...(subtitle ? { subtitle } : {})}
       {...(actions ? { actions } : {})}
       ownHead={ownHead || ownBar}
       ownBar={ownBar}
       {...(breadcrumbs ? { breadcrumbs } : {})}
-      footer={{
-        product: brand.name || product,
-        version,
-        ...(brand.footerText ? { text: brand.footerText } : {}),
-        ...(brand.helpHref ? { helpHref: brand.helpHref } : {}),
-      }}
-      {...(brand.name || brand.logoUrl
-        ? { brand: { name: brand.name, ...(brand.logoUrl ? { logoUrl: brand.logoUrl } : {}) } }
-        : {})}
-      searchItems={items}
-      {...(canSearch ? { onSearch } : {})}
-      onNavigate={move}
     >
       {children}
-    </Shell>
+    </ShellScreen>
+  );
+}
+
+/**
+ * A message that takes the place of a screen (a page that is not there, an error). Beside the menu it is drawn as a
+ * screen; without the menu (nobody signed in) as the admin's one card, like the sign-in.
+ */
+export function AdminMessage({ title, children }: { title: string; children: ReactNode }) {
+  if (useInShellFrame())
+    return (
+      <ShellScreen title={title} breadcrumbs={[{ label: title }]}>
+        {children}
+      </ShellScreen>
+    );
+  return (
+    <main id="main" tabIndex={-1}>
+      <h1>{title}</h1>
+      {children}
+    </main>
   );
 }

@@ -14,8 +14,6 @@ export interface AdminDashboardProps {
   user: { name: string; email: string };
   nav: NavItem[];
   data: DashboardData;
-  product: string;
-  version: string;
 }
 
 const ICONS: Record<NeedIcon, string> = {
@@ -76,7 +74,7 @@ function Box({
   );
 }
 
-export function AdminDashboard({ user, nav, data, product, version }: AdminDashboardProps) {
+export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
   const inBrowser = useInBrowser();
   const now = Date.parse(data.at);
   const zone = data.timeZone ?? undefined;
@@ -161,11 +159,6 @@ export function AdminDashboard({ user, nav, data, product, version }: AdminDashb
         : "On (https)";
   return (
     <AdminFrame
-      user={user}
-      nav={nav}
-      product={product}
-      version={version}
-      selectedKey="home"
       title={hello}
       subtitle={summaryLine(data.needs.length)}
       actions={

@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { hostFacts, listPlugins } from "./plugin-admin";
@@ -35,16 +34,7 @@ export default async function PluginsPage() {
     limitsNote = "The plugin sandbox could not start on this computer, so plugins are not running.";
   }
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="plugins"
-      title="Plugins"
-      breadcrumbs={[{ label: "Tools" }, { label: "Plugins" }]}
-      ownHead
-    >
+    <AdminFrame title="Plugins" breadcrumbs={[{ label: "Tools" }, { label: "Plugins" }]} ownHead>
       <PluginsScreen
         initial={await listPlugins(getRunner(), member.siteId, status)}
         limitsNote={limitsNote}

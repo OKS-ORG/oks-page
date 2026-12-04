@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 
@@ -20,11 +19,6 @@ export default async function ContentHubPage() {
   const types = (await listContentTypes(getRunner(), member.siteId)).filter((t) => !t.builtIn);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="content"
       title="Content"
       subtitle="The kinds of content you made yourself. Pages and posts have their own menu lines."
       breadcrumbs={[{ label: "Content" }]}

@@ -5,7 +5,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PluginPageScreen } from "./plugin-page-screen";
@@ -29,11 +28,6 @@ export default async function ToolsPluginPage({
   if (!loaded.ok) notFound();
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="plugins"
       title={loaded.view.title}
       breadcrumbs={[
         { label: "Tools" },

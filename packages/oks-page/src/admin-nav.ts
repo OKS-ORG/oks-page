@@ -123,6 +123,65 @@ export function navFor(can: (capability: string) => boolean): NavItem[] {
   return out;
 }
 
+/**
+ * Where each screen sits in the menu, by its address: the first that fits wins. The menu is drawn once, around every
+ * screen (admin-layout.tsx), so it marks the place from the address rather than from each screen.
+ */
+const PLACES: [string, string][] = [
+  ["/admin/pages", "pages"],
+  ["/admin/restore", "pages"],
+  ["/admin/posts", "posts"],
+  ["/admin/categories", "taxonomies"],
+  ["/admin/tags", "taxonomies"],
+  ["/admin/media", "media"],
+  ["/admin/comments", "comments"],
+  ["/admin/settings/themes", "themes"],
+  ["/admin/themes", "themes"],
+  ["/admin/settings/look", "look"],
+  ["/admin/settings/site-editor", "site-editor"],
+  ["/admin/menus", "menus"],
+  ["/admin/tools/plugins", "plugins"],
+  ["/admin/users", "users"],
+  ["/admin/content", "content"],
+  ["/admin/tools/publish", "publish"],
+  ["/admin/tools/import", "import"],
+  ["/admin/tools/search", "tools"],
+  ["/admin/tools/statistics", "statistics"],
+  ["/admin/tools/handoff", "handoff"],
+  ["/admin/tools/collect", "collect"],
+  ["/admin/tools/privacy", "privacy-requests"],
+  ["/admin/tools/connector", "connector"],
+  ["/admin/tools/agency", "agency"],
+  // Backups, updates and site health are in the settings' own list.
+  ["/admin/tools/backups", "settings"],
+  ["/admin/tools/updates", "settings"],
+  ["/admin/tools/health", "settings"],
+  ["/admin/settings", "settings"],
+  ["/admin/account", "account"],
+];
+
+/** The menu place of the screen at this address ("home" for the dashboard, "" when it has none). */
+export function placeOf(pathname: string): string {
+  const path = pathname.replace(/\/+$/, "");
+  if (path === "/admin" || path === "") return "home";
+  const found = PLACES.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
+  return found ? found[1] : "";
+}
+
+/**
+ * Addresses of the admin drawn without the menu: signing in, setting up, the password and invitation links, the previews
+ * shown inside a frame of another screen, and the agency's report for a client (a page of its own, to print or send).
+ */
+export function withoutMenu(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, "");
+  return (
+    /^\/admin\/(login|setup|forgot-password|reset-password|invite)(\/|$)/.test(path) ||
+    /^\/admin\/site-editor\/preview(\/|$)/.test(path) ||
+    /^\/admin\/tools\/agency\/report(\/|$)/.test(path) ||
+    /^\/admin\/themes\/[^/]+\/preview\/frame(\/|$)/.test(path)
+  );
+}
+
 /** Every place of the menu as a flat list, sub-menus included. */
 export function navLeaves(nav: NavItem[]): NavLeaf[] {
   return nav.flatMap((n) => n.children ?? [n]);

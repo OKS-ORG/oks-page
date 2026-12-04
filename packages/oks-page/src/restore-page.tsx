@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { siteSecrets } from "./mail";
@@ -30,11 +29,6 @@ export default async function RestorePage({ params }: { params: Promise<{ token:
   const described = await describeClientEdit(runner, actor, member.siteId, siteSecrets(), token);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="pages"
       title="Put the earlier version back"
       breadcrumbs={[
         { label: "Pages", href: "/admin/pages" },

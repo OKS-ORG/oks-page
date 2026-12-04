@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { CollectScreen } from "./collect-screen";
 import { getRunner } from "./db";
@@ -25,11 +24,6 @@ export default async function ToolsCollectPage() {
   const inbox = await listInbox(runner, actor, member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="collect"
       title="Client content"
       breadcrumbs={[{ label: "Tools" }, { label: "Client content" }]}
       ownHead

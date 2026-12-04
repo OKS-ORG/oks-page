@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SeoSettingsFormScreen } from "./seo-settings-form";
@@ -23,11 +22,6 @@ export default async function SeoSettingsPage() {
   const settings = await loadSeoSettings(getRunner(), member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Search engines"
       subtitle="Whether search engines are asked to list your site."
       breadcrumbs={[{ label: "Settings" }, { label: "Search engines" }]}

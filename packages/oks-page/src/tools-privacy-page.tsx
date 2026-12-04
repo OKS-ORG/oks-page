@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PrivacyRequestsScreen } from "./privacy-requests-screen";
@@ -21,11 +20,6 @@ export default async function ToolsPrivacyPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="privacy-requests"
       title="Privacy requests"
       breadcrumbs={[{ label: "Tools" }, { label: "Privacy requests" }]}
       ownHead

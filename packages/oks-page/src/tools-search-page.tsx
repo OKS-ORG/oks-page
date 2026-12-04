@@ -11,7 +11,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 
@@ -71,15 +70,7 @@ export default async function SiteSearchToolPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const stats = await loadSearchStats(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="tools"
-      title="Site search"
-      breadcrumbs={[{ label: "Tools" }, { label: "Site search" }]}
-    >
+    <AdminFrame title="Site search" breadcrumbs={[{ label: "Tools" }, { label: "Site search" }]}>
       <p>
         What visitors searched for on your site in the last {SEARCH_STATS_DAYS} days:{" "}
         {stats.total === 1 ? "1 search" : `${stats.total} searches`}. Only the words, the day and

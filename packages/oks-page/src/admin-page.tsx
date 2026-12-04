@@ -29,8 +29,6 @@ export default async function AdminPage() {
         canEditAny: actor.can("content.edit_any"),
         canReadPrivate: actor.can("content.read_private"),
       })}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
     />
   );
 }

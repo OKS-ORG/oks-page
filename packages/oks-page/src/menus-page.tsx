@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { MenusScreen } from "./menus-screen";
@@ -29,16 +28,7 @@ export default async function MenusPage({
   const menu = await loadMenu(runner, member.siteId, place);
   const choices = await loadMenuChoices(runner, member.siteId);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="menus"
-      title="Menus"
-      breadcrumbs={[{ label: "Menus" }, { label: menu.label }]}
-      ownHead
-    >
+    <AdminFrame title="Menus" breadcrumbs={[{ label: "Menus" }, { label: menu.label }]} ownHead>
       <MenusScreen
         key={place}
         places={MENU_PLACES.map((p) => ({ key: p.key, label: p.label }))}

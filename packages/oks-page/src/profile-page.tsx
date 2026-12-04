@@ -4,9 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AccountLayout } from "./account-layout";
-import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ProfileScreen } from "./profile-screen";
@@ -18,16 +16,10 @@ export default async function ProfilePage() {
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
   const member = await signedInMember({ allowSetup: true });
   if (!member) redirect("/admin/login");
-  const actor = await actorOf(member);
   const profile = await loadProfile(getRunner(), member.siteId, member.user.id);
   if (!profile) redirect("/admin/login");
   return (
     <AdminFrame
-      nav={member.mustSetUpTwoFactor ? [] : navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="account"
       title="Your profile"
       breadcrumbs={[{ label: "Your account", href: "/admin/account" }, { label: "Profile" }]}
     >

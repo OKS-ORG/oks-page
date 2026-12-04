@@ -1,6 +1,7 @@
 import { DEFAULT_ROLES } from "@oks-page/core";
 import { describe, expect, test } from "vitest";
-import { navFor, navLeaves } from "./admin-nav";
+import { navFor, navLeaves, placeOf, withoutMenu } from "./admin-nav";
+import { SITE_FILES } from "./site-files";
 
 const keysOf = (role: string) => {
   const caps = DEFAULT_ROLES.find((r) => r.key === role)!.capabilities;
@@ -130,5 +131,83 @@ describe("the menu has no repeats", () => {
     const items = navLeaves(navFor((c) => caps.includes(c)));
     expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
     expect(new Set(items.map((i) => i.href)).size).toBe(items.length);
+  });
+});
+
+// The menu is drawn once around every screen (audit Q1), so it finds the place to mark from the address.
+describe("the place of each screen in the menu", () => {
+  test("each screen marks the place it marked when it drew the menu itself", () => {
+    const places: [string, string][] = [
+      ["/admin", "home"],
+      ["/admin/", "home"],
+      ["/admin/pages", "pages"],
+      ["/admin/pages/abc", "pages"],
+      ["/admin/restore/token", "pages"],
+      ["/admin/posts", "posts"],
+      ["/admin/posts/abc", "posts"],
+      ["/admin/categories", "taxonomies"],
+      ["/admin/tags", "taxonomies"],
+      ["/admin/media", "media"],
+      ["/admin/comments", "comments"],
+      ["/admin/settings/themes", "themes"],
+      ["/admin/themes/willow/preview", "themes"],
+      ["/admin/settings/look", "look"],
+      ["/admin/settings/site-editor", "site-editor"],
+      ["/admin/menus", "menus"],
+      ["/admin/tools/plugins", "plugins"],
+      ["/admin/tools/plugins/seo/settings", "plugins"],
+      ["/admin/users", "users"],
+      ["/admin/content", "content"],
+      ["/admin/content/recipe", "content"],
+      ["/admin/content/recipe/abc", "content"],
+      ["/admin/tools/publish", "publish"],
+      ["/admin/tools/import", "import"],
+      ["/admin/tools/search", "tools"],
+      ["/admin/tools/statistics", "statistics"],
+      ["/admin/tools/handoff", "handoff"],
+      ["/admin/tools/collect", "collect"],
+      ["/admin/tools/privacy", "privacy-requests"],
+      ["/admin/tools/connector", "connector"],
+      ["/admin/tools/agency", "agency"],
+      ["/admin/tools/agency/report/abc", "agency"],
+      ["/admin/tools/backups", "settings"],
+      ["/admin/tools/updates", "settings"],
+      ["/admin/tools/health", "settings"],
+      ["/admin/settings/general", "settings"],
+      ["/admin/settings/reading", "settings"],
+      ["/admin/settings/email/texts", "settings"],
+      ["/admin/account", "account"],
+      ["/admin/account/profile", "account"],
+      ["/admin/nothing-here", ""],
+    ];
+    for (const [path, key] of places) expect([path, placeOf(path)]).toEqual([path, key]);
+  });
+
+  test("a word that only starts like a place is not that place", () => {
+    expect(placeOf("/admin/pagesx")).toBe("");
+    expect(placeOf("/admin/settingsx")).toBe("");
+  });
+
+  test("signing in, the previews in a frame and the client report have no menu; every other screen a site gets has a place in it", () => {
+    const routes = Object.keys(SITE_FILES)
+      .filter((f) => /^app\/admin\/.*page\.tsx$/.test(f) || f === "app/admin/page.tsx")
+      .filter((f) => !f.includes("[..."))
+      .map((f) =>
+        `/${f.replace(/^app\//, "").replace(/\/?page\.tsx$/, "")}`.replace(/\[[^\]]+\]/g, "x"),
+      );
+    expect(routes.length).toBeGreaterThan(40);
+    const bare = routes.filter(withoutMenu).sort();
+    expect(bare).toEqual([
+      "/admin/forgot-password",
+      "/admin/invite/x",
+      "/admin/login",
+      "/admin/reset-password",
+      "/admin/setup",
+      "/admin/site-editor/preview",
+      "/admin/themes/x/preview/frame",
+      "/admin/tools/agency/report/x",
+    ]);
+    for (const route of routes.filter((r) => !withoutMenu(r)))
+      expect([route, placeOf(route) !== ""]).toEqual([route, true]);
   });
 });

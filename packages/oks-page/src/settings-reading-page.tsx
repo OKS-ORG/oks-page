@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ReadingSettingsScreen } from "./reading-settings-screen";
@@ -22,11 +21,6 @@ export default async function ReadingSettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Reading"
       subtitle="What visitors see first, how your posts' addresses look, and how lists and feeds show your posts."
       breadcrumbs={[{ label: "Settings" }, { label: "Reading" }]}

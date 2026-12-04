@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PublishScreen } from "./publish-screen";
@@ -21,16 +20,7 @@ export default async function PublishPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="publish"
-      title="Publish"
-      breadcrumbs={[{ label: "Tools" }, { label: "Publish" }]}
-      ownHead
-    >
+    <AdminFrame title="Publish" breadcrumbs={[{ label: "Tools" }, { label: "Publish" }]} ownHead>
       <PublishScreen
         initial={{
           targets: (await listPublishTargets(getRunner(), member.siteId)).map(publicTarget),

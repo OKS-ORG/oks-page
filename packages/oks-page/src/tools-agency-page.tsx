@@ -13,7 +13,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { AgencyScreen } from "./agency-screen";
 import { getRunner } from "./db";
@@ -35,11 +34,6 @@ export default async function ToolsAgencyPage() {
   const sites = await listAgencySites(runner, actor, member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="agency"
       title="Agency dashboard"
       breadcrumbs={[{ label: "Tools" }, { label: "Agency dashboard" }]}
       ownHead

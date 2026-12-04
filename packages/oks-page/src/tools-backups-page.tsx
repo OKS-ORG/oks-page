@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { backupContext } from "./backup-context";
 import { BackupsScreen } from "./backups-screen";
@@ -26,16 +25,7 @@ export default async function ToolsBackupsPage() {
   const daily = await dailyBackupOn(getRunner(), member.siteId);
   const state = await loadBackupState(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="backups"
-      title="Backups"
-      breadcrumbs={[{ label: "Settings" }, { label: "Backups" }]}
-      ownHead
-    >
+    <AdminFrame title="Backups" breadcrumbs={[{ label: "Settings" }, { label: "Backups" }]} ownHead>
       <SettingsLinks current="backups" />
       <BackupsScreen
         backups={backups}

@@ -16,7 +16,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { backupContext } from "./backup-context";
 import { getRunner } from "./db";
@@ -56,16 +55,7 @@ export default async function ToolsHandoffPage() {
         : null,
   }));
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="handoff"
-      title="Handoff"
-      breadcrumbs={[{ label: "Tools" }, { label: "Handoff" }]}
-      ownHead
-    >
+    <AdminFrame title="Handoff" breadcrumbs={[{ label: "Tools" }, { label: "Handoff" }]} ownHead>
       <HandoffScreen
         initial={view}
         bundle={actor.can("export") && actor.can("import")}

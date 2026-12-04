@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { MaintenanceSettingsFormScreen } from "./maintenance-settings-form";
@@ -23,11 +22,6 @@ export default async function MaintenanceSettingsPage() {
   const settings = await loadMaintenanceSettings(getRunner(), member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Maintenance"
       subtitle="Close the site to visitors while you work on it."
       breadcrumbs={[{ label: "Settings" }, { label: "Maintenance" }]}

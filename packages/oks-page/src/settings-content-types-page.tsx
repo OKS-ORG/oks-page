@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { ContentTypesScreen } from "./content-types-screen";
 import { getRunner } from "./db";
@@ -22,11 +21,6 @@ export default async function ContentTypesSettingsPage() {
   if (!actor.can("content_types.manage")) redirect("/admin");
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Content types"
       subtitle="Kinds of content beyond pages and posts, each with its own fields. Each type gets its own list in the Content menu."
       breadcrumbs={[{ label: "Settings" }, { label: "Content types" }]}

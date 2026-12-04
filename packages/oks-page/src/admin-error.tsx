@@ -1,10 +1,12 @@
 "use client";
 // What the admin shows when a screen fails to open (audit Q2; spec 07, section 9, and the design's "Copy the details" instead
 // of a code): what happened, that nothing saved is lost, and what to do next. It takes the place of the screen, drawn like the
-// admin's other messages (the page that does not exist, the sign-in): one card with the heading, the words and the buttons.
+// admin's other messages (the page that does not exist, the sign-in): beside the menu for a person who is signed in, else one
+// card with the heading, the words and the buttons.
 import { Button } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { AdminMessage } from "./admin-frame";
 
 const TITLE = "This screen could not be opened";
 
@@ -53,9 +55,8 @@ export default function AdminError({
   }
 
   return (
-    <main id="main" tabIndex={-1}>
+    <AdminMessage title={TITLE}>
       <title data-oks-error="">{TITLE}</title>
-      <h1>{TITLE}</h1>
       <p>
         Something went wrong on the site while making this screen. Nothing you saved is lost. Try
         again; if it keeps happening, copy the details and send them to whoever looks after the
@@ -89,6 +90,6 @@ export default function AdminError({
             : null}
       </p>
       {copied === "no" ? <pre className="oks-error-details">{details()}</pre> : null}
-    </main>
+    </AdminMessage>
   );
 }

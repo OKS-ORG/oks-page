@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SettingsLinks } from "./settings-links";
@@ -24,16 +23,7 @@ export default async function ToolsUpdatesPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const view = await currentUpdateView(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="updates"
-      title="Updates"
-      breadcrumbs={[{ label: "Settings" }, { label: "Updates" }]}
-      ownHead
-    >
+    <AdminFrame title="Updates" breadcrumbs={[{ label: "Settings" }, { label: "Updates" }]} ownHead>
       <SettingsLinks current="updates" />
       <UpdatesScreen view={view} hasServer={updateUrl() !== undefined} />
     </AdminFrame>

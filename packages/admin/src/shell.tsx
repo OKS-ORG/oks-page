@@ -1,5 +1,9 @@
 // The admin shell (spec 07, section 3): sidebar on wide screens, drawer below 1025 px, header with breadcrumbs and search,
 // a "Skip to content" link, and one main area with the screen's single h1.
+//
+// It comes in two parts (audit Q1). `ShellFrame` is the menu, the drawer and Ctrl+K: it is drawn once, around every screen,
+// and stays while the person moves between screens, so the menu keeps its place and its open groups. `ShellScreen` is one
+// screen inside it: the header with its breadcrumbs, the title, the screen itself and the footer. `Shell` is both at once.
 import {
   AccountBlock,
   Sidebar,
@@ -22,9 +26,19 @@ import {
   useMediaQuery,
   type CommandPaletteItem,
 } from "oks-ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
-export interface ShellProps {
+/** The parts of the shell that stay while the person moves between screens: the menu, the drawer and Ctrl+K. */
+export interface ShellFrameProps {
   /** The main menu. A count goes in an item's `badge`; it is read as part of the item's name. */
   nav: ShellNavItem[];
   /** The sidebar is the icon rail. The caller remembers the choice for each person (D110); a change of this value is followed. */
@@ -37,6 +51,28 @@ export interface ShellProps {
   site?: SidebarSite;
   onCollapsedChange?: (collapsed: boolean) => void;
   selectedKey: string;
+  /** What Ctrl+K (or ⌘K) can jump to. */
+  searchItems?: CommandPaletteItem[];
+  /**
+   * Looks things up as the person types (pages and posts by title). Each result needs an `href`. It is called after a
+   * short pause and a late answer to an old question is dropped.
+   */
+  onSearch?: (query: string) => Promise<CommandPaletteItem[]>;
+  onNavigate?: (href: string) => void;
+  /** The reading direction of the admin's language. The drawer opens on the start side (oks-ui's own `start` is not built yet). */
+  dir?: "ltr" | "rtl";
+  /** The slim footer. The owner can hide it (D112): then pass nothing. */
+  footer?: FooterInfo;
+  /** A way to the public site, at the end of the header ("View site"). */
+  siteLink?: { label: string; href: string };
+  /** The name (and logo) of the admin, white-label (spec 11, section 5). Leave it out for the product's own look. */
+  brand?: { name: string; logoUrl?: string };
+  /** The screen: a `ShellScreen`. */
+  children: ReactNode;
+}
+
+/** One screen inside the frame. */
+export interface ShellScreenProps {
   /** The screen's title: the one h1 of the page. */
   title: string;
   /** A line under the title. */
@@ -48,31 +84,36 @@ export interface ShellProps {
   /** The screen draws its own top bar (an editor): the shell's side menu, header and footer are left out. */
   ownBar?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
-  /** What Ctrl+K (or ⌘K) can jump to. */
-  searchItems?: CommandPaletteItem[];
-  /**
-   * Looks things up as the person types (pages and posts by title). Each result needs an `href`. It is called after a
-   * short pause and a late answer to an old question is dropped.
-   */
-  onSearch?: (query: string) => Promise<CommandPaletteItem[]>;
-  onNavigate?: (href: string) => void;
-  /** The reading direction of the admin's language. The drawer opens on the start side (oks-ui's own `start` is not built yet). */
-  dir?: "ltr" | "rtl";
   /** The tab strip above the main area. Leave it out for a screen without tabs. */
   tabs?: TabStripProps;
-  /** The slim footer. The owner can hide it (D112): then pass nothing. */
-  footer?: FooterInfo;
-  /** A way to the public site, at the end of the header ("View site"). */
-  siteLink?: { label: string; href: string };
-  /** The name (and logo) of the admin, white-label (spec 11, section 5). Leave it out for the product's own look. */
-  brand?: { name: string; logoUrl?: string };
   children: ReactNode;
+}
+
+export type ShellProps = Omit<ShellFrameProps, "children"> & ShellScreenProps;
+
+/** What a screen needs from the frame around it. */
+interface FrameValue {
+  wide: boolean;
+  /** Opens the drawer; closing it puts the focus back on this button. */
+  openMenu: (button: HTMLButtonElement | null) => void;
+  closeMenu: () => void;
+  openSearch: () => void;
+  footer: FooterInfo | undefined;
+  siteLink: { label: string; href: string } | undefined;
+  brand: { name: string; logoUrl?: string } | undefined;
+}
+
+const FrameContext = createContext<FrameValue | null>(null);
+
+/** True inside a `ShellFrame`: a message (a page that is not there, an error) is then drawn as a screen beside the menu. */
+export function useInShellFrame(): boolean {
+  return useContext(FrameContext) !== null;
 }
 
 /** Below this width the sidebar is a drawer (AD-02). */
 export const SIDEBAR_QUERY = "(min-width: 1025px)";
 
-export function Shell({
+export function ShellFrame({
   nav,
   collapsed: collapsedProp = false,
   account,
@@ -80,25 +121,18 @@ export function Shell({
   site,
   onCollapsedChange,
   selectedKey,
-  title,
-  subtitle,
-  actions,
-  ownHead = false,
-  ownBar = false,
-  breadcrumbs = [],
   searchItems = [],
   onSearch,
   onNavigate,
   dir = "ltr",
-  tabs,
   footer,
   brand,
   siteLink,
   children,
-}: ShellProps) {
+}: ShellFrameProps) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
   const palette = useCommandPalette({ hotkey: "mod+k" });
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<CommandPaletteItem[]>([]);
@@ -150,6 +184,25 @@ export function Shell({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [wide, collapsed]);
+  const openSearch = palette.open;
+  // Both stay the same function for the life of the frame: a screen closes the drawer once, when it opens.
+  const openMenu = useCallback((button: HTMLButtonElement | null) => {
+    menuButton.current = button;
+    setDrawerOpen(true);
+  }, []);
+  const closeMenu = useCallback(() => setDrawerOpen(false), []);
+  const value = useMemo<FrameValue>(
+    () => ({
+      wide,
+      openMenu,
+      closeMenu,
+      openSearch,
+      footer,
+      siteLink,
+      brand,
+    }),
+    [wide, openMenu, closeMenu, openSearch, footer, siteLink, brand],
+  );
   const menu = (
     <>
       {site ? <SiteCard site={site} collapsed={false} /> : null}
@@ -162,11 +215,11 @@ export function Shell({
     </>
   );
   return (
-    <div className="oks-shell" dir={dir} ref={setRoot} {...(ownBar ? { "data-bar": "own" } : {})}>
+    <div className="oks-shell" dir={dir} ref={setRoot}>
       <a className="oks-skip" href="#main">
         Skip to content
       </a>
-      {wide && !ownBar ? (
+      {wide ? (
         <Sidebar
           nav={nav}
           selectedKey={selectedKey}
@@ -177,58 +230,8 @@ export function Shell({
           {...(site ? { site } : {})}
         />
       ) : null}
-      <div className="oks-shell-body">
-        {ownBar ? null : (
-          <header className="oks-header">
-            {wide ? null : (
-              <Button ref={menuButton} onPress={() => setDrawerOpen(true)}>
-                Menu
-              </Button>
-            )}
-            {brand && (brand.name || brand.logoUrl) ? (
-              <a className="oks-brand" href="/admin">
-                {brand.logoUrl ? (
-                  <img src={brand.logoUrl} alt="" className="oks-brand-logo" />
-                ) : null}
-                {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
-              </a>
-            ) : null}
-            <Breadcrumbs>
-              {breadcrumbs.map((b) => (
-                <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
-                  {b.label}
-                </BreadcrumbItem>
-              ))}
-            </Breadcrumbs>
-            <div className="oks-header-tools">
-              <Button
-                variant="bordered"
-                className="oks-header-search"
-                aria-keyshortcuts="Control+K"
-                onPress={palette.open}
-              >
-                Search or jump to...
-              </Button>
-              {siteLink ? (
-                <Button variant="bordered" className="oks-header-site" href={siteLink.href}>
-                  {siteLink.label}
-                </Button>
-              ) : null}
-            </div>
-          </header>
-        )}
-        {tabs ? <TabStrip {...tabs} /> : null}
-        <main id="main" tabIndex={-1}>
-          {ownHead ? null : subtitle || actions ? (
-            <ScreenHead title={title} subtitle={subtitle} actions={actions} />
-          ) : (
-            <h1>{title}</h1>
-          )}
-          {children}
-        </main>
-        {footer && !ownBar ? <ShellFooter info={footer} /> : null}
-      </div>
-      {wide || ownBar ? null : (
+      <FrameContext.Provider value={value}>{children}</FrameContext.Provider>
+      {wide ? null : (
         <Drawer
           // Inside the shell: at the end of the page the look's colours and the menu's styles would not reach it.
           {...(root ? { container: root } : {})}
@@ -270,5 +273,105 @@ export function Shell({
         }}
       />
     </div>
+  );
+}
+
+/** One screen: the header, the title, the screen and the footer. It belongs inside a `ShellFrame`. */
+export function ShellScreen({
+  title,
+  subtitle,
+  actions,
+  ownHead = false,
+  ownBar = false,
+  breadcrumbs = [],
+  tabs,
+  children,
+}: ShellScreenProps) {
+  const frame = useContext(FrameContext);
+  const brand = frame?.brand;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // A new screen closes the drawer: the menu in it was used to get here.
+  const closeMenu = frame?.closeMenu;
+  useEffect(() => closeMenu?.(), [closeMenu]);
+  return (
+    // An editor's own bar: the side menu beside it is hidden by the style sheet (`:has`), so it is right from the first paint.
+    <div className="oks-shell-body" {...(ownBar ? { "data-bar": "own" } : {})}>
+      {ownBar ? null : (
+        <header className="oks-header">
+          {frame && !frame.wide ? (
+            <Button ref={menuButton} onPress={() => frame.openMenu(menuButton.current)}>
+              Menu
+            </Button>
+          ) : null}
+          {brand && (brand.name || brand.logoUrl) ? (
+            <a className="oks-brand" href="/admin">
+              {brand.logoUrl ? <img src={brand.logoUrl} alt="" className="oks-brand-logo" /> : null}
+              {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
+            </a>
+          ) : null}
+          <Breadcrumbs>
+            {breadcrumbs.map((b) => (
+              <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
+                {b.label}
+              </BreadcrumbItem>
+            ))}
+          </Breadcrumbs>
+          <div className="oks-header-tools">
+            <Button
+              variant="bordered"
+              className="oks-header-search"
+              aria-keyshortcuts="Control+K"
+              {...(frame ? { onPress: frame.openSearch } : {})}
+            >
+              Search or jump to...
+            </Button>
+            {frame?.siteLink ? (
+              <Button variant="bordered" className="oks-header-site" href={frame.siteLink.href}>
+                {frame.siteLink.label}
+              </Button>
+            ) : null}
+          </div>
+        </header>
+      )}
+      {tabs ? <TabStrip {...tabs} /> : null}
+      <main id="main" tabIndex={-1}>
+        {ownHead ? null : subtitle || actions ? (
+          <ScreenHead title={title} subtitle={subtitle} actions={actions} />
+        ) : (
+          <h1>{title}</h1>
+        )}
+        {children}
+      </main>
+      {frame?.footer && !ownBar ? <ShellFooter info={frame.footer} /> : null}
+    </div>
+  );
+}
+
+/** The frame and one screen at once. */
+export function Shell({
+  title,
+  subtitle,
+  actions,
+  ownHead,
+  ownBar,
+  breadcrumbs,
+  tabs,
+  children,
+  ...frame
+}: ShellProps) {
+  return (
+    <ShellFrame {...frame}>
+      <ShellScreen
+        title={title}
+        {...(subtitle ? { subtitle } : {})}
+        {...(actions ? { actions } : {})}
+        {...(ownHead !== undefined ? { ownHead } : {})}
+        {...(ownBar !== undefined ? { ownBar } : {})}
+        {...(breadcrumbs ? { breadcrumbs } : {})}
+        {...(tabs ? { tabs } : {})}
+      >
+        {children}
+      </ShellScreen>
+    </ShellFrame>
   );
 }

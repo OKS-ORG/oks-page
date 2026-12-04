@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { MediaLibraryScreen } from "./media-library";
@@ -27,16 +26,7 @@ export default async function MediaPage() {
   if (!list.ok || !counted.ok) redirect("/admin");
   const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="media"
-      title="Media"
-      breadcrumbs={[{ label: "Media" }]}
-      ownHead
-    >
+    <AdminFrame title="Media" breadcrumbs={[{ label: "Media" }]} ownHead>
       <MediaLibraryScreen
         initial={{ items: list.items, total: list.total, summary: counted.summary }}
         canUpload={actor.can("media.upload")}

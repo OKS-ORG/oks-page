@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { describeLicences } from "./api-licences";
 import { getRunner } from "./db";
@@ -29,11 +28,6 @@ export default async function LicencesPage() {
   const host = ((await headers()).get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Licence keys"
       subtitle="Keys for paid plug-ins and themes."
       breadcrumbs={[{ label: "Settings" }, { label: "Licence keys" }]}

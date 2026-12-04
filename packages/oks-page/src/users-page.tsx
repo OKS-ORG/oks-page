@@ -16,7 +16,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PersonScreen } from "./person-screen";
@@ -52,14 +51,7 @@ export default async function UsersPage({
   const wanted = query.person;
   const person = wanted ? members.find((m) => m.userId === wanted) : undefined;
   if (wanted && !person) redirect("/admin/users");
-  const frame = {
-    nav: navFor((c) => actor.can(c)),
-    user: member.user,
-    product: process.env["OKS_PRODUCT"] ?? "",
-    version: process.env["OKS_VERSION"] ?? "",
-    selectedKey: "users",
-    ownHead: true,
-  };
+  const frame = { ownHead: true };
   if (query.view === "roles") {
     const views = await listRoleViews(runner, member.siteId);
     const types = [

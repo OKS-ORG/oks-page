@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { EmailTextsScreen } from "./email-texts-screen";
@@ -23,11 +22,6 @@ export default async function EmailTextsPage() {
   const texts = await listEmailTexts(getRunner(), actor, member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Email texts"
       subtitle="Change what each email says."
       breadcrumbs={[

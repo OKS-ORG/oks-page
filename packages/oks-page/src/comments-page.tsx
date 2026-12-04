@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { CommentsScreen } from "./comments-screen";
 import { getRunner } from "./db";
@@ -24,11 +23,6 @@ export default async function CommentsPage() {
   const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="comments"
       title="Comments"
       subtitle="Comments that wait for you appear here first."
       breadcrumbs={[{ label: "Comments" }]}

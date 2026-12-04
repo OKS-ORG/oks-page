@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { MediaSettingsFormScreen } from "./media-settings-form";
@@ -23,11 +22,6 @@ export default async function MediaSettingsPage() {
   const settings = await loadMediaSettingsForm(getRunner(), member.siteId);
   return (
     <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="settings"
       title="Media"
       subtitle="What may be uploaded, and what is kept from photos."
       breadcrumbs={[{ label: "Settings" }, { label: "Media" }]}

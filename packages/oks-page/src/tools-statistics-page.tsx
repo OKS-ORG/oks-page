@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
-import { navFor } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 
@@ -60,15 +59,7 @@ export default async function ToolsStatisticsPage({
     statisticsEnabled(getRunner(), member.siteId),
   ]);
   return (
-    <AdminFrame
-      nav={navFor((c) => actor.can(c))}
-      user={member.user}
-      product={process.env["OKS_PRODUCT"] ?? ""}
-      version={process.env["OKS_VERSION"] ?? ""}
-      selectedKey="statistics"
-      title="Statistics"
-      breadcrumbs={[{ label: "Tools" }, { label: "Statistics" }]}
-    >
+    <AdminFrame title="Statistics" breadcrumbs={[{ label: "Tools" }, { label: "Statistics" }]}>
       {counting ? null : (
         <p role="note">
           Counting visitors is switched off, so nothing new is added.{" "}
