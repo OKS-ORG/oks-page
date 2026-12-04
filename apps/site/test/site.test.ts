@@ -8358,6 +8358,39 @@ describe.skipIf(!findBrowser())(
       expect(await page.getByLabel("Start in").count()).toBe(0);
     });
 
+    test("PB-81: each editor loads only its own script (audit Q7)", async () => {
+      const page = await signedIn(owner);
+      /** The text of every script file the page has loaded. */
+      const scripts = () =>
+        page.evaluate(async () => {
+          const urls = performance
+            .getEntriesByType("resource")
+            .map((e) => e.name)
+            .filter((u) => /\.js(\?|$)/.test(u));
+          return (await Promise.all(urls.map((u) => fetch(u).then((r) => r.text())))).join("\n");
+        });
+      // Words found only in the writing editor, and only in the layout editor.
+      const WRITING = "Insert image from the library";
+      const LAYOUT = "It is already at the top of the page.";
+      const made = await layoutPage(page, "Layout script", [b("section")]);
+      await page.goto(site.base + `/admin/pages/${made.id}`);
+      await page.getByRole("region", { name: "Blocks on this page" }).waitFor();
+      await hydrated(page);
+      const onLayout = await scripts();
+      expect(onLayout).toContain(LAYOUT);
+      expect(onLayout).not.toContain(WRITING);
+      const post = await call(page, "POST", "/api/admin/entries", {
+        type: "post",
+        title: "Writing script",
+      });
+      await page.goto(site.base + `/admin/posts/${String(post.json!["id"])}`);
+      await page.locator("[contenteditable=true]").first().waitFor();
+      await hydrated(page);
+      const onWriting = await scripts();
+      expect(onWriting).toContain(WRITING);
+      expect(onWriting).not.toContain(LAYOUT);
+    });
+
     test('PB-93: the video block in the layout editor says what "load at once" means', async () => {
       const page = await signedIn(owner);
       const made = await layoutPage(page, "Video settings", [b("section")]);

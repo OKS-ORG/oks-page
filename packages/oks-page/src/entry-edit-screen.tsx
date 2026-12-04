@@ -1,7 +1,8 @@
 "use client";
 // The edit screen: title, address, status and the editor. Saving sends everything and learns the new revision.
-import { EntryEditor, LayoutEditor, Modal } from "@oks-page/admin";
+import { Modal } from "@oks-page/admin";
 import type { FieldDef, InsertableSection } from "@oks-page/core";
+import dynamic from "next/dynamic";
 import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
 import { Alert, Button, TextField } from "oks-ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
@@ -33,6 +34,16 @@ import {
 import { ClosedSection } from "./panel-section";
 import { EntryStatusPanel } from "./entry-status-panel";
 import { EditorBar, type PaperSize } from "./editor-bar";
+
+// A page or post uses one of the two editors: only that one's script is loaded (audit Q7). The writing editor brings
+// oks-ui's text editor (about 150 KB); the layout editor brings the block styles and checks. Both are still drawn on the
+// server, so the screen shows at once.
+const LayoutEditor = dynamic(() =>
+  import("@oks-page/admin/layout-editor").then((m) => m.LayoutEditor),
+);
+const EntryEditor = dynamic(() =>
+  import("@oks-page/admin/entry-editor").then((m) => m.EntryEditor),
+);
 import {
   asStatus,
   editorButtons,
