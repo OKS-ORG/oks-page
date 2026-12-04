@@ -6,20 +6,16 @@ import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { request } from "./admin-request";
 
-async function post(body: Record<string, unknown>) {
-  const response = await fetch("/api/admin/health", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+async function post(json: Record<string, unknown>) {
+  const answer = await request<{ ok?: boolean }>("/api/admin/health", {
+    json,
+    fallback: "That did not work.",
   });
-  const data = (await response.json().catch(() => null)) as {
-    ok?: boolean;
-    error?: { message?: string };
-  } | null;
   return {
-    ok: response.ok && data?.ok === true,
-    message: data?.error?.message ?? "That did not work.",
+    ok: answer.ok && answer.body?.ok === true,
+    message: answer.message || "That did not work.",
   };
 }
 

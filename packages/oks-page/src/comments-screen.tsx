@@ -18,6 +18,7 @@ import {
 } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { request } from "./admin-request";
 import { whenSent, whyHeld } from "./comment-words";
 import { useInBrowser, useWhen } from "./time-format";
 
@@ -132,11 +133,12 @@ export function CommentsScreen({
   const marked = ticked.filter((id) => listing.comments.some((c) => c.id === id));
 
   async function show(next: CommentStatus, page = 1) {
-    const response = await fetch(`/api/admin/comments?status=${next}&page=${page}`);
-    const body = (await response.json().catch(() => null)) as
-      (Listing & { error?: { message?: string } }) | null;
-    if (!response.ok || !body?.comments) {
-      setProblem(body?.error?.message ?? "The comments could not be loaded.");
+    const answer = await request<Listing>(`/api/admin/comments?status=${next}&page=${page}`, {
+      fallback: "The comments could not be loaded.",
+    });
+    const body = answer.body;
+    if (!answer.ok || !body?.comments) {
+      setProblem(answer.message || "The comments could not be loaded.");
       return;
     }
     setStatus(next);
@@ -146,16 +148,13 @@ export function CommentsScreen({
   }
 
   async function send(body: Record<string, unknown>): Promise<boolean> {
-    const response = await fetch("/api/admin/comments", {
+    const answer = await request("/api/admin/comments", {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      json: body,
+      fallback: "That did not work.",
     });
-    if (response.ok) return true;
-    const answer = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    setProblem(answer?.error?.message ?? "That did not work.");
+    if (answer.ok) return true;
+    setProblem(answer.message);
     return false;
   }
 

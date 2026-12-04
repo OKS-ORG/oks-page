@@ -5,6 +5,7 @@
 import type { EmailTextView } from "@oks-page/core";
 import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
+import { request } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
 
 interface Preview {
@@ -13,9 +14,6 @@ interface Preview {
   html: string;
   problems: string[];
 }
-
-const failure = (body: unknown, fallback: string) =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 export function EmailTextsScreen({
   initial,
@@ -47,26 +45,21 @@ export function EmailTextsScreen({
   // The preview follows the text a moment after typing stops.
   useEffect(() => {
     const timer = setTimeout(() => {
-      void fetch("/api/admin/settings/email-texts", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "preview", key, subject, body }),
-      })
-        .then((r) => r.json())
-        .then((answer: { preview?: Preview }) => answer.preview && setPreview(answer.preview))
-        .catch(() => undefined);
+      // A preview that fails keeps the last one; the save says what is wrong.
+      void request<{ preview?: Preview }>("/api/admin/settings/email-texts", {
+        json: { action: "preview", key, subject, body },
+      }).then((answer) => answer.body?.preview && setPreview(answer.body.preview));
     }, 300);
     return () => clearTimeout(timer);
   }, [key, subject, body]);
 
   const reload = async () => {
-    const response = await fetch("/api/admin/settings/email-texts");
-    const answer = (await response.json().catch(() => null)) as { texts?: EmailTextView[] } | null;
-    if (response.ok && answer?.texts) setTexts(answer.texts);
+    const answer = await request<{ texts?: EmailTextView[] }>("/api/admin/settings/email-texts");
+    if (answer.ok && answer.body?.texts) setTexts(answer.body.texts);
   };
 
   async function call(
-    method: string,
+    method: "POST" | "PUT" | "DELETE",
     url: string,
     payload: unknown,
     done: string,
@@ -74,14 +67,13 @@ export function EmailTextsScreen({
   ) {
     setProblem(null);
     setNote("");
-    const response = await fetch(url, {
+    const answer = await request(url, {
       method,
-      headers: { "content-type": "application/json" },
-      ...(payload ? { body: JSON.stringify(payload) } : {}),
+      ...(payload ? { json: payload } : {}),
+      fallback,
     });
-    const answer: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      setProblem(failure(answer, fallback));
+    if (!answer.ok) {
+      setProblem(answer.message);
       return false;
     }
     // The message shows once the screen has the new words, so the two always agree.

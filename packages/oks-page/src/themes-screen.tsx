@@ -5,12 +5,10 @@ import type { InstalledTheme, PackageReport, ThemeSwitchPlan } from "@oks-page/c
 import { Modal, ScreenHead } from "@oks-page/admin";
 import { Alert, Button } from "oks-ui";
 import { useRef, useState, type FormEvent } from "react";
+import { request, requestOrThrow } from "./admin-request";
 import { SwitchPlan } from "./theme-switch-plan";
 
 const MAX_BYTES = 24 * 1024 * 1024;
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const starterOf = (themes: InstalledTheme[], id: string): number =>
@@ -78,9 +76,8 @@ export function ThemesScreen({
   const [installing, setInstalling] = useState(false);
 
   async function refresh() {
-    const response = await fetch("/api/admin/themes");
-    const body = (await response.json().catch(() => null)) as { themes?: InstalledTheme[] } | null;
-    if (response.ok && body?.themes) setThemes(body.themes);
+    const answer = await request<{ themes?: InstalledTheme[] }>("/api/admin/themes");
+    if (answer.ok && answer.body?.themes) setThemes(answer.body.themes);
   }
 
   async function run(work: () => Promise<string>) {
@@ -111,14 +108,15 @@ export function ThemesScreen({
     await run(async () => {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch("/api/admin/themes", { method: "POST", body: form });
-      const body = (await response.json().catch(() => null)) as {
+      const answer = await request<{
         change?: "new" | "update" | "same";
         theme?: InstalledTheme;
         report?: PackageReport | null;
-      } | null;
+      }>("/api/admin/themes", { body: form, fallback: "The theme could not be installed." });
+      const body = answer.body;
+      // The report is shown also when the theme was refused: it says why.
       if (body?.report) setReport({ title: `Report for ${file.name}`, report: body.report });
-      if (!response.ok) throw new Error(failure(body, "The theme could not be installed."));
+      if (!answer.ok) throw new Error(answer.message);
       setInstalling(false);
       const theme = body?.theme;
       if (!theme) return "Done.";
@@ -134,14 +132,17 @@ export function ThemesScreen({
   async function looksAt(id: string) {
     setProblem(null);
     setNote("");
-    const response = await fetch(`/api/admin/themes/${encodeURIComponent(id)}`);
-    const body = (await response.json().catch(() => null)) as { plan?: ThemeSwitchPlan } | null;
-    if (!response.ok || !body?.plan) {
-      setProblem(failure(body, "The list could not be made."));
+    const answer = await request<{ plan?: ThemeSwitchPlan }>(
+      `/api/admin/themes/${encodeURIComponent(id)}`,
+      { fallback: "The list could not be made." },
+    );
+    const plan = answer.body?.plan;
+    if (!answer.ok || !plan) {
+      setProblem(answer.message || "The list could not be made.");
       return;
     }
     setAddStarter(false);
-    setReview({ id, plan: body.plan });
+    setReview({ id, plan });
   }
 
   const post = async (
@@ -149,16 +150,11 @@ export function ThemesScreen({
     action: "use" | "roll-back",
     fallback: string,
     extra: Record<string, unknown> = {},
-  ): Promise<unknown> => {
-    const response = await fetch(`/api/admin/themes/${encodeURIComponent(id)}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, ...extra }),
+  ): Promise<unknown> =>
+    requestOrThrow(`/api/admin/themes/${encodeURIComponent(id)}`, {
+      json: { action, ...extra },
+      fallback,
     });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(failure(body, fallback));
-    return body;
-  };
 
   // The theme in use is drawn first and large; the others sit in a grid under it.
   const ordered = [...themes].sort((a, b) => Number(b.isActive) - Number(a.isActive));
@@ -361,13 +357,10 @@ export function ThemesScreen({
                         onPress={() =>
                           void run(async () => {
                             setRemoving(null);
-                            const response = await fetch(
+                            await requestOrThrow(
                               `/api/admin/themes/${encodeURIComponent(theme.id)}`,
-                              { method: "DELETE" },
+                              { method: "DELETE", fallback: "The theme could not be removed." },
                             );
-                            const body: unknown = await response.json().catch(() => null);
-                            if (!response.ok)
-                              throw new Error(failure(body, "The theme could not be removed."));
                             return `${theme.name} is removed.`;
                           })
                         }

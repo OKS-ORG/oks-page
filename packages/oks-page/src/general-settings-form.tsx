@@ -6,27 +6,17 @@ import { formatInZone } from "@oks-page/core/timezone";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { MediaPicker } from "./media-picker";
+import { requestOrThrow } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 import { useInBrowser } from "./time-format";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 export interface SiteIcon {
   url: string;
   width: number;
 }
 
-async function put(url: string, value: unknown, fallback: string): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(value),
-  });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(failure(body, fallback));
-  return body;
-}
+const put = (url: string, json: unknown, fallback: string): Promise<unknown> =>
+  requestOrThrow(url, { method: "PUT", json, fallback });
 
 /** "PNG" from the end of a file's address. */
 const kindOf = (url: string): string =>

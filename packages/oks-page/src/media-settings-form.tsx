@@ -4,10 +4,8 @@
 import type { MediaSettingsForm } from "@oks-page/core";
 import { Alert, RadioGroupField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { requestOrThrow } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 export function MediaSettingsFormScreen({ initial }: { initial: MediaSettingsForm }) {
   const fields = (s: MediaSettingsForm) => ({
@@ -35,18 +33,19 @@ export function MediaSettingsFormScreen({ initial }: { initial: MediaSettingsFor
     setNote("Saving…");
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/settings/media", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          maxMegabytes: Number(form.megabytes),
-          maxMegapixels: Number(form.megapixels),
-          keepMetadata: form.keep === "keep",
-        }),
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "It could not be saved."));
-      const next = fields((body as { settings: MediaSettingsForm }).settings);
+      const { settings } = await requestOrThrow<{ settings: MediaSettingsForm }>(
+        "/api/admin/settings/media",
+        {
+          method: "PUT",
+          json: {
+            maxMegabytes: Number(form.megabytes),
+            maxMegapixels: Number(form.megapixels),
+            keepMetadata: form.keep === "keep",
+          },
+          fallback: "It could not be saved.",
+        },
+      );
+      const next = fields(settings);
       setSaved(next);
       setForm(next);
       setNote("Saved. The new limits count from the next upload.");

@@ -4,10 +4,8 @@
 import type { MaintenanceSettings } from "@oks-page/core";
 import { Alert, RadioGroupField, TextAreaField } from "oks-ui";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { requestOrThrow } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 export function MaintenanceSettingsFormScreen({
   initial,
@@ -41,14 +39,14 @@ export function MaintenanceSettingsFormScreen({
     setNote("Saving…");
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/settings/maintenance", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled: form.mode === "on", message: form.message }),
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "It could not be saved."));
-      const settings = (body as { settings: MaintenanceSettings }).settings;
+      const { settings } = await requestOrThrow<{ settings: MaintenanceSettings }>(
+        "/api/admin/settings/maintenance",
+        {
+          method: "PUT",
+          json: { enabled: form.mode === "on", message: form.message },
+          fallback: "It could not be saved.",
+        },
+      );
       setSaved(fields(settings));
       setForm(fields(settings));
       setNote(

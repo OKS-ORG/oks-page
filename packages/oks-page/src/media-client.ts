@@ -3,12 +3,9 @@
 // file as the screens show it. The server rules (who may, what is allowed) live in the core; this only calls the API.
 import type { MediaItem, MediaSummary } from "@oks-page/core";
 import type { MediaItem as LibraryItem, MediaKind } from "oks-ui";
+import { failure, OFFLINE, request, requestOrThrow } from "./admin-request";
 
 export type { MediaItem, MediaSummary };
-
-/** The reason an API call failed, in plain words. */
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 /** Uploads one file to the library and says how far it is. Resolves with the new file. */
 export function uploadFile(
@@ -39,8 +36,7 @@ export function uploadFile(
         reject(new Error(failure(body, "The upload did not work. Try again.")));
       }
     };
-    xhr.onerror = () =>
-      reject(new Error("The site could not be reached. Check your connection and try again."));
+    xhr.onerror = () => reject(new Error(OFFLINE));
     options.signal?.addEventListener("abort", () => {
       xhr.abort();
       reject(new DOMException("The upload was cancelled.", "AbortError"));
@@ -96,13 +92,14 @@ export async function loadLibrary(
   }
   if (options.offset) q.set("offset", String(options.offset));
   q.set("limit", String(options.limit ?? 40));
-  const response = await fetch(`/api/admin/media?${q}`, { signal: options.signal ?? null });
-  const body = (await response.json()) as {
-    items?: MediaItem[];
-    total?: number;
-    summary?: MediaSummary;
-  };
-  if (!response.ok) throw new Error(failure(body, "The library could not be loaded."));
+  const body =
+    (await requestOrThrow<{ items?: MediaItem[]; total?: number; summary?: MediaSummary }>(
+      `/api/admin/media?${q}`,
+      {
+        ...(options.signal ? { signal: options.signal } : {}),
+        fallback: "The library could not be loaded.",
+      },
+    )) ?? {};
   return {
     items: body.items ?? [],
     total: body.total ?? 0,
@@ -117,14 +114,11 @@ export async function folderWork(
     | { deleteFolder: string }
     | { move: { ids: string[]; folderId: string | null } },
 ): Promise<{ id?: string }> {
-  const response = await fetch("/api/admin/media", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(work),
+  const body = await requestOrThrow<{ id?: string } | null>("/api/admin/media", {
+    json: work,
+    fallback: "It could not be done. Try again.",
   });
-  const body = (await response.json()) as { id?: string };
-  if (!response.ok) throw new Error(failure(body, "It could not be done. Try again."));
-  return body.id ? { id: body.id } : {};
+  return body?.id ? { id: body.id } : {};
 }
 
 export interface UsedBy {
@@ -136,13 +130,11 @@ export interface UsedBy {
 export async function loadFile(
   id: string,
 ): Promise<{ item: MediaItem; usedIn: UsedBy[]; canEdit: boolean }> {
-  const response = await fetch(`/api/admin/media/${id}`);
-  const body = (await response.json()) as {
-    item?: MediaItem;
-    usedIn?: UsedBy[];
-    canEdit?: boolean;
-  };
-  if (!response.ok || !body.item) throw new Error(failure(body, "The file could not be loaded."));
+  const body = await requestOrThrow<{ item?: MediaItem; usedIn?: UsedBy[]; canEdit?: boolean }>(
+    `/api/admin/media/${id}`,
+    { fallback: "The file could not be loaded." },
+  );
+  if (!body?.item) throw new Error("The file could not be loaded.");
   return { item: body.item, usedIn: body.usedIn ?? [], canEdit: Boolean(body.canEdit) };
 }
 
@@ -150,41 +142,32 @@ export async function saveFile(
   id: string,
   patch: { alt: string; caption: string; title: string; description: string },
 ): Promise<void> {
-  const response = await fetch(`/api/admin/media/${id}`, {
+  await requestOrThrow(`/api/admin/media/${id}`, {
     method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(patch),
+    json: patch,
+    fallback: "It could not be saved.",
   });
-  if (!response.ok) throw new Error(failure(await response.json(), "It could not be saved."));
 }
 
 /** Puts a new file in place of this one. The address, the descriptions and the pages that use it stay. */
 export async function replaceFile(id: string, file: File): Promise<void> {
   const form = new FormData();
   form.set("file", file);
-  const response = await fetch(`/api/admin/media/${id}`, { method: "POST", body: form });
-  if (!response.ok) {
-    let body: unknown = null;
-    try {
-      body = await response.json();
-    } catch {
-      // Not JSON: the fallback message is used.
-    }
-    throw new Error(failure(body, "The file could not be replaced. Try again."));
-  }
+  await requestOrThrow(`/api/admin/media/${id}`, {
+    body: form,
+    fallback: "The file could not be replaced. Try again.",
+  });
 }
 
 export async function deleteFile(
   id: string,
 ): Promise<{ ok: true } | { ok: false; message: string; usedIn: UsedBy[] }> {
-  const response = await fetch(`/api/admin/media/${id}`, { method: "DELETE" });
-  if (response.ok) return { ok: true };
-  const body = (await response.json()) as { error?: { message?: string }; usedIn?: UsedBy[] };
-  return {
-    ok: false,
-    message: failure(body, "It could not be deleted."),
-    usedIn: body.usedIn ?? [],
-  };
+  const answer = await request<{ usedIn?: UsedBy[] }>(`/api/admin/media/${id}`, {
+    method: "DELETE",
+    fallback: "It could not be deleted.",
+  });
+  if (answer.ok) return { ok: true };
+  return { ok: false, message: answer.message, usedIn: answer.body?.usedIn ?? [] };
 }
 
 /** A file as the library grid wants it. */

@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
+import { compareRequests, countRequests } from "./admin-requests.mjs";
 import { checkBrandName } from "./brand-name.mjs";
 import { checkFieldQueries } from "./field-queries.mjs";
 import { checkNoBlocksToHtml } from "./no-blocks-to-html.mjs";
@@ -115,4 +116,19 @@ test("the rules for screens: a count may go down but never up, and a new file st
   expect(compare({ "a.tsx": 2 }, { "a.tsx": 2 })).toEqual([]);
   expect(compare({ "a.tsx": 3, "new.tsx": 1 }, { "a.tsx": 2 })).toHaveLength(2);
   expect(compare({}, { "a.tsx": 2 })[0]).toContain("fewer than before");
+});
+
+test("Q6: hand-written requests are counted in the admin's browser code only, and may only go down", () => {
+  const root = fixture({
+    "packages/oks-page/src/a.tsx": '"use client";\nawait fetch("/x");\nawait fetch("/y");\n',
+    "packages/oks-page/src/server.ts": 'await fetch("/x");\n',
+    "packages/oks-page/src/a.test.tsx": '"use client";\nfetch("/x");\n',
+    "packages/oks-page/src/admin-request.ts": '"use client";\nfetch(url);\n',
+    "packages/admin/src/b.tsx": '"use client";\nwindow.fetch("/x"); refetch("/y"); fetch("/z");\n',
+  });
+  const found = countRequests(root);
+  expect(found).toEqual({ "packages/admin/src/b.tsx": 1, "packages/oks-page/src/a.tsx": 2 });
+  expect(compareRequests(found, 3)).toEqual([]);
+  expect(compareRequests(found, 2)[0]).toContain("at most 2 allowed");
+  expect(compareRequests(found, 4)[0]).toContain("set MOST to 3");
 });

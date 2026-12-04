@@ -5,10 +5,8 @@ import { ListTable, Modal } from "@oks-page/admin";
 import type { RedirectView } from "@oks-page/core";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 interface Row extends Record<string, unknown> {
   id: string;
@@ -50,38 +48,30 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
     event.preventDefault();
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch("/api/admin/redirects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from, to, status: Number(status) }),
-      });
-      if (response.ok) {
-        window.location.assign(window.location.pathname);
-        return;
-      }
-      setProblem(failure(await response.json().catch(() => null), "It could not be added."));
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request("/api/admin/redirects", {
+      json: { from, to, status: Number(status) },
+      fallback: "It could not be added.",
+    });
+    if (answer.ok) {
+      window.location.assign(window.location.pathname);
+      return;
     }
+    setProblem(answer.message);
     setBusy(false);
   }
 
   async function remove() {
     if (!deleting) return;
     setDeleteProblem(null);
-    try {
-      const response = await fetch(`/api/admin/redirects/${deleting.id}`, { method: "DELETE" });
-      if (response.ok) {
-        window.location.assign(window.location.pathname);
-        return;
-      }
-      setDeleteProblem(
-        failure(await response.json().catch(() => null), "It could not be deleted."),
-      );
-    } catch {
-      setDeleteProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request(`/api/admin/redirects/${deleting.id}`, {
+      method: "DELETE",
+      fallback: "It could not be deleted.",
+    });
+    if (answer.ok) {
+      window.location.assign(window.location.pathname);
+      return;
     }
+    setDeleteProblem(answer.message);
   }
 
   return (

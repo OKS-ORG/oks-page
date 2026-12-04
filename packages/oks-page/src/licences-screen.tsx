@@ -4,15 +4,13 @@
 import type { LicencePayload, LicenceState } from "@oks-page/core";
 import { Alert, Button, TextAreaField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { requestOrThrow } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
 
 interface Row {
   licence: LicencePayload;
   state: LicenceState;
 }
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 const KIND: Record<LicencePayload["kind"], string> = {
   normal: "Normal",
@@ -44,13 +42,10 @@ export function LicencesScreen({ initial, canCheck }: { initial: Row[]; canCheck
     setProblem(null);
     setNote("Checking…");
     try {
-      const response = await fetch("/api/admin/licences", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key }),
+      const body = await requestOrThrow<{ key?: Row } | null>("/api/admin/licences", {
+        json: { key },
+        fallback: "The key could not be added.",
       });
-      const body = (await response.json().catch(() => null)) as { key?: Row } | null;
-      if (!response.ok) throw new Error(failure(body, "The key could not be added."));
       if (body?.key) setRows((current) => [...current, body.key!]);
       setKey("");
       setNote("The key is added.");
@@ -64,11 +59,10 @@ export function LicencesScreen({ initial, canCheck }: { initial: Row[]; canCheck
     setProblem(null);
     setNote("Removing…");
     try {
-      const response = await fetch(`/api/admin/licences?id=${encodeURIComponent(id)}`, {
+      await requestOrThrow(`/api/admin/licences?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
+        fallback: "The key could not be removed.",
       });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "The key could not be removed."));
       setRows((current) => current.filter((row) => row.licence.id !== id));
       setNote("The key is removed.");
     } catch (error) {

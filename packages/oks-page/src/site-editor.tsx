@@ -36,6 +36,7 @@ import {
   SCREEN_SIZES,
   type LayoutBlock,
 } from "./layout-tree";
+import { request, requestOrThrow } from "./admin-request";
 import { uploadForEditor } from "./media-client";
 import { useWhen } from "./time-format";
 
@@ -114,8 +115,6 @@ const PICTURE_WIDTH = 1280;
 const PICTURE_SCALE = 0.25;
 
 const SAVE_AFTER_MS = 700;
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 const STATE_WORDS: Record<LayoutInfo["state"], string> = {
   theme: "The theme's",
@@ -337,20 +336,15 @@ export function SiteEditor({
     b.type === LINKED ? `Linked section: ${savedName(b.props["id"])}` : blockLabel(b);
 
   const refreshList = useCallback(async () => {
-    const [response, savedResponse] = await Promise.all([
-      fetch(`${base}/layouts`),
-      fetch("/api/admin/sections"),
+    const [answer, savedAnswer] = await Promise.all([
+      request<{ layouts?: LayoutInfo[]; types?: ContentTypeChoice[] }>(`${base}/layouts`),
+      request<{ sections?: SavedSection[] }>("/api/admin/sections"),
     ]);
-    const body = (await response.json().catch(() => null)) as {
-      layouts?: LayoutInfo[];
-      types?: ContentTypeChoice[];
-    } | null;
-    if (response.ok && body?.layouts) setLayouts(body.layouts);
-    if (response.ok && body?.types) setTypes(body.types);
-    const list = (await savedResponse.json().catch(() => null)) as {
-      sections?: SavedSection[];
-    } | null;
-    if (savedResponse.ok && list?.sections) setSaved(list.sections);
+    const body = answer.body;
+    if (answer.ok && body?.layouts) setLayouts(body.layouts);
+    if (answer.ok && body?.types) setTypes(body.types);
+    const list = savedAnswer.body;
+    if (savedAnswer.ok && list?.sections) setSaved(list.sections);
   }, [base]);
 
   // Opens a layout. With `keepBlocks` (after Publish, which does not change the blocks) the work and its undo steps stay.
@@ -362,16 +356,18 @@ export function SiteEditor({
       setRemoving(false);
       setLayoutPages([]);
       if (key.startsWith(SECTION_KEY)) {
-        const response = await fetch(sectionUrl(key.slice(SECTION_KEY.length)));
-        const body = (await response.json().catch(() => null)) as {
+        const answer = await request<{
           section?: SavedSectionDetail;
           places?: SectionPlace[];
           entries?: EntryUse[];
           versions?: LayoutVersion[];
           usage?: LayoutUsage | null;
-        } | null;
-        if (!response.ok || !body?.section) {
-          setProblem(failure(body, "The saved section could not be opened."));
+        }>(sectionUrl(key.slice(SECTION_KEY.length)), {
+          fallback: "The saved section could not be opened.",
+        });
+        const body = answer.body;
+        if (!answer.ok || !body?.section) {
+          setProblem(answer.message || "The saved section could not be opened.");
           return;
         }
         setDetail(null);
@@ -387,15 +383,17 @@ export function SiteEditor({
         setComparing(false);
         return;
       }
-      const response = await fetch(`${base}/layout?key=${encodeURIComponent(key)}`);
-      const body = (await response.json().catch(() => null)) as {
+      const answer = await request<{
         layout?: LayoutDetail;
         versions?: LayoutVersion[];
         usage?: LayoutUsage | null;
         pages?: LayoutPageRef[];
-      } | null;
-      if (!response.ok || !body?.layout) {
-        setProblem(failure(body, "The layout could not be opened."));
+      }>(`${base}/layout?key=${encodeURIComponent(key)}`, {
+        fallback: "The layout could not be opened.",
+      });
+      const body = answer.body;
+      if (!answer.ok || !body?.layout) {
+        setProblem(answer.message || "The layout could not be opened.");
         return;
       }
       setLayoutPages(body.pages ?? []);
@@ -437,20 +435,20 @@ export function SiteEditor({
     const timer = setTimeout(() => {
       void (async () => {
         setSaving("saving");
-        const response = await fetch(
+        // A lost connection says so too, instead of leaving "Saving…" on the screen.
+        const answer = await request(
           openKey.startsWith(SECTION_KEY)
             ? sectionUrl(openKey.slice(SECTION_KEY.length))
             : `${base}/layout`,
           {
             method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ key: openKey, blocks: pending }),
+            json: { key: openKey, blocks: pending },
+            fallback: "The change could not be kept.",
           },
         );
-        const body: unknown = await response.json().catch(() => null);
-        if (!response.ok) {
+        if (!answer.ok) {
           setSaving("error");
-          setProblem(failure(body, "The change could not be kept."));
+          setProblem(answer.message);
           return;
         }
         setSaving("saved");
@@ -501,16 +499,9 @@ export function SiteEditor({
       setProblem((error as Error).message);
     }
   }
-  const post = async (url: string, body: unknown, fallback: string) => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const answer: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(failure(answer, fallback));
-    return answer as Record<string, unknown>;
-  };
+  const post = async (url: string, json: unknown, fallback: string) =>
+    ((await requestOrThrow<Record<string, unknown> | null>(url, { json, fallback })) ??
+      {}) as Record<string, unknown>;
 
   // The preview: a click selects the nearest block of the open layout; links do not navigate.
   const previewUrl = (use: string) =>
@@ -562,12 +553,10 @@ export function SiteEditor({
 
   /** The published blocks of a saved section, as fresh copies with new ids (and the hiding of the place, if any). */
   async function copiesOfSaved(id: string, hide: unknown = undefined): Promise<LayoutBlock[]> {
-    const response = await fetch(sectionUrl(id));
-    const body = (await response.json().catch(() => null)) as {
-      section?: SavedSectionDetail;
-    } | null;
-    if (!response.ok || !body?.section)
-      throw new Error(failure(body, "The saved section could not be read."));
+    const body = await requestOrThrow<{ section?: SavedSectionDetail } | null>(sectionUrl(id), {
+      fallback: "The saved section could not be read.",
+    });
+    if (!body?.section) throw new Error("The saved section could not be read.");
     const taken = usedIds(blocks);
     return (body.section.published as LayoutBlock[]).map((b) => {
       const copy = copyWithNewIds(b, taken);
@@ -622,16 +611,13 @@ export function SiteEditor({
     form: { name: string; group: string; link: boolean },
   ) {
     setProblem(null);
-    const response = await fetch("/api/admin/sections", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: form.name, group: form.group, blocks: [block] }),
+    const answer = await request<{ section?: SavedSectionInfo }>("/api/admin/sections", {
+      json: { name: form.name, group: form.group, blocks: [block] },
+      fallback: "The section could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      section?: SavedSectionInfo;
-    } | null;
-    if (!response.ok || !body?.section) {
-      setProblem(failure(body, "The section could not be saved."));
+    const body = answer.body;
+    if (!answer.ok || !body?.section) {
+      setProblem(answer.message || "The section could not be saved.");
       return;
     }
     setSaving2(null);
@@ -1363,18 +1349,11 @@ export function SiteEditor({
                       color="primary"
                       onPress={() =>
                         void run(async () => {
-                          const response = await fetch(sectionUrl(savedId), {
+                          await requestOrThrow(sectionUrl(savedId), {
                             method: "PATCH",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify(renaming),
+                            json: renaming,
+                            fallback: "It could not be renamed.",
                           });
-                          if (!response.ok)
-                            throw new Error(
-                              failure(
-                                await response.json().catch(() => null),
-                                "It could not be renamed.",
-                              ),
-                            );
                           setRenaming(null);
                           return "The name and group are saved.";
                         }, true)
@@ -1423,14 +1402,12 @@ export function SiteEditor({
                       onPress={() =>
                         void (async () => {
                           setProblem(null);
-                          const response = await fetch(sectionUrl(savedId), { method: "DELETE" });
-                          if (!response.ok) {
-                            setProblem(
-                              failure(
-                                await response.json().catch(() => null),
-                                "It could not be deleted.",
-                              ),
-                            );
+                          const answer = await request(sectionUrl(savedId), {
+                            method: "DELETE",
+                            fallback: "It could not be deleted.",
+                          });
+                          if (!answer.ok) {
+                            setProblem(answer.message);
                             return;
                           }
                           const name = savedOpen.name;
@@ -1472,19 +1449,12 @@ export function SiteEditor({
                 <Button
                   onPress={() =>
                     void run(async () => {
-                      const response = await fetch(
+                      await requestOrThrow(
                         isSection
                           ? `${sectionUrl(savedId)}?draft=1`
                           : `${base}/layout?key=${encodeURIComponent(openKey)}`,
-                        { method: "DELETE" },
+                        { method: "DELETE", fallback: "The draft could not be thrown away." },
                       );
-                      if (!response.ok)
-                        throw new Error(
-                          failure(
-                            await response.json().catch(() => null),
-                            "The draft could not be thrown away.",
-                          ),
-                        );
                       return "The draft is thrown away.";
                     })
                   }

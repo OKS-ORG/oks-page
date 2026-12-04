@@ -5,38 +5,14 @@ import { ListTable, Modal, ScreenHead } from "@oks-page/admin";
 import type { Invitation, Member, RoleChoice } from "@oks-page/core";
 import { Alert, Avatar, Button, Checkbox, Chip, SelectField, Tab, Tabs, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { lastSignedIn, roleLine } from "./people-words";
 import { useInBrowser, useWhen } from "./time-format";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 const DAYS = [1, 7, 14, 30];
 /** The order of the pills, as the board draws them; a role of the site's own comes after. */
 const ORDER = ["administrator", "editor", "author", "contributor", "subscriber", "client"];
 const place = (key: string) => ORDER.indexOf(key) + 1 || ORDER.length + 1;
-
-async function send(
-  url: string,
-  method: string,
-  body?: unknown,
-): Promise<{ ok: boolean; body: unknown }> {
-  try {
-    const response = await fetch(url, {
-      method,
-      headers: { "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { ok: response.ok, body: await response.json().catch(() => null) };
-  } catch {
-    return {
-      ok: false,
-      body: {
-        error: { message: "The site could not be reached. Check your connection and try again." },
-      },
-    };
-  }
-}
 
 interface MemberRow extends Record<string, unknown> {
   id: string;
@@ -103,17 +79,16 @@ export function UsersScreen({
     setMade(null);
     setCopied("");
     setBusy(true);
-    const result = await send("/api/admin/users", "POST", {
-      name,
-      email,
-      roleKey,
-      days: Number(days),
-      sendEmail: emailWorks && byEmail,
-    });
+    const result = await request<{ link: string; invitation: Invitation; emailed?: boolean }>(
+      "/api/admin/users",
+      {
+        json: { name, email, roleKey, days: Number(days), sendEmail: emailWorks && byEmail },
+        fallback: "The invitation could not be made.",
+      },
+    );
     setBusy(false);
-    if (!result.ok)
-      return setInviteProblem(failure(result.body, "The invitation could not be made."));
-    const body = result.body as { link: string; invitation: Invitation; emailed?: boolean };
+    if (!result.ok || !result.body) return setInviteProblem(result.message);
+    const body = result.body;
     setMade(body);
     setWaiting((now) => [...now, body.invitation]);
     setName("");
@@ -131,9 +106,12 @@ export function UsersScreen({
 
   async function cancel() {
     if (!cancelling) return;
-    const result = await send(`/api/admin/invitations/${cancelling.id}`, "DELETE");
+    const result = await request(`/api/admin/invitations/${cancelling.id}`, {
+      method: "DELETE",
+      fallback: "The invitation could not be cancelled.",
+    });
     if (!result.ok) {
-      setProblem(failure(result.body, "The invitation could not be cancelled."));
+      setProblem(result.message);
     } else {
       setWaiting((now) => now.filter((i) => i.id !== cancelling.id));
       if (made?.invitation.id === cancelling.id) setMade(null);

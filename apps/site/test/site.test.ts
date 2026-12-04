@@ -4625,6 +4625,17 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
     expect((await get("/robots.txt")).body).toContain(`Sitemap: ${site.base}/sitemap.xml`);
     expect((await get("/sitemap.xml")).response.status).toBe(200);
     expect((await get("/about")).response.headers.get("x-robots-tag")).toBeNull();
+
+    // A lost connection is said in plain words, not as the browser's own error, and nothing changes (audit Q6).
+    await page.route("**/api/admin/settings/seo", (route) => route.abort("internetdisconnected"));
+    await page.getByText(/^Closed: ask search engines/).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page
+      .getByText("The site could not be reached. Check your connection and try again.")
+      .waitFor();
+    expect(await page.getByText("Failed to fetch").count()).toBe(0);
+    await page.unroute("**/api/admin/settings/seo");
+    expect((await get("/robots.txt")).body).toContain("Sitemap:");
     await page.close();
   });
 

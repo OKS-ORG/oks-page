@@ -4,11 +4,9 @@
 import type { Administrator, BlockedStyle, SecuritySettings } from "@oks-page/core";
 import { Alert, Avatar, Button, Chip, SelectField, SwitchField, TextAreaField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { requestOrThrow } from "./admin-request";
 import { askedLine, signInWays } from "./security-words";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 const LENGTHS = [10, 12, 14, 16];
 
@@ -47,19 +45,11 @@ export function SecuritySettingsFormScreen({
   };
   useLeaveWarning(changes > 0);
 
-  async function put(body: unknown) {
-    const response = await fetch("/api/admin/settings/security", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const reply = (await response.json().catch(() => null)) as {
-      settings?: SecuritySettings;
-      blocked?: BlockedStyle[];
-    } | null;
-    if (!response.ok) throw new Error(failure(reply, "It could not be saved."));
-    return reply;
-  }
+  const put = (json: unknown) =>
+    requestOrThrow<{ settings?: SecuritySettings; blocked?: BlockedStyle[] } | null>(
+      "/api/admin/settings/security",
+      { method: "PUT", json, fallback: "It could not be saved." },
+    );
 
   async function save(event: FormEvent) {
     event.preventDefault();

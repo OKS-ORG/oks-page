@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkAdminRequests } from "./admin-requests.mjs";
 import { checkBrandName } from "./brand-name.mjs";
 import { checkFieldQueries } from "./field-queries.mjs";
 import { checkFirstPartyPlugins } from "./first-party-plugins.mjs";
@@ -14,6 +15,7 @@ export const checks = {
   "custom field queries only through the builder (DM-19)": checkFieldQueries,
   "shipped plugin files match their source (spec 16)": checkFirstPartyPlugins,
   "oks-ui parts and the spacing scale in the admin": checkUiRules,
+  "admin screens ask the server through one helper (audit Q6)": checkAdminRequests,
   // The schema parity check (DM-16) is added in S2, when the two schemas exist.
 };
 

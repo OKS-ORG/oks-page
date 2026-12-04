@@ -4,20 +4,12 @@
 // for the password again.
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { OFFLINE, request } from "./admin-request";
 import { qrOf } from "./qr";
 
-const failure = (body: unknown, fallback: string): string =>
-  (body as { message?: string } | null)?.message ?? fallback;
-
-async function call(path: string, data: Record<string, unknown>) {
-  const response = await fetch(`/api/auth/two-factor/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  const body: unknown = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, body };
-}
+/** Sign-in answers a refusal with `{ message }`; the helper reads that too. */
+const call = (path: string, json: Record<string, unknown>) =>
+  request(`/api/auth/two-factor/${path}`, { json, fallback: "It did not work." });
 
 const WRONG_PASSWORD = "The password is not right.";
 
@@ -75,11 +67,7 @@ export function AccountScreen({
     void run(async () => {
       const r = await call("enable", { password });
       if (!r.ok) {
-        setProblem(
-          r.status === 400 || r.status === 401
-            ? WRONG_PASSWORD
-            : failure(r.body, "It did not work."),
-        );
+        setProblem(r.status === 400 || r.status === 401 ? WRONG_PASSWORD : r.message);
         return;
       }
       const data = r.body as { totpURI: string; backupCodes: string[] };
@@ -93,7 +81,9 @@ export function AccountScreen({
     void run(async () => {
       const r = await call("verify-totp", { code: code.replace(/\s+/g, "") });
       if (!r.ok) {
-        setProblem("That code is not right. Type the newest code from the app.");
+        setProblem(
+          r.status === 0 ? OFFLINE : "That code is not right. Type the newest code from the app.",
+        );
         return;
       }
       setEnabled(true);
@@ -108,11 +98,7 @@ export function AccountScreen({
     void run(async () => {
       const r = await call("disable", { password });
       if (!r.ok) {
-        setProblem(
-          r.status === 400 || r.status === 401
-            ? WRONG_PASSWORD
-            : failure(r.body, "It did not work."),
-        );
+        setProblem(r.status === 400 || r.status === 401 ? WRONG_PASSWORD : r.message);
         return;
       }
       setEnabled(false);
@@ -126,11 +112,7 @@ export function AccountScreen({
     void run(async () => {
       const r = await call("generate-backup-codes", { password });
       if (!r.ok) {
-        setProblem(
-          r.status === 400 || r.status === 401
-            ? WRONG_PASSWORD
-            : failure(r.body, "It did not work."),
-        );
+        setProblem(r.status === 400 || r.status === 401 ? WRONG_PASSWORD : r.message);
         return;
       }
       setNewCodes((r.body as { backupCodes: string[] }).backupCodes);

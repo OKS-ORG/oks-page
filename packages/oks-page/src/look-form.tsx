@@ -25,6 +25,7 @@ import {
   TextField,
 } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
+import { request, requestOrThrow } from "./admin-request";
 import { LookPreview } from "./look-preview";
 import { MediaPicker } from "./media-picker";
 
@@ -88,9 +89,6 @@ const choices = (styles: ThemeStyles): ThemeStyles => ({
   modeSwitch: styles.modeSwitch,
 });
 
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
-
 export function LookForm({
   initial,
   logo,
@@ -131,10 +129,10 @@ export function LookForm({
     data.append("weight", fontWeight);
     data.append("licence", String(fontLicence));
     try {
-      const response = await fetch("/api/admin/fonts", { method: "POST", body: data });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "The font could not be added."));
-      const font = (body as { font: OwnerFontView }).font;
+      const { font } = await requestOrThrow<{ font: OwnerFontView }>("/api/admin/fonts", {
+        body: data,
+        fallback: "The font could not be added.",
+      });
       setOwnFonts((list) => [...list, font]);
       setFontNote(`${font.name} is added. Choose it in the lists above, then save.`);
       setFontName("");
@@ -150,12 +148,12 @@ export function LookForm({
   async function removeFont(font: OwnerFontView) {
     setFontProblem(null);
     setFontNote("");
-    const response = await fetch(`/api/admin/fonts/${encodeURIComponent(font.key)}`, {
+    const answer = await request(`/api/admin/fonts/${encodeURIComponent(font.key)}`, {
       method: "DELETE",
+      fallback: "The font could not be removed.",
     });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      setFontProblem(failure(body, "The font could not be removed."));
+    if (!answer.ok) {
+      setFontProblem(answer.message);
       return;
     }
     setOwnFonts((list) => list.filter((f) => f.key !== font.key));
@@ -214,13 +212,11 @@ export function LookForm({
     setNote("Saving…");
     const sent = { styles: draft, logo: logoShown };
     try {
-      const response = await fetch("/api/admin/settings/theme", {
+      await requestOrThrow("/api/admin/settings/theme", {
         method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(sent.styles),
+        json: sent.styles,
+        fallback: "It could not be saved.",
       });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "It could not be saved."));
       setSaved(sent);
       setVersion((n) => n + 1);
       setNote("Saved. Your site shows the new look now.");

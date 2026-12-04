@@ -4,10 +4,8 @@
 import type { SeoSettings } from "@oks-page/core";
 import { Alert, RadioGroupField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { requestOrThrow } from "./admin-request";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 export function SeoSettingsFormScreen({ initial }: { initial: SeoSettings }) {
   const [saved, setSaved] = useState(initial.discourageIndexing ? "closed" : "open");
@@ -24,13 +22,11 @@ export function SeoSettingsFormScreen({ initial }: { initial: SeoSettings }) {
     setNote("Saving…");
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/settings/seo", {
+      await requestOrThrow("/api/admin/settings/seo", {
         method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ discourageIndexing: mode === "closed" }),
+        json: { discourageIndexing: mode === "closed" },
+        fallback: "It could not be saved.",
       });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(failure(body, "It could not be saved."));
       setSaved(mode);
       setNote(
         mode === "closed"

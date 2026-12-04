@@ -5,11 +5,9 @@ import { ListTable, Modal, ScreenHead } from "@oks-page/admin";
 import type { TaxonomyView, TermView } from "@oks-page/core";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 
 const DEFAULT_SLUG = "uncategorised";
-
-const failure = (body: unknown, fallback: string): string =>
-  (body as { error?: { message?: string } } | null)?.error?.message ?? fallback;
 
 interface Row extends Record<string, unknown> {
   id: string;
@@ -121,21 +119,12 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
 
   async function send(
     url: string,
-    method: string,
-    body: unknown,
+    method: "POST" | "PATCH" | "DELETE",
+    json: unknown,
     fallback: string,
   ): Promise<string | null> {
-    try {
-      const response = await fetch(url, {
-        method,
-        headers: { "content-type": "application/json" },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      if (response.ok) return null;
-      return failure(await response.json().catch(() => null), fallback);
-    } catch {
-      return "The site could not be reached. Check your connection and try again.";
-    }
+    const answer = await request(url, { method, json, fallback });
+    return answer.ok ? null : answer.message;
   }
 
   async function add(event: FormEvent) {

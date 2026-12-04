@@ -5,6 +5,7 @@ import { Modal, ScreenHead } from "@oks-page/admin";
 import type { RoleRight, RoleView } from "@oks-page/core";
 import { Alert, Button, Card, Checkbox, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { kindName } from "./role-words";
 
 /** What a role has, as the form ticks it: the rights it has in full, and the one kind of content they are limited to. */
@@ -45,20 +46,12 @@ export function RoleForm({
   async function send(body: unknown): Promise<boolean> {
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch("/api/admin/users", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (response.ok) return true;
-      const answer = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setProblem(answer?.error?.message ?? "It did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request("/api/admin/users", {
+      json: body,
+      fallback: "It did not work. Try again.",
+    });
+    if (answer.ok) return true;
+    setProblem(answer.message);
     setBusy(false);
     return false;
   }
