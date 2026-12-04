@@ -10,6 +10,8 @@ NAME=oks-baseline
 URL=http://127.0.0.1:3000
 ROWS=""
 FAILED=0
+# The image runs as the ordinary user "node" (uid 1000, step 287): the folder mounted at /data must be writable by it.
+chmod -R a+rwX "$DATA"
 
 mem_mb() { # the memory in use now, in MB, as Docker reports it
   docker stats --no-stream --format '{{.MemUsage}}' "$NAME" | sed 's/ \/.*//' | awk '
@@ -56,6 +58,22 @@ run_case() { # LIMIT NODE_OPTIONS LABEL
     return
   fi
   after_start=$(mem_mb)
+  # Not root, and Docker's own health check sees the site answer (step 287). Checked once, on the first case.
+  if [ -z "${CHECKED_USER:-}" ]; then
+    CHECKED_USER=1
+    user=$(docker exec "$NAME" id -u)
+    if [ "$user" = "0" ]; then echo "The site runs as root"; FAILED=1; fi
+    health=starting
+    for _ in $(seq 1 60); do
+      health=$(docker inspect -f '{{.State.Health.Status}}' "$NAME")
+      [ "$health" = "starting" ] || break
+      sleep 2
+    done
+    echo "user id: $user, health: $health"
+    if [ "$health" != "healthy" ]; then FAILED=1; fi
+    # An upload folder and a backup folder can be made in /data by that user.
+    docker exec "$NAME" sh -c 'mkdir -p /data/uploads /data/backups && touch /data/uploads/.w /data/backups/.w'       || { echo "The site cannot write to /data"; FAILED=1; }
+  fi
   failed=$(burst 20)
   after200=$(mem_mb)
   more=$(burst 280)
