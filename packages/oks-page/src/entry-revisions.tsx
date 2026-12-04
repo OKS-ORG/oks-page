@@ -3,6 +3,7 @@
 import { Alert, Button } from "oks-ui";
 import { Modal } from "@oks-page/admin";
 import { useCallback, useEffect, useState } from "react";
+import { request } from "./admin-request";
 import { ago } from "./dashboard-words";
 import { PanelSection } from "./panel-section";
 import { useInBrowser, useWhen } from "./time-format";
@@ -39,14 +40,11 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
   const [restoring, setRestoring] = useState<Copy | null>(null);
 
   const load = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/admin/entries/${id}/revisions`);
-      const body = (await response.json()) as { revisions?: Copy[]; error?: { message: string } };
-      if (response.ok) setCopies(body.revisions ?? []);
-      else setProblem(body.error?.message ?? "The earlier copies could not be loaded.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request<{ revisions?: Copy[] }>(`/api/admin/entries/${id}/revisions`, {
+      fallback: "The earlier copies could not be loaded.",
+    });
+    if (answer.ok) setCopies(answer.body?.revisions ?? []);
+    else setProblem(answer.message);
   }, [id]);
 
   useEffect(() => {
@@ -55,28 +53,27 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
 
   async function compare(copy: Copy) {
     setProblem(null);
-    const response = await fetch(`/api/admin/entries/${id}/revisions?compare=${copy.id}`);
-    const body = (await response.json()) as Compare & { error?: { message: string } };
-    if (!response.ok) {
-      setProblem(body.error?.message ?? "The copy could not be compared.");
+    const answer = await request<Compare>(`/api/admin/entries/${id}/revisions?compare=${copy.id}`, {
+      fallback: "The copy could not be compared.",
+    });
+    if (!answer.ok || !answer.body) {
+      setProblem(answer.message);
       return;
     }
-    setOpen({ copy, compare: body });
+    setOpen({ copy, compare: answer.body });
   }
 
   async function restore(copy: Copy) {
     setProblem(null);
-    const response = await fetch(`/api/admin/entries/${id}/revisions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ revisionId: copy.id, revision }),
+    const answer = await request(`/api/admin/entries/${id}/revisions`, {
+      json: { revisionId: copy.id, revision },
+      fallback: "The copy could not be restored.",
     });
-    if (response.ok) {
+    if (answer.ok) {
       window.location.reload();
       return;
     }
-    const body = (await response.json()) as { error?: { message: string } };
-    setProblem(body.error?.message ?? "The copy could not be restored.");
+    setProblem(answer.message);
     setRestoring(null);
   }
 

@@ -14,6 +14,7 @@ import {
   TextField,
 } from "oks-ui";
 import { useEffect, useState } from "react";
+import { request } from "./admin-request";
 
 export interface PublishState {
   targets: PublicPublishTarget[];
@@ -116,8 +117,8 @@ export function PublishScreen({ initial }: { initial: PublishState }) {
   const [removing, setRemoving] = useState<string | null>(null);
 
   async function refresh() {
-    const response = await fetch("/api/admin/publish");
-    if (response.ok) setState((await response.json()) as PublishState);
+    const answer = await request<PublishState>("/api/admin/publish");
+    if (answer.ok && answer.body) setState(answer.body);
   }
 
   // While a publish runs the screen asks how it is going.
@@ -130,20 +131,15 @@ export function PublishScreen({ initial }: { initial: PublishState }) {
 
   async function post(body: Record<string, unknown>) {
     setProblem(null);
-    const response = await fetch("/api/admin/publish", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+    const answer = await request<{ fingerprint?: string }>("/api/admin/publish", {
+      json: body,
+      fallback: "That did not work.",
     });
-    const answer = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-      fingerprint?: string;
-    } | null;
-    if (!response.ok) {
-      setProblem(answer?.error?.message ?? "That did not work.");
+    if (!answer.ok) {
+      setProblem(answer.message);
       return null;
     }
-    return answer ?? {};
+    return answer.body ?? {};
   }
 
   async function save() {
@@ -198,11 +194,12 @@ export function PublishScreen({ initial }: { initial: PublishState }) {
 
   async function remove(target: PublicPublishTarget) {
     setProblem(null);
-    const response = await fetch(`/api/admin/publish?id=${encodeURIComponent(target.id)}`, {
+    const answer = await request(`/api/admin/publish?id=${encodeURIComponent(target.id)}`, {
       method: "DELETE",
     });
     setRemoving(null);
-    if (!response.ok) setProblem("The place could not be removed.");
+    if (!answer.ok)
+      setProblem(answer.status === 0 ? answer.message : "The place could not be removed.");
     else setNote(`${target.label} is removed.`);
     await refresh();
   }

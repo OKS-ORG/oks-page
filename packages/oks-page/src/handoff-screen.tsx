@@ -5,6 +5,7 @@ import type { HandoffView } from "@oks-page/core";
 import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, Checkbox } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 export interface ClientChange {
   entryId: string;
@@ -36,18 +37,15 @@ export function HandoffScreen({
     setDone(next);
     setProblem(null);
     setNote("Saving…");
-    const response = await fetch("/api/admin/handoff", {
+    const answer = await request("/api/admin/handoff", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ done: next }),
+      json: { done: next },
+      fallback: "The checklist could not be saved.",
     });
-    if (!response.ok) {
+    if (!answer.ok) {
       setDone(before);
       setNote("");
-      const body = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setProblem(body?.error?.message ?? "The checklist could not be saved.");
+      setProblem(answer.message);
       return;
     }
     setNote(`Saved. ${next.length} of ${initial.total} done.`);
@@ -98,14 +96,13 @@ function ClientChangesSection({ edits, noticeOn }: { edits: ClientChange[]; noti
     setProblem("");
     const before = on;
     setOn(next);
-    const response = await fetch("/api/admin/client-notice", {
+    const answer = await request("/api/admin/client-notice", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled: next }),
+      json: { enabled: next },
     });
-    if (!response.ok) {
+    if (!answer.ok) {
       setOn(before);
-      setProblem("The setting could not be saved.");
+      setProblem(answer.status === 0 ? answer.message : "The setting could not be saved.");
     }
   }
 
@@ -160,35 +157,31 @@ function BundleSection() {
     setBusy(true);
     setProblem(null);
     setDone("");
-    try {
-      const response = await fetch("/api/admin/bundle?confirm=replace", {
-        method: "POST",
-        headers: { "content-type": "application/gzip" },
-        body: file,
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: { message?: string };
-        counts?: { entries: number; media: number; menus: number; settings: number };
-        skippedThemes?: string[];
-      } | null;
-      if (!response.ok || !body?.ok || !body.counts) {
-        setProblem(body?.error?.message ?? "The bundle could not be imported.");
-        return;
-      }
-      const c = body.counts;
-      const skipped = body.skippedThemes ?? [];
-      setDone(
-        `Imported: ${c.entries} pages and posts, ${c.media} media files, ${c.menus} menus and ${c.settings} settings.` +
-          (skipped.length > 0
-            ? ` The look of ${skipped.join(", ")} was not taken, because this site does not have that theme.`
-            : ""),
-      );
-      setFile(null);
-      setSure(false);
-    } finally {
-      setBusy(false);
+    // A Blob of this type is sent with it as the content type.
+    const answer = await request<{
+      ok?: boolean;
+      counts?: { entries: number; media: number; menus: number; settings: number };
+      skippedThemes?: string[];
+    }>("/api/admin/bundle?confirm=replace", {
+      body: new Blob([file], { type: "application/gzip" }),
+      fallback: "The bundle could not be imported.",
+    });
+    setBusy(false);
+    const body = answer.body;
+    if (!answer.ok || !body?.ok || !body.counts) {
+      setProblem(answer.message);
+      return;
     }
+    const c = body.counts;
+    const skipped = body.skippedThemes ?? [];
+    setDone(
+      `Imported: ${c.entries} pages and posts, ${c.media} media files, ${c.menus} menus and ${c.settings} settings.` +
+        (skipped.length > 0
+          ? ` The look of ${skipped.join(", ")} was not taken, because this site does not have that theme.`
+          : ""),
+    );
+    setFile(null);
+    setSure(false);
   }
 
   return (

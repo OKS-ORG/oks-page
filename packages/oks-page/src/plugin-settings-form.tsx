@@ -3,6 +3,7 @@
 // never shown again: the form says that one is saved and shows at most its last four characters; leaving it empty keeps it.
 import { Alert, Button } from "oks-ui";
 import { useEffect, useState } from "react";
+import { request } from "./admin-request";
 import type { PluginSettingsView } from "./plugin-admin";
 
 interface SecretView {
@@ -27,17 +28,17 @@ export function PluginSettingsForm({
   const [note, setNote] = useState("");
 
   async function load() {
-    const response = await fetch(`/api/admin/plugins?settings=${encodeURIComponent(id)}`);
-    const body = (await response.json().catch(() => null)) as {
-      settings?: PluginSettingsView;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || !body?.settings) {
-      setProblem(body?.error?.message ?? "The settings could not be loaded.");
+    const answer = await request<{ settings?: PluginSettingsView }>(
+      `/api/admin/plugins?settings=${encodeURIComponent(id)}`,
+      { fallback: "The settings could not be loaded." },
+    );
+    const settings = answer.body?.settings;
+    if (!answer.ok || !settings) {
+      setProblem(answer.message);
       return;
     }
-    setView(body.settings);
-    setValues(body.settings.values);
+    setView(settings);
+    setValues(settings.values);
     setTyped({});
     setRemoved({});
   }
@@ -62,17 +63,13 @@ export function PluginSettingsForm({
         send[f.key] = v === null || v === undefined || v === "" ? null : Number(v);
       } else send[f.key] = typeof values[f.key] === "string" ? values[f.key] : "";
     }
-    const response = await fetch("/api/admin/plugins", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "saveSettings", id, values: send }),
+    const answer = await request("/api/admin/plugins", {
+      json: { action: "saveSettings", id, values: send },
+      fallback: "The settings could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    if (!response.ok) {
+    if (!answer.ok) {
       setNote("");
-      setProblem(body?.error?.message ?? "The settings could not be saved.");
+      setProblem(answer.message);
       return;
     }
     setNote(`The settings of ${name} are saved.`);

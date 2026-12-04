@@ -4,8 +4,12 @@
 import { Modal, ScreenHead } from "@oks-page/admin";
 import { Alert, Button } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 import type { PluginInfo, PluginPreview } from "./plugin-admin";
 import { PluginSettingsForm } from "./plugin-settings-form";
+
+/** What the server offers to add: the plugin's description and its file. */
+type Offered = { plugin?: PluginPreview; file?: string; source?: string };
 
 const RISK: Record<string, { word: string; kind: string }> = {
   low: { word: "Low risk", kind: "published" },
@@ -77,11 +81,9 @@ export function PluginsScreen({
   }
 
   async function refresh() {
-    const response = await fetch("/api/admin/plugins");
-    const body = (await response.json().catch(() => null)) as {
-      plugins?: PluginInfo[];
-      notices?: string[];
-    } | null;
+    const body = (
+      await request<{ plugins?: PluginInfo[]; notices?: string[] }>("/api/admin/plugins")
+    ).body;
     if (body?.plugins) setPlugins(body.plugins);
     setNotices(body?.notices ?? []);
   }
@@ -91,42 +93,32 @@ export function PluginsScreen({
     setNote("");
     if (!file) return;
     const text = await file.text();
-    const response = await fetch("/api/admin/plugins", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "preview", file: text }),
+    const answer = await request<{ plugin?: PluginPreview }>("/api/admin/plugins", {
+      json: { action: "preview", file: text },
+      fallback: "This file could not be read.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      plugin?: PluginPreview;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || !body?.plugin) {
+    const plugin = answer.body?.plugin;
+    if (!answer.ok || !plugin) {
       setAdding(null);
-      setProblem(body?.error?.message ?? "This file could not be read.");
+      setProblem(answer.message);
       return;
     }
-    setApproved(body.plugin.permissions.map((p) => p.permission));
-    setAdding({ text, preview: body.plugin, source: "file" });
+    setApproved(plugin.permissions.map((p) => p.permission));
+    setAdding({ text, preview: plugin, source: "file" });
   }
 
   async function lookUp() {
     setProblem(null);
     setNote("Looking it up on npm…");
-    const response = await fetch("/api/admin/plugins", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "npm", name: npmName, version: npmVersion }),
+    const answer = await request<Offered>("/api/admin/plugins", {
+      json: { action: "npm", name: npmName, version: npmVersion },
+      fallback: "The package could not be looked up.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      plugin?: PluginPreview;
-      file?: string;
-      source?: string;
-      error?: { message?: string };
-    } | null;
+    const body = answer.body;
     setNote("");
-    if (!response.ok || !body?.plugin || !body.file) {
+    if (!answer.ok || !body?.plugin || !body.file) {
       setAdding(null);
-      setProblem(body?.error?.message ?? "The package could not be looked up.");
+      setProblem(answer.message);
       return;
     }
     setApproved(body.plugin.permissions.map((p) => p.permission));
@@ -135,20 +127,14 @@ export function PluginsScreen({
 
   async function addBundled(name: string, title: string) {
     setProblem(null);
-    const response = await fetch("/api/admin/plugins", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "bundled", name }),
+    const answer = await request<Offered>("/api/admin/plugins", {
+      json: { action: "bundled", name },
+      fallback: `${title} could not be read.`,
     });
-    const body = (await response.json().catch(() => null)) as {
-      plugin?: PluginPreview;
-      file?: string;
-      source?: string;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || !body?.plugin || !body.file) {
+    const body = answer.body;
+    if (!answer.ok || !body?.plugin || !body.file) {
       setAdding(null);
-      setProblem(body?.error?.message ?? `${title} could not be read.`);
+      setProblem(answer.message);
       return;
     }
     setApproved(body.plugin.permissions.map((p) => p.permission));
@@ -159,27 +145,17 @@ export function PluginsScreen({
     if (!adding) return;
     setProblem(null);
     setNote("Adding…");
-    const response = await fetch("/api/admin/plugins", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        action: "install",
-        file: adding.text,
-        approved,
-        source: adding.source,
-      }),
+    const answer = await request<{ running?: boolean }>("/api/admin/plugins", {
+      json: { action: "install", file: adding.text, approved, source: adding.source },
+      fallback: "The plugin could not be added.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-      running?: boolean;
-    } | null;
-    if (!response.ok) {
+    if (!answer.ok) {
       setNote("");
-      setProblem(body?.error?.message ?? "The plugin could not be added.");
+      setProblem(answer.message);
       return;
     }
     setNote(
-      body?.running === false
+      answer.body?.running === false
         ? `${adding.preview.name} is added, but the plugin sandbox could not start on this computer, so it is not running.`
         : `${adding.preview.name} is added and switched on.`,
     );
@@ -191,23 +167,24 @@ export function PluginsScreen({
   async function toggle(p: PluginInfo) {
     setProblem(null);
     const on = p.status !== "enabled";
-    const response = await fetch("/api/admin/plugins", {
+    const answer = await request("/api/admin/plugins", {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: p.id, enabled: on }),
+      json: { id: p.id, enabled: on },
     });
-    if (!response.ok) setProblem("The plugin could not be changed.");
+    if (!answer.ok)
+      setProblem(answer.status === 0 ? answer.message : "The plugin could not be changed.");
     else setNote(`${p.name} is ${on ? "on" : "off"}.`);
     await refresh();
   }
 
   async function remove(p: PluginInfo) {
     setProblem(null);
-    const response = await fetch(`/api/admin/plugins?id=${encodeURIComponent(p.id)}`, {
+    const answer = await request(`/api/admin/plugins?id=${encodeURIComponent(p.id)}`, {
       method: "DELETE",
     });
     setRemoving(null);
-    if (!response.ok) setProblem("The plugin could not be removed.");
+    if (!answer.ok)
+      setProblem(answer.status === 0 ? answer.message : "The plugin could not be removed.");
     else setNote(`${p.name} is removed, with its data.`);
     await refresh();
   }

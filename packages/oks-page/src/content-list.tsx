@@ -19,6 +19,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { announceAfterLoad } from "./admin-notes";
+import { request } from "./admin-request";
 import { ListFilter, type FilterChoice } from "./list-filter";
 import { RowMenu } from "./row-menu";
 import { listWhen, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
@@ -265,14 +266,12 @@ export function ContentList({
     setImportProblem(null);
     setImportReport(null);
     data.append("type", type);
-    try {
-      const response = await fetch("/api/admin/import/pages", { method: "POST", body: data });
-      const body = (await response.json()) as ImportReply & { error?: { message: string } };
-      if (response.ok) setImportReport(body);
-      else setImportProblem(body.error?.message ?? "The file could not be imported.");
-    } catch {
-      setImportProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request<ImportReply>("/api/admin/import/pages", {
+      body: data,
+      fallback: "The file could not be imported.",
+    });
+    if (answer.ok && answer.body) setImportReport(answer.body);
+    else setImportProblem(answer.message);
     setImporting(false);
   }
 
@@ -301,58 +300,50 @@ export function ContentList({
   /** Restores or deletes one trashed entry, then shows the list again. */
   async function inTrash(entry: TrashedEntry, what: "restore" | "forever") {
     setProblem(null);
-    try {
-      const response =
+    const fallback = "It did not work. Try again.";
+    const answer =
+      what === "restore"
+        ? await request(`/api/admin/entries/${entry.id}`, {
+            method: "PATCH",
+            json: { action: "restore" },
+            fallback,
+          })
+        : await request(`/api/admin/entries/${entry.id}?forever=1`, { method: "DELETE", fallback });
+    if (answer.ok) {
+      announceAfterLoad(
         what === "restore"
-          ? await fetch(`/api/admin/entries/${entry.id}`, {
-              method: "PATCH",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ action: "restore" }),
-            })
-          : await fetch(`/api/admin/entries/${entry.id}?forever=1`, { method: "DELETE" });
-      if (response.ok) {
-        announceAfterLoad(
-          what === "restore"
-            ? `${quoted(entry.title)} is back from the trash, as a draft.`
-            : `${quoted(entry.title)} is deleted for good.`,
-        );
-        window.location.assign(`/admin/${segment}?view=trash`);
-        return;
-      }
-      const body = (await response.json()) as { error?: { message: string } };
-      setProblem(body.error?.message ?? "It did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+          ? `${quoted(entry.title)} is back from the trash, as a draft.`
+          : `${quoted(entry.title)} is deleted for good.`,
+      );
+      window.location.assign(`/admin/${segment}?view=trash`);
+      return;
     }
+    setProblem(answer.message);
     setDeleting(null);
   }
 
   /** Copies an entry, or moves it to the trash, then shows the list again. */
   async function onRow(entry: ListedEntry, what: "duplicate" | "trash") {
     setProblem(null);
-    try {
-      const response =
+    const fallback = "It did not work. Try again.";
+    const answer =
+      what === "duplicate"
+        ? await request(`/api/admin/entries/${entry.id}`, {
+            method: "PATCH",
+            json: { action: "duplicate" },
+            fallback,
+          })
+        : await request(`/api/admin/entries/${entry.id}`, { method: "DELETE", fallback });
+    if (answer.ok) {
+      announceAfterLoad(
         what === "duplicate"
-          ? await fetch(`/api/admin/entries/${entry.id}`, {
-              method: "PATCH",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ action: "duplicate" }),
-            })
-          : await fetch(`/api/admin/entries/${entry.id}`, { method: "DELETE" });
-      if (response.ok) {
-        announceAfterLoad(
-          what === "duplicate"
-            ? `${quoted(entry.title)} is copied. The copy is a draft.`
-            : `${quoted(entry.title)} is in the trash. You can restore it from there for 30 days.`,
-        );
-        window.location.assign(`/admin/${segment}`);
-        return;
-      }
-      const body = (await response.json()) as { error?: { message: string } };
-      setProblem(body.error?.message ?? "It did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+          ? `${quoted(entry.title)} is copied. The copy is a draft.`
+          : `${quoted(entry.title)} is in the trash. You can restore it from there for 30 days.`,
+      );
+      window.location.assign(`/admin/${segment}`);
+      return;
     }
+    setProblem(answer.message);
     setTrashing(null);
   }
 
@@ -360,21 +351,15 @@ export function ContentList({
     event.preventDefault();
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch("/api/admin/entries", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type, title, editor }),
-      });
-      const body = (await response.json()) as { id?: string; error?: { message: string } };
-      if (response.ok && body.id) {
-        window.location.assign(`/admin/${segment}/${body.id}`);
-        return;
-      }
-      setProblem(body.error?.message ?? "It could not be added. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request<{ id?: string }>("/api/admin/entries", {
+      json: { type, title, editor },
+      fallback: "It could not be added. Try again.",
+    });
+    if (answer.ok && answer.body?.id) {
+      window.location.assign(`/admin/${segment}/${answer.body.id}`);
+      return;
     }
+    setProblem(answer.message);
     setBusy(false);
   }
 

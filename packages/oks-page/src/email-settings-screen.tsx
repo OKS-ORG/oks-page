@@ -5,6 +5,7 @@
 import type { DomainCheck, EmailHealth, EmailLogRow, EmailSettingsView } from "@oks-page/core";
 import { Alert, Button, RadioGroupField, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
 import { useWhen } from "./time-format";
 
@@ -82,14 +83,14 @@ export function EmailSettingsScreen({
   };
 
   const reload = async () => {
-    const response = await fetch("/api/admin/settings/email");
-    const body = (await response.json().catch(() => null)) as {
+    const answer = await request<{
       settings?: EmailSettingsView | null;
       log?: EmailLogRow[];
       domainCheck?: DomainCheck | null;
       health?: EmailHealth;
-    } | null;
-    if (response.ok && body) {
+    }>("/api/admin/settings/email");
+    const body = answer.body;
+    if (answer.ok && body) {
       setSettings(body.settings ?? null);
       setLog(body.log ?? []);
       setCheck(body.domainCheck ?? null);
@@ -102,56 +103,52 @@ export function EmailSettingsScreen({
     setBusy(true);
     setProblem(null);
     setNote("Sending the test email…");
-    try {
-      const response = await fetch("/api/admin/settings/email", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          provider,
-          host,
-          port: Number(port),
-          security,
-          username,
-          password,
-          fromName,
-          fromAddress,
-          testTo,
-        }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      if (!response.ok) throw new Error(body?.error?.message ?? "The settings could not be saved.");
+    const answer = await request("/api/admin/settings/email", {
+      method: "PUT",
+      json: {
+        provider,
+        host,
+        port: Number(port),
+        security,
+        username,
+        password,
+        fromName,
+        fromAddress,
+        testTo,
+      },
+      fallback: "The settings could not be saved.",
+    });
+    if (answer.ok) {
       setPassword("");
       setNote(`The test email was accepted. Email works now. Look for it at ${testTo}.`);
-    } catch (error) {
+    } else {
       setNote("");
-      setProblem((error as Error).message);
-    } finally {
-      setBusy(false);
-      await reload();
+      setProblem(answer.message);
     }
+    setBusy(false);
+    await reload();
   }
 
   async function checkAgain() {
     setChecking(true);
     setProblem(null);
-    const response = await fetch("/api/admin/settings/email", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "check" }),
+    const answer = await request<{ domainCheck?: DomainCheck }>("/api/admin/settings/email", {
+      json: { action: "check" },
     });
-    const body = (await response.json().catch(() => null)) as { domainCheck?: DomainCheck } | null;
     setChecking(false);
-    if (!response.ok || !body?.domainCheck) setProblem("The domain could not be checked just now.");
-    else setCheck(body.domainCheck);
+    const found = answer.body?.domainCheck;
+    if (!answer.ok || !found)
+      setProblem(
+        answer.status === 0 ? answer.message : "The domain could not be checked just now.",
+      );
+    else setCheck(found);
   }
 
   async function turnOff() {
     setProblem(null);
-    const response = await fetch("/api/admin/settings/email", { method: "DELETE" });
-    if (!response.ok) {
-      setProblem("Email could not be turned off.");
+    const answer = await request("/api/admin/settings/email", { method: "DELETE" });
+    if (!answer.ok) {
+      setProblem(answer.status === 0 ? answer.message : "Email could not be turned off.");
       return;
     }
     setNote("Email is off. Password reset and invitations by email are off too.");

@@ -4,6 +4,7 @@
 // (how it looks, what a button may do) is fixed by the admin, so a plugin screen runs no code here.
 import { Alert, Button } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 import type { PluginPageView, PluginRow } from "./plugin-pages";
 
 export function PluginPageScreen({
@@ -32,35 +33,30 @@ export function PluginPageScreen({
   async function load(f: number, after?: string) {
     setProblem(null);
     setBusy(true);
-    const response = await fetch(query(f, after));
-    const body = (await response.json().catch(() => null)) as {
-      view?: PluginPageView;
-      error?: { message?: string };
-    } | null;
+    const answer = await request<{ view?: PluginPageView }>(query(f, after), {
+      fallback: "The list could not be loaded.",
+    });
     setBusy(false);
-    if (!response.ok || !body?.view) {
-      setProblem(body?.error?.message ?? "The list could not be loaded.");
+    const loaded = answer.body?.view;
+    if (!answer.ok || !loaded) {
+      setProblem(answer.message);
       return;
     }
-    setView(body.view);
-    setFilter(body.view.filter);
-    setRows(after ? (current) => [...current, ...body.view!.rows] : body.view.rows);
-    setNext(body.view.next);
+    setView(loaded);
+    setFilter(loaded.filter);
+    setRows(after ? (current) => [...current, ...loaded.rows] : loaded.rows);
+    setNext(loaded.next);
   }
 
   async function act(key: string, action: string, label: string) {
     setAsking(null);
     setProblem(null);
-    const response = await fetch("/api/admin/plugin-pages", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ plugin, page, action, key }),
+    const answer = await request("/api/admin/plugin-pages", {
+      json: { plugin, page, action, key },
+      fallback: "That did not work.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    if (!response.ok) {
-      setProblem(body?.error?.message ?? "That did not work.");
+    if (!answer.ok) {
+      setProblem(answer.message);
       return;
     }
     setNote(`Done: ${label}.`);

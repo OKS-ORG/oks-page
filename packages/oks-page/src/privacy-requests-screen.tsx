@@ -5,21 +5,15 @@
 import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
+import { failure, OFFLINE, request } from "./admin-request";
 import type { PrivacyFindResult } from "./privacy-requests";
 import type { OpenRequest } from "./privacy-visitor";
 
-async function post(action: string, email: string): Promise<Response> {
-  return fetch("/api/admin/privacy-requests", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, email }),
-  });
-}
+const ADDRESS = "/api/admin/privacy-requests";
 
-const problemOf = async (response: Response, fallback: string): Promise<string> => {
-  const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-  return body?.error?.message ?? fallback;
-};
+/** An action on one address, answered in JSON. */
+const post = <T,>(action: string, email: string, fallback?: string) =>
+  request<T>(ADDRESS, { json: { action, email }, ...(fallback ? { fallback } : {}) });
 
 export function PrivacyRequestsScreen() {
   const [email, setEmail] = useState("");
@@ -36,9 +30,11 @@ export function PrivacyRequestsScreen() {
   const [origin, setOrigin] = useState("");
 
   async function loadRequests() {
-    const response = await post("requests", "");
-    if (!response.ok) return;
-    setAsked((await response.json()) as { waiting: number; open: OpenRequest[]; answered: number });
+    const answer = await post<{ waiting: number; open: OpenRequest[]; answered: number }>(
+      "requests",
+      "",
+    );
+    if (answer.ok && answer.body) setAsked(answer.body);
   }
 
   useEffect(() => {
@@ -48,13 +44,12 @@ export function PrivacyRequestsScreen() {
 
   async function answer(id: string) {
     setProblem(null);
-    const response = await fetch("/api/admin/privacy-requests", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "answer", id }),
+    const answer = await request(ADDRESS, {
+      json: { action: "answer", id },
+      fallback: "That did not work.",
     });
-    if (!response.ok) {
-      setProblem(await problemOf(response, "That did not work."));
+    if (!answer.ok) {
+      setProblem(answer.message);
       return;
     }
     setNote("Marked as answered. The address is no longer kept for this request.");
@@ -64,24 +59,38 @@ export function PrivacyRequestsScreen() {
   async function find(address = email) {
     setProblem(null);
     setBusy(true);
-    const response = await post("find", address);
+    const answer = await post<{ result?: PrivacyFindResult }>(
+      "find",
+      address,
+      "The search did not work.",
+    );
     setBusy(false);
-    if (!response.ok) {
+    if (!answer.ok || !answer.body?.result) {
       setResult(null);
-      setProblem(await problemOf(response, "The search did not work."));
+      setProblem(answer.message);
       return;
     }
-    const body = (await response.json()) as { result: PrivacyFindResult };
-    setResult(body.result);
+    setResult(answer.body.result);
     setAsking(false);
   }
 
   async function download() {
     if (!result) return;
     setProblem(null);
-    const response = await post("export", result.email);
+    // The ZIP comes back as a file with its name in a header, so this request is written by hand.
+    let response: Response;
+    try {
+      response = await fetch(ADDRESS, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "export", email: result.email }),
+      });
+    } catch {
+      setProblem(OFFLINE);
+      return;
+    }
     if (!response.ok) {
-      setProblem(await problemOf(response, "The export did not work."));
+      setProblem(failure(await response.json().catch(() => null), "The export did not work."));
       return;
     }
     const url = URL.createObjectURL(await response.blob());
@@ -101,17 +110,16 @@ export function PrivacyRequestsScreen() {
     if (!result) return;
     setProblem(null);
     setAsking(false);
-    const response = await post("delete", result.email);
-    if (!response.ok) {
-      setProblem(await problemOf(response, "The deletion did not work."));
+    const answer = await post<{ items: number; files: number; emails: number; account: boolean }>(
+      "delete",
+      result.email,
+      "The deletion did not work.",
+    );
+    const done = answer.body;
+    if (!answer.ok || !done) {
+      setProblem(answer.message);
       return;
     }
-    const done = (await response.json()) as {
-      items: number;
-      files: number;
-      emails: number;
-      account: boolean;
-    };
     setNote(
       `Deleted ${done.items} item${done.items === 1 ? "" : "s"}, ${done.files} file${done.files === 1 ? "" : "s"} and ${done.emails} email record${done.emails === 1 ? "" : "s"}.` +
         (done.account ? " The person's account is still there: remove it under People." : ""),

@@ -12,6 +12,7 @@ import { LOOK_KEYS, LOOKS, type LookKey } from "@oks-page/core/looks";
 import { fontFaceCss } from "@oks-page/core/theme";
 import { Alert, Button } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
+import { request } from "./admin-request";
 import { ChoiceCard } from "./choice-card";
 
 const MODES: { value: AppearanceMode; label: string; note: string }[] = [
@@ -67,41 +68,31 @@ export function AppearanceScreen({
     setProblem(null);
     setStatus(null);
     const ticket = ++saving.current;
-    try {
-      const response = await fetch("/api/admin/appearance", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (ticket !== saving.current) return;
-      if (response.ok) setStatus("Saved.");
-      else {
-        const body = (await response.json().catch(() => null)) as {
-          error?: { message: string };
-        } | null;
-        setProblem(body?.error?.message ?? "It could not be saved. Try again.");
-      }
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request("/api/admin/appearance", {
+      method: "PUT",
+      json: patch,
+      fallback: "It could not be saved. Try again.",
+    });
+    if (ticket !== saving.current) return;
+    if (answer.ok) setStatus("Saved.");
+    else setProblem(answer.message);
   }
 
   async function reset() {
     const ticket = ++saving.current;
     setProblem(null);
-    try {
-      const response = await fetch("/api/admin/appearance", { method: "DELETE" });
-      if (ticket !== saving.current) return;
-      if (!response.ok) {
-        setProblem("It could not be reset. Try again.");
-        return;
-      }
-      setA({ ...siteDefault, menuCollapsed: a.menuCollapsed });
-      setTyped(siteDefault.accent);
-      setStatus("Back to the site's default.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request("/api/admin/appearance", {
+      method: "DELETE",
+      fallback: "It could not be reset. Try again.",
+    });
+    if (ticket !== saving.current) return;
+    if (!answer.ok) {
+      setProblem(answer.message);
+      return;
     }
+    setA({ ...siteDefault, menuCollapsed: a.menuCollapsed });
+    setTyped(siteDefault.accent);
+    setStatus("Back to the site's default.");
   }
 
   function typeColour(value: string) {

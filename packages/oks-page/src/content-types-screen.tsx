@@ -6,6 +6,7 @@ import type { ContentTypeInfo, FieldDef } from "@oks-page/core";
 import { Alert, Button, Chip, Table, TextField } from "oks-ui";
 import type { TableColumn } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { FieldWindow, NEW_FIELD } from "./content-field-window";
 import {
   EMPTY_DRAFT,
@@ -80,28 +81,24 @@ export function ContentTypesScreen({ initial }: { initial: ContentTypeInfo[] }) 
         types.map((t) => t.key),
         "type",
       );
-    const response = await fetch("/api/admin/content-types", {
+    const answer = await request<{ type?: ContentTypeInfo }>("/api/admin/content-types", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+      json: {
         key,
         label: draft.label,
         urlPrefix: draft.urlPrefix,
         // A link to the type being made names it by the key it gets now.
         fields: draft.fields.map((f) => (f.target === SELF ? { ...f, target: key } : f)),
-      }),
+      },
+      fallback: "The content type could not be saved.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      type?: ContentTypeInfo;
-      error?: { message?: string };
-    } | null;
     setSaving(false);
-    if (!response.ok || !body?.type) {
+    const done = answer.body?.type;
+    if (!answer.ok || !done) {
       setNote("");
-      setProblem(body?.error?.message ?? "The content type could not be saved.");
+      setProblem(answer.message);
       return;
     }
-    const done = body.type;
     setTypes((all) => inOrder([...all.filter((t) => t.key !== done.key), done]));
     setChosen(done.key);
     setDraft(draftOf(done));
@@ -110,14 +107,12 @@ export function ContentTypesScreen({ initial }: { initial: ContentTypeInfo[] }) 
 
   async function remove(key: string) {
     setProblem(null);
-    const response = await fetch(`/api/admin/content-types?key=${encodeURIComponent(key)}`, {
+    const answer = await request(`/api/admin/content-types?key=${encodeURIComponent(key)}`, {
       method: "DELETE",
+      fallback: "The content type could not be deleted.",
     });
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    if (!response.ok) {
-      setProblem(body?.error?.message ?? "The content type could not be deleted.");
+    if (!answer.ok) {
+      setProblem(answer.message);
       return;
     }
     const left = types.filter((t) => t.key !== key);

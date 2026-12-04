@@ -5,6 +5,7 @@ import { Modal } from "@oks-page/admin";
 import type { ImportReport } from "@oks-page/core";
 import { Alert, Button, Checkbox, Chip, FileField, SelectField } from "oks-ui";
 import { useState } from "react";
+import { request } from "./admin-request";
 import {
   bundleCard,
   filesCard,
@@ -85,41 +86,37 @@ export function ImportExportScreen({
     if (kind === "bundle" && !sure) return setProblem("Tick that you understand what is replaced.");
     setProblem(null);
     setBusy(true);
-    try {
-      let response: Response;
-      if (kind === "bundle")
-        response = await fetch("/api/admin/bundle?confirm=replace", {
-          method: "POST",
-          headers: { "content-type": "application/gzip" },
-          body: files[0]!,
-        });
-      else {
-        const data = new FormData();
-        for (const file of files) data.append("files", file);
-        data.append("type", type);
-        data.append("format", kind);
-        response = await fetch("/api/admin/import/pages", { method: "POST", body: data });
-      }
-      const body = (await response.json().catch(() => null)) as
-        (Partial<ImportReport> & Partial<BundleReply> & { error?: { message?: string } }) | null;
-      if (!response.ok || !body) {
-        setProblem(body?.error?.message ?? "The file could not be imported.");
-      } else {
-        setCard(
-          kind === "bundle"
-            ? bundleCard(body as BundleReply, files[0]!.name, now())
-            : filesCard(
-                KINDS[kind].button,
-                type,
-                body as ImportReport,
-                files.map((f) => f.name),
-                now(),
-              ),
-        );
-        setAsking(null);
-      }
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const fallback = "The file could not be imported.";
+    let answer;
+    if (kind === "bundle")
+      // A Blob of this type is sent with it as the content type.
+      answer = await request<BundleReply>("/api/admin/bundle?confirm=replace", {
+        body: new Blob([files[0]!], { type: "application/gzip" }),
+        fallback,
+      });
+    else {
+      const data = new FormData();
+      for (const file of files) data.append("files", file);
+      data.append("type", type);
+      data.append("format", kind);
+      answer = await request<ImportReport>("/api/admin/import/pages", { body: data, fallback });
+    }
+    const body = answer.body;
+    if (!answer.ok || !body) {
+      setProblem(answer.message);
+    } else {
+      setCard(
+        kind === "bundle"
+          ? bundleCard(body as BundleReply, files[0]!.name, now())
+          : filesCard(
+              KINDS[kind].button,
+              type,
+              body as ImportReport,
+              files.map((f) => f.name),
+              now(),
+            ),
+      );
+      setAsking(null);
     }
     setBusy(false);
   }
