@@ -2692,6 +2692,28 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-05 a public page that fails tells the visitor in plain words, with Try again and a way home, and shows nothing of the fault", async () => {
+    const page = await browser.newPage();
+    await page.goto(site.base + "/test-form/fail");
+    await page.getByRole("heading", { level: 1, name: "This page could not be shown" }).waitFor();
+    await hydrated(page);
+    await expect.poll(() => page.title()).toBe("This page could not be shown");
+    expect(await page.locator('meta[name="robots"][content="noindex"]').count()).toBe(1);
+    expect(await page.getByRole("link", { name: "Go to the home page" }).getAttribute("href")).toBe(
+      "/",
+    );
+    // Not Next.js's own page, and no word of the fault reaches the visitor.
+    const text = await page.locator("body").innerText();
+    expect(text).not.toContain("made on purpose");
+    expect(text).not.toContain("Application error");
+    // Try again asks the server again: the page loads anew.
+    await page.evaluate(() => Object.assign(window, { before: true }));
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("heading", { level: 1, name: "This page could not be shown" }).waitFor();
+    await expect.poll(() => page.evaluate(() => "before" in window)).toBe(false);
+    await page.close();
+  });
+
   test("NAV-02 a screen that fails says so in plain words, offers the details, and opens on Try again once the fault is gone", async () => {
     const page = await browser.newPage();
     await signIn(page);

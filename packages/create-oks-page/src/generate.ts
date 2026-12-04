@@ -194,6 +194,15 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `"use client";\nexport { default } from ${from("admin-error")};\n`,
     },
     {
+      // A public page that fails, and a failure of the whole layout: plain words in place of Next.js's own page (audit Q2).
+      path: "app/error.tsx",
+      content: `"use client";\nexport { default } from ${from("site-error")};\n`,
+    },
+    {
+      path: "app/global-error.tsx",
+      content: `"use client";\nexport { default } from ${from("site-global-error")};\n`,
+    },
+    {
       path: "app/admin/[...missing]/page.tsx",
       content: `export { default, metadata } from ${from("admin-missing-page")};\n`,
     },

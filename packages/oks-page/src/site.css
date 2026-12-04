@@ -46,6 +46,13 @@ body:has(.oks-visitor) {
   gap: 16px;
   margin-block: 16px;
 }
+/* The buttons under a message (the page that could not be shown). */
+.oks-visitor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 16px;
+}
 .oks-visitor-file {
   display: grid;
   gap: 8px;
