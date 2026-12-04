@@ -1,4 +1,4 @@
-// Writes packages/oks-page/src/site-files.ts: the files of a new site under app/, as the installer writes them. `oks upgrade`
+// Writes packages/oks-page/src/site-files.ts: the files of a new site under app/ and its instrumentation.ts, as the installer writes them. `oks upgrade`
 // reads it to add the files a newer version needs to an older site. A test compares it with the installer, so it cannot drift.
 //
 //   node scripts/write-site-files.mjs          (needs the installer built: pnpm build)
@@ -20,7 +20,7 @@ const files = projectFiles(
     workspace: false,
   },
   "x".repeat(40),
-).filter((f) => f.path.startsWith("app/"));
+).filter((f) => f.path.startsWith("app/") || f.path === "instrumentation.ts");
 const body = files
   .map((f) => `  ${JSON.stringify(f.path)}: ${JSON.stringify(f.content)},`)
   .join("\n");

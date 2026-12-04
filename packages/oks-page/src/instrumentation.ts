@@ -1,6 +1,9 @@
 // Runs once when the server starts (Next.js "instrumentation"). A project re-exports it from its own instrumentation.ts.
 // It makes the tables of a new database. Set OKS_AUTO_MIGRATE=0 to run migrations yourself.
 
+/** Each failing request, as one line of JSON for the host's logs (error-log.ts, step 286). */
+export { onRequestError } from "./error-log";
+
 /**
  * Whether this process brings the database up to date and runs the scheduler and the background jobs: the only one, or the
  * first of several (OKS_WORKER, set by bin/start.mjs).

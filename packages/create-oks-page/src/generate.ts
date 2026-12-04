@@ -161,7 +161,7 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     },
     {
       path: "instrumentation.ts",
-      content: `// Makes the tables of a new database when the server starts. Set OKS_AUTO_MIGRATE=0 to turn this off.\nexport { register } from ${from("instrumentation")};\n`,
+      content: `// Makes the tables of a new database when the server starts (set OKS_AUTO_MIGRATE=0 to turn this off), and logs each failing request as one line of JSON.\nexport { register, onRequestError } from ${from("instrumentation")};\n`,
     },
     { path: "app/layout.tsx", content: `export { default } from ${from("layout")};\n` },
     {
@@ -794,6 +794,11 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     {
       path: "app/api/csp-report/route.ts",
       content: `export { POST } from ${from("api-csp-report")};\n`,
+    },
+    // For a hosting service's monitor: 200 while the database answers, 503 when it does not (step 286).
+    {
+      path: "app/api/health/route.ts",
+      content: `export { GET, HEAD } from ${from("api-monitor-health")};\n`,
     },
     {
       path: "app/api/admin/licences/route.ts",

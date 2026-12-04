@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { projectFiles } from "../../create-oks-page/src/generate";
-import { START_SCRIPT, upgradeCommand } from "./cli-commands";
+import { OLDER_SITE_FILES, START_SCRIPT, upgradeCommand } from "./cli-commands";
 import { SITE_FILES } from "./site-files";
 
 describe("oks upgrade", () => {
@@ -33,7 +33,7 @@ describe("oks upgrade", () => {
         },
         "x".repeat(40),
       )
-        .filter((f) => f.path.startsWith("app/"))
+        .filter((f) => f.path.startsWith("app/") || f.path === "instrumentation.ts")
         .map((f) => [f.path, f.content]),
     );
     expect(SITE_FILES).toEqual(written);
@@ -73,6 +73,22 @@ describe("oks upgrade", () => {
     expect(second.out).toEqual([
       "The site has every file this version needs. Nothing was changed.",
     ]);
+  });
+
+  test("UPG-06: an instrumentation.ts still as an older installer wrote it also gets the logger of failing requests; a changed one is left (step 286)", () => {
+    writeFileSync(join(dir, "package.json"), "{}");
+    mkdirSync(join(dir, "app"));
+    const file = join(dir, "instrumentation.ts");
+    writeFileSync(file, OLDER_SITE_FILES["instrumentation.ts"]![0]!);
+    const first = lines();
+    expect(upgradeCommand(first.say, dir)).toBe(0);
+    expect(first.out).toContain("Updated instrumentation.ts");
+    expect(readFileSync(file, "utf8")).toBe(SITE_FILES["instrumentation.ts"]);
+    expect(SITE_FILES["instrumentation.ts"]).toContain("onRequestError");
+    writeFileSync(file, 'export { register } from "oks-page/instrumentation"; // mine\n');
+    const second = lines();
+    upgradeCommand(second.say, dir);
+    expect(readFileSync(file, "utf8")).toContain("// mine");
   });
 
   test("UPG-05: a start script still as the installer wrote it now uses every core; one the owner changed is left (step 266)", () => {

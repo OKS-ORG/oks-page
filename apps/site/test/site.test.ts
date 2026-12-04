@@ -2714,6 +2714,27 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("LOG-03 the health address answers a monitor, and a failing page leaves one line of JSON in the server's log, without the query", async () => {
+    const health = await fetch(site.base + "/api/health");
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ status: "ok" });
+    // Never stored (every /api/ answer also says private).
+    expect(health.headers.get("cache-control")).toBe("private, no-store");
+    expect((await fetch(site.base + "/api/health", { method: "HEAD" })).status).toBe(200);
+    // The status is sent before the page fails (it streams), so the log line is what tells.
+    await (await fetch(site.base + "/test-form/fail?token=do-not-log-me")).text();
+    const lines = () =>
+      site
+        .log()
+        .split("\n")
+        .filter((l) => l.startsWith("{") && l.includes('"path":"/test-form/fail"'))
+        .map((l) => JSON.parse(l) as Record<string, unknown>);
+    await expect.poll(() => lines().length).toBeGreaterThan(0);
+    expect(lines()[0]).toMatchObject({ level: "error", method: "GET", kind: "render" });
+    expect(typeof lines()[0]!["digest"]).toBe("string");
+    expect(site.log()).not.toContain("do-not-log-me");
+  });
+
   test("NAV-02 a screen that fails says so in plain words, offers the details, and opens on Try again once the fault is gone", async () => {
     const page = await browser.newPage();
     await signIn(page);

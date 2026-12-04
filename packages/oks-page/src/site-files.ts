@@ -1,5 +1,7 @@
 // Written by scripts/write-site-files.mjs: do not edit by hand. The files of a new site under app/ (what `oks upgrade` adds).
 export const SITE_FILES: Record<string, string> = {
+  "instrumentation.ts":
+    '// Makes the tables of a new database when the server starts (set OKS_AUTO_MIGRATE=0 to turn this off), and logs each failing request as one line of JSON.\nexport { register, onRequestError } from "oks-page/instrumentation";\n',
   "app/layout.tsx": 'export { default } from "oks-page/layout";\n',
   "app/[[...slug]]/page.tsx":
     'export { default, generateMetadata, generateStaticParams } from "oks-page/site";\n',
@@ -244,6 +246,7 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/admin/settings/security/route.ts":
     'export { GET, PUT } from "oks-page/api-settings-security";\n',
   "app/api/csp-report/route.ts": 'export { POST } from "oks-page/api-csp-report";\n',
+  "app/api/health/route.ts": 'export { GET, HEAD } from "oks-page/api-monitor-health";\n',
   "app/api/admin/licences/route.ts": 'export { GET, POST, DELETE } from "oks-page/api-licences";\n',
   "app/api/admin/menus/[place]/route.ts": 'export { GET, PUT } from "oks-page/api-menu";\n',
   "app/api/admin/taxonomies/[key]/route.ts": 'export { GET, POST } from "oks-page/api-taxonomy";\n',

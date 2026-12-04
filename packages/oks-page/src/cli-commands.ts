@@ -31,10 +31,14 @@ export const START_SCRIPT = "oks-page-start";
 
 /**
  * Site files an older version wrote with other words. A file that still reads exactly so was never changed by the owner, and is
- * brought up to date. Step 265: the public pages tell Next.js to keep finished pages (generateStaticParams).
+ * brought up to date. Step 265: the public pages tell Next.js to keep finished pages (generateStaticParams). Step 286:
+ * instrumentation.ts also hands Next.js the logger of failing requests (onRequestError).
  */
 export const OLDER_SITE_FILES: Record<string, string[]> = {
   "app/[[...slug]]/page.tsx": ['export { default, generateMetadata } from "oks-page/site";\n'],
+  "instrumentation.ts": [
+    '// Makes the tables of a new database when the server starts. Set OKS_AUTO_MIGRATE=0 to turn this off.\nexport { register } from "oks-page/instrumentation";\n',
+  ],
 };
 
 /**
