@@ -17,6 +17,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
+import { agencyFetch } from "./agency-fetch";
 import { AgencyReportScreen } from "./agency-report-screen";
 import { getRunner } from "./db";
 import { licencePublicKeys } from "./licence-keys";
@@ -61,7 +62,7 @@ export default async function ToolsAgencyReportPage({
     siteSecrets(),
     id,
     days,
-    { fetch: globalThis.fetch, now: Date.now, timeoutMs: 8_000, agency },
+    { fetch: agencyFetch(), now: Date.now, timeoutMs: 8_000, agency },
     preparedBy,
   );
   return (

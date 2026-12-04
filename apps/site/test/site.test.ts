@@ -11344,9 +11344,9 @@ describe.skipIf(!findBrowser())(
       expect(await page.locator('[role="dialog"]:visible').count()).toBe(0);
     });
 
-    test("security headers: every page and API answer says where it may be framed, its base address and where forms may send; the upload and font files keep their own stricter policy", async () => {
+    test("security headers: every page and API answer says where it may be framed, its base address, where forms may send and where scripts come from, and asks for HTTPS; the upload and font files keep their own stricter policy", async () => {
       const rules =
-        "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'";
+        "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline'";
       for (const path of ["/", "/admin/login", "/api/admin/settings/theme", "/robots.txt"]) {
         const res = await fetch(site.base + path);
         // A public page also says where stylesheets may come from (TH-49): the site itself, and no other host yet.
@@ -11358,6 +11358,7 @@ describe.skipIf(!findBrowser())(
         expect(res.headers.get("permissions-policy"), path).toBe(
           "camera=(), microphone=(), geolocation=()",
         );
+        expect(res.headers.get("strict-transport-security"), path).toBe("max-age=31536000");
       }
       // The admin and the API are still never stored by a CDN.
       expect((await fetch(site.base + "/admin/login")).headers.get("cache-control")).toBe(
@@ -11369,6 +11370,25 @@ describe.skipIf(!findBrowser())(
       const page = await signedIn(owner);
       const live = await page.goto(site.base + "/admin/settings/look");
       expect(live!.headers()["content-security-policy"]).toBe(rules);
+      // Under the rule the page's own scripts run (the admin answers a click), and a script from another host is refused.
+      await interactive(page);
+      const refused = await page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            document.addEventListener(
+              "securitypolicyviolation",
+              (e) => resolve(e.effectiveDirective),
+              {
+                once: true,
+              },
+            );
+            const s = document.createElement("script");
+            s.src = "https://scripts.example.com/x.js";
+            document.head.append(s);
+            setTimeout(() => resolve("not refused"), 3000);
+          }),
+      );
+      expect(refused).toBe("script-src-elem");
     });
 
     test("LIC-01: Settings > Licence keys: a signed key is added and listed, a forged one is refused, an ended key keeps working, a key can be removed, and an editor has no access", async () => {
@@ -11517,7 +11537,7 @@ describe.skipIf(!findBrowser())(
         if (!policy?.includes("assets.example.com")) await new Promise((r) => setTimeout(r, 250));
       }
       expect(policy).toBe(
-        "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; style-src-elem 'self' https://assets.example.com; report-uri /api/csp-report",
+        "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src-elem 'self' https://assets.example.com; report-uri /api/csp-report",
       );
       const admin = await fetch(site.base + "/admin/login");
       expect(admin.headers.get("content-security-policy")).not.toContain("style-src-elem");

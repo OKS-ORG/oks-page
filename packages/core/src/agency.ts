@@ -252,7 +252,14 @@ export async function callSite<T>(
       redirect: "manual",
       signal: AbortSignal.timeout(ctx.timeoutMs),
     });
-  } catch {
+  } catch (error) {
+    // The safe fetch refuses a name that leads inside a private network (agency-fetch.ts in the package).
+    if ((error as { code?: unknown } | null)?.code === "ssrf")
+      return {
+        ok: false,
+        code: "refused",
+        message: "The site's address points inside a private network, which is not allowed.",
+      };
     return {
       ok: false,
       code: "unreachable",

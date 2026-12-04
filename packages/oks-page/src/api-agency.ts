@@ -19,6 +19,7 @@ import {
   removeAgencySite,
   requestSiteBackup,
 } from "@oks-page/core";
+import { agencyFetch } from "./agency-fetch";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   const licences = await listLicences(runner, member.siteId, licencePublicKeys());
   const now = new Date();
   const ctx = {
-    fetch: globalThis.fetch,
+    fetch: agencyFetch(),
     now: Date.now,
     timeoutMs: 8_000,
     agency: {

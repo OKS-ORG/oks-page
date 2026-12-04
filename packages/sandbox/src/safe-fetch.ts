@@ -57,6 +57,12 @@ export interface SafeFetchOptions {
    * that was checked even when a second lookup of the same name would answer differently
    * (PL-30, a DNS-rebinding trick). */
   resolve?: (hostname: string) => Promise<{ address: string; family: number }[]>;
+  /** GET when left out. The agency dashboard signs POST requests to its client sites. */
+  method?: "GET" | "POST";
+  headers?: Record<string, string>;
+  body?: string;
+  /** Ends the call early (a caller's own time limit). */
+  signal?: AbortSignal;
 }
 
 export async function safeFetch(
@@ -82,7 +88,9 @@ export async function safeFetch(
     const req = requester.request(
       url,
       {
-        method: "GET",
+        method: options.method ?? "GET",
+        ...(options.headers ? { headers: options.headers } : {}),
+        ...(options.signal ? { signal: options.signal } : {}),
         timeout: timeoutMs,
         // The connection goes to the address checked above, whatever the name would say now.
         // Happy Eyeballs (on by default since Node 20) calls a custom `lookup` expecting an
@@ -109,6 +117,6 @@ export async function safeFetch(
     );
     req.on("timeout", () => req.destroy(new FetchRefused("The call took too long", "timeout")));
     req.on("error", reject);
-    req.end();
+    req.end(options.body);
   });
 }

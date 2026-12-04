@@ -4,14 +4,19 @@ import { SECURITY_HEADERS, withOksPage } from "./next.js";
 const header = (key: string) => SECURITY_HEADERS.find((h) => h.key === key)?.value ?? "";
 
 describe("the rules every answer carries", () => {
-  test("the content security policy decides framing, base address, forms and plug-in objects, and says nothing about scripts or styles", () => {
+  test("the content security policy decides framing, base address, forms, plug-in objects and where scripts come from, and says nothing about styles", () => {
     const policy = header("Content-Security-Policy");
     expect(policy).toContain("frame-ancestors 'self'");
     expect(policy).toContain("base-uri 'self'");
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("form-action 'self'");
-    // Scripts and styles are not in this step: a rule here could stop a page from running.
-    expect(policy).not.toMatch(/script-src|style-src|default-src/);
+    // Scripts only from the site itself (step 285); no eval outside development.
+    expect(policy).toContain("script-src 'self' 'unsafe-inline'");
+    expect(policy).not.toContain("unsafe-eval");
+    // Styles depend on a setting, so the proxy adds that rule for public pages.
+    expect(policy).not.toMatch(/style-src|default-src/);
+    // HTTPS only, for a year, without the owner's other subdomains.
+    expect(header("Strict-Transport-Security")).toBe("max-age=31536000");
     expect(header("X-Content-Type-Options")).toBe("nosniff");
     expect(header("X-Frame-Options")).toBe("SAMEORIGIN");
     expect(header("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
