@@ -3,6 +3,7 @@
 // search engine settings and the template. The founder chose (30 November 2026) that none of it has a save button of
 // its own: what changed is saved with the buttons of the top bar.
 import { useEffect, useState } from "react";
+import { requestOrThrow } from "./admin-request";
 
 export interface Category {
   id: string;
@@ -60,23 +61,15 @@ export function inTreeOrder(all: Category[]): { category: Category; depth: numbe
 
 type Reply = Record<string, unknown> & { error?: { message?: string } };
 
-async function read(url: string): Promise<Reply> {
-  const response = await fetch(url);
-  const body = (await response.json().catch(() => ({}))) as Reply;
-  if (!response.ok) throw new Error(body.error?.message ?? "It could not be loaded.");
-  return body;
-}
+const read = async (url: string): Promise<Reply> =>
+  (await requestOrThrow<Reply | null>(url, { fallback: "It could not be loaded." })) ?? {};
 
-async function put(url: string, value: unknown): Promise<Reply> {
-  const response = await fetch(url, {
+const put = async (url: string, value: unknown): Promise<Reply> =>
+  (await requestOrThrow<Reply | null>(url, {
     method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(value),
-  });
-  const body = (await response.json().catch(() => ({}))) as Reply;
-  if (!response.ok) throw new Error(body.error?.message ?? "It could not be saved.");
-  return body;
-}
+    json: value,
+    fallback: "It could not be saved.",
+  })) ?? {};
 
 export function useEntryExtras(id: string, withTerms: boolean) {
   const base = `/api/admin/entries/${id}`;

@@ -4,6 +4,7 @@
 import { browserSupportsWebAuthn, startRegistration } from "@oks-page/auth/passkey-client";
 import { Alert, Button } from "oks-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 
 interface Passkey {
   id: string;
@@ -30,28 +31,22 @@ export function AccountPasskeys() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/auth/passkey/list-user-passkeys");
-    setKeys(response.ok ? ((await response.json()) as Passkey[]) : []);
+    const answer = await request<Passkey[]>("/api/auth/passkey/list-user-passkeys");
+    setKeys(answer.ok ? (answer.body ?? []) : []);
   }, []);
   useEffect(() => {
     setSupported(browserSupportsWebAuthn());
     void load();
   }, [load]);
 
-  const post = (path: string, body: unknown) =>
-    fetch(`/api/auth/${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  const messageOf = async (response: Response, fallback: string) =>
-    ((await response.json().catch(() => null)) as { message?: string } | null)?.message ?? fallback;
+  const post = (path: string, body: unknown, fallback?: string) =>
+    request(`/api/auth/${path}`, { json: body, ...(fallback ? { fallback } : {}) });
 
   /** The password is checked first, so a wrong one is found before the device asks for a fingerprint. */
   async function passwordIsRight(): Promise<boolean> {
     const checked = await post("verify-password", { password });
     if (checked.ok) return true;
-    setProblem("Your current password is not right.");
+    setProblem(checked.status === 0 ? checked.message : "Your current password is not right.");
     return false;
   }
 
@@ -62,23 +57,26 @@ export function AccountPasskeys() {
     setBusy(true);
     try {
       if (!(await passwordIsRight())) return;
-      const asked = await fetch("/api/auth/passkey/generate-register-options");
-      if (!asked.ok) {
+      const asked = await request<Parameters<typeof startRegistration>[0]["optionsJSON"]>(
+        "/api/auth/passkey/generate-register-options",
+        { fallback: "A passkey could not be started." },
+      );
+      if (!asked.ok || !asked.body) {
         setProblem(
           asked.status === 403
             ? "For safety, sign out and sign in again first. Then you can add a passkey."
-            : await messageOf(asked, "A passkey could not be started."),
+            : asked.message,
         );
         return;
       }
-      const response = await startRegistration({ optionsJSON: await asked.json() });
-      const verified = await post("passkey/verify-registration", {
-        response,
-        name: name.trim() || "Passkey",
-        password,
-      });
+      const response = await startRegistration({ optionsJSON: asked.body });
+      const verified = await post(
+        "passkey/verify-registration",
+        { response, name: name.trim() || "Passkey", password },
+        "The passkey could not be saved.",
+      );
       if (!verified.ok) {
-        setProblem(await messageOf(verified, "The passkey could not be saved."));
+        setProblem(verified.message);
         return;
       }
       setNote(`Passkey added: ${name.trim() || "Passkey"}. You can use it to sign in.`);
@@ -108,8 +106,12 @@ export function AccountPasskeys() {
     }
     setBusy(true);
     try {
-      const done = await post("passkey/delete-passkey", { id: key.id, password });
-      if (!done.ok) setProblem(await messageOf(done, "The passkey could not be removed."));
+      const done = await post(
+        "passkey/delete-passkey",
+        { id: key.id, password },
+        "The passkey could not be removed.",
+      );
+      if (!done.ok) setProblem(done.message);
       else {
         setNote(`Passkey removed: ${key.name || "Passkey"}.`);
         setPassword("");

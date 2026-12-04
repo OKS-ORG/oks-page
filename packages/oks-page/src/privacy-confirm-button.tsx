@@ -5,6 +5,7 @@ import { Alert, Button } from "oks-ui";
 // A public page: the root layout does not bring the parts' styles (layout.tsx).
 import "oks-ui/components.css";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 export function PrivacyConfirmButton({ token }: { token: string }) {
   const [state, setState] = useState<
@@ -16,27 +17,18 @@ export function PrivacyConfirmButton({ token }: { token: string }) {
 
   async function confirm() {
     setBusy(true);
-    const response = await fetch("/api/privacy/confirm", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
+    const answer = await request<{ kind?: string; already?: boolean }>("/api/privacy/confirm", {
+      json: { token },
+      fallback: "This could not be confirmed. Please try again later.",
     });
     setBusy(false);
-    const body = (await response.json().catch(() => null)) as {
-      message?: string;
-      kind?: string;
-      already?: boolean;
-    } | null;
-    if (!response.ok) {
-      setState({
-        kind: "problem",
-        text: body?.message ?? "This could not be confirmed. Please try again later.",
-      });
+    if (!answer.ok) {
+      setState({ kind: "problem", text: answer.message });
       return;
     }
     setState({
       kind: "done",
-      text: body?.already
+      text: answer.body?.already
         ? "Your request was confirmed already. The site owner will answer it."
         : "Thank you. Your request is confirmed. The site owner will answer it within 30 days.",
     });

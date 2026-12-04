@@ -1,4 +1,4 @@
-// How the admin's screens ask the site's server for something (audit Q6). One place for what every screen needs: send
+// How the admin's screens, and the few forms on public pages, ask the site's server for something (audit Q6). One place for what every screen needs: send
 // JSON, read the answer, take the server's own words when something is refused, and say plainly when the site could not
 // be reached instead of leaving a button busy. It never throws, except when the asker cancels the request on purpose.
 // A screen keeps its own words for when it fails ("It could not be added."); the server's words win when it gives some.
@@ -32,6 +32,8 @@ export interface RequestOptions {
   /** Sent as it is, for a file or a form. */
   body?: BodyInit;
   signal?: AbortSignal;
+  /** Lets the request finish while the page is closing (small bodies only). */
+  keepalive?: boolean;
   /** The screen's words for when it fails and the server gives none. */
   fallback?: string;
 }
@@ -53,6 +55,7 @@ export async function request<T = unknown>(
           ? { body }
           : {}),
       ...(signal ? { signal } : {}),
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;

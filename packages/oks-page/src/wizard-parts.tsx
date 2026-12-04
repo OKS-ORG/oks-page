@@ -4,6 +4,7 @@
 // routes as "Your account".
 import { Alert } from "oks-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 import { qrOf } from "./qr";
 
@@ -37,16 +38,8 @@ export function WizardFrame({
   );
 }
 
-async function twoFactor(path: string, data: Record<string, unknown>) {
-  const response = await fetch(`/api/auth/two-factor/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  return { ok: response.ok, body: (await response.json().catch(() => null)) as unknown };
-}
-
-const UNREACHABLE = "The site could not be reached. Check your connection and try again.";
+const twoFactor = <T,>(path: string, data: Record<string, unknown>) =>
+  request<T>(`/api/auth/two-factor/${path}`, { json: data });
 
 export function TwoFactorStep({
   password,
@@ -65,18 +58,17 @@ export function TwoFactorStep({
   const asked = useRef(false);
 
   const prepare = useCallback(async () => {
-    try {
-      const r = await twoFactor("enable", { password });
-      if (!r.ok) {
-        setProblem("Two-factor sign-in could not be started. Try again, or skip it for now.");
-        return;
-      }
-      const data = r.body as { totpURI: string; backupCodes: string[] };
-      setProblem(null);
-      setSetup({ uri: data.totpURI, backupCodes: data.backupCodes });
-    } catch {
-      setProblem(UNREACHABLE);
+    const r = await twoFactor<{ totpURI: string; backupCodes: string[] }>("enable", { password });
+    if (!r.ok || !r.body) {
+      setProblem(
+        r.status === 0
+          ? r.message
+          : "Two-factor sign-in could not be started. Try again, or skip it for now.",
+      );
+      return;
     }
+    setProblem(null);
+    setSetup({ uri: r.body.totpURI, backupCodes: r.body.backupCodes });
   }, [password]);
 
   useEffect(() => {
@@ -90,16 +82,14 @@ export function TwoFactorStep({
     if (!setup) return;
     setProblem(null);
     setBusy(true);
-    try {
-      const r = await twoFactor("verify-totp", { code });
-      if (r.ok) {
-        onDone(setup.backupCodes);
-        return;
-      }
-      setProblem("That code is not right. Type the newest code from the app.");
-    } catch {
-      setProblem(UNREACHABLE);
+    const r = await twoFactor("verify-totp", { code });
+    if (r.ok) {
+      onDone(setup.backupCodes);
+      return;
     }
+    setProblem(
+      r.status === 0 ? r.message : "That code is not right. Type the newest code from the app.",
+    );
     setBusy(false);
   }
 

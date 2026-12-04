@@ -5,6 +5,7 @@ import { Alert, Button, TextAreaField, TextField } from "oks-ui";
 // A public page: the root layout does not bring the parts' styles (layout.tsx).
 import "oks-ui/components.css";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 export function CollectForm({
   token,
@@ -27,30 +28,22 @@ export function CollectForm({
     setBusy(true);
     setProblem("");
     setDone("");
-    try {
-      const response = await fetch(`/api/collect/${encodeURIComponent(token)}`, {
-        method: "POST",
-        body: new FormData(form),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        message?: string;
-        texts?: number;
-        files?: number;
-      } | null;
-      if (!response.ok || !body?.ok) {
-        setProblem(body?.message ?? "It could not be sent. Please try again.");
-        return;
-      }
-      const parts = [
-        body.texts ? "your text" : "",
-        body.files ? `${body.files} file${body.files === 1 ? "" : "s"}` : "",
-      ].filter(Boolean);
-      setDone(`Thank you. ${parts.join(" and ")} arrived. You can send more with this link.`);
-      form.reset();
-    } finally {
-      setBusy(false);
+    const answer = await request<{ ok?: boolean; texts?: number; files?: number }>(
+      `/api/collect/${encodeURIComponent(token)}`,
+      { body: new FormData(form), fallback: "It could not be sent. Please try again." },
+    );
+    setBusy(false);
+    const body = answer.body;
+    if (!answer.ok || !body?.ok) {
+      setProblem(answer.message || "It could not be sent. Please try again.");
+      return;
     }
+    const parts = [
+      body.texts ? "your text" : "",
+      body.files ? `${body.files} file${body.files === 1 ? "" : "s"}` : "",
+    ].filter(Boolean);
+    setDone(`Thank you. ${parts.join(" and ")} arrived. You can send more with this link.`);
+    form.reset();
   }
 
   return (

@@ -4,6 +4,7 @@
 import { Alert, Button } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "oks-ui";
+import { request } from "./admin-request";
 import { useWhen } from "./time-format";
 
 export const AUTOSAVE_MS = 10_000;
@@ -28,18 +29,13 @@ export function useAutosave(
   useEffect(() => {
     if (changes === 0) return;
     const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await fetch(`/api/admin/entries/${id}/autosave`, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(latest.current()),
-          });
-          if (response.ok) setSavedAt(((await response.json()) as { savedAt: string }).savedAt);
-        } catch {
-          // The next change tries again; nothing is lost that the writer still has on the screen.
-        }
-      })();
+      // When it fails, the next change tries again; nothing is lost that the writer still has on the screen.
+      void request<{ savedAt?: string }>(`/api/admin/entries/${id}/autosave`, {
+        method: "PUT",
+        json: latest.current(),
+      }).then((answer) => {
+        if (answer.ok && answer.body?.savedAt) setSavedAt(answer.body.savedAt);
+      });
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
   }, [id, changes]);
@@ -51,16 +47,12 @@ export function useUnsavedCopy(id: string): [UnsavedCopy | null, () => void] {
   const [copy, setCopy] = useState<UnsavedCopy | null>(null);
   useEffect(() => {
     let live = true;
-    void (async () => {
-      try {
-        const response = await fetch(`/api/admin/entries/${id}/autosave`);
-        if (!response.ok) return;
-        const body = (await response.json()) as { autosave: UnsavedCopy | null };
-        if (live) setCopy(body.autosave);
-      } catch {
-        // No copy is offered; the saved page is still there.
-      }
-    })();
+    // When it fails, no copy is offered; the saved page is still there.
+    void request<{ autosave?: UnsavedCopy | null }>(`/api/admin/entries/${id}/autosave`).then(
+      (answer) => {
+        if (answer.ok && live) setCopy(answer.body?.autosave ?? null);
+      },
+    );
     return () => {
       live = false;
     };
@@ -73,19 +65,18 @@ export function useEditingNotice(id: string): string | null {
   const [other, setOther] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
+    // Offline for a moment: the next round tries again.
     const renew = async () => {
-      try {
-        const response = await fetch(`/api/admin/entries/${id}/editing`, { method: "POST" });
-        if (!response.ok || !live) return;
-        setOther(((await response.json()) as { otherEditor: string | null }).otherEditor);
-      } catch {
-        // Offline for a moment: the next round tries again.
-      }
+      const answer = await request<{ otherEditor?: string | null }>(
+        `/api/admin/entries/${id}/editing`,
+        { method: "POST" },
+      );
+      if (answer.ok && live) setOther(answer.body?.otherEditor ?? null);
     };
     void renew();
     const timer = setInterval(() => void renew(), RENEW_MS);
     const leave = () =>
-      void fetch(`/api/admin/entries/${id}/editing`, { method: "DELETE", keepalive: true });
+      void request(`/api/admin/entries/${id}/editing`, { method: "DELETE", keepalive: true });
     window.addEventListener("pagehide", leave);
     return () => {
       live = false;

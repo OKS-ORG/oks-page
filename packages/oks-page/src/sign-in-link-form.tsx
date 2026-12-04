@@ -3,6 +3,7 @@
 // same for any address, so nobody can learn which addresses have an account.
 import { Alert, Button } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 
 export function SignInLinkForm({ failed }: { failed: boolean }) {
   const [open, setOpen] = useState(failed);
@@ -16,21 +17,15 @@ export function SignInLinkForm({ failed }: { failed: boolean }) {
     setProblem(null);
     setNote("");
     setBusy(true);
-    try {
-      const response = await fetch("/api/auth/sign-in/magic-link", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      const answer = (await response.json().catch(() => null)) as { message?: string } | null;
-      if (!response.ok) setProblem(answer?.message ?? "No link could be sent. Try again later.");
-      else
-        setNote(
-          `If ${email.trim()} has an account here, an email is on its way. The link works for 15 minutes.`,
-        );
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request("/api/auth/sign-in/magic-link", {
+      json: { email: email.trim() },
+      fallback: "No link could be sent. Try again later.",
+    });
+    if (!answer.ok) setProblem(answer.message);
+    else
+      setNote(
+        `If ${email.trim()} has an account here, an email is on its way. The link works for 15 minutes.`,
+      );
     setBusy(false);
   }
 

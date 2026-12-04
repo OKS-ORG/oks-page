@@ -4,6 +4,7 @@
 import { browserSupportsWebAuthn, startAuthentication } from "@oks-page/auth/passkey-client";
 import { Alert, Button } from "oks-ui";
 import { useEffect, useState } from "react";
+import { request } from "./admin-request";
 
 export function PasskeySignIn() {
   const [supported, setSupported] = useState(false);
@@ -16,16 +17,25 @@ export function PasskeySignIn() {
     setProblem(null);
     setBusy(true);
     try {
-      const asked = await fetch("/api/auth/passkey/generate-authenticate-options");
-      if (!asked.ok) throw new Error("options");
-      const response = await startAuthentication({ optionsJSON: await asked.json() });
-      const verified = await fetch("/api/auth/passkey/verify-authentication", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ response }),
+      const asked = await request<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(
+        "/api/auth/passkey/generate-authenticate-options",
+      );
+      if (asked.status === 0) {
+        setProblem(asked.message);
+        setBusy(false);
+        return;
+      }
+      if (!asked.ok || !asked.body) throw new Error("options");
+      const response = await startAuthentication({ optionsJSON: asked.body });
+      const verified = await request("/api/auth/passkey/verify-authentication", {
+        json: { response },
       });
       if (!verified.ok) {
-        setProblem("That passkey was not accepted. Try again, or sign in with your password.");
+        setProblem(
+          verified.status === 0
+            ? verified.message
+            : "That passkey was not accepted. Try again, or sign in with your password.",
+        );
         setBusy(false);
         return;
       }

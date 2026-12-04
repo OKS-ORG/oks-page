@@ -2,6 +2,7 @@
 // A link field on the edit screen: a box to choose one published entry of the type the field links to. A link to an
 // entry that is gone (or no longer published) shows as "deleted item" until another one is chosen or it is cleared.
 import { useEffect, useState } from "react";
+import { request } from "./admin-request";
 
 export function RelationField({
   label,
@@ -17,14 +18,11 @@ export function RelationField({
   const [choices, setChoices] = useState<{ id: string; title: string }[] | null>(null);
   useEffect(() => {
     let current = true;
-    void fetch(`/api/admin/entries?type=${encodeURIComponent(target)}`)
-      .then((r) => r.json())
-      .then((body: { choices?: { id: string; title: string }[] }) => {
-        if (current) setChoices(body.choices ?? []);
-      })
-      .catch(() => {
-        if (current) setChoices([]);
-      });
+    void request<{ choices?: { id: string; title: string }[] }>(
+      `/api/admin/entries?type=${encodeURIComponent(target)}`,
+    ).then((answer) => {
+      if (current) setChoices(answer.body?.choices ?? []);
+    });
     return () => {
       current = false;
     };

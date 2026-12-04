@@ -73,6 +73,15 @@ describe("asking the server from the admin (audit Q6)", () => {
     await expect(request("/x")).rejects.toThrow("stopped");
   });
 
+  test("keepalive is passed on only when asked, for a request sent while the page closes", async () => {
+    const seen = vi.fn(async () => answer(204));
+    vi.stubGlobal("fetch", seen);
+    await request("/x", { method: "DELETE", keepalive: true });
+    expect(seen.mock.calls[0]?.[1]).toEqual({ method: "DELETE", keepalive: true });
+    await request("/x", { method: "DELETE" });
+    expect(seen.mock.calls[1]?.[1]).toEqual({ method: "DELETE" });
+  });
+
   test("requestOrThrow gives the answer, or throws the words to show", async () => {
     vi.stubGlobal("fetch", async () => answer(200, { savedAt: "now" }));
     expect(await requestOrThrow("/x", { json: {} })).toEqual({ savedAt: "now" });

@@ -5,6 +5,7 @@
 // record of it on the site (nothing that points to a person), and leaves a "Privacy choices" button so the visitor can
 // change it at any time. Videos set to load at once load only after "videos and maps" were accepted.
 import { useEffect, useRef, useState } from "react";
+import { request } from "./admin-request";
 import { loadConsentedVideos } from "./block-behaviour";
 import { readChoice, STORE_KEY, writeChoice } from "./consent-choice";
 import { NOTICE_TEXTS, type NoticeTexts } from "./consent-notice-texts";
@@ -68,10 +69,9 @@ export function ConsentNotice() {
     let alive = true;
     void (async () => {
       try {
-        const response = await fetch("/api/privacy/consent", { credentials: "same-origin" });
-        if (!response.ok) return;
-        const found = (await response.json()) as Info;
-        if (!alive || !found.needed) return;
+        const answer = await request<Info>("/api/privacy/consent");
+        const found = answer.body;
+        if (!answer.ok || !found || !alive || !found.needed) return;
         const stored = readChoice(
           remember()?.getItem(STORE_KEY) ?? null,
           found.version,
@@ -106,12 +106,10 @@ export function ConsentNotice() {
     } catch {
       // The browser does not let the page remember: the choice holds for this page only.
     }
-    void fetch("/api/privacy/consent", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ accepted, version: info.version }),
+    void request("/api/privacy/consent", {
+      json: { accepted, version: info.version },
       keepalive: true,
-    }).catch(() => undefined);
+    });
     setPicked(accepted);
     setOpen(false);
     apply(accepted);

@@ -17,6 +17,7 @@ import {
 import { allIds, copyWithNewIds, newBlockId, type LayoutBlock } from "./layout-tree";
 import { EntryAccessibility } from "./entry-accessibility";
 import { useLeaveGuard } from "./admin-navigation";
+import { request } from "./admin-request";
 import { EntryRevisions } from "./entry-revisions";
 import { EntryPreview } from "./entry-preview";
 import { useEntryExtras } from "./entry-extras";
@@ -260,17 +261,18 @@ function EditorSwitch({
     } catch {
       return; // the screen shows why it did not save
     }
-    const response = await fetch(`/api/admin/entries/${id}/editor`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ editor: to, ...(anyway ? { anyway: true } : {}) }),
-    });
-    const body = (await response.json()) as {
-      error?: { code?: string; message: string; lost?: string[] };
-    };
-    if (response.ok) return window.location.reload();
-    if (body.error?.code === "would_lose" && body.error.lost) return setLost(body.error.lost);
-    setProblem(body.error?.message ?? "It could not be switched.");
+    const answer = await request<{ error?: { code?: string; lost?: string[] } }>(
+      `/api/admin/entries/${id}/editor`,
+      {
+        method: "PUT",
+        json: { editor: to, ...(anyway ? { anyway: true } : {}) },
+        fallback: "It could not be switched.",
+      },
+    );
+    if (answer.ok) return window.location.reload();
+    const error = answer.body?.error;
+    if (error?.code === "would_lose" && error.lost) return setLost(error.lost);
+    setProblem(answer.message);
   }
   return (
     <>
@@ -361,17 +363,15 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   async function moveToTrash() {
     setProblem(null);
     leavingForGood.current = true;
-    try {
-      const response = await fetch(`/api/admin/entries/${props.id}`, { method: "DELETE" });
-      if (response.ok) {
-        window.location.assign(props.listHref);
-        return;
-      }
-      const body = (await response.json()) as { error?: { message: string } };
-      setProblem(body.error?.message ?? "It could not be moved to the trash.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request(`/api/admin/entries/${props.id}`, {
+      method: "DELETE",
+      fallback: "It could not be moved to the trash.",
+    });
+    if (answer.ok) {
+      window.location.assign(props.listHref);
+      return;
     }
+    setProblem(answer.message);
     setTrashing(false);
   }
   const [problem, setProblem] = useState<string | null>(null);
@@ -385,10 +385,9 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   async function send(blocks: Block[], publishAnyway: boolean) {
     setProblem(null);
     const status = target.current;
-    const response = await fetch(`/api/admin/entries/${props.id}`, {
+    const answer = await request<SaveReply>(`/api/admin/entries/${props.id}`, {
       method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+      json: {
         title,
         slugPart,
         status,
@@ -398,10 +397,11 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         revision: revision.current,
         ...(defs.length > 0 ? { fields: values } : {}),
         ...(publishAnyway ? { publishAnyway: true } : {}),
-      }),
+      },
+      fallback: "Saving did not work.",
     });
-    const body = (await response.json()) as SaveReply;
-    if (!response.ok) {
+    const body: SaveReply = answer.body ?? {};
+    if (!answer.ok) {
       if (body.error?.code === "publish_check" && body.error.problems) {
         setCheck({
           problems: body.error.problems,
@@ -409,9 +409,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         });
         throw new Error("it needs a few things before it goes live; see the list above");
       }
-      const message = body.error?.message ?? "Saving did not work.";
-      setProblem(message);
-      throw new Error(message);
+      setProblem(answer.message);
+      throw new Error(answer.message);
     }
     setCheck(null);
     revision.current = body.revision ?? revision.current;
@@ -635,7 +634,9 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                       }}
                       onThrowAway={() => {
                         forgetUnsaved();
-                        void fetch(`/api/admin/entries/${props.id}/autosave`, { method: "DELETE" });
+                        void request(`/api/admin/entries/${props.id}/autosave`, {
+                          method: "DELETE",
+                        });
                       }}
                     />
                   </>
@@ -675,7 +676,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                           }}
                           onThrowAway={() => {
                             forgetUnsaved();
-                            void fetch(`/api/admin/entries/${props.id}/autosave`, {
+                            void request(`/api/admin/entries/${props.id}/autosave`, {
                               method: "DELETE",
                             });
                           }}

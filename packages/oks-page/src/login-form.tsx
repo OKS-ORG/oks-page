@@ -3,6 +3,7 @@
 // account uses two-factor, a second step asks for the code from the authenticator app, in six boxes (or a backup code).
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 
 const MESSAGES: Record<number, string> = {
@@ -16,6 +17,12 @@ const CODE_MESSAGES: Record<number, string> = {
   403: "Your sign-in took too long. Start again with your password.",
   429: "Too many tries. Wait a minute and try again.",
 };
+
+/** Sign-in keeps its own words for each refusal, so the server's words are never shown here. */
+const said = (answer: { status: number; message: string }, words: Record<number, string>) =>
+  answer.status === 0
+    ? answer.message
+    : (words[answer.status] ?? "Sign-in did not work. Try again.");
 
 export function LoginScreen({
   before,
@@ -37,28 +44,19 @@ export function LoginScreen({
     event.preventDefault();
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          twoFactorRedirect?: boolean;
-        } | null;
-        if (body?.twoFactorRedirect) {
-          setStep("code");
-          setBusy(false);
-          return;
-        }
-        window.location.assign("/admin");
+    const answer = await request<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", {
+      json: { email, password },
+    });
+    if (answer.ok) {
+      if (answer.body?.twoFactorRedirect) {
+        setStep("code");
+        setBusy(false);
         return;
       }
-      setProblem(MESSAGES[response.status] ?? "Sign-in did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+      window.location.assign("/admin");
+      return;
     }
+    setProblem(said(answer, MESSAGES));
     setBusy(false);
   }
 
@@ -66,23 +64,15 @@ export function LoginScreen({
     event.preventDefault();
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch(
-        backup ? "/api/auth/two-factor/verify-backup-code" : "/api/auth/two-factor/verify-totp",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code: code.replace(/\s+/g, "") }),
-        },
-      );
-      if (response.ok) {
-        window.location.assign("/admin");
-        return;
-      }
-      setProblem(CODE_MESSAGES[response.status] ?? "Sign-in did not work. Try again.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
+    const answer = await request(
+      backup ? "/api/auth/two-factor/verify-backup-code" : "/api/auth/two-factor/verify-totp",
+      { json: { code: code.replace(/\s+/g, "") } },
+    );
+    if (answer.ok) {
+      window.location.assign("/admin");
+      return;
     }
+    setProblem(said(answer, CODE_MESSAGES));
     setBusy(false);
   }
 

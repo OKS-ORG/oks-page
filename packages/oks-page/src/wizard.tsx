@@ -7,6 +7,7 @@ import { PasswordStrength } from "./password-strength";
 import { DEFAULT_APPEARANCE } from "@oks-page/core/appearance";
 import { Alert, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
+import { request } from "./admin-request";
 import { AppearanceScreen } from "./appearance-screen";
 import { ChoiceCard } from "./choice-card";
 import { BackupStep, TwoFactorStep, WizardFrame } from "./wizard-parts";
@@ -106,24 +107,16 @@ export function SetupWizard() {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       admin: { name: answers.name, email: answers.email, password: answers.password },
     };
-    let response: Response;
-    try {
-      response = await fetch("/api/setup", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-      setBusy(false);
-      return;
-    }
-    if (response.ok) {
+    const answer = await request<{ error?: ApiError }>("/api/setup", {
+      json: body,
+      fallback: "Setup did not finish. Try again.",
+    });
+    if (answer.ok) {
       setEmail(body.admin.email);
       return;
     }
-    const error = ((await response.json().catch(() => null)) as { error?: ApiError } | null)?.error;
-    setProblem(error?.message ?? "Setup did not finish. Try again.");
+    const error = answer.body?.error;
+    setProblem(answer.message);
     // A wrong answer goes back to the step that asked the question.
     if (error?.field && SITE_FIELDS.includes(error.field)) setStep(0);
     else if (error?.field && ACCOUNT_FIELDS.includes(error.field)) setStep(1);

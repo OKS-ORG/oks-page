@@ -4,6 +4,7 @@ import { Alert, Button, RadioGroupField, TextField } from "oks-ui";
 // A public page: the root layout does not bring the parts' styles (layout.tsx).
 import "oks-ui/components.css";
 import { useState } from "react";
+import { request } from "./admin-request";
 
 export function PrivacyRequestForm() {
   const [email, setEmail] = useState("");
@@ -16,15 +17,13 @@ export function PrivacyRequestForm() {
   async function send() {
     setProblem(null);
     setBusy(true);
-    const response = await fetch("/api/privacy/request", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, kind, _hp: trap }),
+    const answer = await request("/api/privacy/request", {
+      json: { email, kind, _hp: trap },
+      fallback: "The request could not be sent. Please try again later.",
     });
     setBusy(false);
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setProblem(body?.message ?? "The request could not be sent. Please try again later.");
+    if (!answer.ok) {
+      setProblem(answer.message);
       return;
     }
     setSentTo(email.trim());

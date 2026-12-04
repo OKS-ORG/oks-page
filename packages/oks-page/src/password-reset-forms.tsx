@@ -3,6 +3,7 @@
 // routes. The first answer is the same whether or not the address has an account, so nobody can find out who does.
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { request } from "./admin-request";
 
 /** A finished step drawn as the design shows: a round icon tile, then the words. */
 function Done({ d, children }: { d: string; children: ReactNode }) {
@@ -37,18 +38,14 @@ export function ForgotPasswordForm() {
     event.preventDefault();
     setProblem(null);
     setBusy(true);
-    try {
-      const response = await fetch("/api/auth/request-password-reset", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, redirectTo: "/admin/reset-password" }),
-      });
-      if (response.status === 429) setProblem("Too many tries. Wait a minute and try again.");
-      else if (!response.ok) setProblem("It did not work. Try again in a moment.");
-      else setDone(true);
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request("/api/auth/request-password-reset", {
+      json: { email, redirectTo: "/admin/reset-password" },
+    });
+    // The same words for any refusal, so nobody learns which addresses have an account.
+    if (answer.status === 0) setProblem(answer.message);
+    else if (answer.status === 429) setProblem("Too many tries. Wait a minute and try again.");
+    else if (!answer.ok) setProblem("It did not work. Try again in a moment.");
+    else setDone(true);
     setBusy(false);
   }
 
@@ -102,27 +99,19 @@ export function ResetPasswordForm({
       return;
     }
     setBusy(true);
-    try {
-      const response = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ newPassword: password, token }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        code?: string;
-        message?: string;
-      } | null;
-      if (response.ok) setDone(true);
-      else if (body?.code === "PASSWORD_TOO_SHORT")
-        setProblem(body.message ?? "The password is too short.");
-      else if (body?.code === "INVALID_TOKEN" || response.status === 400)
-        setProblem(
-          "This link no longer works (it was used, or 1 hour has passed). Ask for a new one.",
-        );
-      else setProblem("It did not work. Try again in a moment.");
-    } catch {
-      setProblem("The site could not be reached. Check your connection and try again.");
-    }
+    const answer = await request<{ code?: string; message?: string }>("/api/auth/reset-password", {
+      json: { newPassword: password, token },
+    });
+    const body = answer.body;
+    if (answer.ok) setDone(true);
+    else if (answer.status === 0) setProblem(answer.message);
+    else if (body?.code === "PASSWORD_TOO_SHORT")
+      setProblem(body.message ?? "The password is too short.");
+    else if (body?.code === "INVALID_TOKEN" || answer.status === 400)
+      setProblem(
+        "This link no longer works (it was used, or 1 hour has passed). Ask for a new one.",
+      );
+    else setProblem("It did not work. Try again in a moment.");
     setBusy(false);
   }
 

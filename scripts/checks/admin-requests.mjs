@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The `fetch(` calls still written by hand in the admin's browser code. */
-export const MOST = 33;
+export const MOST = 1;
 const DIRS = ["packages/admin/src", "packages/oks-page/src"];
 const HELPER = "packages/oks-page/src/admin-request.ts";
 

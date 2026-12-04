@@ -6,17 +6,14 @@ import "@oks-page/admin/base.css";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
+import { request } from "./admin-request";
 import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, type NavItem } from "./admin-nav";
 import { useAdminMove } from "./admin-navigation";
 import { navIcon } from "./nav-icons";
 
 async function signOut() {
-  await fetch("/api/auth/sign-out", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  });
+  await request("/api/auth/sign-out", { json: {} });
   window.location.assign("/admin/login");
 }
 
@@ -85,12 +82,11 @@ const SETTINGS_SCREENS: [string, string][] = [
 
 /** Pages and posts whose title holds the words typed (the API leaves out what the person may not edit). */
 async function searchEntries(query: string): Promise<CommandPaletteItem[]> {
-  const response = await fetch(`/api/admin/entries?q=${encodeURIComponent(query)}`);
-  if (!response.ok) return [];
-  const body = (await response.json()) as {
-    hits: { id: string; type: "page" | "post"; title: string; status: string }[];
-  };
-  return body.hits.map((h) => ({
+  const answer = await request<{
+    hits?: { id: string; type: "page" | "post"; title: string; status: string }[];
+  }>(`/api/admin/entries?q=${encodeURIComponent(query)}`);
+  if (!answer.ok) return [];
+  return (answer.body?.hits ?? []).map((h) => ({
     id: `entry:${h.id}`,
     label: h.title || "(no title)",
     description: `${h.type === "page" ? "Page" : "Post"} · ${h.status}`,
@@ -110,11 +106,7 @@ function useRememberedCollapse(): [boolean | undefined, (next: boolean) => void]
   const remember = useCallback((next: boolean) => {
     setValue(next);
     // Saved in the background; if it cannot be, the choice lasts until the page is left.
-    void fetch("/api/admin/appearance", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ menuCollapsed: next }),
-    }).catch(() => undefined);
+    void request("/api/admin/appearance", { method: "PUT", json: { menuCollapsed: next } });
   }, []);
   return [value, remember];
 }
