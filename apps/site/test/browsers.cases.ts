@@ -5,7 +5,7 @@
 // there a missing engine fails). On the development machine WebKit needs system libraries that are not installed, so it
 // runs on GitHub only.
 import { openSqlite, type TestDb } from "@oks-page/db/testing";
-import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { firefox, webkit, type Browser, type BrowserType, type Page } from "playwright-core";
@@ -114,6 +114,19 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       return { page, problems };
     };
 
+    /** Waits, up to 10 seconds, until React has taken over the page's buttons and links, so a click is not lost. */
+    const ready = (page: Page) =>
+      page
+        .waitForFunction(
+          () =>
+            [...document.querySelectorAll("button, input, a")].some((el) =>
+              Object.keys(el).some((k) => k.startsWith("__reactProps$")),
+            ),
+          undefined,
+          { timeout: 10_000 },
+        )
+        .catch(() => undefined);
+
     const signIn = async (page: Page) => {
       if (signedIn) {
         await page.context().addCookies(signedIn);
@@ -143,36 +156,102 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
     test("XB-02 an owner signs in, moves inside the admin without a full load, and writes and publishes a page", async (ctx) => {
       if (!browser) return ctx.skip();
       const { page, problems } = await open();
-      await signIn(page);
-      // A mark on the window survives a move inside the app, and is gone after a full load (audit Q1).
-      await page.evaluate(() => Object.assign(window, { stayed: true }));
-      await page
-        .getByRole("navigation", { name: "Main menu" })
-        .getByRole("link", { name: "Pages", exact: true })
-        .first()
-        .click();
-      await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
-      expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+      // Each wait fails within 10 seconds and names what it waited for; a failure also leaves a picture of the page, which
+      // the GitHub job keeps.
+      page.setDefaultTimeout(10_000);
+      let step = "signing in";
+      try {
+        await signIn(page);
+        await ready(page);
+        step = "moving to Pages by the menu";
+        // A mark on the window survives a move inside the app, and is gone after a full load (audit Q1).
+        await page.evaluate(() => Object.assign(window, { stayed: true }));
+        await page
+          .getByRole("navigation", { name: "Main menu" })
+          .getByRole("link", { name: "Pages", exact: true })
+          .first()
+          .click();
+        await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
+        expect(await page.evaluate(() => "stayed" in window)).toBe(true);
 
-      await page.getByRole("button", { name: "New page", exact: true }).click();
-      await page.getByLabel(/^Title of the new page/).fill(`Made in ${engine.label}`);
-      await page.getByLabel("Start in").selectOption("writing");
-      await page.getByRole("button", { name: "Add new" }).click();
-      await page
-        .getByRole("heading", { name: `Edit: Made in ${engine.label}`, level: 1 })
-        .waitFor();
-      await page.locator("[contenteditable=true]").first().click();
-      await page.keyboard.type(`Words typed in ${engine.label}`);
-      await page.getByRole("button", { name: "Publish", exact: true }).click();
-      await expect
-        .poll(() => page.locator(".oks-entry-actions [role=status]").textContent())
-        .toBe("Saved.");
-      const published = await fetch(`${site.base}/made-in-${engine.name}`);
-      expect(published.status).toBe(200);
-      expect(await published.text()).toContain(`Words typed in ${engine.label}`);
-      expect(problems).toEqual([]);
-      await page.close();
-    });
+        step = "adding a new page";
+        await ready(page);
+        const title = page.getByLabel(/^Title of the new page/);
+        // A click before the page's script runs is lost, so the button is pressed until the form is there.
+        await expect
+          .poll(
+            async () => {
+              if ((await title.count()) === 0)
+                await page
+                  .getByRole("button", { name: "New page", exact: true })
+                  .click({ timeout: 3000 })
+                  .catch(() => undefined);
+              await page.waitForTimeout(300);
+              return title.count();
+            },
+            { timeout: 20_000 },
+          )
+          .toBe(1);
+        await title.fill(`Made in ${engine.label}`);
+        await page.getByLabel("Start in").selectOption("writing");
+        await page.getByRole("button", { name: "Add new" }).click();
+        await page
+          .getByRole("heading", { name: `Edit: Made in ${engine.label}`, level: 1 })
+          .waitFor({ timeout: 20_000 });
+
+        step = "writing in the page";
+        await ready(page);
+        const words = `Words typed in ${engine.label}`;
+        const paper = page.locator("[contenteditable=true]").first();
+        await expect
+          .poll(
+            async () => {
+              if (!((await paper.textContent()) ?? "").includes(words)) {
+                await paper.click();
+                await page.keyboard.press("ControlOrMeta+a");
+                await page.keyboard.type(words);
+              }
+              return paper.textContent();
+            },
+            { timeout: 20_000 },
+          )
+          .toContain(words);
+
+        step = "publishing";
+        const status = page.locator(".oks-entry-actions [role=status]");
+        await expect
+          .poll(
+            async () => {
+              await page
+                .getByRole("button", { name: "Publish", exact: true })
+                .click({ timeout: 3000 })
+                .catch(() => undefined);
+              await page.waitForTimeout(500);
+              return (await status.count()) > 0 ? status.textContent() : null;
+            },
+            { timeout: 30_000 },
+          )
+          .toBe("Saved.");
+
+        step = "reading the public page";
+        const published = await fetch(`${site.base}/made-in-${engine.name}`);
+        expect(published.status).toBe(200);
+        expect(await published.text()).toContain(words);
+        expect(problems).toEqual([]);
+      } catch (error) {
+        const dir = join(process.cwd(), ".oks", "browser-failures");
+        mkdirSync(dir, { recursive: true });
+        await page
+          .screenshot({ path: join(dir, `${engine.name}-xb-02.png`), fullPage: true })
+          .catch(() => undefined);
+        throw new Error(
+          `${engine.label}, XB-02, while ${step} (at ${page.url()}): ${String(error)}; page problems: ${JSON.stringify(problems)}`,
+          { cause: error },
+        );
+      } finally {
+        await page.close();
+      }
+    }, 120_000);
 
     test("XB-03 an owner uploads a picture to the media library", async (ctx) => {
       if (!browser) return ctx.skip();
