@@ -50,6 +50,8 @@ import {
 import { buildExport, buildSite, findBrowser, seed, siteDir, startSite } from "./helpers";
 // The attacks of the December audit (SEC-10 to SEC-15), on their own site, sharing this file's build.
 import "./security.cases";
+// The main journeys in Firefox and WebKit (XB-01 to XB-04, step 288), sharing this file's build too.
+import "./browsers.cases";
 
 /** The title of the dashboard: a greeting by the time of day ("Welcome back" until the browser knows the time). */
 const GREETING = /^(Good (morning|afternoon|evening)|Welcome back), /;
