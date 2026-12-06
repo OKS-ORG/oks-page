@@ -1429,6 +1429,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     // The writing can be drawn as narrow as a phone, and back.
     const paper = () =>
       page.locator(".oks-paper").evaluate((el) => el.getBoundingClientRect().width);
+    // The width is read once the writing is drawn: read before that, it is 0 (seen once on a busy machine).
+    await expect.poll(paper).toBeGreaterThan(390);
     const wide = await paper();
     await page.getByText("Phone", { exact: true }).click();
     await expect.poll(paper).toBeLessThanOrEqual(390);

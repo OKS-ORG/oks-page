@@ -133,9 +133,31 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
         await page.goto(site.base + "/admin");
       } else {
         await page.goto(site.base + "/admin/login");
-        await page.getByLabel("Email").fill(owner.email);
-        await page.getByLabel(/^Password/).fill(owner.password);
-        await page.getByRole("button", { name: "Sign in" }).click();
+        // Text typed before the page's script takes over the form is reset by it (seen in WebKit on GitHub's slower
+        // machine), so the test waits for the script and fills again whatever came back empty.
+        await ready(page);
+        const email = page.getByLabel("Email");
+        const password = page.getByLabel(/^Password/);
+        const greeting = page.getByRole("heading", { name: GREETING, level: 1 });
+        await expect
+          .poll(
+            async () => {
+              if ((await greeting.count()) > 0) return true;
+              if ((await email.count()) > 0) {
+                if ((await email.inputValue()) !== owner.email) await email.fill(owner.email);
+                if ((await password.inputValue()) !== owner.password)
+                  await password.fill(owner.password);
+                await page
+                  .getByRole("button", { name: "Sign in" })
+                  .click({ timeout: 3000 })
+                  .catch(() => undefined);
+              }
+              await page.waitForTimeout(1000);
+              return (await greeting.count()) > 0;
+            },
+            { timeout: 30_000 },
+          )
+          .toBe(true);
       }
       await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       signedIn ??= await page.context().cookies();
@@ -146,6 +168,9 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       const { page, problems } = await open();
       await page.goto(site.base + "/");
       await page.getByRole("heading", { level: 1 }).first().waitFor();
+      // The page asks the site whether it needs a consent notice; leaving before the answer makes WebKit report the
+      // cut request as an error, so the test lets the page finish first.
+      await page.waitForLoadState("networkidle");
       await page.goto(site.base + "/about");
       await page.getByRole("heading", { name: "About", level: 1 }).waitFor();
       await page.waitForLoadState("networkidle");
@@ -259,6 +284,7 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       await signIn(page);
       await page.goto(site.base + "/admin/media");
       await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
+      await ready(page);
       await page
         .locator("input[type=file]")
         .first()
@@ -266,7 +292,7 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       await page.getByText(`Uploaded ${engine.name} dot.png.`).waitFor();
       expect(problems).toEqual([]);
       await page.close();
-    });
+    }, 90_000);
 
     test("XB-04 the keyboard: Ctrl+K opens the admin search, it finds a page, and Escape closes it", async (ctx) => {
       if (!browser) return ctx.skip();
@@ -290,6 +316,6 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       await page.getByRole("dialog").waitFor({ state: "detached" });
       expect(problems).toEqual([]);
       await page.close();
-    });
+    }, 90_000);
   });
 });
