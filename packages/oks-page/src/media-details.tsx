@@ -7,6 +7,7 @@ import {
   Alert,
   Button,
   Card,
+  FileButton,
   SelectField,
   TextAreaField,
   TextField,
@@ -25,27 +26,18 @@ import {
   type MediaSummary,
   type UsedBy,
 } from "./media-client";
-import { isPicture, sizeWords, typeName } from "./media-words";
+import { ACCEPT, isPicture, sizeWords, typeName } from "./media-words";
 
 export interface MediaDetailsProps {
   id: string;
   canDelete: boolean;
   folders: MediaSummary["folders"];
   onClose: () => void;
-  /** Opens the library's file chooser for one file (the new file of a replacement). */
-  chooseFile: (take: (file: File) => void) => void;
   /** Called after a save, a move or a delete so the library can refresh. */
   onChanged: (deleted: boolean) => void;
 }
 
-export function MediaDetails({
-  id,
-  canDelete,
-  folders,
-  onClose,
-  chooseFile,
-  onChanged,
-}: MediaDetailsProps) {
+export function MediaDetails({ id, canDelete, folders, onClose, onChanged }: MediaDetailsProps) {
   const [item, setItem] = useState<MediaItem | null>(null);
   const [usedIn, setUsedIn] = useState<UsedBy[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -232,9 +224,14 @@ export function MediaDetails({
             <Button color="primary" onPress={() => void save()}>
               Save
             </Button>
-            <Button variant="bordered" onPress={() => chooseFile((file) => void replace(file))}>
+            <FileButton
+              variant="bordered"
+              accept={ACCEPT}
+              onFiles={(files) => files[0] && void replace(files[0])}
+              onReject={(files) => files[0] && void replace(files[0])}
+            >
               Replace file
-            </Button>
+            </FileButton>
             {canDelete ? (
               <Button variant="bordered" color="danger" onPress={() => setConfirming(true)}>
                 Delete

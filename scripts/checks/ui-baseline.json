@@ -22,7 +22,6 @@
   "packages/oks-page/src/login-form.tsx": 2,
   "packages/oks-page/src/look-form.tsx": 13,
   "packages/oks-page/src/look-preview.tsx": 2,
-  "packages/oks-page/src/media-library.tsx": 1,
   "packages/oks-page/src/plugin-page-screen.tsx": 2,
   "packages/oks-page/src/plugin-settings-form.tsx": 6,
   "packages/oks-page/src/plugins-screen.tsx": 8,

@@ -7,11 +7,12 @@ import {
   Button,
   DropZone,
   EmptyState,
+  FileButton,
   SelectField,
   TextField,
   type MediaKind,
 } from "oks-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { folderWork, type MediaItem, type MediaSummary } from "./media-client";
 import { MediaDetails } from "./media-details";
 import { DeleteFolderDialog, FolderNameDialog, type Folder } from "./media-folder-dialogs";
@@ -22,12 +23,12 @@ import {
   foldersShown,
   summaryLine,
   viewChoices,
+  ACCEPT,
   type LibraryView,
 } from "./media-words";
+export { ACCEPT } from "./media-words";
 import { useLibrary } from "./use-library";
 
-export const ACCEPT =
-  "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf,video/mp4,audio/mpeg";
 const SHAPE_KEY = "oks.media.view";
 
 export interface MediaLibraryScreenProps {
@@ -57,16 +58,6 @@ export function MediaLibraryScreen({
   const [asking, setAsking] = useState<Asking>("");
   const [ticked, setTicked] = useState<string[]>([]);
   const [problem, setProblem] = useState("");
-  const picker = useRef<HTMLInputElement>(null);
-  /** Set while the chooser is asked for one file for somebody else (a replacement). */
-  const forOne = useRef<((file: File) => void) | null>(null);
-  const openChooser = (take: ((file: File) => void) | null) => {
-    const input = picker.current;
-    if (!input) return;
-    forOne.current = take;
-    input.multiple = take === null;
-    input.click();
-  };
 
   // The view you used last is the view you get (kept in this browser only).
   useEffect(() => {
@@ -127,31 +118,19 @@ export function MediaLibraryScreen({
               <Button variant="bordered" onPress={() => setAsking("new")}>
                 New folder
               </Button>
-              <Button color="primary" onPress={() => openChooser(null)}>
+              {/* A file the chooser's "All files" let through still goes up: the server says why it is refused. */}
+              <FileButton
+                color="primary"
+                multiple
+                accept={ACCEPT}
+                onFiles={upload}
+                onReject={upload}
+              >
                 Upload files
-              </Button>
+              </FileButton>
             </>
           ) : null
         }
-      />
-      {/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; docs handoff/oks-ui-requests.md: "a Button that opens the
-          file chooser"). It serves "Upload files" and a file's "Replace file". Remove when oks-ui does this itself. */}
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        hidden
-        accept={ACCEPT}
-        onChange={(event) => {
-          const input = event.currentTarget;
-          const files = [...(input.files ?? [])];
-          const take = forOne.current;
-          forOne.current = null;
-          if (take) {
-            if (files[0]) take(files[0]);
-          } else if (canUpload) upload(files);
-          input.value = "";
-        }}
       />
 
       <div className="oks-library-bar">
@@ -326,7 +305,6 @@ export function MediaLibraryScreen({
             canDelete={canDelete}
             folders={summary.folders}
             onClose={() => setSelected(null)}
-            chooseFile={openChooser}
             onChanged={(deleted) => {
               if (deleted) setSelected(null);
               void lib.reload();

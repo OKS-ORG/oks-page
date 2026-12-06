@@ -253,7 +253,11 @@ export function AccountBlock({
       </Button>
     );
   return (
-    <Dropdown placement="top-start" {...(host ? { portalContainer: host } : {})}>
+    <Dropdown
+      placement="top-start"
+      fullWidth={!collapsed}
+      {...(host ? { portalContainer: host } : {})}
+    >
       <DropdownTrigger>
         <Button
           variant="ghost"

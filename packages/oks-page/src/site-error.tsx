@@ -4,11 +4,15 @@
 // account (site.css, `.oks-visitor`), with oks-ui's buttons; the styles are brought here too, because a failing page may
 // not have its layout's. Nothing about the fault is shown to a visitor: the server's log has it, with the reference
 // Next.js gives it.
-import { Button } from "oks-ui";
+//
+// Next.js sends this file's script with every public page, in case one fails, so oks-ui's Button is loaded only when the
+// message is shown: in the page's own script it cost every visitor about 14 KB (step 289, the size budget of SEO-56).
 import "oks-ui/tokens.css";
 import "oks-ui/components.css";
 import "../src/site.css";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+
+const Button = lazy(() => import("oks-ui/button").then((m) => ({ default: m.Button })));
 
 const TITLE = "This page could not be shown";
 
@@ -21,13 +25,15 @@ export function SiteErrorMessage() {
       <h1>{TITLE}</h1>
       <p>Something went wrong on the site while making this page. Please try again in a moment.</p>
       <div className="oks-visitor-actions">
-        {/* A fresh load asks the server again, which a failure there needs. */}
-        <Button color="primary" onPress={() => window.location.reload()}>
-          Try again
-        </Button>
-        <Button variant="bordered" href="/">
-          Go to the home page
-        </Button>
+        <Suspense fallback={null}>
+          {/* A fresh load asks the server again, which a failure there needs. */}
+          <Button color="primary" onPress={() => window.location.reload()}>
+            Try again
+          </Button>
+          <Button variant="bordered" href="/">
+            Go to the home page
+          </Button>
+        </Suspense>
       </div>
     </main>
   );

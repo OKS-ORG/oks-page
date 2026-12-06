@@ -103,8 +103,18 @@ describe.skipIf(!browserPath)("the side menu", () => {
       };
     });
     expect(shown).toEqual({ middle: true, edge: true, inside: true });
-    // Pointer and focus elsewhere: it closes. (oks-ui 1.6.0 has no Escape for it; written in the request list.)
+    // Pointer and focus elsewhere: it closes.
     await page.mouse.click(700, 400);
+    await expect
+      .poll(() => page.getByRole("link", { name: "Categories and tags" }).isVisible())
+      .toBe(false);
+    // Opened again, Escape closes it (oks-ui 1.7.0, WCAG 1.4.13; asked for in the request list, item 11). It stays
+    // closed until the pointer or focus moves to another item.
+    await posts.click();
+    await expect
+      .poll(() => page.getByRole("link", { name: "Categories and tags" }).isVisible())
+      .toBe(true);
+    await page.keyboard.press("Escape");
     await expect
       .poll(() => page.getByRole("link", { name: "Categories and tags" }).isVisible())
       .toBe(false);

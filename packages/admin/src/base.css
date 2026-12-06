@@ -1819,7 +1819,7 @@ main .oks-list-tabs > a[aria-current="page"] {
     padding-inline: 12px 0;
   }
 }
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): our buttons
+/* TEMPORARY, still needed with oks-ui 1.7.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): our buttons
    in the editor's toolbar. The toolbar takes a second line where there is no room, instead of hiding buttons off its end;
    strikethrough and code stay in the small bar over chosen words. */
 .oks-admin .oks-paper .text-editor-toolbar {
@@ -1838,11 +1838,6 @@ main .oks-list-tabs > a[aria-current="page"] {
     [aria-label="Find and replace"]
   ) {
   display: none;
-}
-/* TEMPORARY, for oks-ui 1.6.0 (docs handoff/oks-ui-requests.md, 1: components should use the font tokens). */
-.oks-admin .oksCommandPalette,
-.oks-admin .oksCommandPalette :is(input, button) {
-  font-family: var(--adm-font-text);
 }
 /* The editor's own colours are the look's, so its bar and windows read the same in every look, light and dark. */
 .oks-admin .oks-paper .text-editor {
@@ -3896,7 +3891,7 @@ fieldset.oks-stack > legend {
 .oks-sidebar .oks-menu-box li > span > a {
   min-height: 44px;
 }
-/* TEMPORARY, for oks-ui 1.6.0: Nav has no token for the look of a section's name. */
+/* TEMPORARY, still needed with oks-ui 1.7.0: Nav has no token for the look of a section's name. */
 .oks-admin .oks-menu-box .oksNavSectionTitle {
   color: var(--adm-muted);
   font-size: 12px;
@@ -3943,15 +3938,6 @@ fieldset.oks-stack > legend {
 .oks-account-text span {
   font-weight: 400;
 }
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, "links drawn as
-   buttons or menu items are underlined"). Remove when oks-ui does this itself. */
-.oks-admin a.oksButton,
-.oks-admin a.oksDropdownItem {
-  text-decoration: none;
-}
-.oks-admin a.oksDropdownItem {
-  color: inherit;
-}
 /* In the rail the name tip wraps each place; the wrapper takes the whole width, so the icon sits in the middle. */
 .oks-sidebar[data-collapsed="true"] .oks-menu-box li > span:first-child {
   display: block;
@@ -3992,19 +3978,11 @@ fieldset.oks-stack > legend {
 }
 
 /* ---- the title line: the words under the title ---- */
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, 15: "PageTitle:
-   the subtitle under the title"). Remove when oks-ui does this itself. */
+/* oks-ui stacks them (1.7.0); the design keeps 4 px between the title and the words under it. */
 .oks-admin .oks-title-row .oksPageTitle {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  row-gap: 4px;
 }
 /* The account at the foot of the menu fills its line, with the arrow at the end; so does "Jump to" with its keys. */
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 14: "a Dropdown trigger with fullWidth should fill its
-   line"). Remove when oks-ui does this itself. */
-.oks-admin .oks-sidebar-foot :is(.oksDropdown, .oksDropdownContent) {
-  display: block;
-}
 .oks-admin .oks-sidebar:not([data-collapsed="true"]) .oks-account {
   width: 100%;
 }
@@ -4168,22 +4146,12 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-list td {
   padding-block: 12px;
 }
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 29 November 2026; docs handoff/oks-ui-requests.md, "components
-   should use the font tokens"). Remove when oks-ui does this itself. */
-.oks-admin .oksTabsTab,
-.oks-admin .oksTextField :is(input, button),
-.oks-admin textarea,
-.oks-admin .oksSelectField :is(select, button) {
-  font-family: inherit;
-}
 
 .oks-admin .oksTextFieldInput::placeholder {
   color: var(--adm-muted);
   opacity: 1;
 }
 /* On a narrow screen the row of tabs slides sideways; a name is never broken. */
-/* TEMPORARY, for oks-ui 1.6.0 (agreed by the founder; list item 16: "Tabs on a narrow screen"). Remove when oks-ui does
-   this itself. */
 
 /* The card's own foot line is the only line under the last row. */
 .oks-admin .oks-list tbody tr:last-child > * {

@@ -108,3 +108,7 @@ export function foldersShown<F extends { id: string }>(
   const chosen = folders.find((f) => f.id === open);
   return chosen && !first.includes(chosen) ? [...first, chosen] : first;
 }
+
+/** The kinds of file the library takes (the chooser offers these first). */
+export const ACCEPT =
+  "image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,application/pdf,video/mp4,audio/mpeg";

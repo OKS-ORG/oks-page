@@ -1,4 +1,4 @@
-// TEMPORARY, for oks-ui 1.6.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): the writing
+// TEMPORARY, still needed with oks-ui 1.7.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): the writing
 // editor's toolbar has no "Add", list, quote, link or picture button, and no place for ours. They are put into it here.
 // Remove this file when oks-ui offers them.
 import {
