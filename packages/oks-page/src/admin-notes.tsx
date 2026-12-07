@@ -5,6 +5,7 @@
 // after a change) waits in the browser's session storage and is shown once the next screen is there.
 import { toast, ToastProvider } from "oks-ui";
 import { useEffect, useState } from "react";
+import { softMovesReady } from "./admin-navigation";
 
 const KEY = "oks-admin-note";
 
@@ -13,8 +14,9 @@ export function announce(text: string) {
   toast.show(text, { type: "success" });
 }
 
-/** Says it after the page has loaded again (call it just before `window.location.assign`). */
+/** Says it now when moves stay inside the page (the note stays through the move), else after the next page load. */
 export function announceAfterLoad(text: string) {
+  if (softMovesReady()) return announce(text);
   try {
     sessionStorage.setItem(KEY, text);
   } catch {

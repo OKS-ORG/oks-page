@@ -5,6 +5,7 @@ import { browserSupportsWebAuthn, startAuthentication } from "@oks-page/auth/pas
 import { Alert, Button } from "oks-ui";
 import { useEffect, useState } from "react";
 import { request } from "./admin-request";
+import { adminMove } from "./admin-navigation";
 
 export function PasskeySignIn() {
   const [supported, setSupported] = useState(false);
@@ -39,7 +40,7 @@ export function PasskeySignIn() {
         setBusy(false);
         return;
       }
-      window.location.assign("/admin");
+      adminMove("/admin");
     } catch (error) {
       // The person closed the browser's own window: nothing went wrong.
       const cancelled = (error as { name?: string })?.name === "NotAllowedError";

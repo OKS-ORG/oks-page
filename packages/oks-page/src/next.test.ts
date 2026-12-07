@@ -49,6 +49,11 @@ describe("the rules every answer carries", () => {
     expect(rules.at(-1)).toEqual({ source: "/x", headers: [{ key: "X-Mine", value: "1" }] });
   });
 
+  test("Next.js's development badge sits at the top left, off the admin's account button, unless the project says otherwise", () => {
+    expect(withOksPage({}).devIndicators).toEqual({ position: "top-left" });
+    expect(withOksPage({ devIndicators: false }).devIndicators).toBe(false);
+  });
+
   test("an export build has no server, so no header rules", () => {
     process.env["OKS_BUILD"] = "export";
     try {

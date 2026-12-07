@@ -9,6 +9,7 @@ import { useState } from "react";
 import { request } from "./admin-request";
 import { lastSignedIn, roleLine } from "./people-words";
 import { useInBrowser, useWhen } from "./time-format";
+import { adminMove } from "./admin-navigation";
 
 const STATUS_WORDS: Record<string, string> = {
   published: "Published",
@@ -189,7 +190,7 @@ export function PersonScreen({
               onPress={() =>
                 void send("DELETE").then((gone) => {
                   setRemoving(false);
-                  if (gone) window.location.assign("/admin/users");
+                  if (gone) adminMove("/admin/users");
                 })
               }
             >

@@ -28,7 +28,7 @@ import "@oks-page/admin/base.css";
 import { actorOf } from "./admin-actor";
 import { AdminMenu } from "./admin-frame";
 import { navFor, type NavItem } from "./admin-nav";
-import { AdminLinks } from "./admin-navigation";
+import { AdminLinks, AdminScreen } from "./admin-navigation";
 import { AdminNotes } from "./admin-notes";
 import { AdminAppearanceProvider, NO_HINTS, type MenuHints } from "./admin-appearance-context";
 import { AdminBrandProvider, NO_BRAND, type AdminBrandValue } from "./admin-brand-context";
@@ -177,10 +177,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               product={process.env["OKS_PRODUCT"] ?? ""}
               version={process.env["OKS_VERSION"] ?? ""}
             >
-              {children}
+              <AdminScreen>{children}</AdminScreen>
             </AdminMenu>
           ) : (
-            children
+            <AdminScreen>{children}</AdminScreen>
           )}
         </div>
       </AdminAppearanceProvider>

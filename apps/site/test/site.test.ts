@@ -1242,9 +1242,64 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await page.close();
   });
 
+  test("an email and password typed while the page is still loading are kept, and Sign in sends them", async () => {
+    // Step 292: on a slow connection the form shows before its script runs; what was typed then must survive the script
+    // taking over the form (it used to empty the email). The page's scripts are held back until both fields are filled.
+    const page = await browser.newPage();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(site.base + "/admin/login", { waitUntil: "commit" });
+    const email = page.getByLabel("Email");
+    const password = page.getByLabel(/^Password/);
+    await email.fill(owner.email, { timeout: 10_000 });
+    await password.fill(owner.password);
+    const hydrated = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("form input")].some((el) =>
+          Object.keys(el).some((k) => k.startsWith("__reactProps$")),
+        ),
+      );
+    expect(await hydrated()).toBe(false);
+    release();
+    await expect.poll(hydrated, { timeout: 30_000 }).toBe(true);
+    // A moment for anything that would reset the fields after the script took over.
+    await page.waitForTimeout(500);
+    expect(await email.inputValue()).toBe(owner.email);
+    expect(await password.inputValue()).toBe(owner.password);
+    // What Sign in sends is caught here and answered as a wrong password: a real sign-in would use one of the five tries
+    // an address has in five minutes, which the tests after this one need.
+    let sent: unknown = null;
+    await page.route("**/api/auth/sign-in/email", async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+    });
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByText("The email or the password is wrong.").waitFor();
+    expect(sent).toEqual({ email: owner.email, password: owner.password });
+    await page.close();
+  }, 90_000);
+
   test("the right password opens the dashboard: the site, its counts and its latest edits", async () => {
     const page = await browser.newPage();
-    await signIn(page);
+    // Signing in moves into the admin without loading the page again (step 292).
+    await page.goto(site.base + "/admin/login");
+    await page
+      .waitForFunction(() =>
+        [...document.querySelectorAll("form input")].some((el) =>
+          Object.keys(el).some((k) => k.startsWith("__reactProps$")),
+        ),
+      )
+      .catch(() => undefined);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await page.getByLabel("Email").fill(owner.email);
+    await page.getByLabel(/^Password/).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/admin");
     // The site's card stands above the menu.
@@ -2339,10 +2394,13 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("heading", { name: "Redirects", level: 1 }).waitFor();
     await page.getByRole("cell", { name: "/blog/old-name", exact: true }).waitFor();
     await interactive(page);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
     await page.getByLabel("Old address").fill("/legacy");
     await page.getByLabel("New address").fill("/blog/newest-name");
     await page.getByRole("button", { name: "Add redirect" }).click();
     await page.getByRole("cell", { name: "/legacy", exact: true }).waitFor();
+    // The list is fetched again inside the page (step 292).
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     expect((await hop("/legacy")).location).toBe(`${site.base}/blog/newest-name`);
 
     // Refusals are said in words: a loop, a live page.
@@ -2548,7 +2606,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
-  test("NAV-01 a menu link moves inside the app without loading the page again; the move after a save loads it whole", async () => {
+  test("NAV-01 a menu link moves inside the app without loading the page again, also after a save, which it shows", async () => {
     const page = await browser.newPage();
     await signIn(page);
     await page.goto(site.base + "/admin");
@@ -2561,12 +2619,57 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     // The keyboard starts at the new screen, as after a page load.
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
-    // After something is sent that may change the site, the next move loads the page, so counts and looks are fresh.
-    await page.evaluate(() => fetch("/api/admin/no-such-thing", { method: "POST" }));
+    // After a save, the next move still stays in the page (step 293; it used to load the whole page) and shows what the save
+    // changed in the layout: here the site's name above the menu.
+    const rename = (siteName: string) =>
+      page.evaluate(
+        (name) =>
+          fetch("/api/admin/settings/general", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ siteName: name }),
+          }).then((r) => r.status),
+        siteName,
+      );
+    expect(await rename("Anna's Garden, renamed")).toBe(200);
     await page.locator('a[href="/admin/pages"]').first().click();
     await page.waitForURL(site.base + "/admin/pages");
     await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
-    expect(await page.evaluate(() => "stayed" in window)).toBe(false);
+    await page.locator(".oks-site", { hasText: "Anna's Garden, renamed" }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    // What Next.js itself sends while someone works on a site (its development tools) is not a save: no extra fetch.
+    await page.evaluate(() =>
+      fetch("/__nextjs_original-stack-frames", { method: "POST", body: "{}" }).catch(() => null),
+    );
+    await page.locator('a[href="/admin/media"]').first().click();
+    await page.waitForURL(site.base + "/admin/media");
+    await page.getByRole("heading", { level: 1, name: "Media" }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    expect(await rename("Anna's Garden")).toBe(200);
+    await page.close();
+  });
+
+  test("NAV-06 with unsaved changes a menu click asks in the admin's own window: Stay keeps them, Leave moves, and the page is never loaded again", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.goto(site.base + "/admin/settings/reading");
+    await page.getByRole("heading", { name: "Reading", level: 1 }).waitFor();
+    await interactive(page);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await page.getByLabel("Posts per page").fill("7");
+    await page.getByText("You have 1 unsaved change", { exact: true }).waitFor();
+    const ask = page.getByRole("alertdialog", { name: "Leave without saving?" });
+    await page.locator('.oks-sidebar a[href="/admin/pages"]').click();
+    await ask.waitFor();
+    await ask.getByRole("button", { name: "Stay" }).click();
+    await ask.waitFor({ state: "hidden" });
+    expect(new URL(page.url()).pathname).toBe("/admin/settings/reading");
+    expect(await page.getByLabel("Posts per page").inputValue()).toBe("7");
+    await page.locator('.oks-sidebar a[href="/admin/pages"]').click();
+    await ask.getByRole("button", { name: "Leave" }).click();
+    await page.waitForURL(site.base + "/admin/pages");
+    await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     await page.close();
   });
 
@@ -2583,7 +2686,6 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       });
       return (await r.json()) as { id: string };
     });
-    // Loaded again: after a request that may change the site, the next move would load the whole page (NAV-01).
     await page.goto(site.base + "/admin/pages");
     await hydrated(page);
     const marked = () =>
@@ -2790,6 +2892,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect.poll(() => status(page).textContent()).toBe("Saved.");
     expect((await text("/trash-me")).status).toBe(200);
+    // The admin is one page (step 292): none of what follows loads the page again, until the test itself does.
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
 
     // Cancel does nothing; moving it asks first and then takes it off the public site at once.
     await page.getByRole("button", { name: "Move to trash" }).click();
@@ -2801,7 +2905,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.waitForURL("**/admin/pages");
     await hydrated(page);
     await expect.poll(async () => (await text("/trash-me")).status).toBe(404);
-    expect(await page.getByRole("link", { name: "Trash me" }).count()).toBe(0);
+    await expect.poll(() => page.getByRole("link", { name: "Trash me" }).count()).toBe(0);
 
     // The Trash view lists it with the days left; Restore brings it back as a draft.
     await page.getByRole("tab", { name: /^Trash \d+$/ }).click();
@@ -2810,6 +2914,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await row.textContent()).toContain("30");
     await row.getByRole("button", { name: "Restore" }).click();
     await page.getByText("The trash is empty.").waitFor();
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     await page.goto(site.base + "/admin/pages");
     await page.getByRole("link", { name: "Trash me" }).click();
     await page.getByRole("heading", { name: "Edit: Trash me", level: 1 }).waitFor();
@@ -2893,13 +2998,15 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await region.getByText("Only in the page now: alpha beta", { exact: true }).waitFor();
     await region.getByRole("button", { name: "Close the compare" }).click();
 
-    // Restore asks first; then the old text is the newest save, and it is in the copies list too.
+    // Restore asks first; then the old text is the newest save, and it is in the copies list too, without loading the page.
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
     await oldest.getByRole("button", { name: "Restore" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Restore this copy" }).click();
     await expect
       .poll(() => page.locator("[contenteditable=true]").first().innerText())
       .toMatch(/^alpha\s*$/);
     await expect.poll(() => versions(page).textContent()).toContain("3 saved versions.");
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     await openCopies(page);
     expect(await copies(page).first().textContent()).toContain("Restored the copy from");
     await page.close();
@@ -3201,6 +3308,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.goto(site.base + "/admin/posts");
       await page.getByRole("link", { name: "Hello world" }).click();
       await page.getByRole("heading", { name: "Edit: Hello world", level: 1 }).waitFor();
+      // The move stays in the page (step 292), and Next.js sets the tab title a moment after the screen: it does arrive.
+      await expect.poll(() => page.title()).toMatch(/^Edit/);
       await noMotion(page);
       await page.addScriptTag({ content: axe.source });
       const result = await page.evaluate(() =>
@@ -7960,6 +8069,18 @@ describe.skipIf(!findBrowser())(
       // A page made the old way says so, and offers the other editor.
       await openSection(page, "Editor");
       await page.getByText("Simple page: written in the writing editor.").waitFor();
+      // The switch draws the layout editor afresh in one step: once it shows, it is not drawn again a moment later
+      // (step 292: it was, and what was added in between was wiped when the machine was busy).
+      await page.evaluate(() => {
+        const w = window as unknown as { layoutRedrawn: number };
+        w.layoutRedrawn = 0;
+        let seen: Element | null = null;
+        new MutationObserver(() => {
+          const now = document.querySelector(".oks-lay-add");
+          if (seen && now !== seen) w.layoutRedrawn += 1;
+          if (now) seen = now;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
       await page.getByRole("button", { name: "Switch to the layout editor" }).click();
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
@@ -7974,6 +8095,9 @@ describe.skipIf(!findBrowser())(
       await add("Section");
       await add("Columns (two)");
       await expect.poll(() => blocks.getByRole("button").count()).toBe(4);
+      expect(
+        await page.evaluate(() => (window as unknown as { layoutRedrawn: number }).layoutRedrawn),
+      ).toBe(0);
       // A paragraph cannot go straight into columns: it lands after them, in the section.
       await add("Paragraph");
       await blocks.getByRole("button", { name: /^Paragraph/ }).click();

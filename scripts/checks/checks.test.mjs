@@ -13,6 +13,7 @@ import { expect, test } from "vitest";
 import { compareRequests, countRequests } from "./admin-requests.mjs";
 import { checkBrandName } from "./brand-name.mjs";
 import { checkFieldQueries } from "./field-queries.mjs";
+import { findFullLoads } from "./full-loads.mjs";
 import { checkNoBlocksToHtml } from "./no-blocks-to-html.mjs";
 import { checkOneReact } from "./one-react.mjs";
 
@@ -131,4 +132,20 @@ test("Q6: hand-written requests are counted in the admin's browser code only, an
   expect(compareRequests(found, 3)).toEqual([]);
   expect(compareRequests(found, 2)[0]).toContain("at most 2 allowed");
   expect(compareRequests(found, 4)[0]).toContain("set MOST to 3");
+});
+
+test("step 292: a full page load written in the admin's code is refused; the navigation fallback and the public site are not", () => {
+  const root = fixture({
+    "packages/oks-page/src/a.tsx": 'window.location.assign("/admin");\nlocation.reload();\n',
+    "packages/oks-page/src/b.tsx":
+      'window.location.href = "/admin";\nif (location.href === x) go();\n',
+    "packages/oks-page/src/c.tsx": 'adminMove("/admin"); adminReload();\n',
+    "packages/oks-page/src/a.test.tsx": "window.location.reload();\n",
+    "packages/oks-page/src/admin-navigation.tsx": "window.location.assign(href);\n",
+    "packages/oks-page/src/site-error.tsx": "window.location.reload();\n",
+  });
+  expect(findFullLoads(root)).toEqual({
+    "packages/oks-page/src/a.tsx": 2,
+    "packages/oks-page/src/b.tsx": 1,
+  });
 });

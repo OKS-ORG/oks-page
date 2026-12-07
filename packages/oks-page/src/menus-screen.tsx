@@ -5,7 +5,7 @@ import type { MenuChoices, MenuItem, MenuView } from "@oks-page/core";
 import { ScreenHead } from "@oks-page/admin";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
-import { useLeaveGuard } from "./admin-navigation";
+import { adminReload, useLeaveGuard } from "./admin-navigation";
 import { request } from "./admin-request";
 import {
   addItem,
@@ -231,7 +231,7 @@ export function MenusScreen({
           {problem ? <Alert color="danger" title="Not saved" description={problem.text} /> : null}
           {problem?.conflict ? (
             <p>
-              <Button onPress={() => window.location.reload()}>Reload the menu</Button>
+              <Button onPress={() => adminReload()}>Reload the menu</Button>
             </p>
           ) : null}
           {items.length === 0 ? <p>This menu is empty.</p> : list(items, 1)}

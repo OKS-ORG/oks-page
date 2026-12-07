@@ -19,12 +19,12 @@ import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
 import { request } from "./admin-request";
 import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
-import { useAdminMove } from "./admin-navigation";
+import { adminMove, useAdminMove } from "./admin-navigation";
 import { navIcon } from "./nav-icons";
 
 async function signOut() {
   await request("/api/auth/sign-out", { json: {} });
-  window.location.assign("/admin/login");
+  adminMove("/admin/login");
 }
 
 /** What Ctrl+K can jump to without a lookup: every menu item, and the settings screens for those who may open settings. */

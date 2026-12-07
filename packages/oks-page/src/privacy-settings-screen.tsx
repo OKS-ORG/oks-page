@@ -16,6 +16,7 @@ import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import type { ConsentNeeds } from "./consent-needs";
 import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
+import { adminMove } from "./admin-navigation";
 
 type Answer = {
   settings?: PrivacySettings;
@@ -151,7 +152,7 @@ export function PrivacySettingsScreen({
       return;
     }
     setNote("Draft written. Opening it…");
-    window.location.assign(body.editUrl);
+    adminMove(body.editUrl);
   }
 
   const chosen = pages.find((p) => p.id === saved.pageId);
@@ -409,7 +410,7 @@ function useLegalDraft() {
       return;
     }
     setNote("Draft written. Opening it…");
-    window.location.assign(answer.editUrl);
+    adminMove(answer.editUrl);
   }
   return { note, problem, write };
 }

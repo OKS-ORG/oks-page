@@ -7,6 +7,7 @@ import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { SettingRow, SettingsCard } from "./settings-rows";
+import { adminReload } from "./admin-navigation";
 
 interface Row extends Record<string, unknown> {
   id: string;
@@ -53,7 +54,7 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
       fallback: "It could not be added.",
     });
     if (answer.ok) {
-      window.location.assign(window.location.pathname);
+      adminReload();
       return;
     }
     setProblem(answer.message);
@@ -68,7 +69,7 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
       fallback: "It could not be deleted.",
     });
     if (answer.ok) {
-      window.location.assign(window.location.pathname);
+      adminReload();
       return;
     }
     setDeleteProblem(answer.message);

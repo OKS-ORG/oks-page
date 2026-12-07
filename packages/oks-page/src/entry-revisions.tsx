@@ -7,6 +7,7 @@ import { request } from "./admin-request";
 import { ago } from "./dashboard-words";
 import { PanelSection } from "./panel-section";
 import { useInBrowser, useWhen } from "./time-format";
+import { adminReload } from "./admin-navigation";
 
 interface Copy {
   id: string;
@@ -70,7 +71,7 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
       fallback: "The copy could not be restored.",
     });
     if (answer.ok) {
-      window.location.reload();
+      adminReload();
       return;
     }
     setProblem(answer.message);

@@ -5,6 +5,7 @@ import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
+import { adminMove } from "./admin-navigation";
 
 const MESSAGES: Record<number, string> = {
   401: "The email or the password is wrong.",
@@ -32,16 +33,22 @@ export function LoginScreen({
   before?: ReactNode;
   after?: ReactNode;
 }) {
+  // The email is kept for "Back to sign in"; the password never is (the field starts empty again).
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"password" | "code">("password");
   const [backup, setBackup] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The fields keep their own text and are read here: on a slow connection someone may type before this script runs,
+    // and text held only in the browser's field would otherwise be lost or sent empty (step 292).
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "");
+    const password = String(form.get("password") ?? "");
+    setEmail(email);
     setProblem(null);
     setBusy(true);
     const answer = await request<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", {
@@ -53,7 +60,7 @@ export function LoginScreen({
         setBusy(false);
         return;
       }
-      window.location.assign("/admin");
+      adminMove("/admin");
       return;
     }
     setProblem(said(answer, MESSAGES));
@@ -69,7 +76,7 @@ export function LoginScreen({
       { json: { code: code.replace(/\s+/g, "") } },
     );
     if (answer.ok) {
-      window.location.assign("/admin");
+      adminMove("/admin");
       return;
     }
     setProblem(said(answer, CODE_MESSAGES));
@@ -115,7 +122,6 @@ export function LoginScreen({
               type="button"
               onClick={to(() => {
                 setBackup(false);
-                setPassword("");
                 setStep("password");
               })}
             >
@@ -139,16 +145,10 @@ export function LoginScreen({
           label="Email"
           type="email"
           required
-          value={email}
-          onChange={setEmail}
+          defaultValue={email}
+          autoComplete="username"
         />
-        <PasswordField
-          name="password"
-          label="Password"
-          required
-          value={password}
-          onChange={setPassword}
-        />
+        <PasswordField name="password" label="Password" required autoComplete="current-password" />
         <Button type="submit" color="primary" isDisabled={busy}>
           Sign in
         </Button>

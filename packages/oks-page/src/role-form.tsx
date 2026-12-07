@@ -7,6 +7,7 @@ import { Alert, Button, Card, Checkbox, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { kindName } from "./role-words";
+import { adminMove } from "./admin-navigation";
 
 /** What a role has, as the form ticks it: the rights it has in full, and the one kind of content they are limited to. */
 const from = (role: RoleView | undefined) => ({
@@ -59,7 +60,7 @@ export function RoleForm({
   async function save(event: FormEvent) {
     event.preventDefault();
     const role = { ...(editing ? { key: editing.key } : {}), name, rights: chosen, typeKey };
-    if (await send({ role })) window.location.assign("/admin/users?view=roles");
+    if (await send({ role })) adminMove("/admin/users?view=roles");
   }
 
   function startFrom(key: string) {
@@ -162,7 +163,7 @@ export function RoleForm({
               onPress={() =>
                 void send({ deleteRole: editing?.key }).then((gone) => {
                   setDeleting(false);
-                  if (gone) window.location.assign("/admin/users?view=roles");
+                  if (gone) adminMove("/admin/users?view=roles");
                 })
               }
             >

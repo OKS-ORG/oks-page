@@ -41,6 +41,9 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
     // New projects should turn cacheComponents and partialPrefetching on together (Next.js 16.4 notice).
     ...(exportBuild ? {} : { cacheComponents: true, partialPrefetching: true }),
     poweredByHeader: false,
+    // Next.js's development badge sits at the bottom left by default, on top of the admin's account button (the only way
+    // to sign out); at the top left it covers only the logo (step 292). A project's own choice still wins.
+    devIndicators: { position: "top-left" as const },
     // A static host has no image optimizer: images are plain files made at upload (spec 09, ST-07).
     ...(exportBuild ? { output: "export" as const, images: { unoptimized: true } } : {}),
     // Pages are kept in each process; "which tags changed" is shared through the database (decision D82).

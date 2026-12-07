@@ -17,7 +17,7 @@ import {
 } from "./entry-editing";
 import { allIds, copyWithNewIds, newBlockId, type LayoutBlock } from "./layout-tree";
 import { EntryAccessibility } from "./entry-accessibility";
-import { useLeaveGuard } from "./admin-navigation";
+import { adminMove, adminReload, useLeaveGuard } from "./admin-navigation";
 import { request } from "./admin-request";
 import { EntryRevisions } from "./entry-revisions";
 import { EntryPreview } from "./entry-preview";
@@ -280,7 +280,7 @@ function EditorSwitch({
         fallback: "It could not be switched.",
       },
     );
-    if (answer.ok) return window.location.reload();
+    if (answer.ok) return adminReload();
     const error = answer.body?.error;
     if (error?.code === "would_lose" && error.lost) return setLost(error.lost);
     setProblem(answer.message);
@@ -379,7 +379,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       fallback: "It could not be moved to the trash.",
     });
     if (answer.ok) {
-      window.location.assign(props.listHref);
+      adminMove(props.listHref);
       return;
     }
     setProblem(answer.message);

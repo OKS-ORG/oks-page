@@ -6,6 +6,7 @@ import type { TaxonomyView, TermView } from "@oks-page/core";
 import { Alert, Button, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
+import { adminReload } from "./admin-navigation";
 
 const DEFAULT_SLUG = "uncategorised";
 
@@ -115,7 +116,7 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
     }));
   }, [terms, hierarchical]);
 
-  const reload = () => window.location.assign(window.location.pathname);
+  const reload = () => adminReload();
 
   async function send(
     url: string,

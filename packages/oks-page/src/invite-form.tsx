@@ -4,6 +4,7 @@ import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { PasswordStrength } from "./password-strength";
+import { adminMove } from "./admin-navigation";
 
 export function InviteForm({
   token,
@@ -33,7 +34,7 @@ export function InviteForm({
       fallback: "It did not work. Try again.",
     });
     if (answer.ok) {
-      window.location.assign("/admin");
+      adminMove("/admin");
       return;
     }
     setProblem(answer.message);

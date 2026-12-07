@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { checkAdminRequests } from "./admin-requests.mjs";
 import { checkBrandName } from "./brand-name.mjs";
 import { checkFieldQueries } from "./field-queries.mjs";
+import { checkFullLoads } from "./full-loads.mjs";
 import { checkFirstPartyPlugins } from "./first-party-plugins.mjs";
 import { checkNoBlocksToHtml } from "./no-blocks-to-html.mjs";
 import { checkOneReact } from "./one-react.mjs";
@@ -16,6 +17,7 @@ export const checks = {
   "shipped plugin files match their source (spec 16)": checkFirstPartyPlugins,
   "oks-ui parts and the spacing scale in the admin": checkUiRules,
   "admin screens ask the server through one helper (audit Q6)": checkAdminRequests,
+  "the admin is one page: no full page loads (step 292)": checkFullLoads,
   // The schema parity check (DM-16) is added in S2, when the two schemas exist.
 };
 

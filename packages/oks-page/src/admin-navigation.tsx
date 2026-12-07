@@ -1,43 +1,68 @@
 "use client";
-// Moving around the admin without loading the whole page again (audit Q1). One click handler in the admin layout takes every
-// plain link to an /admin address (the menu, buttons, breadcrumbs and the links in a screen, all drawn by oks-ui) and hands it
-// to Next.js, which fetches only the new screen: the scripts and styles already loaded stay, and nothing is drawn twice.
-// The whole page is still loaded, as before, when:
-// - the person has changes that are not saved (a screen holds the page with `useLeaveGuard`, and the browser asks first);
-// - something was saved since the last move: the menu's counts, the site's name and the admin's look come with the layout,
-//   which a move inside the app does not fetch again;
-// - the link opens elsewhere (a new tab, a download, a modifier key, another site, or the public site).
+// The admin is one page (founder, 7 December 2026: no click anywhere in the admin loads the whole page again). One click
+// handler in the admin layout takes every plain link to an /admin address (the menu, buttons, breadcrumbs and the links in a
+// screen, all drawn by oks-ui) and hands it to Next.js, which fetches only the new screen: the scripts and styles already
+// loaded stay, and nothing is drawn twice (audit Q1). Code that moves after an action calls `adminMove`, and code that wants
+// the screen's data again calls `adminReload`; neither loads the whole page (step 292).
+// - After something was saved, the move also fetches the layout again (the menu's counts, the site's name and the admin's
+//   look come with it) and draws the new screen afresh, so nothing shown is older than the save.
+// - With changes that are not saved (a screen holds the page with `useLeaveGuard`), a move asks first, in the admin's own
+//   window; closing or reloading the tab gets the browser's own question.
+// - A link that opens elsewhere (a new tab, a download, a modifier key, another site, or the public site) is the browser's.
 // While the next screen loads, a thin bar shows across the top (audit Q2). Next.js keeps the screens left behind in the page,
 // hidden, ready for the Back button, so "the screen" here is always the main area that is shown.
+import { Modal } from "@oks-page/admin";
 import { usePathname, useRouter } from "next/navigation";
-import { Progress } from "oks-ui";
-import { useCallback, useEffect, useRef, useTransition, type RefObject } from "react";
+import { Button, Progress } from "oks-ui";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
-const holds = new Set<symbol>();
+/** Screens with unsaved changes; the value, when true at the moment of leaving, lets it go without asking. */
+const holds = new Map<symbol, RefObject<boolean> | undefined>();
 let changedSinceMove = false;
-/** The event `useAdminMove` sends to the one handler in the layout, which shows the bar while the screen loads. */
+/** Whether the handler is in the page (the admin layout draws it); without it a move falls back to the browser. */
+let linksReady = false;
+/** The events `adminMove` and `adminReload` send to the one handler in the layout. */
 const MOVE = "oks:admin-move";
+const RELOAD = "oks:admin-reload";
+
+/** The number the screen is drawn under: raising it draws the screen afresh from what the server sent last. */
+let screenKey = 0;
+const screenWatchers = new Set<() => void>();
+function redrawScreen() {
+  screenKey += 1;
+  for (const watcher of screenWatchers) watcher();
+}
 
 /** The main area of the screen shown (the hidden ones Next.js keeps have their own). */
 const shownMain = (): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>("main#main")].find((m) => m.checkVisibility());
 
-/** Whether the next move may stay inside the app. */
-function softMoveAllowed(): boolean {
-  return holds.size === 0 && !changedSinceMove;
-}
+/** Whether leaving now would lose changes, so the person is asked first. */
+const mustAsk = () => [...holds.values()].some((unless) => !unless?.current);
 
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
 
+/** Whether moves stay inside the page (for a note that would otherwise wait for the next page load). */
+export const softMovesReady = () => linksReady;
+
 /**
- * While `active`, leaving asks first: the browser's own question when the page is closed or reloaded, and a full page load
- * (so the same question) for a link inside the admin. `unless` is read at the moment of leaving: true lets it go.
+ * While `active`, leaving asks first: in the admin's own window for a move inside the admin, and the browser's own question
+ * when the tab is closed or reloaded. `unless` is read at the moment of leaving: true lets it go.
  */
 export function useLeaveGuard(active: boolean, unless?: RefObject<boolean>) {
   useEffect(() => {
     if (!active) return;
     const token = Symbol("unsaved");
-    holds.add(token);
+    holds.set(token, unless);
     const ask = (event: BeforeUnloadEvent) => {
       if (!unless?.current) event.preventDefault();
     };
@@ -49,29 +74,69 @@ export function useLeaveGuard(active: boolean, unless?: RefObject<boolean>) {
   }, [active, unless]);
 }
 
-/** Goes to an admin address: inside the app when it can, with a full page load when it must (see the top of this file). */
-export function useAdminMove(): (href: string) => void {
-  return useCallback((href: string) => {
-    const url = new URL(href, window.location.href);
-    if (url.origin === window.location.origin && isAdminPath(url.pathname) && softMoveAllowed())
-      window.dispatchEvent(new CustomEvent(MOVE, { detail: url.pathname + url.search + url.hash }));
-    else window.location.assign(href);
-  }, []);
+/** Goes to an admin address inside the page. Anything else (or a page without the admin layout) is the browser's. */
+export function adminMove(href: string) {
+  const url = new URL(href, window.location.href);
+  if (linksReady && url.origin === window.location.origin && isAdminPath(url.pathname))
+    window.dispatchEvent(new CustomEvent(MOVE, { detail: url.pathname + url.search + url.hash }));
+  else window.location.assign(href);
 }
 
-/** Notes every request that may change something, so the move after it loads the whole page with fresh counts and looks. */
+/** Fetches the screen shown again and draws it afresh, as a page load would, without loading the page. */
+export function adminReload() {
+  if (linksReady) window.dispatchEvent(new CustomEvent(RELOAD));
+  else window.location.reload();
+}
+
+/** `adminMove` for components (kept for the screens that already use it). */
+export function useAdminMove(): (href: string) => void {
+  return useCallback((href: string) => adminMove(href), []);
+}
+
+/**
+ * Notes every request to the site's own server that may change something, so the move after it fetches the layout again
+ * with fresh counts and looks. Next.js's own requests (its development tools, its scripts) change nothing and are left out.
+ */
 function watchChanges(): () => void {
   const original = window.fetch;
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (
       init?.method ?? (input instanceof Request ? input.method : "GET")
     ).toUpperCase();
-    if (method !== "GET" && method !== "HEAD") changedSinceMove = true;
+    if (method !== "GET" && method !== "HEAD") {
+      const url = new URL(
+        input instanceof Request ? input.url : String(input),
+        window.location.href,
+      );
+      if (
+        url.origin === window.location.origin &&
+        !url.pathname.startsWith("/__nextjs") &&
+        !url.pathname.startsWith("/_next/")
+      )
+        changedSinceMove = true;
+    }
     return original(input, init);
   };
   return () => {
     window.fetch = original;
   };
+}
+
+/**
+ * Draws the screen under the current number, so `adminReload` and a move after a save draw it afresh. The number is plain
+ * state, raised inside the same transition as the router's fetch: the fresh screen and the server's answer are drawn in
+ * one step, never the answer first and a redraw a moment later (which wiped what was typed in between; step 292).
+ */
+export function AdminScreen({ children }: { children: ReactNode }) {
+  const [key, setKey] = useState(screenKey);
+  useEffect(() => {
+    const watch = () => setKey(screenKey);
+    screenWatchers.add(watch);
+    return () => {
+      screenWatchers.delete(watch);
+    };
+  }, []);
+  return <Fragment key={key}>{children}</Fragment>;
 }
 
 /** The click handler, placed once in the admin layout. */
@@ -80,8 +145,46 @@ export function AdminLinks() {
   const path = usePathname();
   const first = useRef(true);
   const [moving, startMoving] = useTransition();
-  const go = useCallback((to: string) => startMoving(() => router.push(to)), [router]);
-  useEffect(() => watchChanges(), []);
+  const [asking, setAsking] = useState<string | null>(null);
+  const go = useCallback(
+    (to: string) => {
+      const saved = changedSinceMove;
+      changedSinceMove = false;
+      startMoving(() => {
+        router.push(to);
+        // Something was saved: the layout (menu counts, site name, look) is fetched again, and the screen drawn afresh
+        // from it, in the same step.
+        if (saved) {
+          router.refresh();
+          redrawScreen();
+        }
+      });
+    },
+    [router],
+  );
+  const reload = useCallback(() => {
+    changedSinceMove = false;
+    startMoving(() => {
+      router.refresh();
+      redrawScreen();
+    });
+  }, [router]);
+  /** A move that first asks when there are unsaved changes. */
+  const moveOrAsk = useCallback(
+    (to: string) => {
+      if (mustAsk()) setAsking(to);
+      else go(to);
+    },
+    [go],
+  );
+  useEffect(() => {
+    linksReady = true;
+    const stop = watchChanges();
+    return () => {
+      linksReady = false;
+      stop();
+    };
+  }, []);
   // After a move inside the app, the keyboard and a screen reader start at the new screen, as after a page load.
   useEffect(() => {
     if (first.current) {
@@ -113,18 +216,19 @@ export function AdminLinks() {
         url.hash
       )
         return;
-      if (!softMoveAllowed()) return;
       event.preventDefault();
-      go(url.pathname + url.search + url.hash);
+      moveOrAsk(url.pathname + url.search + url.hash);
     };
-    const onMove = (event: Event) => go((event as CustomEvent<string>).detail);
+    const onMove = (event: Event) => moveOrAsk((event as CustomEvent<string>).detail);
     document.addEventListener("click", onClick);
     window.addEventListener(MOVE, onMove);
+    window.addEventListener(RELOAD, reload);
     return () => {
       document.removeEventListener("click", onClick);
       window.removeEventListener(MOVE, onMove);
+      window.removeEventListener(RELOAD, reload);
     };
-  }, [go]);
+  }, [moveOrAsk, reload]);
   // While the next screen loads: a thin bar across the top, and the screen shown is marked busy for screen readers.
   useEffect(() => {
     const shown = moving ? shownMain() : undefined;
@@ -132,7 +236,39 @@ export function AdminLinks() {
     shown.setAttribute("aria-busy", "true");
     return () => shown.removeAttribute("aria-busy");
   }, [moving]);
-  return moving ? (
-    <Progress className="oks-moving" size="sm" color="primary" aria-label="Opening the screen" />
-  ) : null;
+  return (
+    <>
+      {moving ? (
+        <Progress
+          className="oks-moving"
+          size="sm"
+          color="primary"
+          aria-label="Opening the screen"
+        />
+      ) : null}
+      <Modal
+        isOpen={asking !== null}
+        onClose={() => setAsking(null)}
+        role="alertdialog"
+        title="Leave without saving?"
+        actions={
+          <>
+            <Button onPress={() => setAsking(null)}>Stay</Button>
+            <Button
+              color="danger"
+              onPress={() => {
+                const to = asking;
+                setAsking(null);
+                if (to) go(to);
+              }}
+            >
+              Leave
+            </Button>
+          </>
+        }
+      >
+        <p>The changes on this screen are not saved. If you leave now, they are lost.</p>
+      </Modal>
+    </>
+  );
 }

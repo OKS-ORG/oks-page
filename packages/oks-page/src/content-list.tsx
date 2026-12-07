@@ -25,6 +25,7 @@ import { RowMenu } from "./row-menu";
 import { listWhen, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
 import { useInBrowser, useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
+import { adminMove } from "./admin-navigation";
 
 /** An entry's title for a sentence: “About”, or "The entry with no title". */
 const quoted = (title: string) => (title.trim() ? `“${title.trim()}”` : "The entry with no title");
@@ -315,7 +316,7 @@ export function ContentList({
           ? `${quoted(entry.title)} is back from the trash, as a draft.`
           : `${quoted(entry.title)} is deleted for good.`,
       );
-      window.location.assign(`/admin/${segment}?view=trash`);
+      adminMove(`/admin/${segment}?view=trash`);
       return;
     }
     setProblem(answer.message);
@@ -340,7 +341,7 @@ export function ContentList({
           ? `${quoted(entry.title)} is copied. The copy is a draft.`
           : `${quoted(entry.title)} is in the trash. You can restore it from there for 30 days.`,
       );
-      window.location.assign(`/admin/${segment}`);
+      adminMove(`/admin/${segment}`);
       return;
     }
     setProblem(answer.message);
@@ -356,7 +357,7 @@ export function ContentList({
       fallback: "It could not be added. Try again.",
     });
     if (answer.ok && answer.body?.id) {
-      window.location.assign(`/admin/${segment}/${answer.body.id}`);
+      adminMove(`/admin/${segment}/${answer.body.id}`);
       return;
     }
     setProblem(answer.message);
@@ -393,8 +394,8 @@ export function ContentList({
   /** Shows one view. The trash is a page of its own, so going into it or out of it loads the screen again. */
   function show(key: string) {
     if (key === "trash") {
-      if (!inTrashView) window.location.assign(`/admin/${segment}?view=trash`);
-    } else if (inTrashView) window.location.assign(`/admin/${segment}`);
+      if (!inTrashView) adminMove(`/admin/${segment}?view=trash`);
+    } else if (inTrashView) adminMove(`/admin/${segment}`);
     else go({ status: key === "all" ? "" : key });
   }
 
