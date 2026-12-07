@@ -25,7 +25,7 @@ npm run build
 npm start
 ```
 
-`npm start` runs one server process for each processor core, as many as the memory allows (`OKS_WORKERS` sets how many). Plan on up to about 770 MB for each process under heavy use; `OKS_HEAP_MB` changes its JavaScript limit (384 by default). Put a web server such as nginx or Caddy in front for HTTPS. If visitors reach the site through a CDN, or through a proxy on another machine outside your private network, list that proxy's addresses in `OKS_TRUSTED_PROXIES` (for example `203.0.113.0/24`), so the limits on sign-in and comments see each visitor's real address.
+`npm start` runs one server process for each processor core, as many as the memory allows (`OKS_WORKERS` sets how many). Plan on up to about 770 MB for each process under heavy use; `OKS_HEAP_MB` changes its JavaScript limit (384 by default). Put a web server such as nginx or Caddy in front for HTTPS. If visitors reach the site through a CDN, or through a proxy on another machine outside your private network, list that proxy's addresses in `OKS_TRUSTED_PROXIES` (for example `203.0.113.0/24`), so the limits on sign-in and comments see each visitor's real address. A hosting service's monitor can watch `/api/health`: it answers 200 while the site and its database work, and 503 when the database does not answer.
 
 ## Update a site
 

@@ -19,3 +19,5 @@ apps/site/uploads/
 .oks/
 .lighthouseci/
 apps/site/publish/
+# A site started by hand in the project folder writes its daily backup here.
+apps/site/backups/
