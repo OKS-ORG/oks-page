@@ -2987,6 +2987,27 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("NAV-12 a screen opened directly comes with the page: no outline first and no part of its own, so it is never there twice while it loads", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    try {
+      // Step 293 gave every screen a boundary of its own, also when the page was opened at it. The server then sent the
+      // outline and, after it, the screen apart and hidden, for a script to put in place a moment later; on GitHub's
+      // slower machines the page woke up in between and drew the screen again, so it was there twice (TH-49, UP-20 and
+      // AD-70 failed there). The outline is for moves between screens only.
+      for (const path of ["/admin", "/admin/tools/health", "/admin/tools/backups"]) {
+        const html = await (await page.request.get(site.base + path)).text();
+        expect(html, path).toContain("<h1");
+        expect(html.includes('aria-label="Opening the screen"'), path).toBe(false);
+      }
+      // Opened directly, the screen is there once (moves are checked by NAV-07, which still sees the outline).
+      await page.goto(site.base + "/admin/tools/health");
+      await page.getByRole("heading", { name: "Site health", level: 1 }).waitFor();
+      expect(await page.locator('[data-health="email-setup"]').count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
   test("NAV-04 the menu stays while the person moves between screens: the same menu, the new place marked, hidden beside an editor", async () => {
     const page = await browser.newPage();
     await signIn(page);

@@ -146,13 +146,24 @@ export function AdminScreen({
       screenWatchers.delete(watch);
     };
   }, []);
-  // A new boundary for each address: a move shows the outline at once, in the place of the screen, while the menu
+  // The address the page was opened at. Until the first move the screen has no boundary of its own: the server sends it
+  // in one piece with the page, as before step 293. A boundary there made the server send the screen apart, hidden, to
+  // be put in place by a script; on a slow machine the page woke up first and drew it again, so for a moment it was
+  // there twice (three browser checks on GitHub, step 293).
+  const [opened] = useState(path);
+  const [moved, setMoved] = useState(false);
+  if (!moved && path !== opened) setMoved(true);
+  // After a move, a new boundary for each address: the outline shows at once, in the place of the screen, while the menu
   // stays; the same address fetched again (a save) keeps the screen until the fresh one is ready.
   return (
     <Fragment key={key}>
-      <Suspense key={path} fallback={skeleton ? <ScreenSkeleton /> : null}>
-        {children}
-      </Suspense>
+      {moved ? (
+        <Suspense key={path} fallback={skeleton ? <ScreenSkeleton /> : null}>
+          {children}
+        </Suspense>
+      ) : (
+        children
+      )}
     </Fragment>
   );
 }
