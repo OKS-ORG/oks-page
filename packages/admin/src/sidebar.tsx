@@ -270,6 +270,8 @@ export function AccountBlock({
       {/* The letter is drawn by the style sheet: as text it would read "A Anna…", not the words the button's name says. */}
       {account.photo ? (
         <span className="oks-avatar" aria-hidden="true" data-photo="">
+          {/* A 32 px photo from the site's own library: next/image would only add a resize round trip. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={account.photo} alt="" />
         </span>
       ) : (
