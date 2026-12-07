@@ -7,6 +7,10 @@
 //
 // Publishing needs `npm login` first (done by a person). The tag defaults to "beta" so that nobody
 // gets a first release by accident; pass --tag latest for a stable one.
+//
+// On GitHub (.github/workflows/release.yml) no one logs in: npm trusts that workflow (trusted publishing). There each
+// package is packed by pnpm, which writes the real versions in place of "workspace:*", and sent by npm itself, which
+// proves to npm where it runs; a package whose version is already on npm is skipped, so a stopped run can be run again.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -105,6 +109,19 @@ function run(cmd, cmdArgs, options = {}) {
   return execFileSync(cmd, cmdArgs, { cwd: root, stdio: "inherit", ...options });
 }
 
+/** Whether this version of the package is on npm already (npm answers with an error when it is not). */
+function onNpm(name, version) {
+  try {
+    return (
+      execFileSync("npm", ["view", `${name}@${version}`, "version"], {
+        encoding: "utf8",
+      }).trim() === version
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function main() {
   const list = packages();
   const version = option("--version");
@@ -138,7 +155,11 @@ export function main() {
     const out = resolve(option("--out") ?? join(root, ".oks", "packs"));
     mkdirSync(out, { recursive: true });
     const dry = flag("--dry-run");
-    if (flag("--publish") && !dry) {
+    // GitHub gives a workflow that may ask for an identity token this address; npm uses it in place of a login.
+    const trusted = Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+    if (flag("--publish") && !dry && trusted)
+      console.log("Publishing from GitHub with trusted publishing");
+    if (flag("--publish") && !dry && !trusted) {
       // Stops here, before anything is sent, when nobody is logged in to npm.
       try {
         const who = execFileSync("npm", ["whoami"], { encoding: "utf8" }).trim();
@@ -148,8 +169,27 @@ export function main() {
         process.exit(1);
       }
     }
+    const tag = option("--tag") ?? "beta";
     for (const pkg of ordered) {
-      if (flag("--publish")) {
+      if (flag("--publish") && trusted) {
+        const { name, version } = pkg.json;
+        if (onNpm(name, version)) {
+          console.log(`${name}@${version} is already on npm: skipped`);
+          continue;
+        }
+        run("pnpm", ["pack", "--pack-destination", out], { cwd: pkg.dir });
+        const tarball = join(out, `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`);
+        run("npm", [
+          "publish",
+          tarball,
+          "--access",
+          "public",
+          "--tag",
+          tag,
+          "--provenance",
+          ...(dry ? ["--dry-run"] : []),
+        ]);
+      } else if (flag("--publish")) {
         run(
           "pnpm",
           [
@@ -157,7 +197,7 @@ export function main() {
             "--access",
             "public",
             "--tag",
-            option("--tag") ?? "beta",
+            tag,
             "--no-git-checks",
             ...(dry ? ["--dry-run"] : []),
           ],

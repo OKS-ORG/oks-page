@@ -94,3 +94,31 @@ describe("the packages are ready to publish", () => {
     }
   });
 });
+
+// Step 291: the founder releases from GitHub. npm trusts the workflow file by its name, so the name and these rules matter.
+describe("the release workflow on GitHub", () => {
+  const workflow = readFileSync(
+    join(import.meta.dirname, "../.github/workflows/release.yml"),
+    "utf8",
+  );
+
+  test("runs only when started by hand, may ask for an identity token, and publishes with the release script", () => {
+    expect(workflow).toContain("\non:\n  workflow_dispatch:\n");
+    expect(workflow).toContain("id-token: write");
+    expect(workflow).toContain("contents: read");
+    expect(workflow).toContain('node scripts/release.mjs --publish --tag "$NPM_TAG"');
+    expect(workflow).toContain("npm install --global npm@^11.5.1");
+  });
+
+  test("publishes only a commit on main whose CI check is green", () => {
+    expect(workflow).toContain('git merge-base --is-ancestor "$sha" origin/main');
+    expect(workflow).toContain("--workflow ci.yml --commit");
+    expect(workflow).toContain('test "$result" = "success"');
+  });
+
+  test("gives npm no token, which would stop trusted publishing, and puts no input straight into a command", () => {
+    expect(workflow).not.toMatch(/^\s*registry-url:/m);
+    expect(workflow).not.toContain("NODE_AUTH_TOKEN");
+    expect(workflow).not.toMatch(/run:[^\n]*\$\{\{ *inputs\./);
+  });
+});

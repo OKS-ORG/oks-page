@@ -1,0 +1,60 @@
+# Step 291: publishes a release to npm from GitHub, started by hand (Actions → Release → Run workflow), so the founder can
+# release from any device. No npm password or token is stored: npm trusts this workflow file (trusted publishing, set once
+# per package on npmjs.com), and each package gets a provenance statement that says which commit built it.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The tag or commit to publish, for example step-290. It must be on main and have a green CI check."
+        required: true
+      tag:
+        description: "npm tag: beta for a test release, latest for a stable one"
+        required: true
+        default: beta
+        type: choice
+        options: [beta, latest]
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      # Only what passed: the commit must be on main, and its CI run must have succeeded.
+      - name: The commit is on main and its CI check is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+          result="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$sha" --json conclusion --jq '.[0].conclusion')"
+          echo "CI for $sha: ${result:-none}"
+          test "$result" = "success" || { echo "::error::the CI check of $sha is not green (${result:-no run})"; exit 1; }
+      - uses: pnpm/action-setup@v4
+      # No registry-url here: it would hand npm a GitHub token, which stops npm from using trusted publishing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 comes with npm 10.
+      - run: npm install --global npm@^11.5.1 && npm --version
+      - run: pnpm install --frozen-lockfile
+      - name: Publish
+        env:
+          NPM_TAG: ${{ inputs.tag }}
+        run: node scripts/release.mjs --publish --tag "$NPM_TAG"
