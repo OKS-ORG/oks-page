@@ -1304,7 +1304,15 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     expect(new URL(page.url()).pathname).toBe("/admin");
     // The site's card stands above the menu.
     await page.locator(".oks-site", { hasText: "Anna's Garden" }).waitFor();
-    expect(await page.getByRole("link", { name: "View site" }).getAttribute("href")).toBe("/");
+    // View site opens the site in a tab of its own, and the admin stays where it was (founder, 7 Dec 2026).
+    const viewSite = page.getByRole("link", { name: "View site (opens in a new tab)" });
+    expect(await viewSite.getAttribute("href")).toBe("/");
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), viewSite.click()]);
+    await tab.waitForLoadState("domcontentloaded");
+    expect(new URL(tab.url()).pathname).toBe("/");
+    await tab.close();
+    expect(new URL(page.url()).pathname).toBe("/admin");
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     // The menu, with the account at its foot, is drawn in the browser a moment after the heading.
     const account = page.getByRole("button", { name: "Anna Administrator, account menu" });
     await account.waitFor();
@@ -2670,6 +2678,312 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.waitForURL(site.base + "/admin/pages");
     await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
     expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    await page.close();
+  });
+
+  // The founder's points of 7 Dec 2026, after beta.8 (step 293).
+  test("NAV-07 while the next screen loads its outline shows in the place of the screen, never a bar across the top", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.goto(site.base + "/admin");
+    await hydrated(page);
+    await page.evaluate(() => {
+      const seen = { outline: 0, bar: 0, menuGone: 0 };
+      Object.assign(window, { seen, stayed: true });
+      new MutationObserver(() => {
+        if (document.querySelector(".oks-skeleton")) seen.outline++;
+        // The bar beta.8 drew across the top (the Media screen has a bar of its own, for the space used).
+        if (
+          document.querySelector(
+            '.oks-moving, [role="progressbar"][aria-label="Opening the screen"]',
+          )
+        )
+          seen.bar++;
+        if (!document.querySelector(".oks-sidebar")) seen.menuGone++;
+      }).observe(document.body, { childList: true, subtree: true, attributes: true });
+    });
+    // A slow connection: the answer for the next screen is held back a moment. The menu has already fetched what it
+    // could ahead of time, so the screen's own data is what is slow.
+    await page.route("**/admin/media**", async (route) => {
+      if (route.request().headers()["next-router-prefetch"]) return route.continue();
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue().catch(() => undefined);
+    });
+    await page.locator('.oks-sidebar a[href="/admin/media"]').click();
+    await page.locator(".oks-skeleton").waitFor();
+    // The outline tells a screen reader what is happening.
+    expect(await page.getByRole("status", { name: "Opening the screen" }).count()).toBe(1);
+    await page.getByRole("heading", { level: 1, name: "Media" }).waitFor();
+    await page.unroute("**/admin/media**");
+    // The keyboard starts at the new screen, not at the outline that was there before it.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: Record<string, number> }).seen,
+    );
+    expect(seen.outline).toBeGreaterThan(0);
+    expect(seen.bar).toBe(0);
+    expect(seen.menuGone).toBe(0);
+    expect(await page.locator(".oks-skeleton").count()).toBe(0);
+    expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    await page.close();
+  });
+
+  test("NAV-08 the icon rail on a short screen scrolls up and down only, and a group still opens beside it", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
+    await signIn(page);
+    const collapse = (menuCollapsed: boolean) =>
+      page.evaluate(
+        (value) =>
+          fetch("/api/admin/appearance", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ menuCollapsed: value }),
+          }).then((r) => r.status),
+        menuCollapsed,
+      );
+    expect(await collapse(true)).toBe(200);
+    try {
+      await page.goto(site.base + "/admin/users");
+      await hydrated(page);
+      const sideways = await page.evaluate(
+        () =>
+          [...document.querySelectorAll(".oks-sidebar, .oks-sidebar *")].filter(
+            (el) =>
+              /(auto|scroll)/.test(getComputedStyle(el).overflowX) &&
+              el.scrollWidth > el.clientWidth + 1,
+          ).length,
+      );
+      expect(sideways).toBe(0);
+      // A screen inside a group (All posts): the menu ends at its last icon, and the group's icon is marked.
+      await page.goto(site.base + "/admin/posts");
+      await hydrated(page);
+      const rail = await page.evaluate(() => {
+        const scroll = document.querySelector(".oks-menu-scroll")!;
+        const top = scroll.getBoundingClientRect().top - scroll.scrollTop;
+        const shown = [...scroll.querySelectorAll(".oksNavItem")].filter((el) =>
+          el.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+        );
+        const end = Math.max(...shown.map((el) => el.getBoundingClientRect().bottom - top));
+        const group = [
+          ...document.querySelectorAll('.oks-sidebar .oksNavItem[data-has-children="true"]'),
+        ].find((li) => li.querySelector('.oksNavItem[data-active="true"]'));
+        const button = group?.querySelector(":scope > .oksNavLink");
+        return {
+          empty: scroll.scrollHeight - Math.max(end, scroll.clientHeight),
+          marked: button ? getComputedStyle(button).backgroundColor : "none",
+          ring: getComputedStyle(document.querySelector("main#main")!).outlineStyle,
+        };
+      });
+      expect(rail.empty).toBeLessThanOrEqual(16);
+      expect(rail.marked).not.toMatch(/none|rgba\(0, 0, 0, 0\)/);
+      // The main area is where the keyboard starts after a move; it draws no ring around the screen.
+      await page.locator("main#main").focus();
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.querySelector("main#main")!).outlineStyle,
+        ),
+      ).toBe("none");
+      // A group opens beside the rail, over the page; the menu keeps its own scrollbar and the page gets none.
+      const before = await page.evaluate(() => ({
+        menu: getComputedStyle(document.querySelector(".oks-menu-scroll")!).overflowY,
+        page: document.documentElement.scrollHeight > window.innerHeight,
+      }));
+      const group = page.locator('.oks-sidebar .oksNavItem[data-has-children="true"]').first();
+      await group.locator(":scope > .oksNavLink").hover();
+      const list = group.locator(":scope > .oksNavGroupList");
+      await expect.poll(() => list.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      const at = await page.evaluate(() => {
+        const open = [
+          ...document.querySelectorAll(
+            '.oks-sidebar .oksNavItem[data-has-children="true"] > .oksNavGroupList',
+          ),
+        ].find((l) => getComputedStyle(l).visibility === "visible")!;
+        const r = open.getBoundingClientRect();
+        return {
+          x: r.x,
+          bottom: r.bottom,
+          railRight: document.querySelector(".oks-sidebar")!.getBoundingClientRect().right,
+          menu: getComputedStyle(document.querySelector(".oks-menu-scroll")!).overflowY,
+          page: document.documentElement.scrollHeight > window.innerHeight,
+        };
+      });
+      expect(at.x).toBeGreaterThanOrEqual(at.railRight);
+      expect(at.bottom).toBeLessThanOrEqual(600);
+      expect({ menu: at.menu, page: at.page }).toEqual(before);
+      // The pointer crosses the gap to the fly-out's first line, and the fly-out stays open for the click.
+      const line = list.locator("a").first();
+      const box = (await line.boundingBox())!;
+      await page.mouse.move(box.x + 16, box.y + box.height / 2, { steps: 10 });
+      const href = (await line.getAttribute("href"))!;
+      await line.click();
+      await page.waitForURL(site.base + href);
+    } finally {
+      expect(await collapse(false)).toBe(200);
+    }
+    await page.close();
+  });
+
+  test("NAV-09 a photo chosen and saved in the profile shows at once on the menu's account button, without loading the page", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    await page.goto(site.base + "/admin/account/profile");
+    await page.getByRole("heading", { name: "Your profile", level: 1 }).waitFor();
+    await interactive(page);
+    const avatar = page.locator(".oks-sidebar .oks-avatar img");
+    expect(await avatar.count()).toBe(0);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    try {
+      await page.getByRole("button", { name: "Choose photo" }).click();
+      await page.getByRole("dialog", { name: "Choose your photo from the library" }).waitFor();
+      await page
+        .getByRole("dialog")
+        .locator("input[type=file]")
+        .setInputFiles({
+          name: "me.png",
+          mimeType: "image/png",
+          buffer: await sharp({
+            create: { width: 300, height: 300, channels: 3, background: { r: 200, g: 120, b: 40 } },
+          })
+            .png()
+            .toBuffer(),
+        });
+      await page.getByRole("button", { name: "Change photo" }).waitFor();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Saved.", { exact: true }).first().waitFor();
+      await avatar.waitFor();
+      expect(await avatar.getAttribute("src")).toMatch(/\/uploads\/.+me\.png$/);
+      expect(new URL(page.url()).pathname).toBe("/admin/account/profile");
+      expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    } finally {
+      await page.evaluate(() =>
+        fetch("/api/admin/profile", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ photo: "" }),
+        }),
+      );
+    }
+    await page.close();
+  });
+
+  test("NAV-10 fields side by side start level, and fields of one column end at the same edge (profile, account, settings)", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    const measure = () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main#main")!;
+        const boxes = [
+          ...main.querySelectorAll(
+            "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea",
+          ),
+        ]
+          .filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 40)
+          .map((el) => {
+            // The box the person sees: the nearest one with a border (oks-ui draws it around the input).
+            let box: Element = el;
+            for (let p: Element | null = el; p && p !== main; p = p.parentElement)
+              if (parseFloat(getComputedStyle(p).borderTopWidth) > 0) {
+                box = p;
+                break;
+              }
+            const r = box.getBoundingClientRect();
+            return {
+              x: Math.round(r.x),
+              y: Math.round(r.y),
+              h: Math.round(r.height),
+              right: Math.round(r.right),
+            };
+          });
+        const notLevel: string[] = [];
+        for (const a of boxes)
+          for (const b of boxes)
+            if (
+              b.x > a.x &&
+              Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0 &&
+              Math.abs(a.y - b.y) > 2
+            )
+              notLevel.push(`${a.y} and ${b.y}`);
+        // Fields that start at the same place end at the same place; one across the whole row is left out.
+        const rowRight = Math.max(...boxes.map((b) => b.right));
+        const ends = new Map<number, number[]>();
+        for (const b of boxes)
+          if (Math.abs(b.right - rowRight) > 2 || boxes.every((o) => o.x === b.x))
+            ends.set(b.x, [...(ends.get(b.x) ?? []), b.right]);
+        const ragged = [...ends.values()].filter((r) => Math.max(...r) - Math.min(...r) > 2);
+        return { count: boxes.length, notLevel, ragged };
+      });
+    for (const [width, path, heading] of [
+      [1920, "/admin/account/profile", "Your profile"],
+      [1440, "/admin/account/profile", "Your profile"],
+      [1920, "/admin/settings/reading", "Reading"],
+      [1920, "/admin/settings/email", "Email"],
+      [1920, "/admin/settings/general", "General"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(site.base + path);
+      await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+      await interactive(page);
+      const got = await measure();
+      expect(got.count, `${path} at ${width}`).toBeGreaterThan(1);
+      expect(got.notLevel, `${path} at ${width}`).toEqual([]);
+      expect(got.ragged, `${path} at ${width}`).toEqual([]);
+    }
+    await page.close();
+  });
+
+  test("NAV-11 the sign-in page looks as the admin last looked in this browser; a browser new to the site gets the site's look", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    const look = (value: string) =>
+      page.evaluate(
+        (l) =>
+          fetch("/api/admin/appearance", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ look: l }),
+          }).then((r) => r.status),
+        value,
+      );
+    expect(await look("pine")).toBe(200);
+    try {
+      await page.goto(site.base + "/admin");
+      await hydrated(page);
+      await expect
+        .poll(async () => (await page.context().cookies()).some((c) => c.name === "oks-admin-look"))
+        .toBe(true);
+      const kept = (await page.context().cookies()).filter((c) => c.name === "oks-admin-look");
+      // The same browser after signing out: only the remembered look, no session.
+      const after = await browser.newContext();
+      await after.addCookies(kept);
+      const signedOut = await after.newPage();
+      await signedOut.goto(site.base + "/admin/login");
+      await signedOut.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      expect(await signedOut.locator("[data-look]").first().getAttribute("data-look")).toBe("pine");
+      // A browser new to the site, and one whose cookie holds something else, get the site's own look.
+      const fresh = await browser.newContext();
+      const first = await fresh.newPage();
+      await first.goto(site.base + "/admin/login");
+      await first.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      expect(await first.locator("[data-look]").first().getAttribute("data-look")).toBe(
+        "clear-sky",
+      );
+      await fresh.addCookies([
+        {
+          name: "oks-admin-look",
+          value: encodeURIComponent('{"look":"x\\"><script>","mode":"x","accent":"red"}'),
+          url: site.base + "/admin",
+        },
+      ]);
+      await first.reload();
+      await first.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      expect(await first.locator("[data-look]").first().getAttribute("data-look")).toBe(
+        "clear-sky",
+      );
+      await after.close();
+      await fresh.close();
+    } finally {
+      expect(await look("clear-sky")).toBe(200);
+    }
     await page.close();
   });
 

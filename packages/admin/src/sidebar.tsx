@@ -12,7 +12,7 @@ import {
   type NavItemData,
   type NavRenderItemArgs,
 } from "oks-ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface MenuLink {
   key: string;
@@ -39,6 +39,8 @@ export interface SidebarAccount {
   href: string;
   /** With a menu, the account is a button that opens it (profile, appearance, sign out). */
   menu?: AccountAction[];
+  /** The person's photo (Your account > Profile); without one their first letter is shown. */
+  photo?: string;
 }
 
 /** A line of the account menu: a link, or something that happens here (such as signing out). */
@@ -183,8 +185,56 @@ export function SidebarMenu({
       </Tooltip>
     );
   };
+  // In the rail a fly-out floats above the page beside its icon (base.css), so the menu keeps its own scrollbar and the
+  // hidden fly-outs add no empty space below it. Its place is measured when the pointer or the keyboard reaches the group.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = box.current;
+    if (!collapsed || !root) return;
+    let shown: HTMLElement | null = null;
+    const place = (item: HTMLElement) => {
+      const list = item.querySelector<HTMLElement>(":scope > .oksNavGroupList");
+      if (!list) return;
+      const at = item.getBoundingClientRect();
+      // Beside the rail's edge, not the icon's, so the fly-out never covers the rail.
+      const rail = (item.closest(".oks-sidebar") ?? item).getBoundingClientRect();
+      const rtl = getComputedStyle(item).direction === "rtl";
+      const top = Math.max(8, Math.min(at.top, window.innerHeight - list.offsetHeight - 8));
+      item.style.setProperty("--oks-fly-top", `${Math.round(top)}px`);
+      item.style.setProperty(
+        "--oks-fly-start",
+        `${Math.round(rtl ? window.innerWidth - rail.left + 4 : rail.right + 4)}px`,
+      );
+      shown = item;
+    };
+    const reach = (event: Event) => {
+      const item =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>('.oksNavItem[data-has-children="true"]')
+          : null;
+      if (
+        item &&
+        root.contains(item) &&
+        !item.querySelector(":scope > .oksNavGroupList")?.contains(event.target as Node)
+      )
+        place(item);
+    };
+    const again = () => {
+      if (shown) place(shown);
+    };
+    root.addEventListener("pointerover", reach);
+    root.addEventListener("focusin", reach);
+    root.closest(".oks-menu-scroll")?.addEventListener("scroll", again, { passive: true });
+    window.addEventListener("resize", again);
+    return () => {
+      root.removeEventListener("pointerover", reach);
+      root.removeEventListener("focusin", reach);
+      root.closest(".oks-menu-scroll")?.removeEventListener("scroll", again);
+      window.removeEventListener("resize", again);
+    };
+  }, [collapsed]);
   return (
-    <div className="oks-menu-box">
+    <div className="oks-menu-box" ref={box}>
       <Nav
         aria-label="Main menu"
         items={navData(nav)}
@@ -218,7 +268,13 @@ export function AccountBlock({
   const content = (
     <span className="oks-account-line">
       {/* The letter is drawn by the style sheet: as text it would read "A Anna…", not the words the button's name says. */}
-      <span className="oks-avatar" aria-hidden="true" data-initial={initial} />
+      {account.photo ? (
+        <span className="oks-avatar" aria-hidden="true" data-photo="">
+          <img src={account.photo} alt="" />
+        </span>
+      ) : (
+        <span className="oks-avatar" aria-hidden="true" data-initial={initial} />
+      )}
       {collapsed ? null : (
         <span className="oks-account-text">
           <b>{account.name}</b>

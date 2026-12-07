@@ -239,10 +239,8 @@
 .oks-menu-scroll {
   flex: 1 1 auto;
   min-height: 0;
+  /* Up and down only: the rail's sub-menus wait hidden beside it (fly-outs), and must not make it scroll sideways. */
+  overflow-x: hidden;
   overflow-y: auto;
-}
-/* An open fly-out of the rail must not be cut off by the list that scrolls. */
-.oks-sidebar[data-collapsed="true"]
-  .oks-menu-scroll:has(li[data-has-children]:is(:hover, :focus-within)) {
-  overflow: visible;
+  scrollbar-width: thin;
 }

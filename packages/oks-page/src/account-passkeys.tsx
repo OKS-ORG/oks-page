@@ -2,7 +2,7 @@
 // Your account > Passkeys (spec 02, rule 4): add a passkey (a fingerprint, face or device PIN to sign in with), see the
 // ones you have, and remove one. Adding and removing ask for your current password again (AU-41).
 import { browserSupportsWebAuthn, startRegistration } from "@oks-page/auth/passkey-client";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 
@@ -14,11 +14,6 @@ interface Passkey {
   createdAt?: string | null;
 }
 
-const FIELD: React.CSSProperties = {
-  minBlockSize: "32px",
-  maxInlineSize: "28rem",
-  inlineSize: "100%",
-};
 const day = (value?: string | null) => (value ? new Date(value).toISOString().slice(0, 10) : "");
 
 export function AccountPasskeys() {
@@ -151,37 +146,26 @@ export function AccountPasskeys() {
         <p>This browser cannot use passkeys.</p>
       ) : (
         <form method="post" onSubmit={(event) => void add(event)} aria-label="Add a passkey">
-          <p>
-            <label htmlFor="passkey-name">Name for the new passkey (for example “Laptop”)</label>
-            <br />
-            <input
-              id="passkey-name"
-              type="text"
-              maxLength={60}
-              autoComplete="off"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              style={FIELD}
-            />
-          </p>
-          <p>
-            <label htmlFor="passkey-password">Your current password</label>
-            <br />
-            <input
-              id="passkey-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={FIELD}
-            />
-          </p>
-          <p>The password is asked again to add or remove a passkey.</p>
-          <p>
-            <Button type="submit" isDisabled={busy || !password}>
-              Add a passkey
-            </Button>
-          </p>
+          {/* The same oks-ui fields, at the same width, as the rest of the account screen (step 293). */}
+          <TextField
+            name="passkey-name"
+            label="Name for the new passkey (for example “Laptop”)"
+            maxLength={60}
+            autoComplete="off"
+            value={name}
+            onChange={setName}
+          />
+          <PasswordField
+            name="passkey-password"
+            label="Your current password"
+            description="The password is asked again to add or remove a passkey."
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+          />
+          <Button type="submit" isDisabled={busy || !password}>
+            Add a passkey
+          </Button>
         </form>
       )}
       <p role="status">{note}</p>

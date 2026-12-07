@@ -2,7 +2,8 @@
 // How the admin looks for the signed-in person, and what the menu shows (the site, comments waiting, an update waiting),
 // put once around every admin page by the admin layout (like the brand), so each screen does not have to ask.
 import { DEFAULT_APPEARANCE, type Appearance } from "@oks-page/core/appearance";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { LOOK_COOKIE } from "./admin-look-cookie";
 
 /**
  * What the menu shows beside its items (the comments waiting, the plugins with a newer version), whether an update is
@@ -40,6 +41,18 @@ export function AdminAppearanceProvider({
   children: ReactNode;
 }) {
   return <Context.Provider value={{ appearance, hints }}>{children}</Context.Provider>;
+}
+
+/**
+ * Keeps the signed-in person's look (look, light or dark, accent) in this browser, so the sign-in page looks the same after
+ * they sign out (step 293). Only these three choices are kept; the server checks them again before using them.
+ */
+export function RememberLook({ look, mode, accent }: Pick<Appearance, "look" | "mode" | "accent">) {
+  useEffect(() => {
+    const value = encodeURIComponent(JSON.stringify({ look, mode, accent }));
+    document.cookie = `${LOOK_COOKIE}=${value}; Path=/admin; Max-Age=31536000; SameSite=Lax`;
+  }, [look, mode, accent]);
+  return null;
 }
 
 export const useAdminAppearance = (): Appearance => useContext(Context).appearance;

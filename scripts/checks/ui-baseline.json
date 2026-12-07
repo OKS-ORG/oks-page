@@ -10,7 +10,6 @@
   "packages/admin/src/sidebar.tsx": 1,
   "packages/admin/src/tabs.tsx": 4,
   "packages/oks-page/src/account-email.tsx": 4,
-  "packages/oks-page/src/account-passkeys.tsx": 4,
   "packages/oks-page/src/agency-report-screen.tsx": 3,
   "packages/oks-page/src/appearance-screen.tsx": 7,
   "packages/oks-page/src/choice-card.tsx": 1,

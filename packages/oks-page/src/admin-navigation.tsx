@@ -11,11 +11,13 @@
 // - A link that opens elsewhere (a new tab, a download, a modifier key, another site, or the public site) is the browser's.
 // While the next screen loads, a thin bar shows across the top (audit Q2). Next.js keeps the screens left behind in the page,
 // hidden, ready for the Back button, so "the screen" here is always the main area that is shown.
-import { Modal } from "@oks-page/admin";
+import { Modal, ShellScreen } from "@oks-page/admin";
 import { usePathname, useRouter } from "next/navigation";
-import { Button, Progress } from "oks-ui";
+import { createPortal } from "react-dom";
+import { Button, Skeleton } from "oks-ui";
 import {
   Fragment,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -127,8 +129,16 @@ function watchChanges(): () => void {
  * state, raised inside the same transition as the router's fetch: the fresh screen and the server's answer are drawn in
  * one step, never the answer first and a redraw a moment later (which wiped what was typed in between; step 292).
  */
-export function AdminScreen({ children }: { children: ReactNode }) {
+export function AdminScreen({
+  skeleton = false,
+  children,
+}: {
+  /** Beside the menu: while the next screen loads, its outline is shown (step 293). */
+  skeleton?: boolean;
+  children: ReactNode;
+}) {
   const [key, setKey] = useState(screenKey);
+  const path = usePathname();
   useEffect(() => {
     const watch = () => setKey(screenKey);
     screenWatchers.add(watch);
@@ -136,7 +146,67 @@ export function AdminScreen({ children }: { children: ReactNode }) {
       screenWatchers.delete(watch);
     };
   }, []);
-  return <Fragment key={key}>{children}</Fragment>;
+  // A new boundary for each address: a move shows the outline at once, in the place of the screen, while the menu
+  // stays; the same address fetched again (a save) keeps the screen until the fresh one is ready.
+  return (
+    <Fragment key={key}>
+      <Suspense key={path} fallback={skeleton ? <ScreenSkeleton /> : null}>
+        {children}
+      </Suspense>
+    </Fragment>
+  );
+}
+
+/**
+ * The outline of a screen while it loads (the founder's choice, 7 Dec 2026): its top bar as it will be, then grey shapes for
+ * the title, the line under it and a card, from oks-ui's Skeleton. Nothing covers the menu, which stays usable.
+ */
+function ScreenSkeleton() {
+  return (
+    <ShellScreen title="" ownHead>
+      <SkeletonBody />
+    </ShellScreen>
+  );
+}
+
+function SkeletonBody() {
+  return (
+    <div className="oks-skeleton" role="status" aria-label="Opening the screen">
+      <Skeleton variant="text" width={280} height={28} />
+      <Skeleton variant="text" width={440} />
+      <div className="oks-skeleton-card">
+        <Skeleton variant="text" width="30%" height={20} />
+        <Skeleton variant="text" lines={2} />
+        <Skeleton variant="rect" height={44} />
+        <Skeleton variant="rect" height={44} />
+        <Skeleton variant="rect" height={44} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * When Next.js has nothing of the next screen yet (a link pressed before it was fetched ahead), it keeps the old screen
+ * until the new one is ready. After a moment the outline is drawn in the old screen's place, so a move always shows it.
+ */
+function MoveCover({ to }: { to: string | null }) {
+  const [main, setMain] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!to) return;
+    const wait = window.setTimeout(() => setMain(shownMain() ?? null), 120);
+    return () => {
+      window.clearTimeout(wait);
+      setMain(null);
+    };
+  }, [to]);
+  return to && main
+    ? createPortal(
+        <div className="oks-move-cover">
+          <SkeletonBody />
+        </div>,
+        main,
+      )
+    : null;
 }
 
 /** The click handler, placed once in the admin layout. */
@@ -146,10 +216,14 @@ export function AdminLinks() {
   const first = useRef(true);
   const [moving, startMoving] = useTransition();
   const [asking, setAsking] = useState<string | null>(null);
+  /** The other screen being opened, for the outline; a move within the same screen (a tab, a filter) keeps it. */
+  const [heading, setHeading] = useState<string | null>(null);
   const go = useCallback(
     (to: string) => {
       const saved = changedSinceMove;
       changedSinceMove = false;
+      const target = new URL(to, window.location.href).pathname;
+      setHeading(target !== window.location.pathname ? target : null);
       startMoving(() => {
         router.push(to);
         // Something was saved: the layout (menu counts, site name, look) is fetched again, and the screen drawn afresh
@@ -164,6 +238,8 @@ export function AdminLinks() {
   );
   const reload = useCallback(() => {
     changedSinceMove = false;
+    // The same screen, fetched again: it stays in view, with no outline.
+    setHeading(null);
     startMoving(() => {
       router.refresh();
       redrawScreen();
@@ -191,7 +267,20 @@ export function AdminLinks() {
       first.current = false;
       return;
     }
-    shownMain()?.focus({ preventScroll: true });
+    const main = shownMain();
+    main?.focus({ preventScroll: true });
+    if (!main?.querySelector(".oks-skeleton")) return;
+    // The outline of the screen came first: the focus follows to the screen when it arrives, unless the person moved it.
+    const follow = new MutationObserver(() => {
+      const now = shownMain();
+      if (!now || now.querySelector(".oks-skeleton")) return;
+      follow.disconnect();
+      const active = document.activeElement;
+      if (!active || active === document.body || active === main)
+        now.focus({ preventScroll: true });
+    });
+    follow.observe(document.body, { childList: true, subtree: true });
+    return () => follow.disconnect();
   }, [path]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -229,7 +318,7 @@ export function AdminLinks() {
       window.removeEventListener(RELOAD, reload);
     };
   }, [moveOrAsk, reload]);
-  // While the next screen loads: a thin bar across the top, and the screen shown is marked busy for screen readers.
+  // While the next screen loads (or a saved screen is fetched again), the screen shown is marked busy for screen readers.
   useEffect(() => {
     const shown = moving ? shownMain() : undefined;
     if (!shown) return;
@@ -238,14 +327,7 @@ export function AdminLinks() {
   }, [moving]);
   return (
     <>
-      {moving ? (
-        <Progress
-          className="oks-moving"
-          size="sm"
-          color="primary"
-          aria-label="Opening the screen"
-        />
-      ) : null}
+      <MoveCover to={moving ? heading : null} />
       <Modal
         isOpen={asking !== null}
         onClose={() => setAsking(null)}

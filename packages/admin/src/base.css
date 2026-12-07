@@ -200,6 +200,14 @@ body:has(.oks-admin) {
   font-size: 15px;
   font-weight: 700;
 }
+.oks-avatar[data-photo] {
+  overflow: hidden;
+}
+.oks-avatar[data-photo] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .oks-account-text {
   display: flex;
   flex-direction: column;
@@ -519,8 +527,8 @@ main input[type="checkbox"] {
   height: 20px;
   accent-color: var(--adm-a1);
 }
-.oks-shell-body > main .oksTextField,
-.oks-shell-body > main .oksTextAreaField {
+/* One width for every field in a form, so their right edges line up (step 293): text, text areas and choice boxes alike. */
+.oks-shell-body > main :is(.oksTextField, .oksTextAreaField, .oksSelectField) {
   max-width: 720px;
 }
 /* oks-ui: fields and buttons take the design's sizes and edges. */
@@ -2861,7 +2869,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-admin .oks-set-control :is(input[type="text"], select, textarea) {
   box-sizing: border-box;
   width: 100%;
-  max-width: 420px;
+  max-width: none;
   min-height: 44px;
   padding: 8px 16px;
   border: 1px solid var(--adm-control);
@@ -2871,10 +2879,11 @@ main .oks-list-tabs > a[aria-current="page"] {
   font: inherit;
   font-size: 15px;
 }
-/* A choice box from oks-ui keeps its arrow inside it. */
-.oks-set-control .oksSelectField {
+/* In a settings row every field fills the column of controls, so a list, a number and a text line end at the same place
+   (step 293: they were 420 px and 720 px, and the edges did not line up). A choice box keeps its arrow inside it. */
+.oks-shell-body > main .oks-set-control :is(.oksTextField, .oksTextAreaField, .oksSelectField) {
   width: 100%;
-  max-width: 420px;
+  max-width: none;
 }
 /* The row already shows the name of a group of choices; its own label stays for screen readers. */
 .oks-set-control .oksRadioGroupFieldLabel {
@@ -3001,6 +3010,14 @@ main .oks-list-tabs > a[aria-current="page"] {
   z-index: 5;
   bottom: 16px;
   margin-top: auto;
+}
+/* In development Next.js draws its badge at the bottom right (next.ts): the bar stays above it, so Save is never covered. */
+:root:has(body > nextjs-portal)
+  .oks-shell-body
+  > main
+  > :is(form, div).oks-set-form
+  > .oks-save-bar {
+  bottom: 72px;
 }
 .oks-shell-body > main .oks-save-bar[data-state="clean"] {
   position: absolute;
@@ -3938,6 +3955,66 @@ fieldset.oks-stack > legend {
 .oks-account-text span {
   font-weight: 400;
 }
+/* The rail's fly-outs float above the page beside their icon (placed by sidebar.tsx), so the menu keeps its own scrollbar
+   and a hidden fly-out adds no empty space below it. They fade in; leaving one waits a moment, so the pointer can reach it. */
+.oks-sidebar[data-collapsed="true"] .oksNavItem[data-has-children="true"] > .oksNavGroupList {
+  position: fixed;
+  top: var(--oks-fly-top, 0);
+  inset-inline-start: var(--oks-fly-start, 72px);
+  margin-inline-start: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 120ms ease 120ms,
+    transform 120ms ease 120ms,
+    visibility 0s linear 240ms;
+}
+.oks-shell[dir="rtl"]
+  .oks-sidebar[data-collapsed="true"]
+  .oksNavItem[data-has-children="true"]
+  > .oksNavGroupList {
+  transform: translateX(4px);
+}
+.oks-sidebar[data-collapsed="true"]
+  .oksNavItem[data-has-children="true"]:is(:hover, :focus-within):not([data-dismissed="true"])
+  > .oksNavGroupList {
+  transform: none;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 0s;
+}
+/* The gap between the icon and its fly-out still counts as the group, so crossing it keeps the fly-out open. */
+.oks-sidebar[data-collapsed="true"]
+  .oksNavItem[data-has-children="true"]
+  > .oksNavGroupList::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -24px;
+  width: 24px;
+}
+/* A move that waits for the server draws the outline in the old screen's place (admin-navigation.tsx, MoveCover). */
+.oks-shell main#main:has(> .oks-move-cover) > :not(.oks-move-cover) {
+  display: none;
+}
+/* After a move the focus goes to the new screen's main area, so the keyboard starts there; it is not a control, so it draws
+   no ring around the whole screen. */
+.oks-shell main#main[tabindex="-1"]:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oks-sidebar[data-collapsed="true"] .oksNavItem[data-has-children="true"] > .oksNavGroupList {
+    transform: none;
+    transition: none;
+  }
+}
+/* In the rail the group of the screen in use is marked, as its own place is hidden in the fly-out. */
+.oks-sidebar[data-collapsed="true"]
+  .oksNavItem[data-has-children="true"]:has(.oksNavItem[data-active="true"])
+  > .oksNavLink {
+  background-color: var(--oks-nav-bg-active);
+  color: var(--oks-nav-fg-active);
+}
 /* In the rail the name tip wraps each place; the wrapper takes the whole width, so the icon sits in the middle. */
 .oks-sidebar[data-collapsed="true"] .oks-menu-box li > span:first-child {
   display: block;
@@ -4133,10 +4210,6 @@ fieldset.oks-stack > legend {
 }
 .oks-admin .oks-set-actions > p:empty {
   display: none;
-}
-/* A number stands as wide as the lists around it. */
-.oks-admin .oks-set-control .oksTextField:has(input[type="number"]) {
-  max-width: 420px;
 }
 /* An oks-ui text area has its own edge: the plain field inside it takes none. */
 .oks-admin .oks-set-control .oksTextAreaField textarea {
@@ -5630,6 +5703,15 @@ img.oks-profile-face[width="80"] {
   display: grid;
   gap: 8px;
 }
+/* Fields side by side start at the same height and fill their cell: the grid's gap spaces them, not the margin that
+   stacked fields take (step 293: the right one sat 20 px lower, and the wide ones stopped at 720 px). */
+.oks-shell-body
+  > main
+  :is(.oks-profile-fields, .oks-profile-wide)
+  > :is(.oksTextField, .oksTextAreaField, .oksSelectField) {
+  margin-top: 0;
+  max-width: none;
+}
 .oks-profile-email {
   display: flex;
   align-items: center;
@@ -5800,11 +5882,19 @@ img.oks-profile-face[width="80"] {
   border-radius: var(--adm-radius-card);
 }
 
-/* ---- While the next screen loads (audit Q2): a thin bar across the top; and the screen that could not be opened. ---- */
-.oks-moving {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 1000;
+/* ---- While the next screen loads: its outline (step 293, the founder's choice); and the screen that could not be opened. ---- */
+.oks-skeleton {
+  display: grid;
+  gap: 12px;
+}
+.oks-skeleton-card {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 24px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-card);
 }
 .oks-error-actions {
   display: flex;

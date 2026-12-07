@@ -326,8 +326,16 @@ export function ShellScreen({
               Search or jump to...
             </Button>
             {frame?.siteLink ? (
-              <Button variant="bordered" className="oks-header-site" href={frame.siteLink.href}>
+              <Button
+                variant="bordered"
+                className="oks-header-site"
+                href={frame.siteLink.href}
+                target="_blank"
+                rel="noopener"
+              >
                 {frame.siteLink.label}
+                {/* The site opens in a tab of its own, so the admin stays where it was. */}
+                <span className="oks-sr-only"> (opens in a new tab)</span>
               </Button>
             ) : null}
           </div>

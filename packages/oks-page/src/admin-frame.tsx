@@ -125,7 +125,7 @@ function useRememberedCollapse(): [boolean | undefined, (next: boolean) => void]
 const RailContext = createContext<((on: boolean) => void) | null>(null);
 
 export interface AdminMenuProps {
-  user: { name: string; email: string };
+  user: { name: string; email: string; photo?: string | null };
   /** The menu for this person (see `navFor`). */
   nav: NavItem[];
   product: string;
@@ -181,13 +181,14 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       name: user.name,
       detail: hints.roleLabel || user.email,
       href: "/admin/account",
+      ...(user.photo ? { photo: user.photo } : {}),
       menu: [
         { key: "profile", label: "Profile", href: "/admin/account/profile" },
         { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
         { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
       ],
     }),
-    [user.name, user.email, hints.roleLabel],
+    [user.name, user.email, user.photo, hints.roleLabel],
   );
   const footer = useMemo(
     () => ({

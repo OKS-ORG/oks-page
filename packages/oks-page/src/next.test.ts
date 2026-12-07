@@ -49,9 +49,21 @@ describe("the rules every answer carries", () => {
     expect(rules.at(-1)).toEqual({ source: "/x", headers: [{ key: "X-Mine", value: "1" }] });
   });
 
-  test("Next.js's development badge sits at the top left, off the admin's account button, unless the project says otherwise", () => {
-    expect(withOksPage({}).devIndicators).toEqual({ position: "top-left" });
+  test("Next.js's development badge sits at the bottom right, off the admin's account button, unless the project says otherwise", () => {
+    expect(withOksPage({}).devIndicators).toEqual({ position: "bottom-right" });
     expect(withOksPage({ devIndicators: false }).devIndicators).toBe(false);
+  });
+
+  test("the development check for screens that never wait runs only where a screen asks for it; a project's own choice and other experiments are kept", () => {
+    const level = (c: object) =>
+      (c as { experimental?: { instantInsights?: { validationLevel?: string } } }).experimental
+        ?.instantInsights?.validationLevel;
+    expect(level(withOksPage({}))).toBe("manual-warning");
+    const own = withOksPage({
+      experimental: { instantInsights: { validationLevel: "warning" }, scrollRestoration: true },
+    } as never);
+    expect(level(own)).toBe("warning");
+    expect((own.experimental as { scrollRestoration?: boolean }).scrollRestoration).toBe(true);
   });
 
   test("an export build has no server, so no header rules", () => {

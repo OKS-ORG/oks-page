@@ -42,8 +42,9 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
     ...(exportBuild ? {} : { cacheComponents: true, partialPrefetching: true }),
     poweredByHeader: false,
     // Next.js's development badge sits at the bottom left by default, on top of the admin's account button (the only way
-    // to sign out); at the top left it covers only the logo (step 292). A project's own choice still wins.
-    devIndicators: { position: "top-left" as const },
+    // to sign out). At the bottom right it covers nothing: the save bar of a settings screen moves up while it is there
+    // (base.css). A project's own choice still wins.
+    devIndicators: { position: "bottom-right" as const },
     // A static host has no image optimizer: images are plain files made at upload (spec 09, ST-07).
     ...(exportBuild ? { output: "export" as const, images: { unoptimized: true } } : {}),
     // Pages are kept in each process; "which tags changed" is shared through the database (decision D82).
@@ -57,6 +58,16 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
           cacheHandler: fileURLToPath(new URL("../cache-handlers/page-store.cjs", import.meta.url)),
         }),
     ...config,
+    // Next.js 16.4 checks in development that every screen can show without waiting for the server, and reports each
+    // one that cannot as an error, with the red badge. Every admin screen depends on who is signed in, so it waits by
+    // design (and shows its outline meanwhile): only screens that ask for the check (`export const instant`) get it.
+    experimental: {
+      ...config.experimental,
+      instantInsights: {
+        validationLevel: "manual-warning",
+        ...(config.experimental as { instantInsights?: object } | undefined)?.instantInsights,
+      },
+    } as NonNullable<NextConfig["experimental"]>,
     // The admin footer shows these.
     env: { ...config.env, OKS_PRODUCT: name, OKS_VERSION: version },
     // The admin and the API are for one person at a time: a CDN never stores them (decision D81). Not in an export.

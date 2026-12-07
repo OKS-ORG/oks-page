@@ -15,10 +15,11 @@ import {
   logoOf,
   needsAppearanceCss,
   pendingCommentCount,
+  readAppearance,
   type Appearance,
 } from "@oks-page/core";
 import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 // The parts' own styles: the public pages leave them out (layout.tsx).
 import "oks-ui/components.css";
@@ -30,7 +31,13 @@ import { AdminMenu } from "./admin-frame";
 import { navFor, type NavItem } from "./admin-nav";
 import { AdminLinks, AdminScreen } from "./admin-navigation";
 import { AdminNotes } from "./admin-notes";
-import { AdminAppearanceProvider, NO_HINTS, type MenuHints } from "./admin-appearance-context";
+import {
+  AdminAppearanceProvider,
+  NO_HINTS,
+  RememberLook,
+  type MenuHints,
+} from "./admin-appearance-context";
+import { LOOK_COOKIE } from "./admin-look-cookie";
 import { AdminBrandProvider, NO_BRAND, type AdminBrandValue } from "./admin-brand-context";
 import { signedInMember } from "./admin-session";
 import { getRunner, getSiteId } from "./db";
@@ -82,6 +89,38 @@ async function roleLabelOf(siteId: string, userId: string): Promise<string> {
 }
 
 /**
+ * How the admin looks for nobody signed in (the sign-in page): the look last used in this browser (step 293), over the
+ * site's default, over the product's. Every value is checked again; anything else in the cookie is ignored.
+ */
+async function lookOnThisDevice(): Promise<Appearance> {
+  let base = DEFAULT_APPEARANCE;
+  try {
+    base = await siteAppearance(await getSiteId());
+  } catch {
+    // A site not set up yet has no default of its own.
+  }
+  const kept = (await cookies()).get(LOOK_COOKIE)?.value;
+  if (!kept) return base;
+  let raw: string;
+  try {
+    raw = decodeURIComponent(kept);
+  } catch {
+    return base;
+  }
+  return { ...readAppearance(raw, base), menuCollapsed: base.menuCollapsed };
+}
+
+/** The address of the person's photo (Your account > Profile), or null without one. */
+async function photoOf(siteId: string, userId: string): Promise<string | null> {
+  const runner = getRunner();
+  const rows = await runner.all(`select "image" from "users" where "id" = ?`, [userId]);
+  const id = rows[0]?.["image"];
+  if (typeof id !== "string" || id === "") return null;
+  const file = await logoOf(runner, siteId, id);
+  return file ? mediaContext().storage.publicUrl(file.key) : null;
+}
+
+/**
  * How the admin looks for whoever is signed in (their own choice over the site's default over the product's), and what the
  * menu shows beside its items: the comments waiting for those who may decide on them, an update waiting for those who manage the
  * settings. A failure in any part leaves that part out: the admin must always open.
@@ -89,12 +128,12 @@ async function roleLabelOf(siteId: string, userId: string): Promise<string> {
 async function loadPerson(): Promise<{
   appearance: Appearance;
   hints: MenuHints;
-  menu: { user: { name: string; email: string }; nav: NavItem[] } | null;
+  menu: { user: { name: string; email: string; photo: string | null }; nav: NavItem[] } | null;
 }> {
   const plain = { appearance: DEFAULT_APPEARANCE, hints: NO_HINTS, menu: null };
   try {
     const member = await signedInMember({ allowSetup: true });
-    if (!member) return plain;
+    if (!member) return { ...plain, appearance: await lookOnThisDevice() };
     const runner = getRunner();
     const appearance = await loadAppearance(
       runner,
@@ -111,8 +150,12 @@ async function loadPerson(): Promise<{
     };
     // The menu for this person, drawn once around every screen (audit Q1); each screen still checks its own rule. Someone who
     // must still set up two-step sign-in gets it empty: only their own account is open to them.
-    const menu: { user: { name: string; email: string }; nav: NavItem[] } = {
-      user: { name: member.user.name, email: member.user.email },
+    const menu: { user: { name: string; email: string; photo: string | null }; nav: NavItem[] } = {
+      user: {
+        name: member.user.name,
+        email: member.user.email,
+        photo: await photoOf(member.siteId, member.user.id).catch(() => null),
+      },
       nav: [],
     };
     if (!member.mustSetUpTwoFactor) {
@@ -168,6 +211,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           data-branded={brand.name || brand.logoUrl ? "true" : "false"}
         >
           <AdminLinks />
+          {menu ? (
+            <RememberLook
+              look={appearance.look}
+              mode={appearance.mode}
+              accent={appearance.accent}
+            />
+          ) : null}
           <AdminNotes />
           <UpdateBanner />
           {menu ? (
@@ -177,7 +227,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               product={process.env["OKS_PRODUCT"] ?? ""}
               version={process.env["OKS_VERSION"] ?? ""}
             >
-              <AdminScreen>{children}</AdminScreen>
+              <AdminScreen skeleton>{children}</AdminScreen>
             </AdminMenu>
           ) : (
             <AdminScreen>{children}</AdminScreen>

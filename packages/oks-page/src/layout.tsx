@@ -9,8 +9,10 @@ import { Suspense } from "react";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // The Suspense boundary is required when pages are not prerendered (Next.js 16 with cache components).
+  // The light/dark script (color-mode.ts) sets `data-theme` on <html> before React starts, on purpose: React is told so,
+  // and does not report the difference (it showed as an issue in Next.js's development badge).
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
         <Suspense fallback={null}>{children}</Suspense>
       </body>
