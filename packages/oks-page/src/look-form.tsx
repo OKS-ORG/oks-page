@@ -479,7 +479,7 @@ export function LookForm({
       </form>
       <LookPreview styles={draft} version={version} />
       <section aria-label="Your own fonts" className="oks-own-fonts oks-custom-card">
-        <h2 style={{ fontSize: "1.125rem" }}>Your own fonts</h2>
+        <h2>Your own fonts</h2>
         <p>
           Add a font file (.woff2) and it is kept on your own site and shown from there, like the
           fonts of the library. You can keep up to 6 fonts, each up to 400 KB. Only add a font you

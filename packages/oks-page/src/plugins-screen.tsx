@@ -43,8 +43,8 @@ const when = (ms: number): string =>
   `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 const STATUS: Record<PluginInfo["status"], string> = {
-  enabled: "On",
-  disabled: "Off",
+  enabled: "Running",
+  disabled: "Not running",
   switched_off: "Switched off after problems",
 };
 
@@ -265,7 +265,7 @@ export function PluginsScreen({
                           </span>
                           <span>
                             <span className="oks-list-title">{p.name}</span>
-                            <span className="oks-list-path">
+                            <span className="oks-list-path oks-plugin-about">
                               {p.author ? `By ${p.author}. ` : ""}
                               {p.description}
                             </span>
@@ -331,6 +331,10 @@ export function PluginsScreen({
                     {isShown ? (
                       <tr className="oks-detail-row">
                         <td colSpan={6}>
+                          <p>
+                            {p.author ? `By ${p.author}. ` : ""}
+                            {p.description}
+                          </p>
                           {p.permissions.length === 0 ? (
                             <p>It asks for no permissions.</p>
                           ) : (

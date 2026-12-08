@@ -197,7 +197,7 @@ body:has(.oks-admin) {
   border-radius: 50%;
   background: var(--adm-a1);
   color: var(--adm-on-accent);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 .oks-avatar[data-photo] {
@@ -517,7 +517,7 @@ main fieldset label {
   gap: 0.5rem;
   align-items: center;
   font-weight: 400;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--adm-ink);
   padding: 0.25rem 0;
 }
@@ -1036,7 +1036,7 @@ main form > div:not([class]):not(:has(> br)) > label {
   background: var(--adm-card);
   color: var(--adm-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   padding: 0 16px;
 }
 .oks-list-tools > input {
@@ -1152,7 +1152,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   color: var(--adm-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   padding: 0 12px;
 }
 
@@ -1196,7 +1196,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-wizard-line {
   margin-top: -20px;
   color: var(--adm-muted);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .oks-choices {
@@ -1269,7 +1269,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   margin-bottom: 12px;
 }
 .oks-choice-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 .oks-choice-note,
@@ -1346,7 +1346,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   padding: 0 24px;
   background: var(--adm-a1);
   color: var(--adm-on-accent);
-  font-size: 15px;
+  font-size: 14px;
 }
 .oks-main-button:hover:not(:disabled) {
   filter: brightness(1.08);
@@ -1384,7 +1384,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-row-hover);
 }
 .oks-next-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 .oks-next-note {
@@ -1429,7 +1429,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-admin > main > form > p:first-child {
   max-width: none;
   color: var(--adm-muted);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .oks-admin > main > h1 + p {
@@ -1444,7 +1444,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-admin > main > form > .oksButton[data-color="primary"] {
   width: 100%;
   --oks-button-height: 46px;
-  font-size: 15px;
+  font-size: 14px;
 }
 .oks-passkey {
   display: flex;
@@ -1501,7 +1501,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-done > p {
   max-width: none;
   color: var(--adm-muted);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -1581,7 +1581,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   color: var(--adm-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 .oks-appearance-foot {
   display: flex;
@@ -2461,7 +2461,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   color: var(--adm-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 /* Dialogs take the look's card and ink in light and in dark (oks-ui's own dialog stays white on its own). */
 .oks-admin .oksModal {
@@ -2877,7 +2877,7 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   color: var(--adm-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 /* In a settings row every field fills the column of controls, so a list, a number and a text line end at the same place
    (step 293: they were 420 px and 720 px, and the edges did not line up). A choice box keeps its arrow inside it. */
@@ -4076,7 +4076,7 @@ fieldset.oks-stack > legend {
 /* A value that is shown, not changed. A card that is only its heading takes no line under it. */
 .oks-admin .oks-set-control > p.oks-set-value {
   color: var(--adm-ink);
-  font-size: 15px;
+  font-size: 14px;
 }
 .oks-admin .oks-set-head:last-child {
   border-bottom: 0;
@@ -5371,7 +5371,7 @@ fieldset.oks-stack > legend {
 .oks-shell-body > main .oks-stat-card {
   flex: 1;
   margin: 0;
-  padding: 20px 24px;
+  padding: 24px;
 }
 .oks-stat-value {
   font-size: 32px;
@@ -6220,4 +6220,61 @@ img.oks-profile-face[width="80"] {
 /* The writing editor fills the screen under its bar, so the panel's white reaches the bottom (as the board draws it). */
 .oks-admin .oks-edit[data-editor="writing"] {
   min-height: calc(100vh - 64px);
+}
+
+/* ---- The design system on every screen (step 296, the sweep of 8 December) ---- */
+/* H1: the screen's title starts at one place on every screen; nothing before it (a hidden heading, the settings list)
+   pushes it down. */
+.oks-admin .oks-shell-body > main .oks-title-row {
+  margin-top: 0;
+}
+/* H2: a screen title is 20 on a phone (the rules); the editor's small title keeps its size. */
+@media (max-width: 767px) {
+  .oks-admin .oks-shell-body > main :is(h1.oksPageTitleTitle, .oks-title-row h1, main > h1) {
+    font-size: 20px;
+  }
+}
+/* H3: a field is 44 high. oks-ui gives the input the whole height and adds the box's padding and edge around it (46);
+   the input takes what is left. Listed for the oks-ui team. */
+.oks-admin .oksTextFieldInput {
+  height: calc(var(--oks-text-field-height) - 2 * var(--oks-text-field-pad-y) - 2px);
+}
+/* H4: text on the scale (24, 20, 16, 14, 13, 12). oks-ui's stat line, empty state and text areas use sizes between. */
+.oks-admin .oksStatHelp {
+  font-size: 12px;
+}
+.oks-admin .oksEmptyStateTitle {
+  font-size: 16px;
+}
+.oks-admin .oksEmptyStateDescription,
+.oks-admin .oksTextAreaFieldInput {
+  font-size: 14px;
+}
+.oks-admin .oks-shell-body > main :is(code, samp) {
+  font-size: 13px;
+}
+.oks-admin .oks-shell-body > main small {
+  font-size: 12px;
+}
+.oks-admin .oks-shell-body > main section > h2 {
+  font-size: 16px;
+}
+/* The writing on the editor's paper reads at 16. */
+.oks-admin .oks-paper :is(.text-editor-block-content, .block-paragraph) {
+  font-size: 16px;
+}
+/* H5: corners on the scale: a control 8, a pill round. */
+.oks-admin .oks-switch {
+  border-radius: 999px;
+}
+.oks-admin .oks-paper :is(.toolbar-btn, .toolbar-block-select, .ctrl-btn),
+.oks-admin .oks-editbar .oks-editbar-sizes :is(.oksSegmentedThumb, .oksSegmentedOption) {
+  border-radius: 8px;
+}
+/* H14: a plugin's description keeps to one line in the list; the whole of it is in the row's details. */
+.oks-admin .oks-plugins .oks-plugin-about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }

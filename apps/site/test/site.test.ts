@@ -3190,6 +3190,114 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.close();
     }
   });
+  test("DS-01 every screen keeps the design system: titles at one place, text and corners on the scale, 44 px fields, 24 inside cards, a 20 px title on a phone", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const hrefs = await page
+        .locator('a[href^="/admin/pages/"]')
+        .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+      const pageEdit = hrefs.find((h) => /^\/admin\/pages\/[^/]+$/.test(h) && !/new/.test(h))!;
+      const screens = [
+        "/admin",
+        "/admin/pages",
+        "/admin/comments",
+        "/admin/media",
+        "/admin/tools/plugins",
+        "/admin/tools/health",
+        "/admin/settings/privacy",
+        "/admin/settings/security",
+        "/admin/settings/email/texts",
+        "/admin/settings/look",
+        "/admin/settings/general",
+        "/admin/account/appearance",
+        pageEdit,
+      ];
+      const measure = () => {
+        const main = document.querySelector("main")!;
+        const seen = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+        };
+        const px = (v: string) => Math.round(parseFloat(v) * 10) / 10;
+        const name = (e: Element) => `${e.tagName}.${String(e.className).split(" ")[0]}`;
+        const h1 = main.querySelector("h1")!;
+        const all = [...main.querySelectorAll("*")].filter(seen);
+        const texts = all.filter((e) =>
+          [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()),
+        );
+        return {
+          titleTop: Math.round(h1.getBoundingClientRect().top - main.getBoundingClientRect().top),
+          titleSize: px(getComputedStyle(h1).fontSize),
+          offText: [
+            ...new Set(
+              texts
+                .filter(
+                  (e) => ![12, 13, 14, 16, 20, 24, 32].includes(px(getComputedStyle(e).fontSize)),
+                )
+                .map((e) => `${px(getComputedStyle(e).fontSize)} ${name(e)}`),
+            ),
+          ],
+          offCorner: [
+            ...new Set(
+              all
+                .filter((e) => [2, 6, 10, 14].includes(px(getComputedStyle(e).borderTopLeftRadius)))
+                .map((e) => `${px(getComputedStyle(e).borderTopLeftRadius)} ${name(e)}`),
+            ),
+          ],
+          fields: [
+            ...new Set(
+              all
+                .filter((e) => e.matches(".oksTextFieldControl") && !e.closest(".oks-paper"))
+                .map((e) => Math.round(e.getBoundingClientRect().height)),
+            ),
+          ],
+          shortRows: all
+            .filter((e) => e.matches("tbody tr"))
+            .map((e) => Math.round(e.getBoundingClientRect().height))
+            .filter((h) => h < 56),
+          statPadding: [
+            ...new Set(
+              all
+                .filter((e) => e.matches(".oks-stat-card"))
+                .map((e) => getComputedStyle(e).paddingTop),
+            ),
+          ],
+        };
+      };
+      for (const path of screens) {
+        await page.goto(site.base + path);
+        await hydrated(page);
+        await page.locator("main h1").first().waitFor();
+        const m = await page.evaluate(measure);
+        const where = { path, ...m };
+        // The editors keep their title on the paper; every other screen starts its title 32 below the top bar.
+        if (path !== pageEdit) expect(where).toMatchObject({ titleTop: 32 });
+        expect(where).toMatchObject({ offText: [], offCorner: [] });
+        expect(
+          m.fields.filter((h) => h !== 44),
+          path,
+        ).toEqual([]);
+        // Rows are at least 56; a row with two lines grows rather than cutting its words.
+        expect(m.shortRows, path).toEqual([]);
+        expect(
+          m.statPadding.filter((p) => p !== "24px"),
+          path,
+        ).toEqual([]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const path of ["/admin", "/admin/comments", "/admin/settings/general"]) {
+        await page.goto(site.base + path);
+        await hydrated(page);
+        const m = await page.evaluate(measure);
+        expect({ path, size: m.titleSize }).toEqual({ path, size: 20 });
+      }
+    } finally {
+      await page.close();
+    }
+  });
   test("NAV-04 the menu stays while the person moves between screens: the same menu, the new place marked, hidden beside an editor", async () => {
     const page = await browser.newPage();
     await signIn(page);
@@ -9727,7 +9835,7 @@ describe.skipIf(!findBrowser())(
       // Off and on again.
       await row.getByRole("switch").click();
       await page.getByText("Hello plugin is off.").waitFor();
-      await expect.poll(() => row.innerText()).toContain("Off");
+      await expect.poll(() => row.innerText()).toContain("Not running");
       expect(await row.getByRole("switch").getAttribute("aria-checked")).toBe("false");
       await row.getByRole("switch").click();
       await page.getByText("Hello plugin is on.").waitFor();
