@@ -1,13 +1,13 @@
 "use client";
-// "Status and visibility" at the top of the editors' right panel (their boards): the status, who may see it (Public or
-// Private) and when it goes live. The choices take effect with the buttons of the top bar.
+// The first rows of the editors' right panel, as the board words them: who may see it ("Visible to": Everyone or Your
+// team) and when it goes live ("Publish": Right away or at a time). The choices take effect with the buttons of the top bar.
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
 import { statusWord, type EntryStatus, type Visibility } from "./editor-words";
 
 const VISIBILITY: { value: Visibility; label: string }[] = [
-  { value: "public", label: "Public (everyone sees it)" },
-  { value: "private", label: "Private (only your team sees it)" },
+  { value: "public", label: "Everyone" },
+  { value: "private", label: "Only your team" },
 ];
 
 export function EntryStatusPanel({
@@ -41,7 +41,9 @@ export function EntryStatusPanel({
     canPublish && saved !== "published" && saved !== "private" && visibility === "public";
   return (
     <section className="oks-side-card" aria-labelledby="status-heading">
-      <h2 id="status-heading">Status and visibility</h2>
+      <h2 id="status-heading" className="oks-sr-only">
+        Visibility and publishing
+      </h2>
       {liveEdit ? (
         <p>
           <strong>This page is live.</strong> When you save, your changes go live at once, and the
@@ -50,24 +52,20 @@ export function EntryStatusPanel({
       ) : null}
       <dl className="oks-facts">
         <div>
-          <dt>Status</dt>
-          <dd>{statusWord(saved)}</dd>
-        </div>
-        <div>
-          <dt>Visibility</dt>
+          <dt>Visible to</dt>
           <dd>
             {canPublish ? (
               <Dropdown placement="bottom-end" {...(host ? { portalContainer: host } : {})}>
                 <DropdownTrigger>
                   <Button
                     variant="link"
-                    aria-label={`Visibility: ${visibility === "private" ? "Private" : "Public"}`}
+                    aria-label={`Visible to: ${visibility === "private" ? "Only your team" : "Everyone"}`}
                   >
-                    {visibility === "private" ? "Private" : "Public"}
+                    {visibility === "private" ? "Your team" : "Everyone"}
                   </Button>
                 </DropdownTrigger>
                 <DropdownMenu
-                  aria-label="Visibility"
+                  aria-label="Visible to"
                   selectionMode="single"
                   selectedKeys={[visibility]}
                 >
@@ -79,9 +77,9 @@ export function EntryStatusPanel({
                 </DropdownMenu>
               </Dropdown>
             ) : saved === "private" ? (
-              "Private"
+              "Your team"
             ) : (
-              "Public"
+              "Everyone"
             )}
           </dd>
         </div>
@@ -97,11 +95,16 @@ export function EntryStatusPanel({
                   if (timed) onPublishAt("");
                 }}
               >
-                {timed ? "Now instead" : "Now"}
+                {timed ? "Right away instead" : "Right away"}
               </Button>
             </dd>
           </div>
-        ) : null}
+        ) : (
+          <div>
+            <dt>Publish</dt>
+            <dd>{statusWord(saved)}</dd>
+          </div>
+        )}
       </dl>
       {canSchedule && timed ? (
         <TextField

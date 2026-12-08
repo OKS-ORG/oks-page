@@ -1,14 +1,7 @@
 // TEMPORARY, still needed with oks-ui 1.7.0 (agreed by the founder, 1 December 2026; docs handoff/oks-ui-requests.md, 23): the writing
 // editor's toolbar has no "Add", list, quote, link or picture button, and no place for ours. They are put into it here.
 // Remove this file when oks-ui offers them.
-import {
-  Button,
-  CommandPalette,
-  type Block,
-  type BlockType,
-  type CommandPaletteItem,
-  type TextEditorHandle,
-} from "oks-ui";
+import { Button, TextField, type Block, type BlockType, type TextEditorHandle } from "oks-ui";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -41,7 +34,10 @@ const ICONS = {
   columns: "M4 5h7v14H4zM13 5h7v14h-7z",
   fold: "M6 9l6 6 6-6",
   plus: "M12 5v14M5 12h14",
+  search: "M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4",
 };
+
+const GROUPS = ["Text", "Pictures and files", "Layout"];
 
 const choice = (
   group: string,
@@ -72,7 +68,7 @@ const CHOICES: Choice[] = [
   choice("Text", "quote", "Quote", "Someone’s words", ICONS.quote),
   choice("Text", "callout", "Note box", "Words that stand out", ICONS.note),
   choice("Text", "codeBlock", "Code", "Computer code, kept as written", ICONS.code),
-  choice("Pictures and files", "image", "Picture", "From your library", ICONS.picture),
+  choice("Pictures and files", "image", "Image", "From your library", ICONS.picture),
   choice("Pictures and files", "video", "Video", "A film on the page", ICONS.video),
   choice("Pictures and files", "file", "File", "A download", ICONS.file),
   choice("Pictures and files", "embed", "Embed", "Something from another site", ICONS.embed),
@@ -122,6 +118,12 @@ export interface EditorToolbarProps {
   hasSections: boolean;
   /** Opens the library; the picture chosen is put after the block being written. Without it there is no picture button. */
   onPicture?: (after: string | null) => void;
+  /** Drawn under the toolbar, at the top of the paper (the title), as the board has it. */
+  head?: ReactNode;
+  /** Told when `head` has its place under the toolbar; until then the editor draws it above itself. */
+  onHeadPlaced?: (placed: boolean) => void;
+  /** Told which block the writer moved into, by a press or the keyboard (the panel's "Selected block" tab). */
+  onPlace?: (block: Block | null) => void;
 }
 
 export function EditorToolbar({
@@ -129,18 +131,67 @@ export function EditorToolbar({
   allowedBlocks,
   hasSections,
   onPicture,
+  head,
+  onHeadPlaced,
+  onPlace,
 }: EditorToolbarProps) {
+  const placeTold = useRef(onPlace);
+  useEffect(() => {
+    placeTold.current = onPlace;
+  });
   const allows = (type: string) => !allowedBlocks || allowedBlocks.includes(type);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [hint, setHint] = useState("");
-  // The window is drawn inside the admin, so the look's colours and font reach it.
-  const [host, setHost] = useState<Element | null>(null);
-  useEffect(() => setHost(document.querySelector(".oks-admin")), []);
+  // The Add panel opens under the Add button, as the board draws it; Escape or a press outside closes it.
+  const panel = useRef<HTMLDivElement>(null);
+  // What the panel's keys act on, as last drawn.
+  const latest = useRef<{ shown: Choice[]; pick: (picked: Choice) => void }>({
+    shown: [],
+    pick: () => undefined,
+  });
+  const close = (back: boolean) => {
+    setOpen(false);
+    setQuery("");
+    if (back) made.current?.start.querySelector<HTMLElement>(".oks-tool-add")?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    const box = panel.current;
+    box?.querySelector<HTMLInputElement>("input")?.focus();
+    // The keys are taken here, before the editor around the toolbar sees them (it keeps Enter for itself).
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      } else if (event.key === "Enter" && (event.target as Element).tagName === "INPUT") {
+        event.preventDefault();
+        event.stopPropagation();
+        const first = latest.current.shown[0];
+        if (first) latest.current.pick(first);
+      }
+    };
+    box?.addEventListener("keydown", key);
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!made.current?.start.contains(target)) close(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      box?.removeEventListener("keydown", key);
+    };
+  }, [open]);
   // The block being written, or the last one written: a press on the toolbar must not lose the place.
   const place = useRef<string | null>(null);
-  // The two places in the editor's toolbar, made once.
-  const made = useRef<{ start: HTMLElement; end: HTMLElement } | null>(null);
-  const [slots, setSlots] = useState<{ start: HTMLElement; end: HTMLElement } | null>(null);
+  // The two places in the editor's toolbar, and the one under it, made once.
+  const made = useRef<{ start: HTMLElement; end: HTMLElement; head: HTMLElement } | null>(null);
+  const [slots, setSlots] = useState<{
+    start: HTMLElement;
+    end: HTMLElement;
+    head: HTMLElement;
+  } | null>(null);
 
   // After every draw: the editor's bar may be new (it is drawn again after its own preview).
   useEffect(() => {
@@ -151,9 +202,14 @@ export function EditorToolbar({
       slot.className = `oks-tools oks-tools-${name}`;
       return slot;
     };
-    made.current ??= { start: make("start"), end: make("end") };
-    const { start, end } = made.current;
+    made.current ??= {
+      start: make("start"),
+      end: make("end"),
+      head: Object.assign(document.createElement("div"), { className: "oks-tools-head" }),
+    };
+    const { start, end, head: under } = made.current;
     if (start.parentElement !== bar) bar.prepend(start);
+    if (under.previousElementSibling !== bar) bar.after(under);
     if (end.parentElement !== bar) {
       // After the letter styles and before the alignment, as the design orders them.
       const after = bar.querySelector('[aria-label="Underline"]');
@@ -161,6 +217,8 @@ export function EditorToolbar({
     }
     setSlots(made.current);
   });
+  const placed = slots !== null && head !== undefined;
+  useEffect(() => onHeadPlaced?.(placed), [placed, onHeadPlaced]);
 
   useEffect(() => {
     const root = editor.current?.element;
@@ -170,6 +228,12 @@ export function EditorToolbar({
       if (row && root.contains(row)) {
         place.current = row.getAttribute("data-block-id");
         setHint("");
+        const id = place.current;
+        // After the editor has taken the press, so a block it has just made is in its list.
+        if (id)
+          requestAnimationFrame(() =>
+            placeTold.current?.(find(editor.current?.getBlocks() ?? [], id) ?? null),
+          );
       }
     };
     root.addEventListener("focusin", note);
@@ -279,17 +343,21 @@ export function EditorToolbar({
     </Button>
   );
 
-  const items: (CommandPaletteItem & { choice: Choice })[] = CHOICES.filter(
+  const offered = CHOICES.filter(
     (c) => allows(c.type) && (c.type !== "linked-section" || hasSections),
-  ).map((c) => ({
-    id: c.id,
-    label: c.label,
-    description: c.hint,
-    group: c.group,
-    icon: draw(c.icon),
-    keywords: [c.group, c.hint],
-    choice: c,
-  }));
+  );
+  const words = query.trim().toLowerCase();
+  const shown = offered.filter(
+    (c) => !words || `${c.label} ${c.hint} ${c.group}`.toLowerCase().includes(words),
+  );
+  const pick = (picked: Choice) => {
+    close(false);
+    // After the panel has given the page back.
+    setTimeout(() => add(picked), 0);
+  };
+  useEffect(() => {
+    latest.current = { shown, pick };
+  });
 
   return (
     <>
@@ -301,12 +369,61 @@ export function EditorToolbar({
                 color="primary"
                 className="oks-tool-add"
                 aria-label="Add a block"
+                aria-expanded={open}
+                aria-haspopup="dialog"
                 startContent={draw(ICONS.plus)}
-                onPress={() => setOpen(true)}
+                onPress={() => (open ? close(true) : setOpen(true))}
               >
                 Add
               </Button>
             </span>,
+            slots.start,
+          )
+        : null}
+      {slots && open
+        ? createPortal(
+            <div ref={panel} className="oks-add-panel" role="dialog" aria-label="Add a block">
+              <TextField
+                className="oks-add-search"
+                label="What do you want to add?"
+                placeholder="What do you want to add?"
+                startIcon={draw(ICONS.search)}
+                value={query}
+                onChange={setQuery}
+              />
+              {GROUPS.map((group) => {
+                const inGroup = shown.filter((c) => c.group === group);
+                if (inGroup.length === 0) return null;
+                const id = `oks-add-${group.replace(/\W+/g, "-").toLowerCase()}`;
+                return (
+                  <div key={group} role="group" aria-labelledby={id}>
+                    <p className="oks-add-group" id={id}>
+                      {group}
+                    </p>
+                    <div className="oks-add-grid">
+                      {inGroup.map((c) => (
+                        <Button
+                          key={c.id}
+                          variant="ghost"
+                          className="oks-add-item"
+                          aria-label={`${c.label}: ${c.hint}`}
+                          startContent={draw(c.icon)}
+                          onPress={() => pick(c)}
+                        >
+                          <span className="oks-add-name">{c.label}</span>
+                          <span className="oks-add-hint">{c.hint}</span>
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {shown.length === 0 ? (
+                <p className="oks-add-none" role="status">
+                  Nothing matches “{query.trim()}”.
+                </p>
+              ) : null}
+            </div>,
             slots.start,
           )
         : null}
@@ -330,22 +447,10 @@ export function EditorToolbar({
             slots.end,
           )
         : null}
+      {slots && head !== undefined ? createPortal(head, slots.head) : null}
       <p className="oks-tool-hint" role="status">
         {hint}
       </p>
-      <CommandPalette
-        {...(host ? { container: host } : {})}
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        items={items}
-        placeholder="What do you want to add?"
-        onSelect={(item) => {
-          setOpen(false);
-          const picked = items.find((i) => i.id === item.id)?.choice;
-          // After the window has given the page back.
-          if (picked) setTimeout(() => add(picked), 0);
-        }}
-      />
     </>
   );
 }

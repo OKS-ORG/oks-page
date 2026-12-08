@@ -1487,7 +1487,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByLabel("Start in").selectOption("writing");
     await page.getByRole("button", { name: "Add new" }).click();
     await page.getByRole("heading", { name: "Edit: My new page", level: 1 }).waitFor();
-    expect(await page.getByLabel(/^Address/).inputValue()).toBe("my-new-page");
+    expect(await page.getByLabel(/^Web address/).inputValue()).toBe("my-new-page");
     expect((await text("/my-new-page")).status).toBe(404); // a draft is not public
     // The writing can be drawn as narrow as a phone, and back.
     const paper = () =>
@@ -4607,6 +4607,130 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.close();
   });
 
+  test("ED-50 the writing editor follows the approved board: a floating toolbar, the Add panel under its button, the Post and Selected block tabs", async () => {
+    const created = await ownerApi.post(site.base + "/api/admin/entries", {
+      data: { type: "post", editor: "writing", title: "Board post" },
+    });
+    const id = ((await created.json()) as { id: string }).id;
+    const page = await ownerPage();
+    try {
+      await page.goto(site.base + `/admin/posts/${id}`);
+      await interactive(page);
+      const bar = page.locator(".oks-paper .text-editor-toolbar");
+      await bar.getByRole("button", { name: "Add a block" }).waitFor();
+      // The toolbar floats above the paper, centred on it, as one bar; underline and alignment are not in it.
+      const barBox = (await bar.boundingBox())!;
+      const paperBox = (await page.locator(".oks-paper").boundingBox())!;
+      expect(barBox.y + barBox.height).toBeLessThanOrEqual(paperBox.y);
+      expect(
+        Math.abs(barBox.x + barBox.width / 2 - (paperBox.x + paperBox.width / 2)),
+      ).toBeLessThan(4);
+      for (const name of ["Underline", "Left", "Center", "Right"])
+        expect(await bar.getByRole("button", { name, exact: true }).isVisible(), name).toBe(false);
+      for (const name of [
+        "Add a block",
+        "Bold",
+        "Italic",
+        "Add a link",
+        "Bulleted list",
+        "Numbered list",
+        "Quote",
+        "Insert image from the library",
+        "Undo",
+        "Redo",
+      ])
+        expect(await bar.getByRole("button", { name, exact: true }).isVisible(), name).toBe(true);
+      // The title is on the paper, under the bar.
+      const title = page.getByLabel(/^Title/);
+      expect((await title.boundingBox())!.y).toBeGreaterThan(paperBox.y);
+
+      // Add opens a panel right under its button, not a window over the page: a search, then three groups in two columns.
+      const add = bar.getByRole("button", { name: "Add a block" });
+      await add.click();
+      const panel = page.getByRole("dialog", { name: "Add a block" });
+      await panel.waitFor();
+      const addBox = (await add.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      expect(panelBox.y).toBeGreaterThanOrEqual(addBox.y + addBox.height);
+      expect(panelBox.y - (addBox.y + addBox.height)).toBeLessThan(24);
+      expect(Math.abs(panelBox.x - addBox.x)).toBeLessThan(16);
+      expect(await panel.locator(".oks-add-group").allInnerTexts()).toEqual([
+        "Text",
+        "Pictures and files",
+        "Layout",
+      ]);
+      const first = (await panel.getByRole("button", { name: /^Paragraph:/ }).boundingBox())!;
+      const second = (await panel.getByRole("button", { name: /^Heading:/ }).boundingBox())!;
+      expect(Math.abs(first.y - second.y)).toBeLessThan(2);
+      expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+      expect(
+        await panel
+          .getByRole("textbox", { name: "What do you want to add?" })
+          .evaluate((input) => input === document.activeElement),
+      ).toBe(true);
+      expect(await violations(page), "the Add panel").toEqual([]);
+      // Escape closes it and gives the place back to Add.
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      expect(await add.evaluate((button) => button === document.activeElement)).toBe(true);
+
+      // Writing, then the search: Enter adds the first match after the line being written.
+      await page.locator(".oks-entry-editor [contenteditable=true]").first().click();
+      await page.keyboard.type("A line to centre.");
+      await add.click();
+      await panel.getByRole("textbox", { name: "What do you want to add?" }).fill("quote");
+      await expect.poll(() => panel.getByRole("button").count()).toBe(1);
+      await page.keyboard.press("Enter");
+      await panel.waitFor({ state: "hidden" });
+      // The quote comes after the line, and the caret moves into it.
+      await expect.poll(() => page.locator(".oks-entry-editor [data-block-id]").count()).toBe(2);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.activeElement?.closest("[data-block-id]") !== null &&
+              !document.activeElement?.closest("[data-block-id]")?.textContent?.includes("A line"),
+          ),
+        )
+        .toBe(true);
+
+      // The panel: two tabs, then the board's rows and words.
+      const side = page.getByRole("complementary", { name: "Settings for this page" });
+      expect(await side.getByRole("tab").allInnerTexts()).toEqual(["Post", "Selected block"]);
+      await side.getByRole("button", { name: "Visible to: Everyone" }).waitFor();
+      await side.getByText("Publish", { exact: true }).waitFor();
+      const choose = side.getByRole("button", { name: "Choose a featured image" });
+      expect((await choose.textContent())?.trim()).toBe("Choose an image");
+      expect(await choose.evaluate((b) => getComputedStyle(b).borderTopStyle)).toBe("dashed");
+      const address = side.getByLabel("Web address");
+      expect((await choose.boundingBox())!.y).toBeLessThan((await address.boundingBox())!.y);
+      expect(await side.locator(".oks-side-address .oksTextFieldStart").textContent()).toBe(
+        "/blog/",
+      );
+      expect(
+        await side.getByRole("textbox", { name: "Short summary" }).getAttribute("placeholder"),
+      ).toBe("Shown in lists and search results");
+
+      // The Selected block tab sets the alignment of the line being written; it is saved with the post.
+      await page.getByText("A line to centre.").click();
+      await side.getByRole("tab", { name: "Selected block" }).click();
+      await expect
+        .poll(() => side.locator('[role="tabpanel"] h2').first().textContent(), { timeout: 5000 })
+        .toBe("Paragraph");
+      await side.locator(".oks-side-align").getByText("Centre", { exact: true }).click();
+      expect(await violations(page), "the Selected block tab").toEqual([]);
+      await saveEditor(page);
+      const body = String(
+        (await db.run("select body from entries where id = ?", [id]))[0]!["body"],
+      );
+      expect(body).toMatch(/"align":\s*"center"/);
+      expect(body).toContain('"quote"');
+    } finally {
+      await page.close();
+      await db.run("delete from entries where id = ?", [id]);
+    }
+  });
+
   test("a post's featured picture and excerpt: chosen beside the writing, shown on the page, in the list and to link previews", async () => {
     const file = await uploadVia("Featured loaf.png", "#a62");
     const created = await ownerApi.post(site.base + "/api/admin/entries", {
@@ -4622,21 +4746,19 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.getByRole("row").filter({ hasText: "Loaves" }).first().waitFor();
     await page.goto(site.base + `/admin/posts/${id}`);
     await tick(page, "Loaves");
-    await openSection(page, "Featured image");
     const card = page.getByRole("region", { name: "Featured image" });
     await card.getByRole("button", { name: "Choose a featured image" }).click();
     await page.getByRole("option", { name: /^Featured-loaf\.png/ }).click();
     await page.getByRole("button", { name: "Use this picture" }).click();
     await card.getByRole("button", { name: "Remove the featured image" }).waitFor();
-    await page.getByRole("textbox", { name: "Excerpt" }).fill("A loaf worth waiting for.");
+    await page.getByRole("textbox", { name: "Short summary" }).fill("A loaf worth waiting for.");
     await saveEditor(page, "seo");
     expect(await violations(page), "the panel").toEqual([]);
     // Both are kept.
     await page.reload();
-    await openSection(page, "Featured image");
     await card.getByRole("button", { name: "Replace the featured image" }).waitFor();
     await expect
-      .poll(() => page.getByRole("textbox", { name: "Excerpt" }).inputValue())
+      .poll(() => page.getByRole("textbox", { name: "Short summary" }).inputValue())
       .toBe("A loaf worth waiting for.");
     // A page with nothing written cannot go live.
     await page.locator(".oks-entry-editor [contenteditable=true]").first().click();
@@ -4656,7 +4778,6 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     expect((await ownerApi.delete(site.base + `/api/admin/media/${file.id}`)).status()).toBe(409);
     // Taken away: gone from the page.
     await page.reload();
-    await openSection(page, "Featured image");
     await card.getByRole("button", { name: "Remove the featured image" }).click();
     await saveEditor(page, "seo");
     await expect
@@ -6428,7 +6549,7 @@ describe.skipIf(!findBrowser())(
       await page.goto(`${site.base}/admin/pages`);
       await page.getByRole("link", { name: "Opening hours" }).click();
       await page.getByRole("heading", { name: "Edit: Opening hours", level: 1 }).waitFor();
-      await page.getByLabel("Address").fill("hours");
+      await page.getByLabel("Web address").fill("hours");
       await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
       await saved();
       const moved = await fetch(site.base + "/opening-hours", { redirect: "manual" });

@@ -92,6 +92,10 @@ export interface EntryEditorProps {
   toolbar?: (tools: EditorTools) => ReactNode;
   /** The screen saves with buttons of its own: it is handed the save, and no Save button is drawn here. */
   registerSave?: (save: () => Promise<void>) => void;
+  /** Told which block the writer is in (or null), for the panel's "Selected block" tab. */
+  onSelectedBlock?: (block: Block | null) => void;
+  /** Drawn at the top of the paper under the toolbar (the title field), as the approved board has it. */
+  head?: ReactNode;
   /** The window that picks a picture from the library; `insert` puts it after the block being written. */
   picturePicker?: (
     isOpen: boolean,
@@ -129,7 +133,11 @@ export function EntryEditor({
   toolbar,
   registerSave,
   picturePicker,
+  onSelectedBlock,
+  head,
 }: EntryEditorProps) {
+  // The head is drawn above the editor until its place under the toolbar is ready (on the server, and the first moment).
+  const [headPlaced, setHeadPlaced] = useState(false);
   linkable = savedSections ?? [];
   const editor = useRef<TextEditorHandle>(null);
   const [blocks, setBlocks] = useState(initialBlocks);
@@ -193,6 +201,7 @@ export function EntryEditor({
   return (
     <div className="oks-entry-editor">
       {toolbar ? <div className="oks-entry-toolbar">{toolbar(tools)}</div> : null}
+      {headPlaced ? null : head}
       <TextEditor
         ref={editor}
         label={label}
@@ -201,6 +210,7 @@ export function EntryEditor({
         {...(onVideoUpload ? { onVideoUpload } : {})}
         value={blocks}
         {...(allowedBlocks ? { allowedBlocks } : {})}
+        {...(onSelectedBlock ? { onSelectionChange: onSelectedBlock } : {})}
         onChange={(next) => {
           setBlocks(next);
           setDirty(true);
@@ -212,6 +222,10 @@ export function EntryEditor({
         editor={editor}
         {...(allowedBlocks ? { allowedBlocks } : {})}
         hasSections={(savedSections ?? []).length > 0}
+        {...(head !== undefined
+          ? { head: headPlaced ? head : null, onHeadPlaced: setHeadPlaced }
+          : {})}
+        {...(onSelectedBlock ? { onPlace: onSelectedBlock } : {})}
         {...(picturePicker
           ? {
               onPicture: (after: string | null) => {

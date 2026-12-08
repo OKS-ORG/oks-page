@@ -4,7 +4,7 @@ import { Modal } from "@oks-page/admin";
 import type { FieldDef, InsertableSection } from "@oks-page/core";
 import dynamic from "next/dynamic";
 import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
-import { Alert, Button, TextField } from "oks-ui";
+import { Alert, Button, Tab, Tabs, TextField } from "oks-ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Block } from "oks-ui";
 import {
@@ -33,6 +33,7 @@ import {
 } from "./entry-panel-sections";
 import { ClosedSection } from "./panel-section";
 import { EntryStatusPanel } from "./entry-status-panel";
+import { alignBlock, BlockSettings } from "./entry-block-settings";
 import { EditorBar, type PaperSize } from "./editor-bar";
 
 // A page or post uses one of the two editors: only that one's script is loaded (audit Q7). The writing editor brings
@@ -345,6 +346,11 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const revision = useRef(props.revision);
   const [revisionNo, setRevisionNo] = useState(props.revision);
   const [trashing, setTrashing] = useState(false);
+  // The panel's tab, and the block the writer is in (the "Selected block" tab).
+  const [sideTab, setSideTab] = useState("entry");
+  const [chosen, setChosen] = useState<Block | null>(null);
+  // The first tab is named after what is edited: "Post", "Page", or the singular of a content type's list.
+  const kindName = props.listLabel.replace(/ies$/, "y").replace(/s$/, "");
   // Autosave: a counter that goes up with every change, and the latest content to send.
   const [changes, setChanges] = useState(0);
   const blocksNow = useRef(props.blocks);
@@ -465,9 +471,10 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     return send(blocksNow.current, false);
   };
 
-  // The settings of the page beside the writing; in the layout editor they sit under the settings of the block.
-  const side = (
-    <aside className="oks-edit-side" aria-label="Settings for this page">
+  // The settings of the page beside the writing, in the board's order; in the layout editor they sit under the settings
+  // of the block.
+  const panel = (
+    <>
       <EntryStatusPanel
         saved={saved}
         canPublish={props.canPublish}
@@ -478,14 +485,15 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         onPublishAt={setScheduledAt}
         timeZone={props.timeZone ?? null}
       />
+      {props.showTerms ? <FeaturedImageSection extras={extras} closed={false} /> : null}
       <section className="oks-side-card">
-        <h2>Address</h2>
+        <h2>Web address</h2>
         <TextField
           className="oks-side-unlabelled oks-side-address"
           name="slug"
-          label="Address"
-          // The start slot holds the site's name and the type's part of the address, as the boards draw it.
-          startIcon={<span>{`${props.siteHost}/${props.prefix}`}</span>}
+          label="Web address"
+          // The start slot holds the type's part of the address, as the board draws it (/blog/).
+          startIcon={<span>{`/${props.prefix}`}</span>}
           required
           value={slugPart}
           onChange={setSlugPart}
@@ -511,12 +519,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         me={props.me}
       />
       {/* What the boards do not draw follows, closed (the founder's choice). */}
-      {props.showTerms ? (
-        <>
-          <FeaturedImageSection extras={extras} closed />
-          <TemplateSection extras={extras} closed />
-        </>
-      ) : null}
+      {props.showTerms ? <TemplateSection extras={extras} closed /> : null}
       <EntryFields defs={defs} values={values} onChange={setValues} />
       {props.checkAccessibility ? (
         <EntryAccessibility
@@ -549,7 +552,62 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
           </Button>
         ) : null}
       </div>
-    </aside>
+    </>
+  );
+  // The writing editor's panel has two tabs, as the board draws them: the page or post, and the block being written.
+  const side =
+    props.editor === "layout" ? (
+      <aside className="oks-edit-side" aria-label="Settings for this page">
+        {panel}
+      </aside>
+    ) : (
+      <aside className="oks-edit-side" aria-label="Settings for this page">
+        <Tabs
+          aria-label="Settings"
+          className="oks-side-tabs"
+          variant="underlined"
+          color="primary"
+          keyboardActivation="manual"
+          shouldSelectOnPressUp
+          selectedKey={sideTab}
+          onSelectionChange={(key) => setSideTab(String(key))}
+        >
+          <Tab key="entry" title={kindName}>
+            {sideTab === "entry" ? <div className="oks-side-panel">{panel}</div> : null}
+          </Tab>
+          <Tab key="block" title="Selected block">
+            {sideTab === "block" ? (
+              <div className="oks-side-panel">
+                <BlockSettings
+                  block={chosen}
+                  onAlign={(id, align) => {
+                    const next = alignBlock(blocksNow.current, id, align);
+                    replaceBlocksNow.current?.(next);
+                    blocksNow.current = next;
+                    setChanges((n) => n + 1);
+                    setChosen((block) =>
+                      block && block.id === id
+                        ? { ...block, props: { ...block.props, align } }
+                        : block,
+                    );
+                  }}
+                />
+              </div>
+            ) : null}
+          </Tab>
+        </Tabs>
+      </aside>
+    );
+
+  const titleField = (
+    <TextField
+      className="oks-title-field"
+      name="title"
+      label="Title"
+      required
+      value={title}
+      onChange={setTitle}
+    />
   );
 
   return (
@@ -605,14 +663,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
             className={props.editor === "layout" ? "oks-layout-wrap" : "oks-paper"}
             data-size={paperSize}
           >
-            <TextField
-              className="oks-title-field"
-              name="title"
-              label="Title"
-              required
-              value={title}
-              onChange={setTitle}
-            />
+            {/* In the writing editor the title sits under the floating toolbar, as the board has it. */}
+            {props.editor === "layout" ? titleField : null}
             {props.editor === "layout" ? (
               <LayoutEditor
                 label="Content"
@@ -699,6 +751,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                   registerSave={(save) => {
                     saveNow.current = save;
                   }}
+                  onSelectedBlock={setChosen}
+                  head={titleField}
                 />
               </>
             )}

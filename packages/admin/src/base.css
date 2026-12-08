@@ -1908,14 +1908,14 @@ main .oks-list-tabs > a[aria-current="page"] {
   background: var(--adm-card);
   border-inline-start: 1px solid var(--adm-line);
 }
-.oks-edit-side > * {
+:is(.oks-edit-side, .oks-side-panel) > * {
   box-sizing: border-box;
   margin: 0;
   padding: 16px 20px;
   border: 0;
   border-bottom: 1px solid var(--adm-line);
 }
-.oks-edit-side > * > * + * {
+:is(.oks-edit-side, .oks-side-panel) > * > * + * {
   margin-top: 12px;
 }
 .oks-edit-side h2,
@@ -2102,7 +2102,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-copies li > span {
   flex: 1 1 16rem;
 }
-.oks-edit-side > .oks-side-closed {
+:is(.oks-edit-side, .oks-side-panel) > .oks-side-closed {
   padding-block: 4px;
 }
 .oks-admin .oks-side-closed :is(.oksAccordionTrigger, .oksAccordionPanelInner) {
@@ -2127,7 +2127,7 @@ main .oks-list-tabs > a[aria-current="page"] {
 .oks-side-body > :is(.oksTextField, .oksTextAreaField, .oksSelectField) {
   align-self: stretch;
 }
-.oks-edit-side > .oks-side-foot {
+:is(.oks-edit-side, .oks-side-panel) > .oks-side-foot {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3566,7 +3566,7 @@ html:has(.oks-set-form > .oks-save-bar:not([data-state="clean"])) {
   color: var(--adm-on-accent);
 }
 /* A line that only speaks when something happens takes no card of its own while it is silent. */
-.oks-admin .oks-edit-side > p:empty {
+.oks-admin :is(.oks-edit-side, .oks-side-panel) > p:empty {
   height: 0;
   margin: 0;
   padding: 0;
@@ -6039,4 +6039,185 @@ img.oks-profile-face[width="80"] {
 .oks-admin .oks-library-shapes .oksButton:focus-visible::before {
   outline: 3px solid var(--adm-ring);
   outline-offset: 2px;
+}
+
+/* ---- The editor as on the approved board (step 295) ---- */
+/* The panel's two tabs; the sections of a tab are drawn as the panel's own were. */
+.oks-edit-side > .oks-side-tabs {
+  padding: 0;
+  border-bottom: 0;
+}
+.oks-edit-side > .oks-side-tabs > * + * {
+  margin-top: 0;
+}
+.oks-side-tabs [role="tablist"] {
+  padding-inline: 20px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.oks-side-panel {
+  display: flex;
+  flex-direction: column;
+}
+/* No featured image yet: a dashed box to press. */
+.oks-admin .oks-side-image .oks-side-image-choose {
+  width: 100%;
+  height: 72px;
+  border-style: dashed;
+  border-color: var(--adm-edge);
+  background: transparent;
+  color: var(--adm-muted);
+  font-weight: 500;
+}
+.oks-side-align {
+  width: 100%;
+}
+/* The tabs read like the board's: small words. */
+.oks-admin .oks-side-tabs [role="tab"] {
+  font-size: 13px;
+  font-weight: 500;
+}
+/* The type's part of the address (/blog/) is short: it is shown whole. */
+.oks-admin .oks-side-address .oksTextFieldControl .oksTextFieldStart {
+  flex: none;
+  max-width: 50%;
+}
+/* The writing editor's toolbar floats above the paper, centred, as one bar (G1). Underline and the alignment moved to the
+   Selected block tab (the founder, 7 December 2026); Ctrl+U still underlines. */
+.oks-admin .oks-edit[data-editor="writing"] .oks-edit-main {
+  /* The bar's room (64) and a gap above it (16). */
+  padding-top: calc(64px + 16px);
+}
+.oks-admin .oks-paper .text-editor > .text-editor-toolbar {
+  top: 8px;
+  z-index: 5;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  /* Lifted over the paper's own room (48) and its own (64). */
+  margin: calc(-48px - 64px) auto 24px;
+  padding: 4px 8px;
+  /* The editor reaches 40 px into the paper's left room (see above); the bar is centred on the paper. */
+  translate: 20px 0;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+}
+.oks-admin
+  .oks-paper
+  .text-editor-toolbar
+  > :is([aria-label="Underline"], [aria-label="Left"], [aria-label="Center"], [aria-label="Right"]),
+.oks-admin .oks-paper .text-editor-toolbar > .toolbar-separator {
+  display: none;
+}
+/* A phone, or the paper at phone width: the bar stays at the top of the paper, taking a second line if it needs one. */
+@media (max-width: 600px) {
+  .oks-admin .oks-edit[data-editor="writing"] .oks-edit-main {
+    padding-top: 16px;
+  }
+  .oks-admin .oks-paper .text-editor > .text-editor-toolbar {
+    margin: 0 0 16px;
+    translate: none;
+  }
+  .oks-admin .oks-paper .oks-tools-head {
+    padding-inline-start: 0;
+  }
+}
+.oks-admin .oks-paper[data-size="phone"] .text-editor > .text-editor-toolbar {
+  translate: none;
+}
+/* The title sits under the floating bar, in line with the writing (the editor reaches 40 px to the left). */
+.oks-admin .oks-paper .oks-tools-head {
+  padding-inline-start: 40px;
+  margin-bottom: 8px;
+}
+/* The block being written has a thin outline in the look's colour, as on the board. */
+.oks-admin .oks-paper .text-editor [data-block-id]:focus-within {
+  outline: 1px solid var(--adm-a1);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+/* The device switch is quiet: a grey track, the chosen size on white (G10). */
+.oks-admin .oks-editbar .oks-editbar-sizes {
+  background: var(--adm-soft);
+}
+.oks-admin .oks-editbar .oks-editbar-sizes .oksSegmentedThumb {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+}
+.oks-admin .oks-editbar .oks-editbar-sizes .oksSegmentedOption[aria-checked="true"] {
+  color: inherit;
+  font-weight: 600;
+}
+/* The Add panel opens under the Add button: a search, then the blocks in two columns by group (G2). */
+.oks-admin .oks-paper .text-editor-toolbar .oks-add-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+  box-shadow: var(--oks-shadow-lg);
+  text-align: start;
+}
+.oks-admin .oks-add-panel .oks-add-search .oksTextFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-add-panel .oks-add-search {
+  margin: 0 0 8px;
+}
+.oks-add-panel .oks-add-group {
+  margin: 8px 0 4px;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-muted);
+}
+.oks-add-panel .oks-add-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.oks-admin .oks-add-panel .oks-add-item {
+  justify-content: flex-start;
+  gap: 12px;
+  height: auto;
+  min-height: 40px;
+  padding: 4px 8px;
+  text-align: start;
+  font-weight: 400;
+}
+.oks-admin .oks-add-panel .oks-add-item .oksButtonLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.oks-add-panel .oks-add-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+.oks-add-panel .oks-add-hint {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+.oks-add-panel .oks-add-none {
+  margin: 8px 4px;
+  color: var(--adm-muted);
+}
+/* The writing editor fills the screen under its bar, so the panel's white reaches the bottom (as the board draws it). */
+.oks-admin .oks-edit[data-editor="writing"] {
+  min-height: calc(100vh - 64px);
 }

@@ -109,20 +109,20 @@ export function TagsSection({ extras }: { extras: EntryExtras }) {
 export function ExcerptSection({ extras }: { extras: EntryExtras }) {
   const { card, setCard, problems } = extras;
   return (
-    <PanelSection title="Excerpt">
+    <PanelSection title="Short summary">
       {card ? (
         <TextAreaField
           className="oks-side-unlabelled"
           name="excerpt"
-          label="Excerpt"
-          description="A summary for lists. Empty: the first words of the text are shown."
+          label="Short summary"
+          placeholder="Shown in lists and search results"
           rows={4}
           maxLength={EXCERPT_MAX}
           value={card.excerpt}
           onChange={(excerpt) => setCard({ excerpt })}
         />
       ) : (
-        <Waiting problem={problems.seo} what="excerpt" />
+        <Waiting problem={problems.seo} what="short summary" />
       )}
     </PanelSection>
   );
@@ -146,14 +146,15 @@ function FeaturedImage({ extras }: { extras: EntryExtras }) {
   }, [picture]);
   if (!card) return <Waiting problem={problems.seo} what="featured image" />;
   return (
-    <div className="oks-side-image">
+    <div className="oks-side-image" data-empty={picture ? undefined : "true"}>
       {picture && shown ? <img src={shown.url} alt={shown.alt} /> : null}
       <Button
-        variant="link"
+        variant={picture ? "link" : "bordered"}
+        className={picture ? undefined : "oks-side-image-choose"}
         aria-label={picture ? "Replace the featured image" : "Choose a featured image"}
         onPress={() => setOpen(true)}
       >
-        {picture ? "Replace" : "Choose image"}
+        {picture ? "Replace" : "Choose an image"}
       </Button>
       {picture ? (
         <Button
