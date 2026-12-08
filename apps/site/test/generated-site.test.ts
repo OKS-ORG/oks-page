@@ -21,6 +21,8 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
   beforeAll(async () => {
     generateProject({
       dir,
+      siteName: "Made by the installer",
+      samples: true,
       database: "sqlite",
       storage: "local",
       packageManager: "pnpm",
@@ -74,7 +76,8 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
 
     const page = await browser.newPage();
     await page.goto(base + "/admin/setup");
-    await page.getByLabel("Site name").fill("Made by the installer");
+    // The installer's answers (.oks/setup.json, step 298): the wizard starts with the site's name filled in.
+    expect(await page.getByLabel("Site name").inputValue()).toBe("Made by the installer");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Your name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");

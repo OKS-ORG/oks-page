@@ -14,6 +14,7 @@ import { Alert, Button } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./admin-request";
 import { ChoiceCard } from "./choice-card";
+import { ColourDot, LookSwatches } from "./look-swatches";
 
 const MODES: { value: AppearanceMode; label: string; note: string }[] = [
   { value: "light", label: "Light", note: "Always light" },
@@ -128,12 +129,7 @@ export function AppearanceScreen({
                 checked={a.look === key}
                 onChange={(value) => void change({ look: value as LookKey })}
               >
-                <span className="oks-look-swatches" aria-hidden="true">
-                  <span style={{ background: look.light.ground }} />
-                  <span style={{ background: look.light.card }} />
-                  <span style={{ background: look.light.accent }} />
-                  <span style={{ background: look.dark.ground }} />
-                </span>
+                <LookSwatches light={look.light} dark={look.dark} />
                 <span className="oks-choice-name">{look.name}</span>
               </ChoiceCard>
             );
@@ -168,12 +164,13 @@ export function AppearanceScreen({
               aria-label={c.label}
               aria-pressed={a.accent === c.value}
               data-own={c.value === "" ? "true" : "false"}
-              style={c.value ? { background: c.value } : undefined}
               onClick={() => {
                 setTyped(c.value);
                 void change({ accent: c.value });
               }}
-            />
+            >
+              {c.value ? <ColourDot colour={c.value} /> : null}
+            </button>
           ))}
           <label className="oks-accent-type">
             <span>Your own colour</span>

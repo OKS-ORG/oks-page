@@ -3,6 +3,7 @@ import { isSetupDone, SITE_LANGUAGES } from "@oks-page/core";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getRunner } from "./db";
+import { readInstallerAnswers } from "./installer-answers";
 import { SetupWizard } from "./wizard";
 
 export const metadata: Metadata = { title: "Set up your site", robots: { index: false } };
@@ -20,7 +21,7 @@ export default async function SetupPage() {
           </p>
         </>
       ) : (
-        <SetupWizard languages={SITE_LANGUAGES} />
+        <SetupWizard languages={SITE_LANGUAGES} defaults={readInstallerAnswers()} />
       )}
     </main>
   );

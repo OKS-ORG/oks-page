@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { request } from "./admin-request";
 import { ACCENTS } from "./appearance-screen";
 import { ChoiceCard } from "./choice-card";
+import { ColourDot, LookSwatches } from "./look-swatches";
 import { uploadFile } from "./media-client";
 import { MediaPicker } from "./media-picker";
 import { WizardFoot } from "./wizard-parts";
@@ -108,12 +109,7 @@ export function LookStep({ onDone }: { onDone: () => void }) {
                   checked={a.look === key}
                   onChange={(value) => void change({ look: value as LookKey })}
                 >
-                  <span className="oks-look-swatches" aria-hidden="true">
-                    <span style={{ background: LOOKS[key].light.ground }} />
-                    <span style={{ background: LOOKS[key].light.card }} />
-                    <span style={{ background: LOOKS[key].light.accent }} />
-                    <span style={{ background: LOOKS[key].dark.ground }} />
-                  </span>
+                  <LookSwatches light={LOOKS[key].light} dark={LOOKS[key].dark} />
                   <span className="oks-choice-name">{LOOKS[key].name}</span>
                 </ChoiceCard>
               ))}
@@ -131,8 +127,9 @@ export function LookStep({ onDone }: { onDone: () => void }) {
                   onChange={(value) => void change({ accent: value })}
                   className="oks-accent-choice"
                   label={c.label}
-                  style={{ background: c.value || LOOKS[a.look].light.accent }}
-                />
+                >
+                  <ColourDot colour={c.value || LOOKS[a.look].light.accent} />
+                </ChoiceCard>
               ))}
             </div>
           </fieldset>

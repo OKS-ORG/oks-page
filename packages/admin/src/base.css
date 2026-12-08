@@ -1521,18 +1521,27 @@ main .oks-list-tabs > a[aria-current="page"] {
   max-width: 760px;
 }
 .oks-look-swatches {
-  display: flex;
+  display: block;
   margin-bottom: 12px;
 }
-.oks-look-swatches > span {
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--adm-card);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--adm-line);
+.oks-look-swatch-ring {
+  fill: var(--adm-line);
 }
-.oks-look-swatches > span + span {
-  margin-inline-start: -8px;
+.oks-look-swatch {
+  stroke: var(--adm-card);
+  stroke-width: 2;
+}
+/* One colour filling its round choice (look-swatches.tsx): under the invisible radio button, so clicks reach it. */
+.oks-colour-dot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.oks-accent-dot {
+  position: relative;
 }
 .oks-accent-row {
   display: flex;
@@ -6575,9 +6584,14 @@ img.oks-profile-face[width="80"] {
 /* ---- Sign in and password reset as the board draws them (Batch 9, step 297): a narrow card, a 24 px title, a line
    under it, round pictures for "done" and "waiting", grey notes, and a link back to sign in. ---- */
 .oks-admin > main:not(:has(> .oks-wizard)) {
-  width: min(100% - 32px, 464px);
-  padding: 32px;
   gap: 16px;
+}
+/* On a phone the card keeps the full-width padding of the entry screens (the rule above, max-width 560px). */
+@media (min-width: 561px) {
+  .oks-admin > main:not(:has(> .oks-wizard)) {
+    width: min(100% - 32px, 464px);
+    padding: 32px;
+  }
 }
 .oks-admin > main h1 {
   font-size: 24px;
@@ -6699,12 +6713,6 @@ img.oks-profile-face[width="80"] {
 }
 .oks-passkey > .oksButton {
   font-weight: 600;
-}
-@media (max-width: 560px) {
-  .oks-admin > main:not(:has(> .oks-wizard)) {
-    width: 100%;
-    padding: 96px 20px 32px;
-  }
 }
 /* One 16 px rhythm between the blocks of a sign-in card, as on the board. */
 .oks-admin > main:not(:has(> .oks-wizard)) > form > *,

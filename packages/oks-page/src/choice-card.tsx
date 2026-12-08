@@ -1,7 +1,7 @@
 "use client";
 // One choice drawn as a card; the real radio button inside it is what the keyboard and screen readers use. Used by the setup
 // wizard and the Appearance screen.
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export function ChoiceCard({
   name,
@@ -11,7 +11,6 @@ export function ChoiceCard({
   children,
   className,
   label,
-  style,
 }: {
   name: string;
   value: string;
@@ -22,10 +21,9 @@ export function ChoiceCard({
   className?: string;
   /** The name read out when the card shows no words. */
   label?: string;
-  style?: CSSProperties;
 }) {
   return (
-    <label className={className ?? "oks-choice"} data-checked={checked} style={style}>
+    <label className={className ?? "oks-choice"} data-checked={checked}>
       <input
         type="radio"
         name={name}

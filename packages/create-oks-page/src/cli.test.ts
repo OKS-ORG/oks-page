@@ -14,7 +14,15 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { main, type Io } from "./cli.js";
 import { EXPORT_REMOVED, generateProject, newSecret, PRODUCT, projectFiles } from "./generate.js";
-import { complete, detectPackageManager, parseArgs, UsageError } from "./options.js";
+import {
+  complete,
+  detectPackageManager,
+  folderFromName,
+  nameFromFolder,
+  parseArgs,
+  UsageError,
+} from "./options.js";
+import { drawAnswered, drawChoice, pressKey } from "./terminal.js";
 
 describe("the options", () => {
   test("flags are read, and the defaults are SQLite, local uploads and installing", () => {
@@ -25,6 +33,8 @@ describe("the options", () => {
     });
     expect(complete(parseArgs(["my-site"]), "pnpm/10.28.0 npm/? node/v22")).toEqual({
       dir: "my-site",
+      siteName: "My Site",
+      samples: true,
       database: "sqlite",
       storage: "local",
       packageManager: "pnpm",
@@ -55,10 +65,83 @@ describe("the options", () => {
     expect(refused(["a", "--db", "postgres", "--database-url", "mysql://x"])).toMatch(
       /must start with postgres/,
     );
-    expect(refused(["a", "--storage", "s3"])).toMatch(/--storage must be one of: local/);
+    expect(refused(["a", "--storage", "ftp"])).toMatch(/--storage must be one of: local, s3/);
+    expect(refused(["a", "--storage", "s3"])).toMatch(/S3 storage needs --s3-bucket/);
+    expect(
+      refused(["a", "--storage", "s3", "--s3-bucket", "my bucket", "--s3-access-key-id", "k"]),
+    ).toMatch(/cannot have spaces/);
     expect(refused(["a", "b"])).toMatch(/Only one folder name/);
     expect(refused(["a", "--nope"])).toMatch(/Unknown option --nope/);
     expect(refused(["a", "--db"])).toMatch(/--db needs a value/);
+  });
+});
+
+describe("the board's questions (step 298)", () => {
+  test("the site's name and the folder come from each other", () => {
+    expect(nameFromFolder("my-site")).toBe("My Site");
+    expect(nameFromFolder("/home/anna/garden_notes/")).toBe("Garden Notes");
+    expect(folderFromName("Anna’s Café Garden")).toBe("annas-cafe-garden");
+    expect(folderFromName("!!!")).toBe("my-site");
+    expect(complete(parseArgs(["--name", "Anna's Garden"]))).toMatchObject({
+      dir: "annas-garden",
+      siteName: "Anna's Garden",
+    });
+  });
+
+  test("a choice is drawn with a dot on the chosen answer, and the arrow keys move it round", () => {
+    const db = [
+      { label: "SQLite", note: "no setup, best to start" },
+      { label: "PostgreSQL", note: "paste a connection address" },
+    ];
+    const lines = drawChoice("Database", db, 1);
+    expect(lines[0]).toMatch(/^◆ {2}Database +○ SQLite \(no setup, best to start\)$/);
+    expect(lines[1]).toMatch(/● PostgreSQL \(paste a connection address\)$/);
+    expect(lines.at(-1)).toContain("↑ ↓ or ← → to choose  ·  Enter to confirm  ·  Esc to quit");
+    expect(drawChoice("Add sample content?", [{ label: "Yes" }, { label: "No" }], 0)[0]).toMatch(
+      /● Yes {3}○ No$/,
+    );
+    expect(drawAnswered("Database", "SQLite")).toMatch(/^◇ {2}Database {15}SQLite$/);
+    expect(pressKey(0, 2, { name: "down" })).toEqual({ index: 1 });
+    expect(pressKey(1, 2, { name: "right" })).toEqual({ index: 0 });
+    expect(pressKey(0, 2, { name: "up" })).toEqual({ index: 1 });
+    expect(pressKey(1, 2, { name: "return" })).toEqual({ done: 1 });
+    expect(pressKey(1, 2, { name: "escape" })).toEqual({ quit: true });
+    expect(pressKey(1, 2, { name: "c", ctrl: true })).toEqual({ quit: true });
+  });
+
+  test("S3 storage writes its settings to .env, and the answers for the wizard to .oks/setup.json", () => {
+    const base = mkdtempSync(join(tmpdir(), "oks-s3-"));
+    try {
+      const made = generateProject(
+        complete({
+          dir: join(base, "s3"),
+          yes: true,
+          siteName: "Anna's Garden",
+          samples: false,
+          storage: "s3",
+          s3: {
+            bucket: "pics",
+            accessKeyId: "AKID",
+            secretAccessKey: "s3cret",
+            endpoint: "https://r2.example.com",
+          },
+        }),
+      );
+      const env = readFileSync(join(made.dir, ".env"), "utf8");
+      expect(env).toContain(
+        "OKS_STORAGE=s3\nOKS_S3_BUCKET=pics\nOKS_S3_ENDPOINT=https://r2.example.com",
+      );
+      expect(env).toContain("OKS_S3_ACCESS_KEY_ID=AKID\nOKS_S3_SECRET_ACCESS_KEY=s3cret");
+      expect(env).not.toContain("OKS_S3_REGION");
+      expect(JSON.parse(readFileSync(join(made.dir, ".oks", "setup.json"), "utf8"))).toEqual({
+        siteName: "Anna's Garden",
+        samples: false,
+      });
+      // .oks is not committed: the answers stay on this computer.
+      expect(readFileSync(join(made.dir, ".gitignore"), "utf8").split("\n")).toContain(".oks");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
 
@@ -222,7 +305,7 @@ describe("the command", () => {
   });
   afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-  function terminal(answers: string[] = [], interactive = false) {
+  function terminal(answers: (string | number)[] = [], interactive = false) {
     const out: string[] = [];
     const asked: string[] = [];
     const ran: string[][] = [];
@@ -231,7 +314,15 @@ describe("the command", () => {
       out: (text) => out.push(text),
       ask: async (question) => {
         asked.push(question);
-        return answers.shift() ?? "";
+        return String(answers.shift() ?? "");
+      },
+      askSecret: async (question) => {
+        asked.push(`${question} (hidden)`);
+        return String(answers.shift() ?? "");
+      },
+      choose: async (question) => {
+        asked.push(question);
+        return Number(answers.shift() ?? 0);
       },
       run: (command, args) => {
         ran.push([command, ...args]);
@@ -248,11 +339,16 @@ describe("the command", () => {
     expect(t.asked).toEqual([]);
     expect(t.ran).toEqual([["pnpm", "install"]]);
     expect(existsSync(join(base, "site", "package.json"))).toBe(true);
-    expect(t.out.join("\n")).toContain("http://localhost:3000/admin/setup");
+    expect(t.out.join("\n")).toContain(
+      "Then open http://localhost:3000/admin to finish the setup.",
+    );
     // The words of the design: a title, what was chosen, a tick for each thing done, then what to do next.
     const said = t.out.join("\n");
     expect(said).toContain("create a new site");
-    expect(said).toContain("◇ Database        SQLite");
+    expect(said).toMatch(/◇ {2}Site name {14}Site\n/);
+    expect(said).toMatch(/◇ {2}Database {15}SQLite\n/);
+    expect(said).toMatch(/◇ {2}Media storage {10}This computer \(\.\/uploads\)\n/);
+    expect(said).toMatch(/◇ {2}Add sample content\? {4}Yes/);
     expect(said).toContain("✓ Wrote .env with a new secret key");
     expect(said).toContain("✓ Installed everything with pnpm");
     expect(said).toContain("Next:\n   cd ");
@@ -266,12 +362,60 @@ describe("the command", () => {
     expect(t.out.join("\n")).toContain("npm install");
   });
 
-  test("on a terminal it asks for what the flags left out", async () => {
-    const t = terminal([join(base, "asked"), "postgres", "postgres://u:p@h/db"], true);
-    expect(await main(["--no-install"], t.io, "pnpm/10")).toBe(0);
-    expect(t.asked).toHaveLength(3);
-    expect(readFileSync(join(base, "asked", ".env"), "utf8")).toContain(
-      "OKS_DATABASE_URL=postgres://u:p@h/db",
+  test("on a terminal it asks the board's questions in order, for what the flags left out", async () => {
+    const t = terminal(
+      ["Anna's Garden", 1, "postgres://u:p@h/db", 1, "pics", "", "eu-west-1", "AKID", "s3cret", 1],
+      true,
+    );
+    expect(await main([join(base, "asked"), "--no-install"], t.io, "pnpm/10")).toBe(0);
+    expect(t.asked).toEqual([
+      "Site name",
+      "Database",
+      "Connection address",
+      "Media storage",
+      "Bucket",
+      "Endpoint",
+      "Region",
+      "Access key ID",
+      "Secret access key (hidden)",
+      "Add sample content?",
+    ]);
+    const env = readFileSync(join(base, "asked", ".env"), "utf8");
+    expect(env).toContain("OKS_DATABASE_URL=postgres://u:p@h/db");
+    expect(env).toContain("OKS_S3_REGION=eu-west-1");
+    expect(env).toContain("OKS_S3_SECRET_ACCESS_KEY=s3cret");
+    expect(env).not.toContain("OKS_S3_ENDPOINT");
+    expect(JSON.parse(readFileSync(join(base, "asked", ".oks", "setup.json"), "utf8"))).toEqual({
+      siteName: "Anna's Garden",
+      samples: false,
+    });
+    const said = t.out.join("\n");
+    expect(said).toMatch(/◇ {2}Database {15}PostgreSQL/);
+    expect(said).toMatch(/◇ {2}Media storage {10}S3-compatible storage \(pics\)/);
+    // The secret is never shown.
+    expect(said).not.toContain("s3cret");
+  });
+
+  test("the S3 secret key can come from OKS_S3_SECRET_ACCESS_KEY; without it --yes is refused", async () => {
+    const flags = [
+      "--storage",
+      "s3",
+      "--s3-bucket",
+      "pics",
+      "--s3-access-key-id",
+      "AKID",
+      "--yes",
+      "--no-install",
+    ];
+    const without = terminal();
+    expect(await main([join(base, "a"), ...flags], without.io)).toBe(2);
+    expect(without.out.join("\n")).toContain("S3 storage needs --s3-bucket");
+    const t = terminal();
+    t.io.env = { OKS_S3_SECRET_ACCESS_KEY: "from-env" };
+    expect(await main([join(base, "b"), ...flags], t.io)).toBe(0);
+    expect(t.asked).toEqual([]);
+    expect(readFileSync(join(base, "b", ".env"), "utf8")).toContain(
+      "OKS_S3_SECRET_ACCESS_KEY=from-env",
     );
   });
 

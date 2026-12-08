@@ -10,6 +10,7 @@ import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { adminMove } from "./admin-navigation";
 import { ChoiceCard } from "./choice-card";
+import type { InstallerAnswers } from "./installer-answers";
 import { PasswordStrength } from "./password-strength";
 import { BackupStep, TwoFactorStep, WizardFoot, WizardFrame } from "./wizard-parts";
 import { LookStep } from "./wizard-look";
@@ -91,14 +92,21 @@ function browserLanguage(languages: SiteLanguageChoice[]): string {
   return languages.some((l) => l.tag === base) ? base : "en";
 }
 
-export function SetupWizard({ languages }: { languages: SiteLanguageChoice[] }) {
+export function SetupWizard({
+  languages,
+  defaults = {},
+}: {
+  languages: SiteLanguageChoice[];
+  /** What the installer was told (.oks/setup.json): the name, and whether to add the sample pages. */
+  defaults?: InstallerAnswers;
+}) {
   const [phase, setPhase] = useState<Phase>("site");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   // The answers are kept here: only the fields of the step on screen exist.
   const [answers, setAnswers] = useState(() => ({
-    siteName: "",
+    siteName: defaults.siteName ?? "",
     tagline: "",
     language: browserLanguage(languages),
     purpose: "blog",
@@ -106,7 +114,7 @@ export function SetupWizard({ languages }: { languages: SiteLanguageChoice[] }) 
     email: "",
     password: "",
     twoFactor: true,
-    starter: "sample",
+    starter: defaults.samples === false ? "empty" : "sample",
   }));
   const set =
     <K extends keyof typeof answers>(key: K) =>

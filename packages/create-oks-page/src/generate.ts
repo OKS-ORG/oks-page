@@ -100,10 +100,28 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     "# The public address of the site, once it has one (it decides whether cookies are Secure).",
     "# OKS_SITE_URL=https://example.com",
     "",
+    ...(options.s3
+      ? [
+          "# Media storage: an S3-compatible bucket.",
+          "OKS_STORAGE=s3",
+          `OKS_S3_BUCKET=${options.s3.bucket}`,
+          ...(options.s3.region ? [`OKS_S3_REGION=${options.s3.region}`] : []),
+          ...(options.s3.endpoint ? [`OKS_S3_ENDPOINT=${options.s3.endpoint}`] : []),
+          `OKS_S3_ACCESS_KEY_ID=${options.s3.accessKeyId}`,
+          `OKS_S3_SECRET_ACCESS_KEY=${options.s3.secretAccessKey}`,
+          "",
+        ]
+      : []),
   ].join("\n");
   return [
     { path: "package.json", content: JSON.stringify(packageJson, null, 2) + "\n" },
     { path: ".env", content: env },
+    // The installer's answers: the setup wizard starts with them filled in (.oks is not committed).
+    {
+      path: ".oks/setup.json",
+      content:
+        JSON.stringify({ siteName: options.siteName, samples: options.samples }, null, 2) + "\n",
+    },
     // Static mode (spec 10): the export build leaves out what needs a server and draws the public pages ahead of time.
     {
       path: "export/page.tsx",
@@ -121,7 +139,7 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     },
     {
       path: "README.md",
-      content: `# ${packageNameOf(options.dir)}\n\nA site made with ${PRODUCT}.\n\n\`\`\`bash\n${options.packageManager} ${options.packageManager === "npm" ? "run " : ""}dev\n\`\`\`\n\nThen open http://localhost:3000/admin/setup to finish the setup.\n\nThe secret key and the database settings are in \`.env\`. Do not commit that file.\n`,
+      content: `# ${packageNameOf(options.dir)}\n\nA site made with ${PRODUCT}.\n\n\`\`\`bash\n${options.packageManager} ${options.packageManager === "npm" ? "run " : ""}dev\n\`\`\`\n\nThen open http://localhost:3000/admin to finish the setup.\n\nThe secret key and the database settings are in \`.env\`. Do not commit that file.\n`,
     },
     {
       path: "next.config.mjs",
