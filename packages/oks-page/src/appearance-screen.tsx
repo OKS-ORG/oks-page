@@ -22,7 +22,7 @@ const MODES: { value: AppearanceMode; label: string; note: string }[] = [
 ];
 
 /** The colours to pick from; the first is the look's own. */
-const ACCENTS: { value: string; label: string }[] = [
+export const ACCENTS: { value: string; label: string }[] = [
   { value: "", label: "The look's own colour" },
   { value: "#0b57d0", label: "Blue" },
   { value: "#0f6b5c", label: "Green" },

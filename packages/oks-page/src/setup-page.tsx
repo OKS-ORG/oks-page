@@ -1,5 +1,5 @@
 // /admin/setup: the first-run wizard. Closed for good once an Administrator exists.
-import { isSetupDone } from "@oks-page/core";
+import { isSetupDone, SITE_LANGUAGES } from "@oks-page/core";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getRunner } from "./db";
@@ -20,7 +20,7 @@ export default async function SetupPage() {
           </p>
         </>
       ) : (
-        <SetupWizard />
+        <SetupWizard languages={SITE_LANGUAGES} />
       )}
     </main>
   );

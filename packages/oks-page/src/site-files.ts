@@ -119,6 +119,8 @@ export const SITE_FILES: Record<string, string> = {
     'export { default, metadata } from "oks-page/appearance-page";\n',
   "app/api/admin/appearance/route.ts":
     'export { DELETE, GET, PUT } from "oks-page/api-appearance";\n',
+  "app/api/admin/starter-content/route.ts":
+    'export { POST } from "oks-page/api-starter-content";\n',
   "app/admin/account/profile/page.tsx":
     'export { default, metadata } from "oks-page/profile-page";\n',
   "app/api/admin/profile/route.ts": 'export { GET, PUT } from "oks-page/api-profile";\n',

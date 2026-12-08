@@ -3,6 +3,8 @@
 // exists it refuses, so the wizard cannot be opened again.
 import { newId, type SqlRunner } from "@oks-page/db";
 import { DEFAULT_ROLES } from "./roles.js";
+import type { Actor } from "./content.js";
+import { LANGUAGE_SETTINGS_KEY, readSiteLanguage } from "./reading-settings.js";
 import { BUILT_IN_TYPES, STARTER_ENTRIES, starterBody } from "./starter.js";
 import { ensureDefaultTaxonomies } from "./taxonomies.js";
 import { isValidTimeZone } from "./timezone.js";
@@ -18,6 +20,8 @@ export interface SetupInput {
   starterContent?: boolean;
   /** The site's time zone ("Asia/Kolkata"); the wizard sends the browser's. A name that is not a real zone is left out. */
   timeZone?: string;
+  /** The language of the site's content ("en", "hi-IN"); a tag that is not valid is left out, and the site stays in English. */
+  language?: string;
   admin: { name: string; email: string; password: string };
 }
 
@@ -144,37 +148,20 @@ export async function runSetup(
             at,
           ],
         );
-      if (input.starterContent)
-        for (const entry of STARTER_ENTRIES) {
-          const text = starterBody(entry);
-          await tx.all(
-            `insert into "entries" ("id", "site_id", "type_key", "status", "title", "slug", "author_id", "fields", "body", "plain_text", "html", "seo", "meta", "published_at", "created_at", "updated_at") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              newId(),
-              siteId,
-              entry.type,
-              "published",
-              entry.title,
-              entry.slug,
-              userId,
-              "{}",
-              text.body,
-              text.plainText,
-              text.html,
-              "{}",
-              "{}",
-              at,
-              at,
-              at,
-            ],
-          );
-        }
+      if (input.starterContent) await insertStarter(tx, siteId, userId, at);
       const settings: [string, unknown][] = [
         ["title", input.siteName.trim()],
         ["tagline", (input.tagline ?? "").trim()],
         ["purpose", input.purpose ?? "blog"],
         ...(input.timeZone && isValidTimeZone(input.timeZone)
           ? ([["timezone", input.timeZone]] as [string, unknown][])
+          : []),
+        ...(typeof input.language === "string" &&
+        readSiteLanguage({ tag: input.language }).tag === input.language
+          ? ([[LANGUAGE_SETTINGS_KEY, { tag: input.language, direction: "auto" }]] as [
+              string,
+              unknown,
+            ][])
           : []),
       ];
       for (const [key, value] of settings)
@@ -190,4 +177,70 @@ export async function runSetup(
     await runner.all(`delete from "users" where "id" = ?`, [userId]);
     throw error;
   }
+}
+
+/** The sample pages (Home, About, Contact) and a first post, published, written by the given person. */
+async function insertStarter(
+  tx: SqlRunner,
+  siteId: string,
+  userId: string,
+  at: Date,
+): Promise<void> {
+  for (const entry of STARTER_ENTRIES) {
+    const text = starterBody(entry);
+    await tx.all(
+      `insert into "entries" ("id", "site_id", "type_key", "status", "title", "slug", "author_id", "fields", "body", "plain_text", "html", "seo", "meta", "published_at", "created_at", "updated_at") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        newId(),
+        siteId,
+        entry.type,
+        "published",
+        entry.title,
+        entry.slug,
+        userId,
+        "{}",
+        text.body,
+        text.plainText,
+        text.html,
+        "{}",
+        "{}",
+        at,
+        at,
+        at,
+      ],
+    );
+  }
+}
+
+export type StarterResult =
+  { ok: true; added: number } | { ok: false; code: "forbidden" | "has_content"; message: string };
+
+/**
+ * The setup wizard's starter content step (Batch 9, step 4): it comes after the site is made, so the sample pages are
+ * added here. Only people who manage the settings, and only while the site has no pages or posts yet, so it never
+ * mixes samples into real content or adds them twice.
+ */
+export async function addStarterContent(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  userId: string,
+  now: () => number = Date.now,
+): Promise<StarterResult> {
+  if (!actor.can("settings.manage"))
+    return { ok: false, code: "forbidden", message: "You may not add pages to this site." };
+  return runner.transaction(async (tx) => {
+    const [row] = (await tx.all(
+      `select count(*) as "n" from "entries" where "site_id" = ? and "type_key" in ('page', 'post')`,
+      [siteId],
+    )) as { n: number | string }[];
+    if (Number(row?.n ?? 0) > 0)
+      return {
+        ok: false as const,
+        code: "has_content" as const,
+        message: "Your site already has pages or posts, so no samples were added.",
+      };
+    await insertStarter(tx, siteId, userId, new Date(now()));
+    return { ok: true as const, added: STARTER_ENTRIES.length };
+  });
 }

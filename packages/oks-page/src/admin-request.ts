@@ -22,6 +22,8 @@ export interface Answer<T> {
   body: T | null;
   /** When it failed: the words to show. Empty when it worked. */
   message: string;
+  /** When the server said "too many tries": the seconds to wait, if it said how long. */
+  retryAfter?: number;
 }
 
 export interface RequestOptions {
@@ -62,11 +64,16 @@ export async function request<T = unknown>(
     return { ok: false, status: 0, body: null, message: OFFLINE };
   }
   const answer = (await response.json().catch(() => null)) as T | null;
+  // Sign-in's limit says how long to wait in its own header; other answers use the standard one.
+  const wait = Number(
+    response.headers?.get("x-retry-after") ?? response.headers?.get("retry-after") ?? NaN,
+  );
   return {
     ok: response.ok,
     status: response.status,
     body: answer,
     message: response.ok ? "" : failure(answer, fallback),
+    ...(response.status === 429 && wait > 0 ? { retryAfter: Math.ceil(wait) } : {}),
   };
 }
 

@@ -2,40 +2,51 @@
 // The parts of the setup wizard that come once the site and the owner's account exist: the frame every step is drawn in,
 // two-factor sign-in (which can be skipped) and its backup codes. The owner is signed in by then, so these use the same
 // routes as "Your account".
-import { Alert } from "oks-ui";
+import { Alert, Button, Checkbox } from "oks-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 import { qrOf } from "./qr";
 
+/** The board's five steps: Your site, Account, Look, Content, Done. */
+export const WIZARD_STEPS = 5;
+
 export function WizardFrame({
   step,
-  total,
   title,
   line,
+  wide = false,
   children,
 }: {
   /** Counted from 1. */
   step: number;
-  total: number;
   title: string;
   line: string;
+  /** The scan and the look need more room than a form of fields. */
+  wide?: boolean;
   children: ReactNode;
 }) {
-  const place = `Step ${step} of ${total}`;
+  const place = "Step " + step + " of " + WIZARD_STEPS;
   return (
-    <div className="oks-wizard">
+    <div className="oks-wizard" data-wide={wide}>
       <div className="oks-wizard-bar" role="img" aria-label={place}>
-        {Array.from({ length: total }, (_, i) => (
+        {Array.from({ length: WIZARD_STEPS }, (_, i) => (
           <span key={i} data-on={i < step} />
         ))}
       </div>
-      <p className="oks-wizard-kicker">{place}</p>
-      <h1>{title}</h1>
-      <p className="oks-wizard-line">{line}</p>
-      {children}
+      <div className="oks-wizard-card">
+        <p className="oks-wizard-kicker">{place}</p>
+        <h1>{title}</h1>
+        <p className="oks-wizard-line">{line}</p>
+        {children}
+      </div>
     </div>
   );
+}
+
+/** Back (or nothing) at the start, the main button at the end, under a line. */
+export function WizardFoot({ children }: { children: ReactNode }) {
+  return <div className="oks-wizard-foot">{children}</div>;
 }
 
 const twoFactor = <T,>(path: string, data: Record<string, unknown>) =>
@@ -117,11 +128,11 @@ export function TwoFactorStep({
                 </li>
                 <li>
                   <strong>Scan the picture</strong>
-                  <span>Or type the key under it into the app.</span>
+                  <span>Or type the key by hand.</span>
                 </li>
                 <li>
-                  <strong>Type the code the app shows</strong>
-                  <span>It changes every half minute.</span>
+                  <strong>Type the 6-digit code</strong>
+                  <span>A new code appears every 30 seconds.</span>
                 </li>
               </ol>
               <CodeBoxes label="Code from your app" value={code} onChange={setCode} />
@@ -130,28 +141,27 @@ export function TwoFactorStep({
         ) : (
           <p role="status">{problem ? "" : "Getting your picture ready…"}</p>
         )}
-        <div className="oks-wizard-foot">
-          <button type="button" className="oks-text-button" onClick={onSkip}>
+        <WizardFoot>
+          <Button variant="ghost" onPress={onSkip}>
             Skip for now
-          </button>
+          </Button>
           {setup ? (
-            <button type="submit" className="oks-main-button" disabled={busy}>
+            <Button type="submit" color="primary" isDisabled={busy}>
               Verify and continue
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              className="oks-main-button"
-              disabled={!problem}
-              onClick={() => {
+            <Button
+              color="primary"
+              isDisabled={!problem}
+              onPress={() => {
                 setProblem(null);
                 void prepare();
               }}
             >
               Try again
-            </button>
+            </Button>
           )}
-        </div>
+        </WizardFoot>
       </form>
     </>
   );
@@ -190,24 +200,25 @@ export function BackupStep({ codes, onDone }: { codes: string[]; onDone: () => v
         ))}
       </ul>
       <div className="oks-codes-actions">
-        <button type="button" className="oks-link-button" onClick={() => void copy()}>
+        <Button variant="bordered" onPress={() => void copy()}>
           Copy all
-        </button>
-        <button type="button" className="oks-link-button" onClick={download}>
+        </Button>
+        <Button variant="bordered" onPress={download}>
           Download
-        </button>
+        </Button>
         <p role="status">{note}</p>
       </div>
-      <label className="oks-codes-saved">
-        <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        <span>I have saved these codes in a safe place</span>
-      </label>
-      <div className="oks-wizard-foot">
+      <Checkbox
+        label="I have saved these codes in a safe place"
+        checked={saved}
+        onChange={setSaved}
+      />
+      <WizardFoot>
         <span />
-        <button type="button" className="oks-main-button" disabled={!saved} onClick={onDone}>
+        <Button color="primary" isDisabled={!saved} onPress={onDone}>
           I saved them
-        </button>
-      </div>
+        </Button>
+      </WizardFoot>
     </>
   );
 }

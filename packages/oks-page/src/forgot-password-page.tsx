@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { getRunner, getSiteId } from "./db";
 import { ForgotPasswordForm } from "./password-reset-forms";
 
-export const metadata: Metadata = { title: "Forgot your password?", robots: { index: false } };
+export const metadata: Metadata = { title: "Reset your password", robots: { index: false } };
 
 export default async function ForgotPasswordPage() {
   await connection();
@@ -15,19 +15,7 @@ export default async function ForgotPasswordPage() {
   const works = await emailWorks(getRunner(), await getSiteId());
   return (
     <main>
-      <h1>Forgot your password?</h1>
-      {works ? (
-        <ForgotPasswordForm />
-      ) : (
-        <p>
-          This site cannot send email yet, so a new password cannot be sent by email. Ask an
-          administrator of the site to help you, or, if you run the server, use the command{" "}
-          <code>oks user reset</code>.
-        </p>
-      )}
-      <p>
-        <a href="/admin/login">Back to sign in</a>
-      </p>
+      <ForgotPasswordForm works={works} />
     </main>
   );
 }

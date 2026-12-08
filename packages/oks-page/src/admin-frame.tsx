@@ -10,6 +10,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -21,9 +22,11 @@ import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
 import { adminMove, useAdminMove } from "./admin-navigation";
 import { navIcon } from "./nav-icons";
+import { forgetAdminPage, noteAdminPage } from "./last-admin-page";
 
 async function signOut() {
   await request("/api/auth/sign-out", { json: {} });
+  forgetAdminPage();
   adminMove("/admin/login");
 }
 
@@ -140,6 +143,8 @@ export interface AdminMenuProps {
  */
 export function AdminMenu({ user, nav, product, version, children }: AdminMenuProps) {
   const path = usePathname() ?? "/admin";
+  // Kept so that "Sign in again", after a session ends, goes back to this page.
+  useEffect(() => noteAdminPage(path), [path]);
   const brand = useAdminBrand();
   const items = useMemo(() => paletteItems(nav), [nav]);
   const canSearch = navHas(nav, "pages") || navHas(nav, "posts");

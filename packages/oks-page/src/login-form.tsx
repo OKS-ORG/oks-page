@@ -1,17 +1,15 @@
 "use client";
-// The sign-in screen of the admin. It talks to Better Auth's own route; a wrong password gets a plain sentence. When the
-// account uses two-factor, a second step asks for the code from the authenticator app, in six boxes (or a backup code).
-import { Alert, Button, PasswordField, TextField } from "oks-ui";
-import { useState, type FormEvent, type ReactNode } from "react";
+// The sign-in screen of the admin, drawn as the board shows it (Batch 9, step 297). It talks to Better Auth's own route;
+// a wrong password gets a plain sentence, too many tries a countdown, and an ended session "Sign in again", which goes
+// back to the page that was open. When the account uses two-factor, a second step asks for the code from the
+// authenticator app, in six boxes (or a backup code).
+import { Alert, Button, PasswordField, SwitchField, TextField } from "oks-ui";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 import { adminMove } from "./admin-navigation";
-
-const MESSAGES: Record<number, string> = {
-  401: "The email or the password is wrong.",
-  403: "The email or the password is wrong.",
-  429: "Too many tries. Wait a minute and try again.",
-};
+import { PasskeySignIn } from "./passkey-sign-in";
+import { clock, LAST_PAGE_KEY, nextPage } from "./last-admin-page";
 
 const CODE_MESSAGES: Record<number, string> = {
   401: "That code is not right. Try the newest code, or use a backup code.",
@@ -25,12 +23,21 @@ const said = (answer: { status: number; message: string }, words: Record<number,
     ? answer.message
     : (words[answer.status] ?? "Sign-in did not work. Try again.");
 
+type Problem = { kind: "wrong" | "other"; words?: string } | null;
+
 export function LoginScreen({
-  before,
+  passkeys,
+  again,
+  forgot,
   after,
 }: {
-  /** What stands above and below the password form (a passkey, the email links); the code step shows neither. */
-  before?: ReactNode;
+  /** Whether this site can use passkeys (a real host name). */
+  passkeys: boolean;
+  /** The session ended on its own (a sign-in cookie is still there): "Sign in again". */
+  again: boolean;
+  /** Whether "Forgot password?" is offered. */
+  forgot: boolean;
+  /** What stands below the form (the sign-in link by email); the other steps show none. */
   after?: ReactNode;
 }) {
   // The email is kept for "Back to sign in"; the password never is (the field starts empty again).
@@ -38,11 +45,33 @@ export function LoginScreen({
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"password" | "code">("password");
   const [backup, setBackup] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [codeProblem, setCodeProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+
+  // The countdown of "Too many tries": one tick a second until the form opens again.
+  useEffect(() => {
+    if (wait <= 0) return;
+    const tick = window.setTimeout(() => setWait((left) => left - 1), 1000);
+    return () => window.clearTimeout(tick);
+  }, [wait]);
+
+  const goOn = () => {
+    let stored: string | null = null;
+    try {
+      stored = window.sessionStorage.getItem(LAST_PAGE_KEY);
+    } catch {
+      // Storage switched off: the dashboard it is.
+    }
+    adminMove(nextPage(again, stored));
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (wait > 0) return;
     // The fields keep their own text and are read here: on a slow connection someone may type before this script runs,
     // and text held only in the browser's field would otherwise be lost or sent empty (step 292).
     const form = new FormData(event.currentTarget);
@@ -51,35 +80,41 @@ export function LoginScreen({
     setEmail(email);
     setProblem(null);
     setBusy(true);
-    const answer = await request<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", {
-      json: { email, password },
-    });
+    const answer = await request<{ twoFactorRedirect?: boolean; retryAfterSeconds?: number }>(
+      "/api/auth/sign-in/email",
+      {
+        json: { email, password, rememberMe: remember },
+      },
+    );
+    setBusy(false);
     if (answer.ok) {
       if (answer.body?.twoFactorRedirect) {
         setStep("code");
-        setBusy(false);
         return;
       }
-      adminMove("/admin");
+      goOn();
       return;
     }
-    setProblem(said(answer, MESSAGES));
-    setBusy(false);
+    // The address limit says how long in a header, the account limit (which doubles) in the answer.
+    if (answer.status === 429)
+      setWait(Math.max(answer.retryAfter ?? 0, Number(answer.body?.retryAfterSeconds) || 0) || 60);
+    else if (answer.status === 401 || answer.status === 403) setProblem({ kind: "wrong" });
+    else setProblem({ kind: "other", words: said(answer, {}) });
   }
 
   async function submitCode(event: FormEvent) {
     event.preventDefault();
-    setProblem(null);
+    setCodeProblem(null);
     setBusy(true);
     const answer = await request(
       backup ? "/api/auth/two-factor/verify-backup-code" : "/api/auth/two-factor/verify-totp",
       { json: { code: code.replace(/\s+/g, "") } },
     );
     if (answer.ok) {
-      adminMove("/admin");
+      goOn();
       return;
     }
-    setProblem(said(answer, CODE_MESSAGES));
+    setCodeProblem(said(answer, CODE_MESSAGES));
     setBusy(false);
   }
 
@@ -87,7 +122,7 @@ export function LoginScreen({
     const to = (next: () => void) => () => {
       next();
       setCode("");
-      setProblem(null);
+      setCodeProblem(null);
     };
     return (
       <>
@@ -98,7 +133,9 @@ export function LoginScreen({
             : "Open your authenticator app and type the 6 digits it shows."}
         </p>
         <form method="post" onSubmit={submitCode} aria-label="Two-factor code">
-          {problem ? <Alert color="danger" title="Not signed in" description={problem} /> : null}
+          {codeProblem ? (
+            <Alert color="danger" title="Not signed in" description={codeProblem} />
+          ) : null}
           {backup ? (
             <TextField
               name="code"
@@ -115,45 +152,107 @@ export function LoginScreen({
             Verify
           </Button>
           <div className="oks-entry-links">
-            <button type="button" onClick={to(() => setBackup(!backup))}>
+            <Button variant="link" onPress={to(() => setBackup(!backup))}>
               {backup ? "Use the app instead" : "Lost your phone? Use a backup code"}
-            </button>
-            <button
-              type="button"
-              onClick={to(() => {
+            </Button>
+            <Button
+              variant="link"
+              onPress={to(() => {
                 setBackup(false);
                 setStep("password");
               })}
             >
               Back to sign in
-            </button>
+            </Button>
           </div>
         </form>
       </>
     );
   }
 
+  const wrong = problem?.kind === "wrong";
+  // The passkey part keeps its place among the children, so it stays mounted while its waiting screen shows.
   return (
     <>
-      <h1>Sign in</h1>
-      <p>Welcome back. Sign in to look after your site.</p>
-      {before}
-      <form method="post" onSubmit={submit} aria-label="Sign in">
-        {problem ? <Alert color="danger" title="Not signed in" description={problem} /> : null}
-        <TextField
-          name="email"
-          label="Email"
-          type="email"
-          required
-          defaultValue={email}
-          autoComplete="username"
-        />
-        <PasswordField name="password" label="Password" required autoComplete="current-password" />
-        <Button type="submit" color="primary" isDisabled={busy}>
-          Sign in
-        </Button>
-      </form>
-      {after}
+      {waiting ? null : <h1>{again ? "Sign in again" : "Sign in"}</h1>}
+      {waiting ? null : (
+        <p>
+          {again
+            ? "Welcome back. Sign in to carry on."
+            : "Welcome back. Sign in to look after your site."}
+        </p>
+      )}
+      {passkeys && !again ? <PasskeySignIn onWaiting={setWaiting} onSignedIn={goOn} /> : null}
+      {waiting ? null : (
+        <form method="post" onSubmit={submit} aria-label="Sign in">
+          {again && !problem && wait <= 0 ? (
+            <Alert
+              color="info"
+              title="We signed you out to keep your site safe."
+              description="After you sign in, you go back to the page you were on."
+            />
+          ) : null}
+          {wait > 0 ? (
+            <Alert
+              color="warning"
+              title={`Too many tries. Please wait ${clock(wait)}.`}
+              description="This keeps your site safe. After more wrong tries, the wait gets longer."
+            />
+          ) : wrong ? (
+            <Alert
+              color="danger"
+              title="That email or password is not right."
+              description="Check them and try again."
+            />
+          ) : problem ? (
+            <Alert color="danger" title="Not signed in" description={problem.words} />
+          ) : null}
+          <TextField
+            name="email"
+            label="Email"
+            type="email"
+            required
+            defaultValue={email}
+            autoComplete="username"
+            placeholder="anna@example.com"
+            error={wrong}
+          />
+          <div className="oks-entry-password">
+            <PasswordField
+              name="password"
+              label="Password"
+              required
+              autoComplete="current-password"
+              placeholder="Your password"
+              error={wrong}
+            />
+            {forgot ? (
+              <a className="oks-entry-forgot" href="/admin/forgot-password">
+                Forgot password?
+              </a>
+            ) : null}
+          </div>
+          {wait > 0 ? null : (
+            <SwitchField
+              name="remember"
+              label="Keep me signed in"
+              labelPlacement="right"
+              checked={remember}
+              onChange={setRemember}
+            />
+          )}
+          {wait > 0 ? (
+            <Button type="submit" variant="bordered" isDisabled>
+              {`Try again in ${clock(wait)}`}
+            </Button>
+          ) : (
+            <Button type="submit" color="primary" isDisabled={busy}>
+              Sign in
+            </Button>
+          )}
+        </form>
+      )}
+      {waiting ? null : after}
     </>
   );
 }

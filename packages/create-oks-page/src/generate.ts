@@ -461,6 +461,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { DELETE, GET, PUT } from ${from("api-appearance")};\n`,
     },
     {
+      path: "app/api/admin/starter-content/route.ts",
+      content: `export { POST } from ${from("api-starter-content")};\n`,
+    },
+    {
       path: "app/admin/account/profile/page.tsx",
       content: `export { default, metadata } from ${from("profile-page")};\n`,
     },

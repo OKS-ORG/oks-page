@@ -6278,3 +6278,439 @@ img.oks-profile-face[width="80"] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
 }
+
+/* ---- The setup wizard as on the approved board (step 297, Batch 9) ---- */
+/* The step bar above a card; the card is 680 wide, or 1000 for the scan and the look. */
+.oks-admin > main .oks-wizard {
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+}
+.oks-admin > main .oks-wizard .oks-wizard-bar > span {
+  width: 48px;
+}
+.oks-admin > main .oks-wizard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 680px;
+  padding: 32px;
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+  background: var(--adm-card);
+}
+.oks-admin > main .oks-wizard[data-wide="true"] .oks-wizard-card {
+  max-width: 1000px;
+}
+.oks-admin > main .oks-wizard-card > * {
+  margin: 0;
+}
+.oks-admin > main .oks-wizard .oks-wizard-card h1 {
+  margin: -12px 0 0;
+  font-size: 24px;
+  line-height: 32px;
+}
+.oks-admin > main .oks-wizard-card .oks-wizard-line {
+  margin-top: -12px;
+}
+.oks-admin > main .oks-wizard-card .oks-wizard-kicker {
+  font-size: 12px;
+}
+.oks-admin .oks-wizard-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Two fields side by side, one under the other on a phone. */
+.oks-wizard-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+/* The two-factor offer: a quiet box with the switch. */
+.oks-wizard-offer {
+  padding: 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-soft);
+}
+/* A purpose that is not offered yet. */
+.oks-choice[data-disabled="true"] {
+  border-color: var(--adm-line);
+  background: var(--adm-row-hover);
+  color: var(--adm-muted);
+  cursor: default;
+}
+.oks-choice[data-disabled="true"]:hover {
+  background: var(--adm-row-hover);
+}
+.oks-choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.oks-choice-chips > span {
+  padding: 0 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: 999px;
+  background: var(--adm-card);
+  color: var(--adm-ink);
+  font-size: 12px;
+  line-height: 24px;
+}
+/* Done: three rows to go on with, each with its picture. */
+.oks-admin .oks-wizard-card .oks-next-rows a {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+.oks-wizard-card .oks-next-rows a > svg {
+  flex: none;
+  color: var(--adm-a1);
+}
+.oks-wizard-card .oks-next-rows a > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* Step 3: the choices on the left, the preview on the right. */
+.oks-wizard-look {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.oks-wizard-look-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.oks-choice-grid[data-columns="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.oks-wizard-look .oks-choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.oks-wizard-look .oks-choice[data-checked="true"] {
+  padding: 12px 16px;
+}
+.oks-accent-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.oks-accent-choice {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.oks-accent-choice[data-checked="true"] {
+  outline: 2px solid var(--adm-a1);
+  outline-offset: 2px;
+}
+.oks-accent-choice:has(input:focus-visible) {
+  outline: 2px solid var(--adm-ring);
+  outline-offset: 4px;
+}
+.oks-accent-choice > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.oks-admin .oks-logo-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  border: 1px dashed var(--adm-control);
+  border-radius: 8px;
+  background: var(--adm-card);
+  text-align: center;
+}
+.oks-logo-drop-image {
+  max-width: 160px;
+  max-height: 48px;
+  margin-bottom: 8px;
+}
+.oks-logo-drop-text {
+  font-size: 14px;
+}
+.oks-choices-label {
+  margin: 0 0 8px;
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The preview: a small admin drawn with the look's own colours. */
+.oks-look-preview {
+  overflow: hidden;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-ground);
+}
+.oks-look-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--adm-line);
+  background: var(--adm-card);
+}
+.oks-look-preview-top > img {
+  max-width: 96px;
+  max-height: 24px;
+}
+.oks-look-preview-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--adm-a1);
+}
+.oks-look-preview-body {
+  display: flex;
+  min-height: 240px;
+}
+.oks-look-preview-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 96px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--adm-line);
+  background: var(--adm-card);
+}
+.oks-look-preview-menu > span {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--adm-line);
+}
+.oks-look-preview-menu > span[data-on="true"] {
+  background: var(--adm-a1);
+}
+.oks-look-preview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.oks-look-preview-title {
+  font-family: var(--adm-font-heading);
+  font-size: 16px;
+  font-weight: var(--adm-heading-weight);
+}
+.oks-look-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-card);
+}
+.oks-look-preview-line {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--adm-line);
+}
+.oks-look-preview-line[data-size="short"] {
+  width: 48%;
+}
+.oks-look-preview-button {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--adm-a1);
+  color: var(--adm-on-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .oks-admin > main .oks-wizard-card {
+    padding: 24px 16px;
+  }
+  .oks-wizard-pair,
+  .oks-wizard-look {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The sign-in pages draw their main area as one card; the wizard brings its own card under its step bar. */
+.oks-admin > main:has(> .oks-wizard) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1000px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.oks-admin > main .oks-wizard .oks-wizard-pair > * {
+  margin: 0;
+}
+/* The offer reads as the board's row: the words at the start, the switch at the end. */
+.oks-wizard-offer .oksSwitchFieldRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 600;
+}
+
+/* ---- Sign in and password reset as the board draws them (Batch 9, step 297): a narrow card, a 24 px title, a line
+   under it, round pictures for "done" and "waiting", grey notes, and a link back to sign in. ---- */
+.oks-admin > main:not(:has(> .oks-wizard)) {
+  width: min(100% - 32px, 464px);
+  padding: 32px;
+  gap: 16px;
+}
+.oks-admin > main h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+.oks-admin > main > h1 + p {
+  margin-top: -8px;
+}
+.oks-admin > main > form {
+  gap: 16px;
+}
+.oks-entry-hero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--adm-ok-bg);
+  color: var(--adm-ok-fg);
+}
+.oks-entry-hero[data-tone="accent"] {
+  background: color-mix(in srgb, var(--adm-a1) 14%, transparent);
+  color: var(--adm-a1);
+}
+.oks-entry-hero[data-big="true"] {
+  align-self: center;
+  width: 84px;
+  height: 84px;
+  margin: 8px 0;
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--adm-a1) 10%, transparent);
+}
+.oks-entry-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.oks-admin > main .oks-entry-waiting > h1,
+.oks-admin > main .oks-entry-waiting > p {
+  margin: 0;
+  text-align: center;
+}
+.oks-admin > main .oks-entry-waiting > p {
+  color: var(--adm-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.oks-admin > main .oks-entry-wide {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+.oks-admin > main .oks-entry-center {
+  align-self: center;
+}
+.oks-entry-info {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-soft);
+  color: var(--adm-muted);
+}
+.oks-entry-info > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.oks-entry-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.oks-entry-info strong {
+  color: var(--adm-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-entry-info span {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.oks-admin > main > .oks-entry-back {
+  text-align: center;
+}
+.oks-entry-back > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--adm-link);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-entry-back > a:hover {
+  text-decoration: underline;
+}
+.oks-entry-password {
+  position: relative;
+}
+.oks-admin > main .oks-entry-forgot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--adm-link);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+}
+.oks-entry-forgot:hover {
+  text-decoration: underline;
+}
+.oks-entry-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oks-passkey > .oksButton {
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .oks-admin > main:not(:has(> .oks-wizard)) {
+    width: 100%;
+    padding: 96px 20px 32px;
+  }
+}
+/* One 16 px rhythm between the blocks of a sign-in card, as on the board. */
+.oks-admin > main:not(:has(> .oks-wizard)) > form > *,
+.oks-admin > main:not(:has(> .oks-wizard)) > .oks-passkey > * {
+  margin: 0;
+}
+.oks-admin > main .oks-passkey {
+  gap: 16px;
+}

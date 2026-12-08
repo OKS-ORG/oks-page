@@ -20,6 +20,7 @@ import {
 } from "@oks-page/core";
 import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 // The parts' own styles: the public pages leave them out (layout.tsx).
 import "oks-ui/components.css";
@@ -182,6 +183,9 @@ async function loadPerson(): Promise<{
 }
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
+  // Every admin page is made per request. Said first, so the database lookups below (which make ids at random) are never
+  // run while Next.js prerenders, which it reports in development as an error on the sign-in and setup pages.
+  await connection();
   const [brand, person] = await Promise.all([loadBrand(), loadPerson()]);
   const { appearance, hints, menu } = person;
   const look = LOOKS[appearance.look];

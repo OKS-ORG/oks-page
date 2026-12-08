@@ -969,22 +969,18 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     expect(new URL(response.headers.get("location")!, site.base).pathname).toBe("/admin/setup");
   });
 
-  test("the wizard has no accessibility violations on its three steps", async () => {
+  test("the wizard's first two steps have no accessibility violations on a phone", async () => {
+    // The steps after these come once the site is made; the test below checks each of them.
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
     await page.goto(site.base + "/admin/setup");
     await page.getByRole("heading", { name: "Tell us about your site", level: 1 }).waitFor();
-    for (const step of ["first", "second", "third"]) {
+    await page.getByText("Step 1 of 5").waitFor();
+    for (const step of ["first", "second"]) {
       if (step === "second") {
         await page.getByLabel("Site name").fill("My Site");
         await page.getByRole("button", { name: "Continue" }).click();
         await page.getByLabel("Your name").waitFor();
-      }
-      if (step === "third") {
-        await page.getByLabel("Your name").fill("Anna");
-        await page.getByLabel("Email").fill("anna@example.com");
-        await page.getByLabel(/^Password/).fill("a-long-password");
-        await page.getByRole("button", { name: "Continue" }).click();
-        await page.getByText("Add some starter content?").waitFor();
+        await page.getByText("Step 2 of 5").waitFor();
       }
       await noMotion(page);
       await page.addScriptTag({ content: axe.source });
@@ -1012,7 +1008,6 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("short");
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Create my site" }).click();
     await page
       .getByText(/at least 10 characters/i)
       .first()
@@ -1024,17 +1019,21 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.close();
   });
 
-  test("two questions about the site, two about the owner, then the owner is signed in", async () => {
+  test("the five steps of the board: site, account with two-factor, look, content, done", async () => {
     const page = await browser.newPage();
     await page.goto(site.base + "/admin/setup");
     await page.getByLabel("Site name").fill("Anna's Garden");
     await page.getByLabel("Tagline").fill("Plants and notes");
+    await page.getByLabel("Site language").selectOption("de");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Your name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("a-long-password");
+    // Two-factor is offered on the account step, on unless the owner turns it off.
+    expect(await page.getByRole("switch", { name: "Add two-factor sign-in" }).isChecked()).toBe(
+      true,
+    );
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Create my site" }).click();
     // The site is made; two-factor sign-in comes next, with a picture to scan and the key as text.
     const heading = (name: string) => page.getByRole("heading", { name, level: 1 }).waitFor();
     const clean = async (step: string) => {
@@ -1077,13 +1076,20 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     ]);
     expect(download.suggestedFilename()).toBe("backup-codes.txt");
     expect(readFileSync((await download.path())!, "utf8")).toBe(`${codes.join("\n")}\n`);
-    await page.getByLabel("I have saved these codes in a safe place").check();
+    // Clicked as a person does: on the box and its words.
+    await page.getByText("I have saved these codes in a safe place").click();
+    expect(await page.getByLabel("I have saved these codes in a safe place").isChecked()).toBe(
+      true,
+    );
     await onwards.click();
     // The look of the admin: it shows at once and is kept for this person.
-    await heading("Choose how the admin looks");
+    await heading("Choose how it looks");
+    await page.getByText("Step 3 of 5").waitFor();
     await clean("look");
-    await page.getByRole("radio", { name: /Pine/ }).check({ force: true });
-    await page.getByText("Saved.", { exact: true }).waitFor();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/admin/appearance") && r.ok()),
+      page.getByRole("radio", { name: /Pine/ }).check({ force: true }),
+    ]);
     expect(await page.locator(".oks-admin").getAttribute("data-look")).toBe("pine");
     // The look's colour is used at once, without loading the page again, and the admin's font is there in medium too.
     await expect
@@ -1107,13 +1113,29 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
       )
       .toBe(true);
     await page.getByRole("button", { name: "Continue" }).click();
+    // Starter content: the sample pages, chosen unless the owner starts empty.
+    await heading("Add some starter content?");
+    await page.getByText("Step 4 of 5").waitFor();
+    await clean("content");
+    expect(await page.getByRole("radio", { name: /Sample pages/ }).isChecked()).toBe(true);
+    await page.getByRole("button", { name: "Continue" }).click();
     await heading("Your site is ready");
-    expect(await page.getByText("signed in as anna@example.com").count()).toBe(1);
-    await page.getByText("Two-factor sign-in is on.").waitFor();
-    expect(await page.getByRole("link", { name: "Set up two-factor sign-in" }).count()).toBe(0);
-    expect(await page.getByRole("link", { name: "Open the dashboard" }).getAttribute("href")).toBe(
-      "/admin",
-    );
+    await page.getByText("Step 5 of 5").waitFor();
+    await page.getByText("Anna, your account is set up and two-factor sign-in is on.").waitFor();
+    await clean("done");
+    for (const [name, href] of [
+      ["Write your first post", "/admin/posts/new"],
+      ["Edit your home page", "/admin/pages"],
+      ["Add your team", "/admin/users"],
+    ])
+      expect(await page.getByRole("link", { name: new RegExp(name) }).getAttribute("href")).toBe(
+        href,
+      );
+    await page.getByRole("button", { name: "Open the dashboard" }).waitFor();
+    // The language chosen on the first step is the site's language.
+    expect(
+      String((await db.run("select value from settings where key = 'site-language'"))[0]!["value"]),
+    ).toContain('"tag":"de"');
     expect(Number((await db.run("select two_factor_enabled as e from users"))[0]!["e"])).toBe(1);
     expect(
       String(
@@ -1214,6 +1236,18 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await db?.close();
   });
 
+  const axeViolations = async (page: Awaited<ReturnType<Browser["newPage"]>>) => {
+    await noMotion(page);
+    await page.addScriptTag({ content: axe.source });
+    const result = await page.evaluate(() =>
+      (window as unknown as { axe: typeof axe }).axe.run(document, {
+        runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+      }),
+    );
+    return result.violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    );
+  };
   const signIn = async (
     page: Awaited<ReturnType<Browser["newPage"]>>,
     password = owner.password,
@@ -1237,9 +1271,73 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
   test("a wrong password gets a plain message and stays on the sign-in page", async () => {
     const page = await browser.newPage();
     await signIn(page, "not-the-password");
-    await page.getByText("The email or the password is wrong.").waitFor();
+    await page.getByText("That email or password is not right.").waitFor();
     expect(new URL(page.url()).pathname).toBe("/admin/login");
     await page.close();
+  });
+
+  test("the board's sign-in: a countdown after too many tries, and Keep me signed in is sent (step 297)", async () => {
+    // Both answers are made up here, so none of the address's real tries is used.
+    const page = await browser.newPage();
+    const sent: unknown[] = [];
+    await page.route("**/api/auth/sign-in/email", async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        headers: { "x-retry-after": "272" },
+        body: JSON.stringify({ message: "Too many requests" }),
+      });
+    });
+    await page.goto(site.base + "/admin/login");
+    await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+    await interactive(page);
+    const keep = page.getByRole("switch", { name: "Keep me signed in" });
+    expect(await keep.isChecked()).toBe(false);
+    await keep.check({ force: true });
+    await page.getByLabel("Email").fill(owner.email);
+    await page.getByLabel(/^Password/).fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByText(/^Too many tries\. Please wait 4:(3[0-2]|2\d)\.$/).waitFor();
+    const wait = page.getByRole("button", { name: /^Try again in 4:\d\d$/ });
+    expect(await wait.isDisabled()).toBe(true);
+    // The wait counts down, one second at a time.
+    const first = await wait.textContent();
+    await expect.poll(() => wait.textContent(), { timeout: 5_000 }).not.toBe(first);
+    expect(await keep.count()).toBe(0);
+    expect(sent).toEqual([{ email: owner.email, password: "not-the-password", rememberMe: true }]);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.close();
+  });
+
+  test("a session that ended on its own: Sign in again, then back to the page that was open (step 297)", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    await page.goto(site.base + "/admin/pages");
+    await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
+    // The session is ended on the server (as a password change elsewhere would); the browser still has its cookie.
+    await db.run("delete from auth_sessions");
+    await page.goto(site.base + "/admin/pages");
+    await page.waitForURL("**/admin/login");
+    await page.getByRole("heading", { name: "Sign in again", level: 1 }).waitFor();
+    await page.getByText("We signed you out to keep your site safe.").waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByLabel("Email").fill(owner.email);
+    await page.getByLabel(/^Password/).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/admin/pages");
+    // Signing out on purpose is not "for safety": the plain sign-in page, and the dashboard after it.
+    await page.request.post(site.base + "/api/auth/sign-out", {
+      headers: { origin: site.base, "content-type": "application/json" },
+      data: {},
+    });
+    await page.goto(site.base + "/admin/login");
+    await page.getByRole("heading", { name: "Sign in", level: 1, exact: true }).waitFor();
+    await page.close();
+    // The two sign-ins here are not counted against the tests after this one (five tries per address in five minutes).
+    await db.run("delete from rate_limits");
   });
 
   test("an email and password typed while the page is still loading are kept, and Sign in sends them", async () => {
@@ -1278,8 +1376,8 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
     });
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByText("The email or the password is wrong.").waitFor();
-    expect(sent).toEqual({ email: owner.email, password: owner.password });
+    await page.getByText("That email or password is not right.").waitFor();
+    expect(sent).toEqual({ email: owner.email, password: owner.password, rememberMe: false });
     await page.close();
   }, 90_000);
 
@@ -6426,17 +6524,17 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByRole("button", { name: "Continue" }).click();
-      await page.getByRole("button", { name: "Create my site" }).click();
-      // Two-factor can be skipped (it never blocks the owner), and the look can be left as it is.
+      // Two-factor can be skipped (it never blocks the owner), and the look and the sample pages left as they are.
       await page.getByRole("button", { name: "Skip for now" }).click();
-      await page.getByRole("heading", { name: "Choose how the admin looks" }).waitFor();
+      await page.getByRole("heading", { name: "Choose how it looks" }).waitFor();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("heading", { name: "Add some starter content?" }).waitFor();
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByRole("heading", { name: "Your site is ready" }).waitFor();
-      await page.getByText("Recommended:").waitFor();
-      expect(
-        await page.getByRole("link", { name: "Set up two-factor sign-in" }).getAttribute("href"),
-      ).toBe("/admin/account");
-      await page.getByRole("link", { name: "Skip for now: open the dashboard" }).click();
+      await page
+        .getByText("You can turn on two-factor sign-in any time under Your account.")
+        .waitFor();
+      await page.getByRole("button", { name: "Open the dashboard" }).click();
       await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       await page.getByText("Maple Street Bakery").first().waitFor();
       // The site is live with its sample content.
@@ -13943,9 +14041,12 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     const visitor = await browser.newPage();
     await visitor.goto(site.base + "/admin/login");
     await visitor.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
-    expect(await visitor.getByRole("link", { name: "Forgot your password?" }).count()).toBe(0);
+    expect(await visitor.getByRole("link", { name: "Forgot password?" }).count()).toBe(0);
     await visitor.goto(site.base + "/admin/forgot-password");
     await visitor.getByText("This site cannot send email yet", { exact: false }).waitFor();
+    await visitor
+      .getByText("Ask another administrator, or run oks user reset on the server.")
+      .waitFor();
 
     // Email on again (the settings are kept by the API only after a test).
     const on = await page.request.put(site.base + "/api/admin/settings/email", {
@@ -13999,25 +14100,29 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
 
     // A forgotten password: the link on the sign-in page, the same answer for any address, the email, the new password.
     await visitor.goto(site.base + "/admin/login");
-    await visitor.getByRole("link", { name: "Forgot your password?" }).click();
-    await visitor.getByRole("heading", { name: "Forgot your password?", level: 1 }).waitFor();
+    await visitor.getByRole("link", { name: "Forgot password?" }).click();
+    await visitor.getByRole("heading", { name: "Reset your password", level: 1 }).waitFor();
+    // The board's note for an account without email.
+    await visitor.getByText("No email on your account?").waitFor();
     expect(await axeViolations(visitor)).toEqual([]);
     // The sign-in screen left behind stays in the page, hidden: the field is looked for among those shown.
     await visitor.getByRole("textbox", { name: "Email" }).fill("nobody@example.com");
-    await visitor.getByRole("button", { name: "Send me a link" }).click();
+    await visitor.getByRole("button", { name: "Send reset link" }).click();
+    // "Check your email": its own screen, with the way back and "Send it again".
+    await visitor.getByRole("heading", { name: "Check your email", level: 1 }).waitFor();
     await visitor
-      .getByText("If an account uses nobody@example.com, an email with a link is on its way.", {
-        exact: false,
-      })
+      .getByText("If nobody@example.com has an account, a link is on its way.", { exact: false })
       .waitFor();
+    expect(await visitor.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe(
+      "/admin/login",
+    );
+    expect(await axeViolations(visitor)).toEqual([]);
     await visitor.reload();
     const before = received.filter((m) => m.to.includes("anna@example.com")).length;
     await visitor.getByLabel("Email").fill("anna@example.com");
-    await visitor.getByRole("button", { name: "Send me a link" }).click();
+    await visitor.getByRole("button", { name: "Send reset link" }).click();
     await visitor
-      .getByText("If an account uses anna@example.com, an email with a link is on its way.", {
-        exact: false,
-      })
+      .getByText("If anna@example.com has an account, a link is on its way.", { exact: false })
       .waitFor();
     const resetMail = await mailTo("anna@example.com", before + 1);
     expect(resetMail).toContain("Subject: Choose a new password for Anna's Garden");
@@ -14026,12 +14131,16 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await visitor.goto(resetLink.replace(/^https?:\/\/[^/]+/, site.base));
     await visitor.getByRole("heading", { name: "Choose a new password", level: 1 }).waitFor();
     expect(await axeViolations(visitor)).toEqual([]);
+    // One field, with the strength meter under it (the board's "Choose a new password").
     await visitor.getByLabel(/^New password/).fill("a fresh long password");
-    await visitor.getByLabel(/^The new password again/).fill("a fresh long password");
-    await visitor.getByRole("button", { name: "Change my password" }).click();
-    await visitor
-      .getByText("Your password is changed, and you are signed out everywhere.", { exact: false })
-      .waitFor();
+    await visitor.getByText("Strong password").waitFor();
+    await visitor.getByRole("button", { name: "Save new password" }).click();
+    await visitor.getByRole("heading", { name: "Password changed", level: 1 }).waitFor();
+    await visitor.getByText("Was this not you?").waitFor();
+    expect(await visitor.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      "/admin/login",
+    );
+    expect(await axeViolations(visitor)).toEqual([]);
     // The notice follows; the old session is gone; the new password works; the link does not work twice.
     // Counted from before the reset mail: the notice can arrive before this line runs, and a count taken here would then wait for one mail too many.
     const notice = await mailTo("anna@example.com", before + 2);
@@ -14042,9 +14151,13 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await signedIn(owner);
     await visitor.goto(resetLink.replace(/^https?:\/\/[^/]+/, site.base));
     await visitor.getByLabel(/^New password/).fill("yet another long password");
-    await visitor.getByLabel(/^The new password again/).fill("yet another long password");
-    await visitor.getByRole("button", { name: "Change my password" }).click();
-    await visitor.getByText("This link no longer works", { exact: false }).waitFor();
+    await visitor.getByRole("button", { name: "Save new password" }).click();
+    // A used link gets the board's own screen, with a way to ask for a new one.
+    await visitor.getByRole("heading", { name: "This link has expired", level: 1 }).waitFor();
+    expect(
+      await visitor.getByRole("link", { name: "Send me a new link" }).getAttribute("href"),
+    ).toBe("/admin/forgot-password");
+    expect(await axeViolations(visitor)).toEqual([]);
   });
 
   test("the words of an email: a security email refused without its link, saved, used for the next email, tested, and reset (EM-10, EM-11)", async () => {
@@ -16902,7 +17015,21 @@ describe.skipIf(!findBrowser())("passkeys (spec 02, AU-09, AU-41)", { timeout: 1
     });
     expect(out.status()).toBe(200);
     await page.goto(base + "/admin/login");
+    // While the device is asked, the card says so: the board's "Waiting for your passkey", the form out of the way.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const options = "**/api/auth/passkey/generate-authenticate-options";
+    await page.route(options, async (route) => {
+      await held;
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await page.getByRole("heading", { name: "Waiting for your passkey", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Use your password instead" }).waitFor();
+    expect(await page.getByLabel(/^Password/).count()).toBe(0);
+    expect(await axeViolations(page)).toEqual([]);
+    // Let the held request go on; the handler stays, as later requests pass straight through it.
+    release();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const session = (await (await page.request.get(base + "/api/auth/get-session")).json()) as {
       user?: { email: string };

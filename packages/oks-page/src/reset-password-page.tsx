@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getRunner, getSiteId } from "./db";
-import { ResetPasswordForm } from "./password-reset-forms";
+import { ExpiredLink, ResetPasswordForm } from "./password-reset-forms";
 
 export const metadata: Metadata = {
   title: "Choose a new password",
@@ -21,17 +21,13 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   const token = (await searchParams).token;
   return (
     <main>
-      <h1>Choose a new password</h1>
       {typeof token === "string" && /^[A-Za-z0-9_-]{8,200}$/.test(token) ? (
         <ResetPasswordForm
           token={token}
           shortest={(await loadSecuritySettings(getRunner(), await getSiteId())).passwordMinLength}
         />
       ) : (
-        <p>
-          This link is not complete. Open the link from the email again, or{" "}
-          <a href="/admin/forgot-password">ask for a new one</a>.
-        </p>
+        <ExpiredLink />
       )}
     </main>
   );

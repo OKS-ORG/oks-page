@@ -1,79 +1,118 @@
 "use client";
-// The two forms of a password reset: ask for the link, then choose the new password. They talk to Better Auth's own
-// routes. The first answer is the same whether or not the address has an account, so nobody can find out who does.
+// The screens of a password reset, drawn as the board shows them (Batch 9, step 297): ask for the link, "Check your
+// email", choose the new password, "This link has expired" and "Password changed". They talk to Better Auth's own routes.
+// The first answer is the same whether or not the address has an account, so nobody can find out who does.
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
+import { BackToSignIn, EntryHero, EntryNote, ICONS } from "./entry-parts";
+import { PasswordStrength } from "./password-strength";
 
-/** A finished step drawn as the design shows: a round icon tile, then the words. */
-function Done({ d, children }: { d: string; children: ReactNode }) {
-  return (
-    <div className="oks-done">
-      <span className="oks-done-icon" aria-hidden="true">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d={d} />
-        </svg>
-      </span>
-      {children}
-    </div>
-  );
-}
+const NO_EMAIL = "Ask another administrator, or run oks user reset on the server.";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ works }: { works: boolean }) {
   const [email, setEmail] = useState("");
-  const [done, setDone] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [again, setAgain] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function send() {
     setProblem(null);
     setBusy(true);
     const answer = await request("/api/auth/request-password-reset", {
       json: { email, redirectTo: "/admin/reset-password" },
     });
+    setBusy(false);
     // The same words for any refusal, so nobody learns which addresses have an account.
     if (answer.status === 0) setProblem(answer.message);
     else if (answer.status === 429) setProblem("Too many tries. Wait a minute and try again.");
     else if (!answer.ok) setProblem("It did not work. Try again in a moment.");
-    else setDone(true);
-    setBusy(false);
+    else return true;
+    return false;
   }
 
-  if (done)
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (await send()) setSent(true);
+  }
+
+  if (!works)
     return (
-      <Done d="M3 6h18v12H3z M3 7l9 7 9-7">
-        <p role="status">
-          If an account uses {email}, an email with a link is on its way. The link works for 1 hour.
-          Look in your spam folder too.
-        </p>
-      </Done>
+      <>
+        <h1>Reset your password</h1>
+        <p>This site cannot send email yet, so a reset link cannot be sent.</p>
+        <EntryNote title="How to get back in">{NO_EMAIL}</EntryNote>
+        <BackToSignIn />
+      </>
     );
+
+  if (sent)
+    return (
+      <>
+        <EntryHero d={ICONS.mail} tone="ok" />
+        <h1>Check your email</h1>
+        <p role="status">
+          If {email} has an account, a link is on its way. It works for one hour, and only once.
+        </p>
+        {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+        {again ? <Alert color="success" title="Sent again" /> : null}
+        <a className="oks-link-button oks-entry-wide" href="/admin/login">
+          Back to sign in
+        </a>
+        <Button
+          variant="link"
+          className="oks-entry-center"
+          isDisabled={busy}
+          onPress={() => void send().then((ok) => setAgain(ok))}
+        >
+          No email after a few minutes? Send it again
+        </Button>
+      </>
+    );
+
   return (
-    <form onSubmit={submit} aria-label="Ask for a new password">
-      <p>Give the email address of your account. We send you a link to choose a new password.</p>
-      {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
-      <TextField
-        name="email"
-        label="Email"
-        type="email"
-        required
-        value={email}
-        onChange={setEmail}
+    <>
+      <h1>Reset your password</h1>
+      <p>Type your email. We will send you a link.</p>
+      <form onSubmit={submit} aria-label="Ask for a new password">
+        {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+        <TextField
+          name="email"
+          label="Email"
+          type="email"
+          required
+          autoFocus
+          placeholder="anna@example.com"
+          value={email}
+          onChange={setEmail}
+        />
+        <Button type="submit" color="primary" isDisabled={busy}>
+          Send reset link
+        </Button>
+      </form>
+      <EntryNote title="No email on your account?">{NO_EMAIL}</EntryNote>
+      <BackToSignIn />
+    </>
+  );
+}
+
+/** "This link has expired": also for a link that is not complete. */
+export function ExpiredLink() {
+  return (
+    <>
+      <h1>This link has expired</h1>
+      <p>Reset links work for one hour, and only once.</p>
+      <Alert
+        color="warning"
+        title="This link can no longer be used."
+        description="It may be older than one hour, or already used."
       />
-      <Button type="submit" color="primary" isDisabled={busy}>
-        Send me a link
-      </Button>
-    </form>
+      <a className="oks-link-button oks-link-main oks-entry-wide" href="/admin/forgot-password">
+        Send me a new link
+      </a>
+      <BackToSignIn />
+    </>
   );
 }
 
@@ -86,70 +125,66 @@ export function ResetPasswordForm({
   shortest: number;
 }) {
   const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<"form" | "done" | "expired">("form");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
-    if (password !== again) {
-      setProblem("The two passwords are not the same.");
-      return;
-    }
     setBusy(true);
     const answer = await request<{ code?: string; message?: string }>("/api/auth/reset-password", {
       json: { newPassword: password, token },
     });
     const body = answer.body;
-    if (answer.ok) setDone(true);
+    setBusy(false);
+    if (answer.ok) setState("done");
     else if (answer.status === 0) setProblem(answer.message);
     else if (body?.code === "PASSWORD_TOO_SHORT")
       setProblem(body.message ?? "The password is too short.");
-    else if (body?.code === "INVALID_TOKEN" || answer.status === 400)
-      setProblem(
-        "This link no longer works (it was used, or 1 hour has passed). Ask for a new one.",
-      );
+    else if (body?.code === "INVALID_TOKEN" || answer.status === 400) setState("expired");
     else setProblem("It did not work. Try again in a moment.");
-    setBusy(false);
   }
 
-  if (done)
+  if (state === "expired") return <ExpiredLink />;
+  if (state === "done")
     return (
-      <Done d="M5 12l5 5 9-10">
+      <>
+        <EntryHero d={ICONS.check} tone="ok" />
+        <h1>Password changed</h1>
         <p role="status">
-          Your password is changed, and you are signed out everywhere.{" "}
-          <a href="/admin/login">Sign in</a> with the new password.
+          Use your new password to sign in. You were signed out on your other devices.
         </p>
-      </Done>
+        <a className="oks-link-button oks-link-main oks-entry-wide" href="/admin/login">
+          Sign in
+        </a>
+        <EntryNote title="Was this not you?">
+          Ask another administrator to check the audit log.
+        </EntryNote>
+      </>
     );
   return (
-    <form method="post" onSubmit={submit} aria-label="Choose a new password">
-      {problem ? <Alert color="danger" title="Not changed" description={problem} /> : null}
-      {problem?.includes("Ask for a new one") ? (
-        <p>
-          <a href="/admin/forgot-password">Ask for a new link</a>
-        </p>
-      ) : null}
-      <PasswordField
-        name="password"
-        label="New password"
-        description={`At least ${shortest} characters.`}
-        required
-        value={password}
-        onChange={setPassword}
-      />
-      <PasswordField
-        name="again"
-        label="The new password again"
-        required
-        value={again}
-        onChange={setAgain}
-      />
-      <Button type="submit" color="primary" isDisabled={busy}>
-        Change my password
-      </Button>
-    </form>
+    <>
+      <h1>Choose a new password</h1>
+      <p>Use at least {shortest} characters. A few random words work well.</p>
+      <form method="post" onSubmit={submit} aria-label="Choose a new password">
+        {problem ? <Alert color="danger" title="Not changed" description={problem} /> : null}
+        <div className="oks-entry-field">
+          <PasswordField
+            name="password"
+            label="New password"
+            required
+            autoFocus
+            autoComplete="new-password"
+            value={password}
+            onChange={setPassword}
+          />
+          <PasswordStrength password={password} shortest={shortest} />
+        </div>
+        <Button type="submit" color="primary" isDisabled={busy}>
+          Save new password
+        </Button>
+      </form>
+    </>
   );
 }

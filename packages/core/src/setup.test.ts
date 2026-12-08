@@ -4,7 +4,14 @@ import { newId } from "@oks-page/db";
 import { openers, type TestDb } from "@oks-page/db/testing";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { DEFAULT_ROLES } from "./roles.js";
-import { isSetupDone, runSetup, SetupError, type CreateAccount, type SetupInput } from "./setup.js";
+import {
+  addStarterContent,
+  isSetupDone,
+  runSetup,
+  SetupError,
+  type CreateAccount,
+  type SetupInput,
+} from "./setup.js";
 
 const T = new Date(1_700_000_000_000);
 const input = (over: Partial<SetupInput> = {}, email = "anna@example.com"): SetupInput => ({
@@ -183,6 +190,53 @@ for (const { kind, open, skip } of openers) {
         expect(checkBlocks(body).repairs).toEqual([]);
         expect(String(row["plain_text"]).length).toBeGreaterThan(10);
       }
+    });
+
+    test("the site language from the wizard is kept; a made-up tag is not (step 297)", async () => {
+      const read = async (siteId: string) => {
+        const row = (
+          await db.run("select value from settings where site_id = ? and key = 'site-language'", [
+            siteId,
+          ])
+        )[0];
+        if (!row) return null;
+        return kind === "sqlite" ? JSON.parse(String(row["value"])) : row["value"];
+      };
+      const { siteId } = await runSetup(db.runner, createAccount, input({ language: "de" }));
+      expect(await read(siteId)).toEqual({ tag: "de", direction: "auto" });
+      await db.close();
+      db = await open();
+      const other = await runSetup(
+        db.runner,
+        createAccount,
+        input({ language: "<script>" as string }),
+      );
+      expect(await read(other.siteId)).toBeNull();
+    });
+
+    test("sample pages added after setup: only by a settings manager, and only to a site with no pages or posts (step 297)", async () => {
+      const { siteId, userId } = await runSetup(db.runner, createAccount, input());
+      const writer = { userId, can: () => false };
+      const owner = { userId, can: (c: string) => c === "settings.manage" };
+      expect(await addStarterContent(db.runner, writer, siteId, userId)).toMatchObject({
+        ok: false,
+        code: "forbidden",
+      });
+      expect(await count("entries")).toBe(0);
+      expect(await addStarterContent(db.runner, owner, siteId, userId, () => T.getTime())).toEqual({
+        ok: true,
+        added: 4,
+      });
+      const slugs = (
+        await db.run("select slug from entries where site_id = ? order by slug", [siteId])
+      ).map((r) => r["slug"]);
+      expect(slugs).toEqual(["about", "blog/hello-world", "contact", "home"]);
+      // A second time adds nothing: the samples are never mixed into what is there, or added twice.
+      expect(await addStarterContent(db.runner, owner, siteId, userId)).toMatchObject({
+        ok: false,
+        code: "has_content",
+      });
+      expect(await count("entries")).toBe(4);
     });
   });
 }
