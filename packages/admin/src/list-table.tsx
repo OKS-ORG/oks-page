@@ -1,5 +1,5 @@
 // A list screen's table (spec 07, section 6): 50 rows a page, sortable columns, selectable rows, scrolls inside its own box.
-import { Pagination, Table, type TableColumn } from "oks-ui";
+import { Button, Pagination, Table, type TableColumn } from "oks-ui";
 import { useMemo, useState } from "react";
 
 export const PAGE_SIZE = 50;
@@ -84,16 +84,37 @@ export function ListTable<Row extends Record<string, unknown>>({
       <div className="oks-list-foot">
         {/* Always on the screen, so a screen reader says the new count after a search, a filter, an order or a page. */}
         <p className="oks-list-count" role="status">{`Showing ${first} to ${last} of ${total}`}</p>
-        {pages > 1 ? (
-          <Pagination
-            aria-label={`${label} pages`}
-            // oks-ui counts the pages itself from the rows and the page size.
-            total={total}
-            pageSize={PAGE_SIZE}
-            page={current}
-            onChange={setPage}
-          />
-        ) : null}
+        {/* As on the approved board: Previous and Next are always there (greyed at the ends); with three pages or more the
+            numbers sit between them, so the last page is one press away (founder, 8 Dec). */}
+        <div className="oks-list-pages">
+          <Button
+            size="sm"
+            variant="bordered"
+            isDisabled={current <= 1}
+            onPress={() => setPage(current - 1)}
+          >
+            Previous
+          </Button>
+          {pages >= 3 ? (
+            <Pagination
+              aria-label={`${label} pages`}
+              // oks-ui counts the pages itself from the rows and the page size.
+              total={total}
+              pageSize={PAGE_SIZE}
+              page={current}
+              onChange={setPage}
+              hideNavigation
+            />
+          ) : null}
+          <Button
+            size="sm"
+            variant="bordered"
+            isDisabled={current >= pages}
+            onPress={() => setPage(current + 1)}
+          >
+            Next
+          </Button>
+        </div>
       </div>
     </div>
   );

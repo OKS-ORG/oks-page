@@ -1,12 +1,14 @@
 // PUT /api/admin/entries/[id]: save an entry. The core checks who may, repairs the blocks, writes the HTML and uses the
 // revision rule; then the cached public page is refreshed. DELETE moves an entry to the trash (or, with ?forever=1,
 // deletes one that is already in the trash); PATCH with {"action": "restore"} brings it back as a draft, and with
-// {"action": "duplicate"} makes a copy of it, as a new draft.
+// {"action": "duplicate"} makes a copy of it, as a new draft. With {"action": "status", "status": "published" | "draft"} it
+// is saved as it is with only its status changed, through the same save as the editor's (the bar of a list, step 294).
 import { hooksFor } from "./plugin-hooks";
 import {
   deleteForever,
   duplicateEntry,
   ensureRestorePoint,
+  loadForEdit,
   loadGeneralSettings,
   mayPublishAnyway,
   publishProblems,
@@ -56,6 +58,16 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   } catch {
     return reply({ code: "invalid", message: "The request was not understood." }, 400);
   }
+  return saveFrom(request, member, id, input);
+}
+
+/** One save, from the editor (PUT) or from a list's bar (PATCH, status only): the same checks, hooks and notices. */
+async function saveFrom(
+  request: Request,
+  member: NonNullable<Awaited<ReturnType<typeof signedInMember>>>,
+  id: string,
+  input: Record<string, unknown>,
+) {
   const runner = getRunner();
   const before = (
     await runner.all(
@@ -231,6 +243,24 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     );
     if (!copy.ok) return reply(copy, STATUS_OF[copy.code]);
     return NextResponse.json({ ok: true, id: copy.id });
+  }
+  if (input["action"] === "status") {
+    const status = input["status"];
+    if (status !== "published" && status !== "draft")
+      return reply({ code: "invalid", message: "This status is not known." }, 400);
+    const found = await loadForEdit(getRunner(), await actorOf(who.member), who.member.siteId, id);
+    if (!found.ok) return reply(found, STATUS_OF[found.code]);
+    const { entry } = found;
+    if (entry.status === status) return NextResponse.json({ ok: true, status });
+    return saveFrom(request, who.member, id, {
+      title: entry.title,
+      slugPart: entry.slugPart,
+      status,
+      scheduledAt: null,
+      blocks: entry.blocks,
+      revision: entry.revision,
+      ...(entry.fieldDefs.length > 0 ? { fields: entry.fieldValues } : {}),
+    });
   }
   if (input["action"] !== "restore")
     return reply({ code: "invalid", message: "This action is not known." }, 400);

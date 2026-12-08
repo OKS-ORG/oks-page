@@ -5,7 +5,6 @@ import {
   Accordion,
   AccordionItem,
   Alert,
-  Avatar,
   Button,
   Chip,
   EmptyState,
@@ -116,12 +115,12 @@ const FILTERS: { key: string; label: string }[] = [
 const SORTS: { key: string; label: string; sort: ListSort }[] = [
   {
     key: "changed-desc",
-    label: "Newest changes",
+    label: "Last changed",
     sort: { column: "updated", direction: "descending" },
   },
   {
     key: "changed-asc",
-    label: "Oldest changes",
+    label: "First changed",
     sort: { column: "updated", direction: "ascending" },
   },
   { key: "title-asc", label: "Title A to Z", sort: { column: "title", direction: "ascending" } },
@@ -161,6 +160,22 @@ function ImportOutcome({
     </>
   );
 }
+
+const plusIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    focusable="false"
+    aria-hidden="true"
+  >
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 
 const searchIcon = (
   <svg
@@ -348,6 +363,51 @@ export function ContentList({
     setTrashing(null);
   }
 
+  // The bar over the list when rows are ticked (the approved board): the same change for each, one after the other, then the
+  // list again with one line that says what happened.
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // Raised after each change, so the table forgets its ticks together with the bar.
+  const [ticks, setTicks] = useState(0);
+  async function onTicked(what: "published" | "draft" | "trash") {
+    const chosen = (entries as Row[]).filter((row) => ticked.has(row.id));
+    if (chosen.length === 0) return;
+    setProblem(null);
+    setBulkBusy(true);
+    const failed: string[] = [];
+    for (const row of chosen) {
+      const fallback = "It did not work.";
+      const answer =
+        what === "trash"
+          ? await request(`/api/admin/entries/${row.id}`, { method: "DELETE", fallback })
+          : await request(`/api/admin/entries/${row.id}`, {
+              method: "PATCH",
+              json: { action: "status", status: what },
+              fallback,
+            });
+      if (!answer.ok) failed.push(`${quoted(row.title)}: ${answer.message}`);
+    }
+    const done = chosen.length - failed.length;
+    const name = (n: number) => `${n} ${n === 1 ? singular : segment}`;
+    const said =
+      what === "trash"
+        ? `${name(done)} moved to the trash. You can restore ${done === 1 ? "it" : "them"} from there for 30 days.`
+        : what === "published"
+          ? `${name(done)} published.`
+          : `${name(done)} switched to draft.`;
+    setBulkBusy(false);
+    setTicked(new Set());
+    setTicks((n) => n + 1);
+    if (failed.length > 0) {
+      // A problem stays on the screen (spec 07, section 9): the list takes the new statuses in place, the words stay.
+      setProblem(`${done > 0 ? said + " " : ""}Not done: ${failed.join(" ")}`);
+      router.refresh();
+      return;
+    }
+    announceAfterLoad(said);
+    adminMove(`/admin/${segment}`);
+  }
+
   async function add(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
@@ -377,7 +437,13 @@ export function ContentList({
             })
             .join(", ") || "none shown"
         }.`;
-  const summary = [counted, waitingLine(waiting)].filter(Boolean).join(" ");
+  const purpose =
+    type === "page"
+      ? "The fixed parts of your site, such as Home, About and Contact."
+      : type === "post"
+        ? "News and articles for your blog, newest first."
+        : counted;
+  const summary = [purpose, waitingLine(waiting)].filter(Boolean).join(" ");
   const selected = inTrashView ? "trash" : filter;
   const views = [
     { key: "all", label: "All", count: allCount },
@@ -415,12 +481,10 @@ export function ContentList({
               key: "deleted",
               header: "Deleted",
               sortValue: (row) => row.trashedAt,
-              sortable: true,
             },
             {
               key: "daysLeft",
               header: "Days left",
-              sortable: true,
               render: (row) => `${row.daysLeft}`,
             },
             {
@@ -451,7 +515,6 @@ export function ContentList({
   const titleColumn: TableColumn<Row> = {
     key: "title",
     header: "Title",
-    sortable: true,
     render: (row) => {
       const words = (
         <span>
@@ -478,7 +541,6 @@ export function ContentList({
   const statusColumn: TableColumn<Row> = {
     key: "status",
     header: "Status",
-    sortable: true,
     render: (row) => (
       <Chip size="sm" variant="soft" color={STATUS_COLOURS[row.status] ?? "primary"}>
         {STATUS_WORDS[row.status] ?? row.status}
@@ -488,16 +550,7 @@ export function ContentList({
   const authorColumn: TableColumn<Row> = {
     key: "authorName",
     header: "Author",
-    sortable: true,
-    render: (row) => (
-      <span className="oks-person">
-        {/* The name beside it says who: the picture is not read out. */}
-        <span aria-hidden="true">
-          <Avatar size="sm" color="primary" name={row.authorName || "?"} />
-        </span>
-        {row.authorName}
-      </span>
-    ),
+    render: (row) => row.authorName,
   };
   const none = (
     <>
@@ -517,8 +570,7 @@ export function ContentList({
         </Button>
         <RowMenu
           title={row.title}
-          // The Pages board draws the three dots one above the other, the Posts board side by side.
-          upright={!posts}
+          upright={false}
           editHref={`/admin/${segment}/${row.id}`}
           {...(row.status === "published"
             ? { view: { label: "View", href: `/${row.slug}` } }
@@ -536,7 +588,6 @@ export function ContentList({
         {
           key: "categories",
           header: "Categories",
-          sortable: true,
           sortValue: (row) => row.categories.join(", "),
           render: (row) =>
             row.categories.length === 0 ? (
@@ -554,14 +605,12 @@ export function ContentList({
         {
           key: "comments",
           header: "Comments",
-          sortable: true,
           render: (row) => (row.comments === 0 ? none : `${row.comments}`),
         },
         statusColumn,
         {
           key: "updated",
           header: "Date",
-          sortable: true,
           sortValue: (row) => postMoment(row),
           render: (row) => dated(postMoment(row), (now) => postDate(row, now, zone)),
         },
@@ -573,8 +622,7 @@ export function ContentList({
         authorColumn,
         {
           key: "updated",
-          header: "Changed",
-          sortable: true,
+          header: "Last changed",
           sortValue: (row) => row.updatedAt,
           render: (row) =>
             dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone)),
@@ -587,8 +635,42 @@ export function ContentList({
       <EmptyState title="Nothing here yet." />
     ) : (
       <>
+        {ticked.size > 0 ? (
+          <div className="oks-list-bulk" role="region" aria-label="Selected">
+            <p>{`${ticked.size} ${ticked.size === 1 ? singular : segment} selected`}</p>
+            <span className="oks-row-actions">
+              <Button
+                size="sm"
+                variant="bordered"
+                isDisabled={bulkBusy}
+                onPress={() => void onTicked("published")}
+              >
+                Publish
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                isDisabled={bulkBusy}
+                onPress={() => void onTicked("draft")}
+              >
+                Switch to draft
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                color="danger"
+                isDisabled={bulkBusy}
+                onPress={() => void onTicked("trash")}
+              >
+                Move to trash
+              </Button>
+            </span>
+          </div>
+        ) : null}
         <ListTable
+          key={ticks}
           label={segment}
+          onSelectionChange={(keys) => setTicked(new Set([...keys].map(String)))}
           rows={entries as Row[]}
           getRowKey={(row) => row.id}
           sort={sort}
@@ -628,7 +710,7 @@ export function ContentList({
                 </Button>
               ) : null}
               <Button onPress={() => setImportOpen(true)}>Import</Button>
-              <Button color="primary" onPress={() => setAdding(true)}>
+              <Button color="primary" startContent={plusIcon} onPress={() => setAdding(true)}>
                 {`New ${singular}`}
               </Button>
             </>
@@ -690,19 +772,15 @@ export function ContentList({
         {inTrashView ? null : (
           <div className="oks-list-find">
             {find}
-            {posts ? null : (
-              <SelectField
-                native
-                placeholderOption={null}
-                aria-label={`Sort ${segment}`}
-                value={sortKey ?? ""}
-                onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
-                options={[
-                  ...(sortKey ? [] : [{ value: "", label: "Sorted by a column" }]),
-                  ...SORTS.map((s) => ({ value: s.key, label: s.label })),
-                ]}
-              />
-            )}
+            <SelectField
+              native
+              placeholderOption={null}
+              aria-label={`Sort ${segment}`}
+              className="oks-list-sort"
+              value={sortKey ?? "changed-desc"}
+              onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
+              options={SORTS.map((s) => ({ value: s.key, label: s.label }))}
+            />
           </div>
         )}
         {inTrashView || !posts ? null : (

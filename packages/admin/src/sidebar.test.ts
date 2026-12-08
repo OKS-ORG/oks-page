@@ -174,7 +174,7 @@ describe.skipIf(!browserPath)("the side menu", () => {
       "#updates",
     );
     expect(await page.getByRole("button", { name: /^Jump to/ }).count()).toBe(0);
-    await page.getByRole("button", { name: /Search or jump to/ }).click();
+    await page.getByRole("button", { name: /Search pages, settings, actions/ }).click();
     await page.getByPlaceholder("Search the admin").waitFor({ state: "visible" });
     await page.close();
   });

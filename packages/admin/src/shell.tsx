@@ -101,6 +101,8 @@ interface FrameValue {
   footer: FooterInfo | undefined;
   siteLink: { label: string; href: string } | undefined;
   brand: { name: string; logoUrl?: string } | undefined;
+  /** The menu section the current screen sits in ("Content"), the first part of its trail (the approved design). */
+  section: string | undefined;
 }
 
 const FrameContext = createContext<FrameValue | null>(null);
@@ -191,6 +193,9 @@ export function ShellFrame({
     setDrawerOpen(true);
   }, []);
   const closeMenu = useCallback(() => setDrawerOpen(false), []);
+  const section = nav.find(
+    (item) => item.key === selectedKey || item.children?.some((c) => c.key === selectedKey),
+  )?.group;
   const value = useMemo<FrameValue>(
     () => ({
       wide,
@@ -200,8 +205,9 @@ export function ShellFrame({
       footer,
       siteLink,
       brand,
+      section,
     }),
-    [wide, openMenu, closeMenu, openSearch, footer, siteLink, brand],
+    [wide, openMenu, closeMenu, openSearch, footer, siteLink, brand, section],
   );
   const menu = (
     <>
@@ -289,6 +295,15 @@ export function ShellScreen({
 }: ShellScreenProps) {
   const frame = useContext(FrameContext);
   const brand = frame?.brand;
+  // The trail starts with the menu section, as on the approved boards ("Content / Pages"), unless the screen gave its own.
+  const section = frame?.section;
+  const trail =
+    section && breadcrumbs.length < 2 && breadcrumbs[0]?.label !== section
+      ? [
+          { label: section },
+          ...(breadcrumbs.length ? breadcrumbs : title ? [{ label: title }] : []),
+        ]
+      : breadcrumbs;
   const menuButton = useRef<HTMLButtonElement>(null);
   // A new screen closes the drawer: the menu in it was used to get here.
   const closeMenu = frame?.closeMenu;
@@ -309,8 +324,8 @@ export function ShellScreen({
               {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
             </a>
           ) : null}
-          <Breadcrumbs>
-            {breadcrumbs.map((b) => (
+          <Breadcrumbs separator="/">
+            {trail.map((b) => (
               <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
                 {b.label}
               </BreadcrumbItem>
@@ -321,9 +336,23 @@ export function ShellScreen({
               variant="bordered"
               className="oks-header-search"
               aria-keyshortcuts="Control+K"
+              startContent={
+                <svg
+                  viewBox="0 0 24 24"
+                  focusable="false"
+                  aria-hidden="true"
+                  className="oks-header-search-icon"
+                >
+                  <path d="M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4" />
+                </svg>
+              }
               {...(frame ? { onPress: frame.openSearch } : {})}
             >
-              Search or jump to...
+              <span className="oks-header-search-text">Search pages, settings, actions</span>
+              {/* The key is said by aria-keyshortcuts; drawn as on the approved boards. oks-ui has no key part yet. */}
+              <kbd className="oks-kbd" aria-hidden="true">
+                Ctrl K
+              </kbd>
             </Button>
             {frame?.siteLink ? (
               <Button
@@ -334,6 +363,14 @@ export function ShellScreen({
                 rel="noopener"
               >
                 {frame.siteLink.label}
+                <svg
+                  viewBox="0 0 24 24"
+                  focusable="false"
+                  aria-hidden="true"
+                  className="oks-header-site-icon"
+                >
+                  <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                </svg>
                 {/* The site opens in a tab of its own, so the admin stays where it was. */}
                 <span className="oks-sr-only"> (opens in a new tab)</span>
               </Button>

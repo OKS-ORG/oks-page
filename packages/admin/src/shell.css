@@ -244,3 +244,65 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+
+/* The header's search and View site as on the approved boards (step 294): a magnifier, the words, the key. */
+/* The search box: its words at the start, the key at the end. */
+.oks-header-tools .oks-header-search .oks-header-search-text {
+  flex: 1;
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+.oks-kbd {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--adm-line, var(--oks-color-border));
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--adm-muted, var(--oks-color-text-muted));
+}
+.oks-header-tools .oks-header-search {
+  gap: 8px;
+}
+@media (max-width: 767px) {
+  .oks-header-search .oks-kbd {
+    display: none;
+  }
+}
+.oks-header-tools .oks-header-search .oksButtonLabel {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-header-search-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  color: var(--adm-muted, var(--oks-color-text-muted));
+}
+/* View site: a small mark that it opens in a new tab. */
+.oks-header-tools .oks-header-site .oksButtonLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.oks-header-site-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

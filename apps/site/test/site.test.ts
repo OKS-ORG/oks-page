@@ -3008,6 +3008,188 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.close();
     }
   });
+
+  test("FR-01 the frame follows the approved boards: section / screen trail, the search with its key, View site's new-tab mark, the account under a line, menu weights", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const trail = page.locator(".oks-header .oksBreadcrumbs");
+      expect(
+        (await trail.locator(".oksBreadcrumbContent").allTextContents()).map((t) => t.trim()),
+      ).toEqual(["Content", "Pages"]);
+      expect((await trail.locator(".oksBreadcrumbSeparator").first().textContent())?.trim()).toBe(
+        "/",
+      );
+      // A screen with a trail of its own keeps it.
+      await page.goto(site.base + "/admin/settings/general");
+      await hydrated(page);
+      expect(
+        (await page.locator(".oks-header .oksBreadcrumbContent").allTextContents()).map((t) =>
+          t.trim(),
+        ),
+      ).toEqual(["Settings", "General"]);
+      const search = page.getByRole("button", { name: "Search pages, settings, actions" });
+      expect(await search.getAttribute("aria-keyshortcuts")).toBe("Control+K");
+      expect((await search.locator("kbd").textContent())?.trim()).toBe("Ctrl K");
+      const site_ = page.getByRole("link", { name: /View site/ });
+      expect(await site_.locator("svg").count()).toBe(1);
+      const foot = page.locator(".oks-sidebar .oks-sidebar-foot");
+      expect(await foot.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+      expect(await page.locator(".oks-sidebar .oks-account svg").count()).toBe(0);
+      const weights = await page
+        .locator(".oks-sidebar .oks-menu-box .oksNavItem > .oksNavLink")
+        .evaluateAll((links) =>
+          links.map((a) => ({
+            active: a.parentElement?.getAttribute("data-active") === "true",
+            weight: getComputedStyle(a).fontWeight,
+          })),
+        );
+      expect(weights.filter((w) => !w.active).every((w) => w.weight === "500")).toBe(true);
+      expect(weights.filter((w) => w.active).map((w) => w.weight)).toContain("600");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    const made: string[] = [];
+    try {
+      for (const title of ["Bulk one", "Bulk two", "Bulk three"]) {
+        const answer = await page.request.post(site.base + "/api/admin/entries", {
+          headers: { origin: site.base },
+          data: { type: "page", title },
+        });
+        expect(answer.status()).toBe(200);
+        made.push(String(((await answer.json()) as { id: string }).id));
+      }
+      // Words in each, so the check before going live passes; the third loses its title, so it does not.
+      const words = (
+        await db.run(
+          "select body from entries where status = 'published' and length(cast(body as text)) > 40 order by id limit 1",
+        )
+      )[0]!["body"];
+      for (const id of made) await db.run("update entries set body = ? where id = ?", [words, id]);
+      await db.run("update entries set title = '' where id = ?", [made[2]]);
+      const status = async (id: string) =>
+        String((await db.run("select status from entries where id = ?", [id]))[0]!["status"]);
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      // The board: what the screen is for, a plus on New page, the sort menu, plain headings, plain authors, ⋯ side by side.
+      await page
+        .getByText("The fixed parts of your site, such as Home, About and Contact.")
+        .waitFor();
+      expect(
+        await page.getByRole("button", { name: "New page", exact: true }).locator("svg").count(),
+      ).toBe(1);
+      const sort = page.getByRole("combobox", { name: "Sort pages" });
+      expect(await sort.locator("option:checked").textContent()).toBe("Last changed");
+      await page.getByRole("columnheader", { name: "Last changed" }).waitFor();
+      expect(await page.locator("table .oksTableSortButton").count()).toBe(0);
+      expect(await page.locator("table .oksAvatar").count()).toBe(0);
+      const dots = await page
+        .locator("tbody tr")
+        .first()
+        .locator("svg circle")
+        .evaluateAll((cs) => cs.map((c) => c.getAttribute("cy")));
+      expect(new Set(dots).size).toBe(1);
+      // The foot: Previous and Next are always there, greyed at the ends.
+      expect(await page.getByRole("button", { name: "Previous" }).isDisabled()).toBe(true);
+      await page.getByRole("button", { name: "Next" }).waitFor();
+      // Ticked rows: the bar, and one change for each.
+      const tick = (title: string) =>
+        page
+          .getByRole("row", { name: new RegExp(title) })
+          .getByRole("checkbox")
+          .check({ force: true });
+      await tick("Bulk one");
+      await page.getByRole("region", { name: "Selected" }).getByText("1 page selected").waitFor();
+      await tick("Bulk two");
+      await page.getByText("2 pages selected").waitFor();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect.poll(() => status(made[0]!)).toBe("published");
+      expect(await status(made[1]!)).toBe("published");
+      await page.getByText("2 pages published.").waitFor();
+      // The list comes again with the new status before anything else is ticked.
+      await page
+        .getByRole("row", { name: /Bulk one/ })
+        .getByText("Published")
+        .waitFor();
+      await tick("Bulk one");
+      await page.getByRole("button", { name: "Switch to draft" }).click();
+      await expect.poll(() => status(made[0]!)).toBe("draft");
+      expect(await status(made[1]!)).toBe("published");
+      await page.getByText("1 page switched to draft.").waitFor();
+      await page
+        .getByRole("row", { name: /Bulk one/ })
+        .getByText("Draft")
+        .waitFor();
+      // A page with no title does not pass the check before going live: it stays a draft and the screen says why.
+      await page
+        .getByRole("row", { name: /bulk-three/ })
+        .getByRole("checkbox")
+        .check({ force: true });
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await page.getByText(/Not done: The entry with no title: .*It has no title/).waitFor();
+      expect(await status(made[2]!)).toBe("draft");
+      await page.getByRole("region", { name: "Selected" }).waitFor({ state: "detached" });
+      // The words stay on the screen while the list takes the new statuses (a problem is not a passing note).
+      await page.waitForTimeout(1000);
+      await page.getByText(/Not done: The entry with no title/).waitFor();
+      await tick("Bulk one");
+      await tick("Bulk two");
+      await page.getByText("2 pages selected").waitFor();
+      await page.getByRole("button", { name: "Move to trash" }).click();
+      // One after the other: the line is said when both are done.
+      await page
+        .getByText("2 pages moved to the trash. You can restore them from there for 30 days.")
+        .waitFor();
+      expect(await status(made[0]!)).toBe("trash");
+      expect(await status(made[1]!)).toBe("trash");
+    } finally {
+      for (const id of made) await db.run("delete from entries where id = ?", [id]);
+      await page.close();
+    }
+  });
+
+  test("MED-40 the Media bar follows the approved board: a short search with its magnifier, small kinds that are still 44 px to press", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/media");
+      await hydrated(page);
+      const search = page.getByRole("searchbox", { name: "Search media" });
+      const box = (await search
+        .locator("xpath=ancestor::*[contains(@class,'oks-library-search')][1]")
+        .boundingBox())!;
+      expect(Math.round(box.width)).toBeLessThanOrEqual(200);
+      expect(await page.locator(".oks-library-search svg").count()).toBe(1);
+      const kinds = page.getByRole("group", { name: "Show files that are" });
+      const all = kinds.getByRole("button", { name: "All", exact: true });
+      // The button is 44 px high, all of it to press; the pill seen is drawn 6 px in from its top and its foot, so 32 px.
+      expect(Math.round((await all.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+      const drawn = await all.evaluate((el) => {
+        const pill = getComputedStyle(el, "::before");
+        return { top: pill.top, bottom: pill.bottom, border: pill.borderTopWidth };
+      });
+      expect(drawn).toEqual({ top: "6px", bottom: "6px", border: "1px" });
+      // The button itself draws no edge: only the pill is seen.
+      expect(await all.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(
+        "rgba(0, 0, 0, 0)",
+      );
+      await page.getByRole("button", { name: "Images", exact: true }).click();
+      expect(
+        await page
+          .getByRole("button", { name: "Images", exact: true })
+          .getAttribute("aria-pressed"),
+      ).toBe("true");
+    } finally {
+      await page.close();
+    }
+  });
   test("NAV-04 the menu stays while the person moves between screens: the same menu, the new place marked, hidden beside an editor", async () => {
     const page = await browser.newPage();
     await signIn(page);
@@ -11784,13 +11966,13 @@ describe.skipIf(!findBrowser())(
       });
       expect(made).toBe(200);
       // The shell needs a moment to wake up before the shortcut works.
-      await page.getByRole("button", { name: "Search or jump to..." }).waitFor();
-      await page.getByRole("button", { name: "Search or jump to..." }).click();
+      await page.getByRole("button", { name: "Search pages, settings, actions" }).waitFor();
+      await page.getByRole("button", { name: "Search pages, settings, actions" }).click();
       const box = page.getByPlaceholder("Search the admin");
       await box.fill("privacy");
       await page.getByRole("option", { name: /Settings: Privacy/ }).click();
       await page.waitForURL("**/admin/settings/privacy");
-      await page.getByRole("button", { name: "Search or jump to..." }).click();
+      await page.getByRole("button", { name: "Search pages, settings, actions" }).click();
       await page.getByPlaceholder("Search the admin").fill("zebra searchable");
       const hit = page.getByRole("dialog").getByRole("option", { name: /Searchable zebra page/ });
       await hit.waitFor();
@@ -17682,7 +17864,9 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();
       await hydrated(page);
-      const search = await page.getByRole("button", { name: "Search or jump to..." }).boundingBox();
+      const search = await page
+        .getByRole("button", { name: "Search pages, settings, actions" })
+        .boundingBox();
       expect(search!.x + search!.width, path).toBeLessThanOrEqual(390);
       expect(await sideways(), path).toBeLessThanOrEqual(0);
     }

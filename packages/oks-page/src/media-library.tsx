@@ -139,6 +139,21 @@ export function MediaLibraryScreen({
           className="oks-library-search"
           aria-label="Search media"
           placeholder="Search files"
+          startIcon={
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              focusable="false"
+              aria-hidden="true"
+            >
+              <path d="M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4" />
+            </svg>
+          }
           value={lib.search}
           onChange={lib.setSearch}
         />

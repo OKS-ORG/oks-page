@@ -4067,14 +4067,6 @@ fieldset.oks-stack > legend {
 .oks-admin .oks-sidebar .oks-jump .oksButtonLabel {
   flex: 1;
 }
-.oks-account-caret {
-  width: 16px;
-  height: 16px;
-  margin-inline-start: auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
 /* A list: headings as written, rows with room. */
 .oks-admin .oks-list th,
 .oks-admin .oks-list th * {
@@ -5923,4 +5915,128 @@ img.oks-profile-face[width="80"] {
   background: var(--adm-ground);
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius);
+}
+
+/* ---- The frame as on the approved boards (step 294) ---- */
+/* The search box is as wide as the board's where there is room; a phone keeps the narrower rule above. */
+@media (min-width: 768px) {
+  .oks-admin .oks-header-tools .oks-header-search {
+    flex-basis: 320px;
+    width: 320px;
+  }
+}
+/* The account sits under a thin line at the foot of the menu. */
+.oks-sidebar-foot {
+  border-top: 1px solid var(--adm-line);
+}
+/* Menu items are medium weight; the one in use is semibold. */
+.oks-admin .oks-menu-box .oksNavLink {
+  font-weight: 500;
+}
+.oks-admin .oks-menu-box .oksNavItem[data-active="true"] > .oksNavLink {
+  font-weight: 600;
+}
+
+/* ---- Lists as on the approved board (step 294) ---- */
+/* Rows of about 60 px: the title and its address under it, with less room above and below. */
+.oks-admin .oks-list td {
+  padding-block: 8px;
+}
+.oks-admin .oks-list .oks-list-path {
+  font-size: 12px;
+}
+/* The sort menu is as wide as its words ("Last changed"). */
+.oks-list-find > .oksSelectField {
+  width: 160px;
+}
+/* The foot: the count at the start, Previous, the page numbers and Next at the end. */
+.oks-list-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+/* At the first or last page the button stays a white button with faded words, as on the board. */
+.oks-admin .oks-list-pages .oksButton:disabled,
+.oks-admin .oks-list-pages .oksButton[aria-disabled="true"] {
+  background-color: var(--adm-card);
+  border-color: var(--adm-line);
+  color: var(--adm-muted);
+}
+/* Ticked rows: a tinted bar over the table says how many, with what can be done to them (the approved board). */
+.oks-list-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--adm-line);
+  background: var(--adm-soft);
+}
+.oks-shell-body > main .oks-list-bulk > p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ---- Media as on the approved board (step 294) ---- */
+/* The search on the line of kinds is short, with its magnifier. */
+.oks-library-bar > .oks-library-search {
+  flex: 0 1 200px;
+}
+/* The kinds look small (32 px pills) and are still 44 px to press: the button is the whole 44 px, the pill is drawn inside it. */
+.oks-admin .oks-library-pills .oksButton,
+.oks-admin .oks-library-shapes .oksButton {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+}
+.oks-admin .oks-library-pills .oksButton {
+  padding: 0 12px;
+  font-weight: 500;
+}
+.oks-admin .oks-library-shapes .oksButton {
+  min-width: 32px;
+  width: 32px;
+  padding: 0;
+}
+.oks-admin .oks-library-pills .oksButton::before,
+.oks-admin .oks-library-shapes .oksButton::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border: 1px solid var(--adm-edge);
+  border-radius: 999px;
+  background: var(--adm-card);
+}
+.oks-admin .oks-library-shapes .oksButton::before {
+  border-color: var(--adm-line);
+  border-radius: 8px;
+}
+.oks-admin .oks-library-pills .oksButton[aria-pressed="true"],
+.oks-admin .oks-library-shapes .oksButton[aria-pressed="true"] {
+  border-color: transparent;
+  background: transparent;
+}
+.oks-admin .oks-library-pills .oksButton[aria-pressed="true"]::before,
+.oks-admin .oks-library-shapes .oksButton[aria-pressed="true"]::before {
+  border-color: var(--adm-a1);
+  background: var(--adm-soft);
+}
+.oks-admin .oks-library-pills .oksButton[data-hover="true"]:not([aria-pressed="true"])::before,
+.oks-admin .oks-library-shapes .oksButton[data-hover="true"]:not([aria-pressed="true"])::before {
+  background: var(--adm-hover);
+}
+/* The ring is drawn around the pill that is seen. */
+.oks-admin .oks-library-pills .oksButton:focus-visible,
+.oks-admin .oks-library-shapes .oksButton:focus-visible {
+  outline: none;
+}
+.oks-admin .oks-library-pills .oksButton:focus-visible::before,
+.oks-admin .oks-library-shapes .oksButton:focus-visible::before {
+  outline: 3px solid var(--adm-ring);
+  outline-offset: 2px;
 }
