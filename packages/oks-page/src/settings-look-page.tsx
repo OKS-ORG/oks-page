@@ -44,7 +44,11 @@ export default async function LookSettingsPage() {
       };
   }
   return (
-    <AdminFrame title="Look of the site" breadcrumbs={[{ label: "Design" }, { label: "Look" }]}>
+    <AdminFrame
+      title="Look of the site"
+      subtitle="The color, fonts, light and dark, and logo your visitors see."
+      breadcrumbs={[{ label: "Design" }, { label: "Look" }]}
+    >
       <LookForm
         initial={styles}
         logo={logo}

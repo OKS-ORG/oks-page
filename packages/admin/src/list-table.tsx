@@ -1,11 +1,21 @@
 // A list screen's table (spec 07, section 6): 50 rows a page, sortable columns, selectable rows, scrolls inside its own box.
-import { Button, Pagination, Table, type TableColumn } from "oks-ui";
-import { useMemo, useState } from "react";
+// On a phone (board 7) the rows are cards: the screen can say what a card shows (`phoneCard`); without that, the first
+// column is the card's title and the other columns are lines under it, each with its name.
+import { Button, Card, CardBody, Pagination, Table, type TableColumn } from "oks-ui";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useFrame } from "./frame-context.js";
 
 export const PAGE_SIZE = 50;
 
 type Key = string | number;
 export type ListSort = { column: string; direction: "ascending" | "descending" };
+
+/** What one card of a list shows on a phone (board 7): the title (a link), a line under it, and a mark at the end. */
+export interface PhoneCard {
+  title: ReactNode;
+  meta?: ReactNode;
+  end?: ReactNode;
+}
 
 export interface ListTableProps<Row extends Record<string, unknown>> {
   label: string;
@@ -23,6 +33,8 @@ export interface ListTableProps<Row extends Record<string, unknown>> {
    * another page or order itself (`onPageChange`, `onSortChange`).
    */
   paged?: { total: number; page: number; onPageChange: (page: number) => void };
+  /** What each card shows on a phone. */
+  phoneCard?: (row: Row) => PhoneCard;
 }
 
 const compare = (a: unknown, b: unknown): number => {
@@ -42,7 +54,9 @@ export function ListTable<Row extends Record<string, unknown>>({
   onSortChange,
   selectable = true,
   paged,
+  phoneCard,
 }: ListTableProps<Row>) {
+  const phone = Boolean(useFrame()?.phone);
   const [ownPage, setOwnPage] = useState(1);
   const [ownSort, setOwnSort] = useState<ListSort | null>(null);
   const sort = givenSort !== undefined ? givenSort : ownSort;
@@ -63,7 +77,21 @@ export function ListTable<Row extends Record<string, unknown>>({
   const last = shown.length === 0 ? 0 : first + shown.length - 1;
   return (
     <div className="oks-list">
-      <div className="oks-list-scroll">
+      {phone ? (
+        <ul className="oks-phone-cards" aria-label={label}>
+          {shown.map((row, rowIndex) => (
+            <li key={getRowKey(row)}>
+              <PhoneRow
+                card={phoneCard ? phoneCard(row) : undefined}
+                columns={columns}
+                row={row}
+                rowIndex={rowIndex}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="oks-list-scroll" hidden={phone}>
         <Table
           aria-label={label}
           columns={columns}
@@ -117,5 +145,67 @@ export function ListTable<Row extends Record<string, unknown>>({
         </div>
       </div>
     </div>
+  );
+}
+
+/** One row as a card. Without the screen's own card, the first column is the title and the rest are named lines. */
+function PhoneRow<Row extends Record<string, unknown>>({
+  card,
+  columns,
+  row,
+  rowIndex,
+}: {
+  card: PhoneCard | undefined;
+  columns: TableColumn<Row>[];
+  row: Row;
+  rowIndex: number;
+}) {
+  const cell = (column: TableColumn<Row>) =>
+    column.render ? column.render(row, { rowIndex }) : String(row[column.key] ?? "");
+  if (card)
+    return (
+      <Card className="oks-phone-card">
+        <CardBody>
+          <span className="oks-phone-card-text">
+            <span className="oks-phone-card-title">{card.title}</span>
+            {card.meta ? <span className="oks-phone-card-meta">{card.meta}</span> : null}
+          </span>
+          {card.end ? <span className="oks-phone-card-end">{card.end}</span> : null}
+        </CardBody>
+      </Card>
+    );
+  const [first, ...rest] = columns;
+  // A column with no heading, or the "Actions" (or "Action") one, holds buttons: they sit at the foot of the card with no label.
+  const isAction = (column: TableColumn<Row>) =>
+    !column.header || column.header === "Actions" || column.header === "Action";
+  // An empty value says nothing on a small card, so its line is left out.
+  const filled = rest
+    .map((column) => ({ column, value: cell(column) }))
+    .filter(
+      ({ value }) => value !== null && value !== undefined && value !== false && value !== "",
+    );
+  const lines = filled.filter(({ column }) => !isAction(column));
+  const actions = filled.filter(({ column }) => isAction(column));
+  return (
+    <Card className="oks-phone-card" data-plain="">
+      <CardBody>
+        {first ? <span className="oks-phone-card-title">{cell(first)}</span> : null}
+        {lines.length > 0 ? (
+          <dl className="oks-phone-card-lines">
+            {lines.map(({ column, value }) => (
+              <Fragment key={column.key}>
+                <dt>{typeof column.header === "string" ? column.header : column.key}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        ) : null}
+        {actions.map(({ column, value }) => (
+          <div key={column.key} className="oks-phone-card-actions">
+            {value}
+          </div>
+        ))}
+      </CardBody>
+    </Card>
   );
 }

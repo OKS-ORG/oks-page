@@ -195,6 +195,23 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
     }),
     [user.name, user.email, user.photo, hints.roleLabel],
   );
+  // The bar at the bottom of a phone (board 7): the places among these that this person may use.
+  const phoneBar = useMemo(() => {
+    const leaves = navLeaves(nav);
+    return PHONE_PLACES.flatMap((key) => {
+      const leaf = leaves.find((n) => n.key === key);
+      if (!leaf) return [];
+      const icon = navIcon(key);
+      return [
+        {
+          key,
+          label: key === "posts" ? "Posts" : leaf.label,
+          href: leaf.href,
+          ...(icon ? { icon } : {}),
+        },
+      ];
+    });
+  }, [nav]);
   const footer = useMemo(
     () => ({
       product: brand.name || product,
@@ -232,6 +249,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       footer={footer}
       {...(shellBrand ? { brand: shellBrand } : {})}
       searchItems={items}
+      phoneBar={phoneBar}
       {...(canSearch ? { onSearch } : {})}
       onNavigate={move}
     >
@@ -241,6 +259,9 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
 }
 
 const SITE_LINK = { label: "View site", href: "/" };
+
+/** The places of the phone's bottom bar, in the board's order; "More" follows them. */
+const PHONE_PLACES = ["home", "pages", "posts", "media"];
 
 export interface AdminFrameProps {
   title: string;
@@ -254,6 +275,8 @@ export interface AdminFrameProps {
   rail?: boolean;
   /** The screen draws its own top bar (the page and post editors). */
   ownBar?: boolean;
+  /** The one button of the phone's top bar (board 7), usually "New". */
+  phoneAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -266,6 +289,7 @@ export function AdminFrame({
   breadcrumbs,
   rail = false,
   ownBar = false,
+  phoneAction,
   children,
 }: AdminFrameProps) {
   const setRail = useContext(RailContext);
@@ -283,6 +307,7 @@ export function AdminFrame({
       ownHead={ownHead || ownBar}
       ownBar={ownBar}
       {...(breadcrumbs ? { breadcrumbs } : {})}
+      {...(phoneAction ? { phoneAction } : {})}
     >
       {children}
     </ShellScreen>

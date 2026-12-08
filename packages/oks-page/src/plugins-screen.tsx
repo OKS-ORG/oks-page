@@ -2,7 +2,7 @@
 // Tools > Plugins: the plugins of the site, and adding one from a plugin file (made with `oks pack`). The owner reads
 // what the plugin asks for in plain words and approves all of it or only some (spec 04, sections 4 and 10).
 import { Modal, ScreenHead } from "@oks-page/admin";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, EmptyState } from "oks-ui";
 import { useState } from "react";
 import { request } from "./admin-request";
 import type { PluginInfo, PluginPreview } from "./plugin-admin";
@@ -233,7 +233,10 @@ export function PluginsScreen({
         {note}
       </p>
       {plugins.length === 0 ? (
-        <p>No plugins are installed.</p>
+        <EmptyState
+          title="No plugins are installed."
+          description="Choose Add plugin to install the first one."
+        />
       ) : (
         <div className="oks-list">
           <div className="oks-list-scroll">

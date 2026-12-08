@@ -3,7 +3,7 @@
 // (accept a file into the library or text into a new draft page, or throw it away). Nothing is published by anything here.
 import type { CollectLinkView, InboxItem } from "@oks-page/core";
 import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button, TextAreaField, TextField } from "oks-ui";
+import { Alert, Button, EmptyState, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
@@ -135,9 +135,10 @@ export function CollectScreen({ links, inbox }: { links: CollectLinkView[]; inbo
       <section aria-labelledby="collect-links" className="oks-bare">
         <h2 id="collect-links">Links</h2>
         {links.length === 0 ? (
-          <section aria-label="No links">
-            <p>No links yet.</p>
-          </section>
+          <EmptyState
+            title="No links yet."
+            description="Make a link above and send it to your client. What they send comes here."
+          />
         ) : (
           <ListTable
             label="Links"

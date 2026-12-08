@@ -54,11 +54,16 @@ export function HealthScreen({ report, line }: { report: HealthReport; line: str
       </h3>
       <p>{r.text}</p>
       <span className="oks-row-actions">
-        {r.fix ? <a href={r.fix.href}>{r.fix.label}</a> : null}
+        {/* The way to fix it and the way to hide it are two buttons of one size, the fix first. */}
+        {r.fix ? (
+          <Button size="sm" variant="bordered" href={r.fix.href}>
+            {r.fix.label}
+          </Button>
+        ) : null}
         {r.level === "amber" ? (
           <Button
             size="sm"
-            variant="bordered"
+            variant="ghost"
             isDisabled={busy}
             onPress={() => void act({ action: "hide", key: r.key }, "Hidden.")}
           >

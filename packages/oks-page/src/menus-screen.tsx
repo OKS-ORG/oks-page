@@ -3,7 +3,7 @@
 // whole menu at once. A save from an old version is refused by the server and the person is told.
 import type { MenuChoices, MenuItem, MenuView } from "@oks-page/core";
 import { ScreenHead } from "@oks-page/admin";
-import { Alert, Button, SelectField, TextField } from "oks-ui";
+import { Alert, Button, EmptyState, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { adminReload, useLeaveGuard } from "./admin-navigation";
 import { request } from "./admin-request";
@@ -234,7 +234,14 @@ export function MenusScreen({
               <Button onPress={() => adminReload()}>Reload the menu</Button>
             </p>
           ) : null}
-          {items.length === 0 ? <p>This menu is empty.</p> : list(items, 1)}
+          {items.length === 0 ? (
+            <EmptyState
+              title="This menu is empty."
+              description="Add a page, a post or a link to it below."
+            />
+          ) : (
+            list(items, 1)
+          )}
           <p role="status" className="oks-menu-note">
             {note}
           </p>

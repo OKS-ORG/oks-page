@@ -1,6 +1,6 @@
 "use client";
 // The list of pages or posts, with a box to add a new one.
-import { ListTable, type ListSort, Modal, ScreenHead } from "@oks-page/admin";
+import { ListTable, type ListSort, Modal, ScreenHead, useFrame } from "@oks-page/admin";
 import {
   Accordion,
   AccordionItem,
@@ -217,6 +217,8 @@ export function ContentList({
   const posts = type === "post";
   const inBrowser = useInBrowser();
   const zone = timeZone ?? undefined;
+  // A phone (board 7): chips for the views, cards for the rows, and "New" in the top bar.
+  const phone = Boolean(useFrame()?.phone);
   const router = useRouter();
   const [, startLoading] = useTransition();
   const [title, setTitle] = useState("");
@@ -632,7 +634,10 @@ export function ContentList({
 
   const liveList: ReactNode =
     allCount === 0 ? (
-      <EmptyState title="Nothing here yet." />
+      <EmptyState
+        title="Nothing here yet."
+        description="Choose New above to write the first one."
+      />
     ) : (
       <>
         {ticked.size > 0 ? (
@@ -677,6 +682,22 @@ export function ContentList({
           onSortChange={setSort}
           columns={columns}
           paged={{ total, page, onPageChange: (next) => go({ page: String(next) }) }}
+          phoneCard={(row) => ({
+            title: (
+              <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
+                {row.title}
+              </a>
+            ),
+            meta: (
+              <>
+                {posts
+                  ? dated(postMoment(row), (now) => postDate(row, now, zone))
+                  : dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone))}
+                {row.authorName ? ` · ${row.authorName}` : ""}
+              </>
+            ),
+            end: statusColumn.render?.(row, { rowIndex: 0 }),
+          })}
         />
         {/* Always there (empty and hidden while something matches): a status that appears with its words is often not read. */}
         <p role="status" className={total === 0 ? undefined : "oks-sr-only"}>
@@ -701,6 +722,20 @@ export function ContentList({
       <ScreenHead
         title={screenTitle}
         subtitle={summary}
+        {...(canAdd && !inTrashView
+          ? {
+              phoneAction: (
+                <Button
+                  color="primary"
+                  size="sm"
+                  aria-label={`New ${singular}`}
+                  onPress={() => setAdding(true)}
+                >
+                  New
+                </Button>
+              ),
+            }
+          : {})}
         actions={
           canAdd && !inTrashView ? (
             <>
@@ -742,34 +777,57 @@ export function ContentList({
         data-kind={posts ? "posts" : "pages"}
         data-view={inTrashView ? "trash" : "live"}
       >
-        <Tabs
-          aria-label={`${segment} views`}
-          variant="underlined"
-          color="primary"
-          keyboardActivation="manual"
-          shouldSelectOnPressUp
-          selectedKey={selected}
-          onSelectionChange={(key) => show(String(key))}
-        >
-          {views.map((v) => (
-            <Tab
-              key={v.key}
-              titleValue={`${v.label} ${v.count}`}
-              title={
-                <span className="oks-tab-name">
-                  {v.label}
-                  <Chip size="sm" variant="soft" color={selected === v.key ? "primary" : "default"}>
-                    {v.count}
-                  </Chip>
-                </span>
-              }
-            >
-              {/* Only the view in use holds the list. */}
-              {selected !== v.key ? null : inTrashView ? trashList : liveList}
-            </Tab>
-          ))}
-        </Tabs>
-        {inTrashView ? null : (
+        {phone ? (
+          <>
+            <div className="oks-phone-chips" role="group" aria-label={`${segment} views`}>
+              {views.map((v) => (
+                <Chip
+                  key={v.key}
+                  variant="bordered"
+                  radius="full"
+                  selected={selected === v.key}
+                  onSelectedChange={() => show(v.key)}
+                >
+                  {`${v.label} ${v.count}`}
+                </Chip>
+              ))}
+            </div>
+            {inTrashView ? trashList : liveList}
+          </>
+        ) : (
+          <Tabs
+            aria-label={`${segment} views`}
+            variant="underlined"
+            color="primary"
+            keyboardActivation="manual"
+            shouldSelectOnPressUp
+            selectedKey={selected}
+            onSelectionChange={(key) => show(String(key))}
+          >
+            {views.map((v) => (
+              <Tab
+                key={v.key}
+                titleValue={`${v.label} ${v.count}`}
+                title={
+                  <span className="oks-tab-name">
+                    {v.label}
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      color={selected === v.key ? "primary" : "default"}
+                    >
+                      {v.count}
+                    </Chip>
+                  </span>
+                }
+              >
+                {/* Only the view in use holds the list. */}
+                {selected !== v.key ? null : inTrashView ? trashList : liveList}
+              </Tab>
+            ))}
+          </Tabs>
+        )}
+        {inTrashView || phone ? null : (
           <div className="oks-list-find">
             {find}
             <SelectField
@@ -783,7 +841,7 @@ export function ContentList({
             />
           </div>
         )}
-        {inTrashView || !posts ? null : (
+        {inTrashView || !posts || phone ? null : (
           <div className="oks-list-choosers">
             <ListFilter
               label="Category"

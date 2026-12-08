@@ -2,7 +2,7 @@
 // Comments (their board): the views as pills, the comments on the left with a box to tick each, and the one chosen on
 // the right with its whole text, why it waits, and what can be done with it. Ticked comments are decided on together.
 import type { CommentHold, CommentStatus, ListedComment } from "@oks-page/core";
-import { Modal } from "@oks-page/admin";
+import { Modal, useFrame } from "@oks-page/admin";
 import {
   Alert,
   Avatar,
@@ -121,6 +121,7 @@ export function CommentsScreen({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
+  const phone = Boolean(useFrame()?.phone);
   const inBrowser = useInBrowser();
   const when = useWhen(timeZone);
   const sent = (iso: string) => (
@@ -198,7 +199,16 @@ export function CommentsScreen({
 
   const list: ReactNode =
     listing.comments.length === 0 ? (
-      <EmptyState title="No comments here." />
+      <EmptyState
+        title="No comments here."
+        description={
+          status === "pending"
+            ? enabled
+              ? "New comments that wait for your answer come here."
+              : "Comments are off, so no new ones come in. Turn them on above."
+            : "Choose another view above to see the other comments."
+        }
+      />
     ) : (
       <div className="oks-moderate">
         <Card className="oks-moderate-list">
@@ -368,27 +378,47 @@ export function CommentsScreen({
       <p className="oks-status-line" role="status">
         {note}
       </p>
-      <div className="oks-pills">
-        <Tabs
-          aria-label="Show comments that are"
-          variant="underlined"
-          color="primary"
-          keyboardActivation="manual"
-          shouldSelectOnPressUp
-          selectedKey={status}
-          onSelectionChange={(key) => void show(String(key) as CommentStatus)}
-        >
-          {VIEWS.map((v) => (
-            <Tab
-              key={v.status}
-              titleValue={`${v.label} ${listing.counts[v.status]}`}
-              title={`${v.label} ${listing.counts[v.status]}`}
-            >
-              {v.status === status ? list : null}
-            </Tab>
-          ))}
-        </Tabs>
-      </div>
+      {phone ? (
+        // On a phone the views are chips, as on Pages and Posts (board 7), and the list sits under them.
+        <>
+          <div className="oks-phone-chips" role="group" aria-label="Show comments that are">
+            {VIEWS.map((v) => (
+              <Chip
+                key={v.status}
+                variant="bordered"
+                radius="full"
+                selected={status === v.status}
+                onSelectedChange={() => void show(v.status)}
+              >
+                {`${v.label} ${listing.counts[v.status]}`}
+              </Chip>
+            ))}
+          </div>
+          {list}
+        </>
+      ) : (
+        <div className="oks-pills">
+          <Tabs
+            aria-label="Show comments that are"
+            variant="underlined"
+            color="primary"
+            keyboardActivation="manual"
+            shouldSelectOnPressUp
+            selectedKey={status}
+            onSelectionChange={(key) => void show(String(key) as CommentStatus)}
+          >
+            {VIEWS.map((v) => (
+              <Tab
+                key={v.status}
+                titleValue={`${v.label} ${listing.counts[v.status]}`}
+                title={`${v.label} ${listing.counts[v.status]}`}
+              >
+                {v.status === status ? list : null}
+              </Tab>
+            ))}
+          </Tabs>
+        </div>
+      )}
       <Modal
         isOpen={deleting !== null}
         onClose={() => setDeleting(null)}

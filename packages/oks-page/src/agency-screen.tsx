@@ -3,7 +3,7 @@
 // check them all at once, and read a site's page and visit counts.
 import type { AgencySiteView } from "@oks-page/core";
 import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button, TextAreaField, TextField } from "oks-ui";
+import { Alert, Button, EmptyState, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
@@ -105,9 +105,10 @@ export function AgencyScreen({
       <section aria-labelledby="agency-sites" className="oks-bare">
         <h2 id="agency-sites">Sites</h2>
         {sites.length === 0 ? (
-          <section aria-label="No site">
-            <p>No site is connected yet.</p>
-          </section>
+          <EmptyState
+            title="No site is connected yet."
+            description="Paste a client site's connection code under Connect a site to add the first one."
+          />
         ) : (
           <ListTable
             label="Sites"

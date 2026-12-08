@@ -724,25 +724,28 @@ main .oksAlert .oksAlertIconWrapper {
   color: color-mix(in srgb, var(--oks-alert-accent) 75%, var(--adm-ink));
 }
 
-/* One result of Site health: a quiet card with a bar on its edge for its level. */
-main li[data-health] {
-  padding: 1rem 1rem;
-  border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius);
-  margin-bottom: 0.5rem;
-  background: var(--adm-card);
+/* One result of Site health: a row of the card's list (no card inside the card), its level said in words with a coloured
+   dot before them, so colour is never the only sign. */
+main li[data-health] h3 > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
-main li[data-health][data-level="red"] {
-  border-inline-start: 4px solid var(--oks-color-danger-600, #be123c);
+main li[data-health] h3 > span:first-child::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--adm-control);
 }
-main li[data-health][data-level="amber"] {
-  border-inline-start: 4px solid var(--oks-color-warning-600, #b45309);
+main li[data-health][data-level="red"] h3 > span:first-child::before {
+  background: var(--oks-color-danger-600, #be123c);
 }
-main li[data-health][data-level="green"] {
-  border-inline-start: 4px solid var(--oks-color-success-600, #047857);
+main li[data-health][data-level="amber"] h3 > span:first-child::before {
+  background: var(--oks-color-warning-600, #b45309);
 }
-main li[data-health][data-level="grey"] {
-  border-inline-start: 4px solid var(--adm-control);
+main li[data-health][data-level="green"] h3 > span:first-child::before {
+  background: var(--oks-color-success-600, #047857);
 }
 
 /* ---- pages without the frame (sign in, setup, password reset, invitation, restore): the logo, then one card ---- */
@@ -1514,11 +1517,11 @@ main .oks-list-tabs > a[aria-current="page"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The choices take the same width as the tabs above them (H12, 8 Dec). */
 .oks-appearance {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 760px;
 }
 .oks-look-swatches {
   display: block;
@@ -3242,19 +3245,50 @@ html:has(.oks-set-form > .oks-save-bar:not([data-state="clean"])) {
 .oks-custom-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
 }
-.oks-custom-swatches button {
+/* The colours to start from: oks-ui buttons holding a round colour, the chosen one ringed (44 px to press). */
+.oks-admin .oks-custom-swatches .oks-look-colour {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 4px;
+}
+.oks-custom-swatches .oks-look-colour .oks-colour-dot {
+  position: static;
   width: 32px;
   height: 32px;
-  padding: 0;
-  border: 2px solid var(--adm-card);
-  border-radius: 50%;
+  border-radius: 999px;
   box-shadow: 0 0 0 1px var(--adm-line);
-  cursor: pointer;
 }
-.oks-custom-swatches button[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--adm-ink);
+.oks-custom-swatches .oks-look-colour[aria-pressed="true"] .oks-colour-dot {
+  box-shadow:
+    0 0 0 2px var(--adm-card),
+    0 0 0 4px var(--adm-ink);
+}
+/* The font lists, the licences line and the logo (no inline styles). */
+.oks-shell-body > main select.oks-look-font {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  color: var(--adm-ink);
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius);
+  font: inherit;
+  font-size: 14px;
+}
+.oks-look-summary {
+  min-height: 24px;
+  line-height: 24px;
+}
+.oks-look-licence {
+  display: inline-block;
+  min-height: 24px;
+}
+.oks-look-logo {
+  max-width: 256px;
+  max-height: 64px;
 }
 .oks-custom-actions {
   display: flex;
@@ -4144,6 +4178,14 @@ fieldset.oks-stack > legend {
 .oks-set-mails li small {
   display: block;
 }
+/* A name on two lines keeps its own line height and stays clear of the grey line under it (H11). */
+.oks-set-mails li strong {
+  line-height: 20px;
+}
+.oks-set-mails li small {
+  margin-top: 2px;
+  line-height: 16px;
+}
 .oks-set-mails li small {
   color: var(--adm-muted);
   font-weight: 400;
@@ -4166,6 +4208,7 @@ fieldset.oks-stack > legend {
   }
   /* Above the text instead of beside it: the list scrolls in itself, so the text is not far below. */
   .oks-shell-body > main .oks-set-mails ul {
+    flex-wrap: nowrap;
     max-height: 320px;
     overflow: auto;
   }
@@ -5616,7 +5659,7 @@ fieldset.oks-stack > legend {
   display: grid;
   gap: 4px;
   justify-items: start;
-  padding: 16px 12px;
+  padding: 16px 0;
 }
 .oks-health-item > .oks-row-actions {
   margin-block-start: 8px;
@@ -5887,6 +5930,12 @@ img.oks-profile-face[width="80"] {
 .oks-skeleton {
   display: grid;
   gap: 12px;
+  min-width: 0;
+}
+/* On a phone the outline's fixed-width lines stop at the screen's edge. */
+.oks-skeleton > *,
+.oks-skeleton-card > * {
+  max-width: 100%;
 }
 .oks-skeleton-card {
   display: grid;
@@ -6721,4 +6770,270 @@ img.oks-profile-face[width="80"] {
 }
 .oks-admin > main .oks-passkey {
   gap: 16px;
+}
+
+/* ---- On a phone (board 7, step 299): the screen's head is its top bar (title, search, "New"), a bar of places sits at the
+   bottom (Home, Pages, Posts, Media, More), and lists are chips and cards. The width is the frame's PHONE_QUERY. ---- */
+@media (max-width: 600px) {
+  /* The bar touches the top and both sides; 16 below it, as on the board (the screen's own gap is 24). */
+  .oks-admin .oks-shell-body > main .oks-title-row {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 8px;
+    margin: -24px -16px -8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--adm-line);
+    background: var(--adm-card);
+  }
+  .oks-shell-body > main .oks-title-row .oksPageTitle {
+    flex: 1;
+    min-width: 0;
+  }
+  /* The line under the title is left out on a phone, as on the board. */
+  .oks-shell-body > main .oks-title-row .oksPageTitle p {
+    display: none;
+  }
+  .oks-phone-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* Room for the bar at the bottom, unless an editor draws its own bar. */
+  .oks-shell[data-phone-bar] .oks-shell-body:not([data-bar="own"]) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .oks-shell:has(.oks-shell-body[data-bar="own"]) .oks-phone-bar {
+    display: none;
+  }
+  /* A list is chips and cards on the ground, without the card around a wide list. */
+  .oks-shell-body > main .oks-list-filter {
+    border: 0;
+    background: none;
+  }
+  /* The wide header is not drawn on a phone; this keeps it away while the page loads, before the frame knows the width. */
+  .oks-admin .oks-shell[data-phone-bar] .oks-header {
+    display: none;
+  }
+}
+.oks-phone-search-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.oks-phone-bar {
+  --oks-nav-width: auto;
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: row;
+  width: auto;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--adm-line);
+  background: var(--adm-card);
+}
+.oks-phone-bar .oksNavList {
+  display: contents;
+}
+.oks-phone-bar .oksNavItem {
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+}
+.oks-phone-bar .oksNavLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 48px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--adm-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: none;
+}
+.oks-phone-bar .oksNavItem[data-active="true"] > .oksNavLink {
+  background: var(--adm-soft);
+  color: var(--adm-on-soft);
+}
+.oks-phone-bar .oksNavIcon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-phone-chips {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.oks-phone-chips .oksChip {
+  flex: none;
+  cursor: pointer;
+}
+.oks-phone-chips .oksChip[data-selected="true"] {
+  border-color: var(--adm-a1);
+  outline: none;
+  background: var(--adm-soft);
+  color: var(--adm-on-soft);
+}
+.oks-phone-chips .oksChip:focus-visible {
+  outline: 2px solid var(--adm-ring);
+  outline-offset: 2px;
+}
+.oks-phone-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-phone-card {
+  position: relative;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.oks-phone-card .oksCardBody {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.oks-phone-card[data-plain] .oksCardBody {
+  display: block;
+}
+.oks-phone-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.oks-phone-card-title {
+  color: var(--adm-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-phone-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+/* The whole card opens the page or post, as a tap on the board does. */
+.oks-phone-card:not([data-plain]) .oks-phone-card-title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.oks-phone-card-meta {
+  color: var(--adm-muted);
+  font-size: 12px;
+}
+.oks-phone-card-end {
+  flex: none;
+}
+.oks-phone-card-lines {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.oks-phone-card-lines dt {
+  color: var(--adm-muted);
+}
+.oks-phone-card-lines dd {
+  min-width: 0;
+  margin: 0;
+}
+.oks-phone-card-lines dd {
+  overflow-wrap: anywhere;
+}
+/* The row's buttons, at the foot of the card, start at its left edge like the text above them. */
+.oks-phone-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.oks-phone-card-actions > * {
+  margin: 0;
+}
+
+/* Plugins on a phone: each plugin is one card, the name on top and its state, version and switches in a line under it,
+   as the list cards on board 7 (the table's headings are not needed there). */
+@media (max-width: 600px) {
+  .oks-list-scroll:has(> .oks-plugins) {
+    overflow: visible;
+  }
+  .oks-plugins,
+  .oks-plugins tbody,
+  .oks-plugins tbody tr {
+    display: block;
+  }
+  .oks-plugins thead {
+    display: none;
+  }
+  .oks-plugins tbody + tbody {
+    border-top: 1px solid var(--adm-line);
+  }
+  .oks-plugins tbody tr:not(.oks-detail-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+  .oks-list-scroll .oks-plugins tbody tr:not(.oks-detail-row) > th,
+  .oks-list-scroll .oks-plugins tbody tr:not(.oks-detail-row) > td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .oks-plugins tbody tr:not(.oks-detail-row) > th {
+    flex: 1 1 100%;
+  }
+  .oks-plugins .oks-plugin-name {
+    min-width: 0;
+  }
+  .oks-plugins tbody tr:not(.oks-detail-row) > td:last-child {
+    margin-inline-start: auto;
+  }
+  .oks-plugins .oks-detail-row td {
+    display: block;
+  }
+}
+/* The settings links scroll sideways on a phone like the chips do, without a scroll bar under them. */
+@media (max-width: 600px) {
+  .oks-shell-body > main .oks-settings-links ul {
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 600px) {
+  /* Media's search fills the line beside the grid and list buttons, from the left edge. */
+  .oks-library-bar > .oks-library-search {
+    flex: 1 1 160px;
+    margin-inline-start: 0;
+  }
+  /* The screen's title bar is always the first thing, above any row of settings links (its buttons stay under them). */
+  .oks-shell-body > main > .oks-title-row[data-phone] {
+    order: -1;
+  }
 }

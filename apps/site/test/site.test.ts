@@ -3453,7 +3453,15 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         throw new Error(`The window stayed open (${how})`);
       });
       // The keyboard is back on the button that opened it.
-      expect(await page.evaluate(() => document.activeElement?.textContent), how).toBe("New page");
+      // (On a phone the button says "New" and is named "New page".)
+      expect(
+        await page.evaluate(
+          () =>
+            document.activeElement?.getAttribute("aria-label") ??
+            document.activeElement?.textContent,
+        ),
+        how,
+      ).toBe("New page");
     };
     await page.goto(site.base + "/admin/pages");
     await hydrated(page);
@@ -3512,6 +3520,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       });
       expect(small, path).toEqual([]);
     }
+    // Tick boxes are on the list table, which a tablet shows (a phone shows the rows as cards).
+    await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto(site.base + "/admin/pages");
     await hydrated(page);
     const label = page.locator(".oksTable tbody .oksCheckboxItem").first();
@@ -3966,11 +3976,15 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       for (const open of [
         async () => {
           await page.goto(site.base + "/admin/pages?view=trash");
-          await page.getByRole("table", { name: "pages in the trash" }).waitFor();
+          // A table on a wide screen, cards on a phone.
+          await page
+            .getByRole(width > 600 ? "table" : "list", { name: "pages in the trash" })
+            .waitFor();
         },
         async () => {
           await page
-            .getByRole("row", { name: new RegExp(`Check ${width}`) })
+            .getByRole(width > 600 ? "row" : "listitem")
+            .filter({ hasText: `Check ${width}` })
             .getByRole("button", { name: "Restore" })
             .click();
           await page
@@ -6857,7 +6871,8 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Discard" }).click();
       await page.getByText("This is what visitors see now.").waitFor();
       await expect.poll(drafted).toEqual(asSaved);
-      expect(await page.getByRole("button", { name: "Discard" }).isDisabled()).toBe(true);
+      // Nothing unsaved: the save bar at the foot shows no buttons.
+      expect(await page.getByRole("button", { name: "Discard" }).count()).toBe(0);
 
       // The owner picks a color and fonts, and uploads a logo in the picker's window.
       await page.getByLabel("Pick the color of links and buttons").fill("#2a6f4f");
@@ -6879,7 +6894,7 @@ describe.skipIf(!findBrowser())(
       await page
         .getByLabel("CSS for the public pages")
         .fill("/* wider letters */ h1 { letter-spacing: 0.2em }");
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
 
       // The next visit to any public page: the logo links home, and the colors and fonts are written.
@@ -6955,7 +6970,7 @@ describe.skipIf(!findBrowser())(
       await page
         .getByLabel("CSS for the public pages")
         .fill("h1 { color: red }\n@import url(https://evil.example/x.css);");
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Line 2:").waitFor();
       expect((await get("/")).body).not.toContain("evil.example");
       expect((await get("/")).body).toContain("letter-spacing");
@@ -6978,7 +6993,7 @@ describe.skipIf(!findBrowser())(
           (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
         ),
       ).toEqual([]);
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await expect.poll(async () => (await get("/")).body).toContain("/fonts/inter-latin-400.");
       const withFonts = (await get("/")).body;
       const faces = [...withFonts.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]!);
@@ -7011,7 +7026,8 @@ describe.skipIf(!findBrowser())(
         page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
         true,
       );
-      await page.getByRole("button", { name: "Save the look" }).click();
+      // Both are what a new site starts with, so there is nothing to save: the save bar shows no button.
+      expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="system"');
       const night = await (await browser.newContext({ colorScheme: "dark" })).newPage();
       await night.goto(site.base + "/");
@@ -7060,7 +7076,7 @@ describe.skipIf(!findBrowser())(
         page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
         false,
       );
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="dark"');
       const always = await (await browser.newContext({ colorScheme: "light" })).newPage();
       await always.goto(site.base + "/");
@@ -7073,7 +7089,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Use the built-in color" }).click();
       await page.getByLabel("Font for text").selectOption("system-sans");
       await page.getByLabel("Font for headings").selectOption("system-sans");
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
       const plain = (await get("/")).body;
       expect(plain).not.toContain("--oks-color-primary-700");
@@ -8296,7 +8312,9 @@ describe.skipIf(!findBrowser())(
       expect(await axeViolations(page)).toEqual([]);
       await page.getByRole("button", { name: "Warm" }).click();
       await page.getByText(/The look "Warm" is filled in below/).waitFor();
-      await page.getByText("#b45309").waitFor();
+      await expect
+        .poll(() => page.getByLabel("Pick the color of links and buttons").inputValue())
+        .toBe("#b45309");
       expect(await page.getByLabel("Font for text").inputValue()).toBe("system-serif");
       await page.reload();
       expect(await page.getByText("#b45309").count()).toBe(0);
@@ -8799,7 +8817,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Remove Garden Sans" }).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await page.getByLabel("Font for text").selectOption({ label: "Garden Sans (Regular)" });
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
 
       // The public page carries the rule and the variable; the file is served from the site, safely and cached.
@@ -8832,7 +8850,7 @@ describe.skipIf(!findBrowser())(
       // Choose another font, then it can be removed; the file is gone.
       await page.reload();
       await page.getByLabel("Font for text").selectOption("system-serif");
-      await page.getByRole("button", { name: "Save the look" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
       await page.getByRole("button", { name: "Remove Garden Sans" }).click();
       await page.getByText("Garden Sans is removed.").waitFor();
@@ -12684,7 +12702,9 @@ describe.skipIf(!findBrowser())(
         .first();
       await weakButton.waitFor();
       // Picking a dark main color takes the warning away at once; the saved look is not touched.
-      await page.locator("#look-color").fill("#2a6f4f");
+      // oks-ui's color field takes a typed color when the field is left.
+      await page.getByLabel("Pick the color of links and buttons").fill("#2a6f4f");
+      await page.getByLabel("Pick the color of links and buttons").press("Tab");
       await weakButton.waitFor({ state: "detached" });
       expect(await page.getByText("Hard to read").count()).toBe(0);
       await page.reload();
@@ -13966,13 +13986,15 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await interactive(page);
     // A preset fills in the server and the port.
     await page.getByLabel("Email provider").selectOption("postmark");
-    expect(await page.getByLabel("Mail server (SMTP)").inputValue()).toBe("smtp.postmarkapp.com");
+    expect(await page.getByLabel("Mail server", { exact: true }).inputValue()).toBe(
+      "smtp.postmarkapp.com",
+    );
     expect(await page.getByLabel("Port", { exact: true }).inputValue()).toBe("587");
 
     await page.getByLabel("Email provider").selectOption("other");
-    await page.getByLabel("Mail server (SMTP)").fill("localhost");
+    await page.getByLabel("Mail server", { exact: true }).fill("localhost");
     await page.getByLabel("Port", { exact: true }).fill(String(smtpPort));
-    await page.getByText(/^STARTTLS \(/).click();
+    await page.getByText(/^Secured after connecting \(STARTTLS/).click();
     await page.getByLabel("User name").fill("anna");
     await page.getByLabel("Password or API key").fill("wrong-password");
     await page.getByLabel("Sender name").fill("Anna's Garden");
@@ -16419,7 +16441,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.getByText("Checked: every file matches and it opens in a copy").waitFor();
     await owners.getByText("Made by a person").waitFor();
     expect(await axeViolations(owners)).toEqual([]);
-    const name = (await owners.getByRole("link", { name: /^Download manual-/ }).textContent())!
+    const name = (await owners
+      .getByRole("link", { name: /^Download manual-/ })
+      .getAttribute("aria-label"))!
       .replace("Download ", "")
       .trim();
     expect(name).toMatch(/^manual-\d{8}-\d{6}-[0-9a-f]{6}\.tgz$/);
@@ -16469,7 +16493,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(await axeViolations(owners)).toEqual([]);
 
     // Undo: the safety copy brings the later page back.
-    const safety = (await owners.getByRole("link", { name: /^Download safety-/ }).textContent())!
+    const safety = (await owners
+      .getByRole("link", { name: /^Download safety-/ })
+      .getAttribute("aria-label"))!
       .replace("Download ", "")
       .trim();
     await owners.getByRole("button", { name: `Restore ${safety}` }).click();
@@ -18234,8 +18260,11 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await expect
       .poll(async () => (await links.locator('[aria-current="page"]').boundingBox())!.x)
       .toBeLessThan(390);
-    // The menu opens inside the admin, so it wears the look.
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    // The menu opens from More in the bar at the foot, inside the admin, so it wears the look.
+    await page
+      .getByRole("navigation", { name: "Quick menu" })
+      .getByRole("button", { name: "More" })
+      .click();
     await page.getByRole("dialog").waitFor();
     expect(await page.locator(".oks-admin [role=dialog]").count()).toBe(1);
     expect(await axeViolations(page)).toEqual([]);
@@ -18255,6 +18284,79 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       "/",
     );
     expect(await axeViolations(page)).toEqual([]);
+  });
+  test("PHONE-01 on a phone the admin follows board 7: a title bar with Search and New, the views as chips, the rows as cards, and a bar at the foot with Home, Pages, Posts, Media and More", async () => {
+    const page = await signedIn(owner);
+    await page.setViewportSize({ width: 375, height: 812 });
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      // No desktop header: the screen's own title bar sits at the top, with Search and New in it.
+      expect(await page.locator(".oks-admin .oks-header:visible").count()).toBe(0);
+      const head = page.locator(".oks-title-row");
+      expect(await head.getByRole("heading", { level: 1, name: "Pages" }).count()).toBe(1);
+      expect((await head.boundingBox())!.y).toBeLessThanOrEqual(1);
+      await head.getByRole("button", { name: "New page", exact: true }).click();
+      await page.getByRole("dialog", { name: "New page" }).waitFor();
+      await page.keyboard.press("Escape");
+      await head.getByRole("button", { name: "Search pages, settings, actions" }).click();
+      await page.getByPlaceholder("Search the admin").waitFor();
+      await page.keyboard.press("Escape");
+      // The views are chips; the rows are cards that open the editor; no table and nothing wider than the screen.
+      const chips = page.getByRole("group", { name: "pages views" });
+      expect(
+        await chips.getByRole("button", { name: /^All \d+$/ }).getAttribute("aria-pressed"),
+      ).toBe("true");
+      const published = chips.getByRole("button", { name: /^Published \d+$/ });
+      await published.click();
+      await expect.poll(() => published.getAttribute("aria-pressed")).toBe("true");
+      const cards = page.getByRole("list", { name: "pages" });
+      expect(await cards.getByRole("listitem").count()).toBeGreaterThan(0);
+      expect(await cards.getByRole("link").first().getAttribute("href")).toMatch(
+        /^\/admin\/pages\/[0-9A-Z]+$/,
+      );
+      expect(await page.locator(".oksTable:visible").count()).toBe(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      expect(await axeViolations(page)).toEqual([]);
+      // The bar at the foot: four places and More, the current one marked, on the bottom edge.
+      const bar = page.getByRole("navigation", { name: "Quick menu" });
+      expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual([
+        "Home",
+        "Pages",
+        "Posts",
+        "Media",
+      ]);
+      expect(await bar.getByRole("link", { name: "Pages" }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+      const barBox = (await bar.boundingBox())!;
+      expect(Math.round(barBox.y + barBox.height)).toBe(812);
+      // More opens the whole menu; closing it puts the focus back on More.
+      const more = bar.getByRole("button", { name: "More" });
+      await more.click();
+      await page.getByRole("dialog").getByRole("navigation", { name: "Main menu" }).waitFor();
+      await page.keyboard.press("Escape");
+      await expect.poll(() => more.evaluate((el) => el === document.activeElement)).toBe(true);
+      // A place in the bar opens inside the app, with no new page load.
+      await page.evaluate(() => Object.assign(window, { stayed: true }));
+      await bar.getByRole("link", { name: "Posts" }).click();
+      await page.waitForURL(site.base + "/admin/posts");
+      await page.getByRole("heading", { level: 1, name: "Posts" }).waitFor();
+      expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(
+        true,
+      );
+      // An editor has its own bar: the one at the foot is gone there.
+      await page.getByRole("list", { name: "posts" }).getByRole("link").first().click();
+      await page.waitForURL(/\/admin\/posts\/[0-9A-Z]+$/);
+      await page.getByRole("button", { name: /^(Update|Publish)$/ }).waitFor();
+      expect(await page.getByRole("navigation", { name: "Quick menu" }).isVisible()).toBe(false);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
   });
 });
 

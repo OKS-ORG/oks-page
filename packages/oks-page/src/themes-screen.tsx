@@ -3,7 +3,7 @@
 // before, or remove it. Every step is checked again on the server.
 import type { InstalledTheme, PackageReport, ThemeSwitchPlan } from "@oks-page/core";
 import { Modal, ScreenHead } from "@oks-page/admin";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, EmptyState } from "oks-ui";
 import { useRef, useState, type FormEvent } from "react";
 import { request, requestOrThrow } from "./admin-request";
 import { SwitchPlan } from "./theme-switch-plan";
@@ -267,7 +267,12 @@ export function ThemesScreen({
         <h2 id="themes-installed" className="oks-themes-heading">
           Installed themes
         </h2>
-        {themes.length === 0 ? <p>No themes are installed yet.</p> : null}
+        {themes.length === 0 ? (
+          <EmptyState
+            title="No themes are installed yet."
+            description="Your site uses the built-in design. Choose Install from a file to add a theme."
+          />
+        ) : null}
         <ul className="oks-theme-grid">
           {ordered.map((theme) => (
             <li

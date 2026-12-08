@@ -3,7 +3,7 @@
 // and one to change or delete it.
 import { ListTable, Modal, ScreenHead } from "@oks-page/admin";
 import type { TaxonomyView, TermView } from "@oks-page/core";
-import { Alert, Button, SelectField, TextField } from "oks-ui";
+import { Alert, Button, EmptyState, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { adminReload } from "./admin-navigation";
@@ -219,7 +219,10 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
           </a>
         </nav>
         {rows.length === 0 ? (
-          <p>No {taxonomy.label.toLowerCase()} yet.</p>
+          <EmptyState
+            title={`No ${taxonomy.label.toLowerCase()} yet.`}
+            description="Make the first one with the button above."
+          />
         ) : (
           <ListTable
             label={taxonomy.label}

@@ -15,6 +15,7 @@ import {
   type SidebarSite,
 } from "./sidebar.js";
 import { ScreenHead } from "./screen-head.js";
+import { FrameContext, PHONE_QUERY, type FrameValue } from "./frame-context.js";
 import { ShellFooter, TabStrip, type FooterInfo, type TabStripProps } from "./tabs.js";
 import {
   Breadcrumbs,
@@ -22,12 +23,12 @@ import {
   Button,
   CommandPalette,
   Drawer,
+  Nav,
   useCommandPalette,
   useMediaQuery,
   type CommandPaletteItem,
 } from "oks-ui";
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -67,6 +68,11 @@ export interface ShellFrameProps {
   siteLink?: { label: string; href: string };
   /** The name (and logo) of the admin, white-label (spec 11, section 5). Leave it out for the product's own look. */
   brand?: { name: string; logoUrl?: string };
+  /**
+   * The places of the bar at the bottom of a phone (board 7: Home, Pages, Posts, Media). "More" is added after them and
+   * opens the whole menu. Leave it out for no bar.
+   */
+  phoneBar?: ShellNavItem[];
   /** The screen: a `ShellScreen`. */
   children: ReactNode;
 }
@@ -84,28 +90,14 @@ export interface ShellScreenProps {
   /** The screen draws its own top bar (an editor): the shell's side menu, header and footer are left out. */
   ownBar?: boolean;
   breadcrumbs?: { label: string; href?: string }[];
+  /** The one button of the phone's top bar (board 7), usually "New". */
+  phoneAction?: ReactNode;
   /** The tab strip above the main area. Leave it out for a screen without tabs. */
   tabs?: TabStripProps;
   children: ReactNode;
 }
 
 export type ShellProps = Omit<ShellFrameProps, "children"> & ShellScreenProps;
-
-/** What a screen needs from the frame around it. */
-interface FrameValue {
-  wide: boolean;
-  /** Opens the drawer; closing it puts the focus back on this button. */
-  openMenu: (button: HTMLButtonElement | null) => void;
-  closeMenu: () => void;
-  openSearch: () => void;
-  footer: FooterInfo | undefined;
-  siteLink: { label: string; href: string } | undefined;
-  brand: { name: string; logoUrl?: string } | undefined;
-  /** The menu section the current screen sits in ("Content"), the first part of its trail (the approved design). */
-  section: string | undefined;
-}
-
-const FrameContext = createContext<FrameValue | null>(null);
 
 /** True inside a `ShellFrame`: a message (a page that is not there, an error) is then drawn as a screen beside the menu. */
 export function useInShellFrame(): boolean {
@@ -130,9 +122,12 @@ export function ShellFrame({
   footer,
   brand,
   siteLink,
+  phoneBar,
   children,
 }: ShellFrameProps) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
+  // The phone layout (board 7) needs its bar of places; a shell without one keeps the Menu header on a phone.
+  const phone = useMediaQuery(PHONE_QUERY) && !wide && Boolean(phoneBar);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement | null>(null);
   const palette = useCommandPalette({ hotkey: "mod+k" });
@@ -199,6 +194,7 @@ export function ShellFrame({
   const value = useMemo<FrameValue>(
     () => ({
       wide,
+      phone,
       openMenu,
       closeMenu,
       openSearch,
@@ -207,7 +203,7 @@ export function ShellFrame({
       brand,
       section,
     }),
-    [wide, openMenu, closeMenu, openSearch, footer, siteLink, brand, section],
+    [wide, phone, openMenu, closeMenu, openSearch, footer, siteLink, brand, section],
   );
   const menu = (
     <>
@@ -221,7 +217,12 @@ export function ShellFrame({
     </>
   );
   return (
-    <div className="oks-shell" dir={dir} ref={setRoot}>
+    <div
+      className="oks-shell"
+      dir={dir}
+      ref={setRoot}
+      {...(phoneBar ? { "data-phone-bar": "" } : {})}
+    >
       <a className="oks-skip" href="#main">
         Skip to content
       </a>
@@ -237,6 +238,15 @@ export function ShellFrame({
         />
       ) : null}
       <FrameContext.Provider value={value}>{children}</FrameContext.Provider>
+      {phone && phoneBar ? (
+        <PhoneBar
+          places={phoneBar}
+          selectedKey={selectedKey}
+          onMore={() =>
+            openMenu(root?.querySelector<HTMLButtonElement>(".oks-phone-bar button") ?? null)
+          }
+        />
+      ) : null}
       {wide ? null : (
         <Drawer
           // Inside the shell: at the end of the page the look's colours and the menu's styles would not reach it.
@@ -290,10 +300,13 @@ export function ShellScreen({
   ownHead = false,
   ownBar = false,
   breadcrumbs = [],
+  phoneAction,
   tabs,
   children,
 }: ShellScreenProps) {
   const frame = useContext(FrameContext);
+  // On a phone the screen's head is its top bar (board 7): the header with the trail and the search box is left out.
+  const phone = Boolean(frame?.phone);
   const brand = frame?.brand;
   // The trail starts with the menu section, as on the approved boards ("Content / Pages"), unless the screen gave its own.
   const section = frame?.section;
@@ -311,7 +324,7 @@ export function ShellScreen({
   return (
     // An editor's own bar: the side menu beside it is hidden by the style sheet (`:has`), so it is right from the first paint.
     <div className="oks-shell-body" {...(ownBar ? { "data-bar": "own" } : {})}>
-      {ownBar ? null : (
+      {ownBar || phone ? null : (
         <header className="oks-header">
           {frame && !frame.wide ? (
             <Button ref={menuButton} onPress={() => frame.openMenu(menuButton.current)}>
@@ -380,8 +393,13 @@ export function ShellScreen({
       )}
       {tabs ? <TabStrip {...tabs} /> : null}
       <main id="main" tabIndex={-1}>
-        {ownHead ? null : subtitle || actions ? (
-          <ScreenHead title={title} subtitle={subtitle} actions={actions} />
+        {ownHead ? null : subtitle || actions || phone ? (
+          <ScreenHead
+            title={title}
+            subtitle={subtitle}
+            actions={actions}
+            {...(phoneAction ? { phoneAction } : {})}
+          />
         ) : (
           <h1>{title}</h1>
         )}
@@ -400,6 +418,7 @@ export function Shell({
   ownHead,
   ownBar,
   breadcrumbs,
+  phoneAction,
   tabs,
   children,
   ...frame
@@ -413,10 +432,52 @@ export function Shell({
         {...(ownHead !== undefined ? { ownHead } : {})}
         {...(ownBar !== undefined ? { ownBar } : {})}
         {...(breadcrumbs ? { breadcrumbs } : {})}
+        {...(phoneAction ? { phoneAction } : {})}
         {...(tabs ? { tabs } : {})}
       >
         {children}
       </ShellScreen>
     </ShellFrame>
+  );
+}
+
+const moreIcon = (
+  <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+/**
+ * The bar at the bottom of a phone (board 7): a few places and "More", which opens the whole menu. The place being looked
+ * at is marked; a screen that is not one of them marks "More", where it is found.
+ */
+function PhoneBar({
+  places,
+  selectedKey,
+  onMore,
+}: {
+  places: ShellNavItem[];
+  selectedKey: string;
+  onMore: () => void;
+}) {
+  const items = [
+    ...places.map((p) => ({
+      key: p.key,
+      label: p.label,
+      href: p.href,
+      icon: p.icon ?? <span aria-hidden="true">{p.label.slice(0, 1)}</span>,
+    })),
+    { key: "more", label: "More", icon: moreIcon },
+  ];
+  return (
+    <Nav
+      aria-label="Quick menu"
+      className="oks-phone-bar"
+      items={items}
+      selectedKey={places.some((p) => p.key === selectedKey) ? selectedKey : "more"}
+      onItemSelect={(item) => {
+        if (item.key === "more") onMore();
+      }}
+    />
   );
 }

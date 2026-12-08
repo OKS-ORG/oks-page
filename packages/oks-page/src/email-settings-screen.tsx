@@ -161,8 +161,9 @@ export function EmailSettingsScreen({
     value: string,
     onChange: (value: string) => void,
     more: { type?: string; inputMode?: "numeric"; autoComplete?: string; maxLength?: number } = {},
+    help?: string,
   ) => (
-    <SettingRow label={label} htmlFor={id}>
+    <SettingRow label={label} htmlFor={id} {...(help ? { help } : {})}>
       <TextField id={id} value={value} onChange={onChange} {...more} />
     </SettingRow>
   );
@@ -203,7 +204,14 @@ export function EmailSettingsScreen({
               ]}
             />
           </SettingRow>
-          {field("email-host", "Mail server (SMTP)", host, setHost)}
+          {field(
+            "email-host",
+            "Mail server",
+            host,
+            setHost,
+            {},
+            "Your email company gives it; it may call it the SMTP server.",
+          )}
           {field("email-port", "Port", port, setPort, { inputMode: "numeric" })}
           <SettingRow label="Encryption" help="A connection without encryption is never used.">
             <RadioGroupField
@@ -212,8 +220,11 @@ export function EmailSettingsScreen({
               value={security}
               onChange={(value) => setSecurity(value as "starttls" | "tls")}
               options={[
-                { value: "starttls", label: "STARTTLS (usually port 587)" },
-                { value: "tls", label: "TLS from the start (usually port 465)" },
+                {
+                  value: "starttls",
+                  label: "Secured after connecting (STARTTLS, usually port 587)",
+                },
+                { value: "tls", label: "Secured from the start (TLS, usually port 465)" },
               ]}
             />
           </SettingRow>

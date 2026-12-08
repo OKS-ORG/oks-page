@@ -18,7 +18,7 @@
   "packages/oks-page/src/collect-page.tsx": 1,
   "packages/oks-page/src/entry-edit-screen.tsx": 1,
   "packages/oks-page/src/handoff-screen.tsx": 1,
-  "packages/oks-page/src/look-form.tsx": 12,
+  "packages/oks-page/src/look-form.tsx": 4,
   "packages/oks-page/src/look-preview.tsx": 2,
   "packages/oks-page/src/plugin-page-screen.tsx": 2,
   "packages/oks-page/src/plugin-settings-form.tsx": 6,

@@ -19,6 +19,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  ColorField,
   RadioGroupField,
   SelectField,
   TextAreaField,
@@ -27,6 +28,8 @@ import {
 import { useMemo, useState, type FormEvent } from "react";
 import { request, requestOrThrow } from "./admin-request";
 import { LookPreview } from "./look-preview";
+import { ColourDot } from "./look-swatches";
+import { ChangesBar } from "./settings-rows";
 import { MediaPicker } from "./media-picker";
 
 /** What the form shows of a font the owner uploaded. */
@@ -190,6 +193,12 @@ export function LookForm({
     [color, logoId, customCss, customCssOn, bodyFont, headingFont, colorMode, modeSwitch],
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.styles);
+  const changes = (Object.keys(draft) as (keyof ThemeStyles)[]).filter(
+    (key) => JSON.stringify(draft[key]) !== JSON.stringify(saved.styles[key]),
+  ).length;
+  const [saving, setSaving] = useState(false);
+  // What a look to start from filled in; the save bar below says what is unsaved.
+  const [presetNote, setPresetNote] = useState("");
 
   function discard() {
     const back = saved.styles;
@@ -209,7 +218,7 @@ export function LookForm({
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
-    setNote("Saving…");
+    setSaving(true);
     const sent = { styles: draft, logo: logoShown };
     try {
       await requestOrThrow("/api/admin/settings/theme", {
@@ -223,6 +232,8 @@ export function LookForm({
     } catch (error) {
       setNote("");
       setProblem((error as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -236,7 +247,7 @@ export function LookForm({
     if (preset.values.bodyFont) setBodyFont(preset.values.bodyFont);
     if (preset.values.headingFont) setHeadingFont(preset.values.headingFont);
     setProblem(null);
-    setNote(`The look "${preset.name}" is filled in below. Change what you like, then save.`);
+    setPresetNote(`The look "${preset.name}" is filled in below. Change what you like, then save.`);
   }
 
   return (
@@ -256,35 +267,42 @@ export function LookForm({
                 </Button>
               ))}
             </div>
+            <p role="status">{presetNote}</p>
           </fieldset>
         ) : null}
         <fieldset className="oks-look-group">
           <legend>Main color</legend>
           <div role="group" aria-label="Colors to start from" className="oks-custom-swatches">
             {SWATCHES.map((swatch) => (
-              <button
+              <Button
                 key={swatch.value}
-                type="button"
+                isIconOnly
+                variant="ghost"
+                radius="full"
+                className="oks-look-colour"
                 aria-label={swatch.label}
                 aria-pressed={color === swatch.value}
-                style={{ background: swatch.value }}
-                onClick={() => setColor(swatch.value)}
-              />
+                onPress={() => setColor(swatch.value)}
+              >
+                <ColourDot colour={swatch.value} />
+              </Button>
             ))}
           </div>
-          <p>
-            <label htmlFor="look-color">Pick the color of links and buttons</label>
-            <br />
-            <input
-              id="look-color"
-              type="color"
-              value={color ?? BUILT_IN_COLOR}
-              style={{ minBlockSize: "36px", minInlineSize: "64px" }}
-              onChange={(event) => setColor(event.target.value)}
-            />{" "}
-            <span>{color ?? "Built-in color"}</span>{" "}
-            {color ? <Button onPress={() => setColor(null)}>Use the built-in color</Button> : null}
-          </p>
+          <ColorField
+            id="look-color"
+            label="Pick the color of links and buttons"
+            description={color ? undefined : "The built-in color is in use."}
+            showEyeDropper={false}
+            value={color ?? BUILT_IN_COLOR}
+            onChange={(value) => setColor(value)}
+          />
+          {color ? (
+            <div>
+              <Button variant="bordered" size="sm" onPress={() => setColor(null)}>
+                Use the built-in color
+              </Button>
+            </div>
+          ) : null}
           <p>
             The other shades are made from it. Button text stays easy to read, in light and dark
             mode.
@@ -312,10 +330,11 @@ export function LookForm({
             <p key={id}>
               <label htmlFor={id}>{label}</label>
               <br />
+              {/* A native list: oks-ui's SelectField has no groups of options yet (asked in oks-ui-requests). */}
               <select
                 id={id}
+                className="oks-look-font"
                 value={value}
-                style={{ minBlockSize: "36px" }}
                 onChange={(event) => set(event.target.value)}
               >
                 <optgroup label="Fonts every device has">
@@ -353,14 +372,12 @@ export function LookForm({
           </p>
           {usedFonts.length > 0 ? (
             <details>
-              <summary style={{ minBlockSize: "24px", lineHeight: "24px" }}>
-                Licences of the fonts you use
-              </summary>
+              <summary className="oks-look-summary">Licences of the fonts you use</summary>
               <ul>
                 {usedFonts.map((font) => (
                   <li key={font.key}>
                     {`${font.name} ${font.version}: ${font.copyright}. `}
-                    <a href={LICENSE_URL} style={{ display: "inline-block", minBlockSize: "24px" }}>
+                    <a href={LICENSE_URL} className="oks-look-licence">
                       {LICENSE_NAME}
                     </a>
                     .
@@ -397,7 +414,7 @@ export function LookForm({
               <img
                 src={logoShown.url}
                 alt={`Current logo: ${logoShown.alt || "no description"}`}
-                style={{ maxBlockSize: "4rem", maxInlineSize: "16rem" }}
+                className="oks-look-logo"
               />
             </p>
           ) : (
@@ -466,16 +483,9 @@ export function LookForm({
           </p>
         </details>
 
-        <div className="oks-custom-actions">
-          <Button isDisabled={!dirty} onPress={discard}>
-            Discard
-          </Button>
-          <Button color="primary" type="submit">
-            Save the look
-          </Button>
-        </div>
         {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-        <p role="status">{note}</p>
+        {/* The settings screens' own foot: it comes up while something is unsaved (the one filled button of the screen). */}
+        <ChangesBar changes={changes} note={note} saving={saving} onDiscard={discard} />
       </form>
       <LookPreview styles={draft} version={version} />
       <section aria-label="Your own fonts" className="oks-own-fonts oks-custom-card">
@@ -545,7 +555,7 @@ export function LookForm({
           onChange={setFontLicence}
         />
         <div>
-          <Button color="primary" onPress={() => void addFont()}>
+          <Button variant="bordered" onPress={() => void addFont()}>
             Add the font
           </Button>
         </div>

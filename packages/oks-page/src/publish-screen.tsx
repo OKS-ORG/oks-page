@@ -9,6 +9,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  EmptyState,
   SelectField,
   TextAreaField,
   TextField,
@@ -266,9 +267,10 @@ export function PublishScreen({ initial }: { initial: PublishState }) {
           Places
         </h2>
         {state.targets.length === 0 ? (
-          <section aria-label="No place yet">
-            <p>There is no place to publish to yet.</p>
-          </section>
+          <EmptyState
+            title="There is no place to publish to yet."
+            description="Choose Add a place to say where your site files go."
+          />
         ) : (
           <ListTable
             label="Places to publish to"

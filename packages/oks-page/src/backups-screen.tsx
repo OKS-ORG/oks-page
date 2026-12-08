@@ -2,7 +2,7 @@
 // Tools > Backups (spec 14, part 2): make a backup, download it, put the whole site back as it was at one, or delete one.
 import type { BackupInfo } from "@oks-page/core";
 import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button, Checkbox } from "oks-ui";
+import { Alert, Button, Checkbox, EmptyState } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
@@ -87,7 +87,7 @@ export function BackupsScreen({
       <Alert
         color="warning"
         title="Keep two things safe"
-        description="A backup holds all of the site's data, including the people who have accounts, so keep a downloaded file private. It does not hold the site's secret key (OKS_SECRET in the .env file): keep a copy of that key somewhere safe too, or saved passwords such as the email password cannot be read after a restore on another server."
+        description="A backup holds everyone's accounts, so keep a downloaded file private. Keep the site's secret key safe too: without it, saved passwords cannot be read after a restore on another server. The key is the line OKS_SECRET in the site's .env file."
       />
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       <p role="status">{note}</p>
@@ -126,9 +126,10 @@ export function BackupsScreen({
       <section aria-labelledby="backup-list" className="oks-bare">
         <h2 id="backup-list">Backups</h2>
         {backups.length === 0 ? (
-          <section aria-label="No backup">
-            <p>There is no backup yet.</p>
-          </section>
+          <EmptyState
+            title="There is no backup yet."
+            description="Choose Make a backup now to make the first one."
+          />
         ) : (
           <ListTable
             label="Backups"
@@ -157,23 +158,29 @@ export function BackupsScreen({
               },
               {
                 key: "action",
-                header: "Action",
+                header: "Actions",
                 render: (b) => (
                   <span className="oks-row-actions">
-                    <a href={`/api/admin/backups/${b.name}`} download>
-                      Download {b.name}
+                    {/* The backup's name is the row's title; each button says it again only to a screen reader. */}
+                    <a
+                      href={`/api/admin/backups/${b.name}`}
+                      download
+                      aria-label={`Download ${b.name}`}
+                    >
+                      Download
                     </a>
                     {b.compatible ? (
                       <Button
                         size="sm"
                         variant="bordered"
                         isDisabled={busy}
+                        aria-label={`Restore ${b.name}`}
                         onPress={() => {
                           setAsking(b.name);
                           setSure(false);
                         }}
                       >
-                        {`Restore ${b.name}`}
+                        Restore
                       </Button>
                     ) : null}
                     <Button
@@ -181,6 +188,7 @@ export function BackupsScreen({
                       variant="bordered"
                       color="danger"
                       isDisabled={busy}
+                      aria-label={`Delete ${b.name}`}
                       onPress={() =>
                         void run(
                           { action: "delete", name: b.name },
@@ -188,7 +196,7 @@ export function BackupsScreen({
                         )
                       }
                     >
-                      {`Delete ${b.name}`}
+                      Delete
                     </Button>
                   </span>
                 ),
