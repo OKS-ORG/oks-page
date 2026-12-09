@@ -1,4 +1,4 @@
-/* Written by scripts/design-tokens.mjs from tokens.json, accents.json and looks.json: do not edit by hand. */
+/* Written by scripts/design-tokens.mjs from tokens.json and accents.json: do not edit by hand. */
 
 :root:root {
   color-scheme: light;
@@ -575,35 +575,6 @@
   --oks-color-primary-soft: #2A2A31;
   --oks-color-primary-text: #D2D2D8;
   --oks-color-focus: #B4B4BD;
-}
-
-:root:root:has(.oks-admin[data-look="soft"]) {
-  --oks-color-canvas: #ECEAE6;
-  --oks-color-surface: #ECEAE6;
-  --oks-color-surface-raised: #FAF9F7;
-  --oks-color-surface-sunken: #F1EFEB;
-  --oks-color-surface-hover: #F1EFEB;
-  --oks-color-nav-hover: #F6F5F2;
-  --oks-color-border: #E3E0DB;
-  --oks-color-fg: #1A1918;
-  --oks-color-fg-muted: #5E5953;
-  --oks-color-fg-subtle: #6E6862;
-  --oks-radius-md: 14px;
-  --oks-radius-lg: 20px;
-  --oks-nav-width: 96px;
-}
-
-:root:root[data-theme="dark"]:has(.oks-admin[data-look="soft"]) {
-  --oks-color-canvas: #141311;
-  --oks-color-surface: #141311;
-  --oks-color-surface-raised: #1D1C1A;
-  --oks-color-surface-sunken: #181715;
-  --oks-color-surface-hover: #262422;
-  --oks-color-nav-hover: #22201E;
-  --oks-color-border: #2C2A27;
-  --oks-color-fg: #F2F0EC;
-  --oks-color-fg-muted: #B0AAA2;
-  --oks-color-fg-subtle: #9A948C;
 }
 
 :root:root:has(.oks-admin[data-font="inter"]) {

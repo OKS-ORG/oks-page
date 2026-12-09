@@ -1,5 +1,5 @@
 // The admin's design tokens (the Admin Design System, approved 9 Dec 2026) as one stylesheet:
-// packages/admin/src/design/tokens.css is written from tokens.json, accents.json and looks.json beside it.
+// packages/admin/src/design/tokens.css is written from tokens.json and accents.json beside it.
 // Run `node scripts/design-tokens.mjs` after changing either file; the test beside this script fails while the stylesheet is
 // out of date.
 //
@@ -91,7 +91,7 @@ export function designCss() {
   const colours = t.color.tokens;
   const shadows = t.shadow.tokens;
   const parts = [
-    "/* Written by scripts/design-tokens.mjs from tokens.json, accents.json and looks.json: do not edit by hand. */",
+    "/* Written by scripts/design-tokens.mjs from tokens.json and accents.json: do not edit by hand. */",
     block(":root:root", [
       ["color-scheme", "light"],
       ...themed(colours, "light"),
@@ -118,20 +118,6 @@ export function designCss() {
     parts.push(
       block(`:root:root[data-theme="dark"]${at}`, accentDecls(accents.steps, preset, "dark")),
     );
-  }
-  // The admin look (AdminLooks card): `data-look` on the admin's frame. Clear is the default above; a look swaps surfaces,
-  // text greys and corners only, so the owner's accent still applies.
-  const { looks } = read("looks.json");
-  for (const [key, look] of Object.entries(looks)) {
-    const at = `:has(.oks-admin[data-look="${key}"])`;
-    const decls = (theme) => Object.entries(look[theme]).map(([n, v]) => [prop(n), v]);
-    parts.push(
-      block(`:root:root${at}`, [
-        ...decls("light"),
-        ...Object.entries(look.sizes).map(([n, v]) => [prop(n), v]),
-      ]),
-    );
-    parts.push(block(`:root:root[data-theme="dark"]${at}`, decls("dark")));
   }
   // The owner's interface font (AdminFonts card): `data-font` on the admin's frame. Geist is the default above.
   for (const [key, stack] of Object.entries(FONT_CHOICES))
