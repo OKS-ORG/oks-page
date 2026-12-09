@@ -2,8 +2,6 @@
 // The admin shell: the menu with the account menu and Sign out (`AdminMenu`, drawn once by the layout), and one screen inside
 // it with its top bar, title and footer (`AdminFrame`, drawn by each screen).
 import { ShellFrame, ShellScreen, useInShellFrame } from "@oks-page/admin";
-import "@oks-page/admin/shell.css";
-import "@oks-page/admin/base.css";
 import { usePathname } from "next/navigation";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import {

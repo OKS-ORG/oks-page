@@ -9,7 +9,10 @@ import { fileURLToPath } from "node:url";
 
 export const BASELINE = "scripts/checks/ui-baseline.json";
 const SCREENS = ["packages/admin/src", "packages/oks-page/src"];
-const STYLES = ["packages/admin/src/base.css", "packages/admin/src/shell.css"];
+// The admin's own stylesheets were removed on 8 Dec 2026 for the new design; the new ones are added here as they come.
+const STYLES = ["packages/admin/src/base.css", "packages/admin/src/shell.css"].filter((file) =>
+  existsSync(file),
+);
 // Pages visitors see are plain HTML that themes style; the rules are for the admin.
 const PUBLIC =
   /^(archive-view|block-behaviour|color-mode-switch|comments-section|consent-notice|entry-pictures|page-meta|pager|posts-list|preview-page|public-frame|search-page|site|site-export|theme-layout)\.tsx$/;

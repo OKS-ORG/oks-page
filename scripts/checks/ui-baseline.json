@@ -1,12 +1,7 @@
 {
-  "packages/admin/src/base.css": 5,
-  "packages/admin/src/base.css (colours)": 11,
-  "packages/admin/src/base.css (corners)": 5,
-  "packages/admin/src/base.css (text sizes)": 6,
   "packages/admin/src/entry-editor.tsx": 5,
   "packages/admin/src/layout-editor.tsx": 90,
   "packages/admin/src/plugin-list-editor.tsx": 9,
-  "packages/admin/src/shell.css (corners)": 2,
   "packages/admin/src/sidebar.tsx": 1,
   "packages/admin/src/tabs.tsx": 4,
   "packages/oks-page/src/account-email.tsx": 4,

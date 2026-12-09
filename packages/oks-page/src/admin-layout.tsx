@@ -24,9 +24,8 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 // The parts' own styles: the public pages leave them out (layout.tsx).
 import "oks-ui/components.css";
-import "@oks-page/admin/shell.css";
-import "@oks-page/admin/looks.css";
-import "@oks-page/admin/base.css";
+// The admin design system's tokens (scripts/design-tokens.mjs): after oks-ui's, and they win over its defaults.
+import "@oks-page/admin/tokens.css";
 import { actorOf } from "./admin-actor";
 import { AdminMenu } from "./admin-frame";
 import { navFor, type NavItem } from "./admin-nav";
@@ -210,6 +209,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <div
           className="oks-admin"
           data-look={look.key}
+          data-accent="blue"
+          data-font="geist"
           data-mode={appearance.mode}
           {...(custom ? { "data-appearance": "custom" } : {})}
           data-branded={brand.name || brand.logoUrl ? "true" : "false"}

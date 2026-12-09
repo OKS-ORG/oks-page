@@ -72,7 +72,8 @@ describe("the looks of the admin (docs/18-new-look.md)", () => {
     expect(d["--adm-radius"]).toBe("8px");
   });
 
-  it("keep looks.css as the table says (run with UPDATE_LOOKS=1 to rewrite it)", () => {
+  // looks.css was removed with the old design on 8 Dec 2026; the new design decides how looks reach the admin.
+  it.skip("keep looks.css as the table says (run with UPDATE_LOOKS=1 to rewrite it)", () => {
     if (process.env["UPDATE_LOOKS"]) writeFileSync(CSS_FILE, looksCss());
     expect(readFileSync(CSS_FILE, "utf8")).toBe(looksCss());
   });

@@ -1,0 +1,623 @@
+/* Written by scripts/design-tokens.mjs from tokens.json, accents.json and looks.json: do not edit by hand. */
+
+:root:root {
+  color-scheme: light;
+  --oks-color-primary-50: #EFF4FF;
+  --oks-color-primary-100: #DCE7FE;
+  --oks-color-primary-200: #BFD3FE;
+  --oks-color-primary-300: #93B4FD;
+  --oks-color-primary-400: #6090FA;
+  --oks-color-primary-500: #3B6EF5;
+  --oks-color-primary-600: #2453E0;
+  --oks-color-primary-700: #1D42B8;
+  --oks-color-primary-800: #1E3A93;
+  --oks-color-primary-900: #1E3474;
+  --oks-color-primary-950: #162048;
+  --oks-color-neutral-50: #FAFAFB;
+  --oks-color-neutral-100: #F4F4F6;
+  --oks-color-neutral-200: #E6E6EA;
+  --oks-color-neutral-300: #D2D2D8;
+  --oks-color-neutral-400: #A0A0AB;
+  --oks-color-neutral-500: #71717C;
+  --oks-color-neutral-600: #55555F;
+  --oks-color-neutral-700: #3F3F47;
+  --oks-color-neutral-800: #27272D;
+  --oks-color-neutral-900: #18181C;
+  --oks-color-neutral-950: #0B0B0E;
+  --oks-color-success-50: #EEFBF3;
+  --oks-color-success-100: #D3F5E0;
+  --oks-color-success-200: #A8E9C3;
+  --oks-color-success-300: #6FD59D;
+  --oks-color-success-400: #37BA75;
+  --oks-color-success-500: #1A9E5C;
+  --oks-color-success-600: #128049;
+  --oks-color-success-700: #11663C;
+  --oks-color-success-800: #125132;
+  --oks-color-success-900: #10432B;
+  --oks-color-success-950: #052617;
+  --oks-color-warning-50: #FFF8EB;
+  --oks-color-warning-100: #FEECC7;
+  --oks-color-warning-200: #FDD68A;
+  --oks-color-warning-300: #FCBC4D;
+  --oks-color-warning-400: #FAA024;
+  --oks-color-warning-500: #F07F0B;
+  --oks-color-warning-600: #D45F06;
+  --oks-color-warning-700: #B04209;
+  --oks-color-warning-800: #8F340E;
+  --oks-color-warning-900: #762C0F;
+  --oks-color-warning-950: #441403;
+  --oks-color-danger-50: #FEF2F2;
+  --oks-color-danger-100: #FEE2E2;
+  --oks-color-danger-200: #FECACA;
+  --oks-color-danger-300: #FCA5A5;
+  --oks-color-danger-400: #F87171;
+  --oks-color-danger-500: #EF4444;
+  --oks-color-danger-600: #DC2626;
+  --oks-color-danger-700: #B91C1C;
+  --oks-color-danger-800: #991B1B;
+  --oks-color-danger-900: #7F1D1D;
+  --oks-color-danger-950: #450A0A;
+  --oks-color-info-50: #ECFEFF;
+  --oks-color-info-100: #CFFAFE;
+  --oks-color-info-200: #A5F3FC;
+  --oks-color-info-300: #67E8F9;
+  --oks-color-info-400: #22D3EE;
+  --oks-color-info-500: #06B6D4;
+  --oks-color-info-600: #0891B2;
+  --oks-color-info-700: #0E7490;
+  --oks-color-info-800: #155E75;
+  --oks-color-info-900: #164E63;
+  --oks-color-info-950: #083344;
+  --oks-color-surface: #FFFFFF;
+  --oks-color-surface-raised: #FFFFFF;
+  --oks-color-surface-sunken: #F5F6F8;
+  --oks-color-surface-overlay: #FFFFFF;
+  --oks-color-surface-hover: #F5F6F8;
+  --oks-color-fg: #0B0B0E;
+  --oks-color-fg-muted: #55555F;
+  --oks-color-fg-subtle: #686873;
+  --oks-color-border: #ECEEF1;
+  --oks-color-border-input: #D2D2D8;
+  --oks-color-border-strong: #8A8A95;
+  --oks-color-primary: var(--oks-color-primary-600);
+  --oks-color-primary-hover: var(--oks-color-primary-700);
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: var(--oks-color-primary-50);
+  --oks-color-primary-text: var(--oks-color-primary-600);
+  --oks-color-focus: var(--oks-color-primary-600);
+  --oks-color-success-text: var(--oks-color-success-700);
+  --oks-color-success-soft: var(--oks-color-success-50);
+  --oks-color-warning-text: var(--oks-color-warning-700);
+  --oks-color-warning-soft: var(--oks-color-warning-50);
+  --oks-color-danger-text: var(--oks-color-danger-700);
+  --oks-color-danger-soft: var(--oks-color-danger-50);
+  --oks-color-info-text: var(--oks-color-info-700);
+  --oks-color-info-soft: var(--oks-color-info-50);
+  --oks-color-canvas: #F5F6F8;
+  --oks-color-nav-hover: #E8E8EC;
+  --oks-color-nav-active: #E0E0E5;
+  --oks-color-scrim: rgba(11,11,14,0.45);
+  --oks-color-inverse-surface: #18181C;
+  --oks-color-inverse-fg: #F4F4F6;
+  --oks-color-inverse-link: #93B4FD;
+  --oks-color-danger: var(--oks-color-danger-600);
+  --oks-color-neutral-soft: var(--oks-color-neutral-100);
+  --oks-chart-1: #2453E0;
+  --oks-chart-2: #0891B2;
+  --oks-chart-3: #D45F06;
+  --oks-chart-4: #7C3AED;
+  --oks-chart-5: #BE185D;
+  --oks-chart-6: #8A8A95;
+  --oks-shadow-xs: 0 1px 2px rgba(11,11,14,0.05);
+  --oks-shadow-sm: 0 1px 3px rgba(11,11,14,0.06), 0 1px 2px rgba(11,11,14,0.04);
+  --oks-shadow-md: 0 6px 16px rgba(11,11,14,0.08), 0 1px 3px rgba(11,11,14,0.06);
+  --oks-shadow-lg: 0 20px 48px rgba(11,11,14,0.16), 0 4px 12px rgba(11,11,14,0.08);
+  --oks-shadow-focus: 0 0 0 2px #FFFFFF, 0 0 0 4px #2453E0;
+  --oks-space-0: 0px;
+  --oks-space-0\.5: 2px;
+  --oks-space-1: 4px;
+  --oks-space-1\.5: 6px;
+  --oks-space-2: 8px;
+  --oks-space-2\.5: 10px;
+  --oks-space-3: 12px;
+  --oks-space-4: 16px;
+  --oks-space-5: 20px;
+  --oks-space-6: 24px;
+  --oks-space-8: 32px;
+  --oks-space-10: 40px;
+  --oks-space-12: 48px;
+  --oks-space-16: 64px;
+  --oks-radius-xs: 4px;
+  --oks-radius-sm: 8px;
+  --oks-radius-md: 12px;
+  --oks-radius-lg: 16px;
+  --oks-radius-xl: 20px;
+  --oks-radius-full: 9999px;
+  --oks-control-sm: 32px;
+  --oks-control-md: 40px;
+  --oks-control-lg: 44px;
+  --oks-row-height: 52px;
+  --oks-nav-width: 248px;
+  --oks-header-height: 68px;
+  --oks-icon-sm: 16px;
+  --oks-icon-md: 20px;
+  --oks-size-full: 100%;
+  --oks-size-screen: 100dvh;
+  --oks-content-max: 1600px;
+  --oks-form-max: 720px;
+  --oks-z-sticky: 100;
+  --oks-z-dropdown: 1000;
+  --oks-z-drawer: 1200;
+  --oks-z-modal: 1300;
+  --oks-z-toast: 1400;
+  --oks-z-tooltip: 1500;
+  --oks-duration-fast: 120ms;
+  --oks-duration-base: 180ms;
+  --oks-duration-slow: 260ms;
+  --oks-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --oks-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --oks-font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --oks-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --oks-type-display: 600 32px/40px var(--oks-font-sans);
+  --oks-type-display-tracking: -0.02em;
+  --oks-type-title-lg: 600 24px/32px var(--oks-font-sans);
+  --oks-type-title-lg-tracking: -0.015em;
+  --oks-type-title-md: 600 18px/26px var(--oks-font-sans);
+  --oks-type-title-md-tracking: -0.01em;
+  --oks-type-title-sm: 600 15px/22px var(--oks-font-sans);
+  --oks-type-body-lg: 400 16px/24px var(--oks-font-sans);
+  --oks-type-body: 400 14px/20px var(--oks-font-sans);
+  --oks-type-body-strong: 500 14px/20px var(--oks-font-sans);
+  --oks-type-label: 500 13px/18px var(--oks-font-sans);
+  --oks-type-small: 400 13px/18px var(--oks-font-sans);
+  --oks-type-caption: 500 12px/16px var(--oks-font-sans);
+  --oks-type-overline: 600 11px/16px var(--oks-font-sans);
+  --oks-type-overline-tracking: 0.06em;
+  --oks-type-number-lg: 600 28px/32px var(--oks-font-sans);
+  --oks-type-number-lg-tracking: -0.02em;
+  --oks-type-number: 500 14px/20px var(--oks-font-sans);
+  --oks-type-code: 400 13px/20px var(--oks-font-mono);
+  --oks-gradient-signin: linear-gradient(160deg, var(--oks-color-primary-100) 0%, var(--oks-color-canvas) 50%, var(--oks-color-primary-50) 100%);
+  --oks-gradient-icon: linear-gradient(135deg, var(--oks-color-primary-200) 0%, var(--oks-color-primary-50) 100%);
+  --oks-gradient-banner: linear-gradient(90deg, var(--oks-color-primary-100) 0%, var(--oks-color-primary-50) 100%);
+}
+
+:root:root[data-theme="dark"] {
+  color-scheme: dark;
+  --oks-color-primary-50: #162048;
+  --oks-color-primary-100: #1E3474;
+  --oks-color-primary-200: #1E3A93;
+  --oks-color-primary-300: #1D42B8;
+  --oks-color-primary-400: #2453E0;
+  --oks-color-primary-500: #3B6EF5;
+  --oks-color-primary-600: #6090FA;
+  --oks-color-primary-700: #93B4FD;
+  --oks-color-primary-800: #BFD3FE;
+  --oks-color-primary-900: #DCE7FE;
+  --oks-color-primary-950: #EFF4FF;
+  --oks-color-neutral-50: #0B0B0E;
+  --oks-color-neutral-100: #18181C;
+  --oks-color-neutral-200: #27272D;
+  --oks-color-neutral-300: #3F3F47;
+  --oks-color-neutral-400: #55555F;
+  --oks-color-neutral-500: #71717C;
+  --oks-color-neutral-600: #A0A0AB;
+  --oks-color-neutral-700: #D2D2D8;
+  --oks-color-neutral-800: #E6E6EA;
+  --oks-color-neutral-900: #F4F4F6;
+  --oks-color-neutral-950: #FAFAFB;
+  --oks-color-success-50: #052617;
+  --oks-color-success-100: #10432B;
+  --oks-color-success-200: #125132;
+  --oks-color-success-300: #11663C;
+  --oks-color-success-400: #128049;
+  --oks-color-success-500: #1A9E5C;
+  --oks-color-success-600: #37BA75;
+  --oks-color-success-700: #6FD59D;
+  --oks-color-success-800: #A8E9C3;
+  --oks-color-success-900: #D3F5E0;
+  --oks-color-success-950: #EEFBF3;
+  --oks-color-warning-50: #441403;
+  --oks-color-warning-100: #762C0F;
+  --oks-color-warning-200: #8F340E;
+  --oks-color-warning-300: #B04209;
+  --oks-color-warning-400: #D45F06;
+  --oks-color-warning-500: #F07F0B;
+  --oks-color-warning-600: #FAA024;
+  --oks-color-warning-700: #FCBC4D;
+  --oks-color-warning-800: #FDD68A;
+  --oks-color-warning-900: #FEECC7;
+  --oks-color-warning-950: #FFF8EB;
+  --oks-color-danger-50: #450A0A;
+  --oks-color-danger-100: #7F1D1D;
+  --oks-color-danger-200: #991B1B;
+  --oks-color-danger-300: #B91C1C;
+  --oks-color-danger-400: #DC2626;
+  --oks-color-danger-500: #EF4444;
+  --oks-color-danger-600: #F87171;
+  --oks-color-danger-700: #FCA5A5;
+  --oks-color-danger-800: #FECACA;
+  --oks-color-danger-900: #FEE2E2;
+  --oks-color-danger-950: #FEF2F2;
+  --oks-color-info-50: #083344;
+  --oks-color-info-100: #164E63;
+  --oks-color-info-200: #155E75;
+  --oks-color-info-300: #0E7490;
+  --oks-color-info-400: #0891B2;
+  --oks-color-info-500: #06B6D4;
+  --oks-color-info-600: #22D3EE;
+  --oks-color-info-700: #67E8F9;
+  --oks-color-info-800: #A5F3FC;
+  --oks-color-info-900: #CFFAFE;
+  --oks-color-info-950: #ECFEFF;
+  --oks-color-surface: #0B0B0E;
+  --oks-color-surface-raised: #141418;
+  --oks-color-surface-sunken: #08080A;
+  --oks-color-surface-overlay: #1C1C21;
+  --oks-color-surface-hover: #24242A;
+  --oks-color-fg: #F4F4F6;
+  --oks-color-fg-muted: #A0A0AB;
+  --oks-color-fg-subtle: #8A8A95;
+  --oks-color-border: #27272D;
+  --oks-color-border-input: #3F3F47;
+  --oks-color-border-strong: #76767F;
+  --oks-color-primary: #2453E0;
+  --oks-color-primary-hover: #1D42B8;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #172350;
+  --oks-color-primary-text: #93B4FD;
+  --oks-color-focus: #6090FA;
+  --oks-color-success-text: #6FD59D;
+  --oks-color-success-soft: #0C2418;
+  --oks-color-warning-text: #FCBC4D;
+  --oks-color-warning-soft: #2A1806;
+  --oks-color-danger-text: #FCA5A5;
+  --oks-color-danger-soft: #2A0E0E;
+  --oks-color-info-text: #67E8F9;
+  --oks-color-info-soft: #06252D;
+  --oks-color-canvas: #08080A;
+  --oks-color-nav-hover: #1A1A1F;
+  --oks-color-nav-active: #26262C;
+  --oks-color-scrim: rgba(0,0,0,0.65);
+  --oks-color-inverse-surface: #2E2E35;
+  --oks-color-inverse-fg: #F4F4F6;
+  --oks-color-inverse-link: #93B4FD;
+  --oks-color-danger: #DC2626;
+  --oks-color-neutral-soft: #2A2A31;
+  --oks-chart-1: #6090FA;
+  --oks-chart-2: #22D3EE;
+  --oks-chart-3: #FAA024;
+  --oks-chart-4: #A78BFA;
+  --oks-chart-5: #F472B6;
+  --oks-chart-6: #63636D;
+  --oks-shadow-xs: 0 1px 2px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06);
+  --oks-shadow-sm: 0 2px 6px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
+  --oks-shadow-md: 0 8px 24px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.10), inset 0 1px 0 rgba(255,255,255,0.06);
+  --oks-shadow-lg: 0 24px 64px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.08);
+  --oks-shadow-focus: 0 0 0 2px #0B0B0E, 0 0 0 4px #6090FA;
+}
+
+:root:root:has(.oks-admin[data-accent="indigo"]) {
+  --oks-color-primary-50: #EEF2FF;
+  --oks-color-primary-100: #E0E7FF;
+  --oks-color-primary-200: #C7D2FE;
+  --oks-color-primary-300: #A5B4FC;
+  --oks-color-primary-400: #818CF8;
+  --oks-color-primary-500: #6366F1;
+  --oks-color-primary-600: #4F46E5;
+  --oks-color-primary-700: #4338CA;
+  --oks-color-primary-800: #3730A3;
+  --oks-color-primary-900: #312E81;
+  --oks-color-primary-950: #1E1B4B;
+  --oks-color-primary: #4F46E5;
+  --oks-color-primary-hover: #4338CA;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #EEF2FF;
+  --oks-color-primary-text: #4F46E5;
+  --oks-color-focus: #4F46E5;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="indigo"]) {
+  --oks-color-primary-50: #1E1B4B;
+  --oks-color-primary-100: #312E81;
+  --oks-color-primary-200: #3730A3;
+  --oks-color-primary-300: #4338CA;
+  --oks-color-primary-400: #4F46E5;
+  --oks-color-primary-500: #6366F1;
+  --oks-color-primary-600: #818CF8;
+  --oks-color-primary-700: #A5B4FC;
+  --oks-color-primary-800: #C7D2FE;
+  --oks-color-primary-900: #E0E7FF;
+  --oks-color-primary-950: #EEF2FF;
+  --oks-color-primary: #4F46E5;
+  --oks-color-primary-hover: #4338CA;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #201E41;
+  --oks-color-primary-text: #A5B4FC;
+  --oks-color-focus: #818CF8;
+}
+
+:root:root:has(.oks-admin[data-accent="violet"]) {
+  --oks-color-primary-50: #F5F3FF;
+  --oks-color-primary-100: #EDE9FE;
+  --oks-color-primary-200: #DDD6FE;
+  --oks-color-primary-300: #C4B5FD;
+  --oks-color-primary-400: #A78BFA;
+  --oks-color-primary-500: #8B5CF6;
+  --oks-color-primary-600: #7C3AED;
+  --oks-color-primary-700: #6D28D9;
+  --oks-color-primary-800: #5B21B6;
+  --oks-color-primary-900: #4C1D95;
+  --oks-color-primary-950: #2E1065;
+  --oks-color-primary: #7C3AED;
+  --oks-color-primary-hover: #6D28D9;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #F5F3FF;
+  --oks-color-primary-text: #7C3AED;
+  --oks-color-focus: #7C3AED;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="violet"]) {
+  --oks-color-primary-50: #2E1065;
+  --oks-color-primary-100: #4C1D95;
+  --oks-color-primary-200: #5B21B6;
+  --oks-color-primary-300: #6D28D9;
+  --oks-color-primary-400: #7C3AED;
+  --oks-color-primary-500: #8B5CF6;
+  --oks-color-primary-600: #A78BFA;
+  --oks-color-primary-700: #C4B5FD;
+  --oks-color-primary-800: #DDD6FE;
+  --oks-color-primary-900: #EDE9FE;
+  --oks-color-primary-950: #F5F3FF;
+  --oks-color-primary: #7C3AED;
+  --oks-color-primary-hover: #6D28D9;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #291C43;
+  --oks-color-primary-text: #C4B5FD;
+  --oks-color-focus: #A78BFA;
+}
+
+:root:root:has(.oks-admin[data-accent="pink"]) {
+  --oks-color-primary-50: #FDF2F8;
+  --oks-color-primary-100: #FCE7F3;
+  --oks-color-primary-200: #FBCFE8;
+  --oks-color-primary-300: #F9A8D4;
+  --oks-color-primary-400: #F472B6;
+  --oks-color-primary-500: #EC4899;
+  --oks-color-primary-600: #DB2777;
+  --oks-color-primary-700: #BE185D;
+  --oks-color-primary-800: #9D174D;
+  --oks-color-primary-900: #831843;
+  --oks-color-primary-950: #500724;
+  --oks-color-primary: #DB2777;
+  --oks-color-primary-hover: #BE185D;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #FDF2F8;
+  --oks-color-primary-text: #BE185D;
+  --oks-color-focus: #DB2777;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="pink"]) {
+  --oks-color-primary-50: #500724;
+  --oks-color-primary-100: #831843;
+  --oks-color-primary-200: #9D174D;
+  --oks-color-primary-300: #BE185D;
+  --oks-color-primary-400: #DB2777;
+  --oks-color-primary-500: #EC4899;
+  --oks-color-primary-600: #F472B6;
+  --oks-color-primary-700: #F9A8D4;
+  --oks-color-primary-800: #FBCFE8;
+  --oks-color-primary-900: #FCE7F3;
+  --oks-color-primary-950: #FDF2F8;
+  --oks-color-primary: #DB2777;
+  --oks-color-primary-hover: #BE185D;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #3C182B;
+  --oks-color-primary-text: #F9A8D4;
+  --oks-color-focus: #F472B6;
+}
+
+:root:root:has(.oks-admin[data-accent="orange"]) {
+  --oks-color-primary-50: #FFF7ED;
+  --oks-color-primary-100: #FFEDD5;
+  --oks-color-primary-200: #FED7AA;
+  --oks-color-primary-300: #FDBA74;
+  --oks-color-primary-400: #FB923C;
+  --oks-color-primary-500: #F97316;
+  --oks-color-primary-600: #EA580C;
+  --oks-color-primary-700: #C2410C;
+  --oks-color-primary-800: #9A3412;
+  --oks-color-primary-900: #7C2D12;
+  --oks-color-primary-950: #431407;
+  --oks-color-primary: #C2410C;
+  --oks-color-primary-hover: #9A3412;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #FFF7ED;
+  --oks-color-primary-text: #C2410C;
+  --oks-color-focus: #C2410C;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="orange"]) {
+  --oks-color-primary-50: #431407;
+  --oks-color-primary-100: #7C2D12;
+  --oks-color-primary-200: #9A3412;
+  --oks-color-primary-300: #C2410C;
+  --oks-color-primary-400: #EA580C;
+  --oks-color-primary-500: #F97316;
+  --oks-color-primary-600: #FB923C;
+  --oks-color-primary-700: #FDBA74;
+  --oks-color-primary-800: #FED7AA;
+  --oks-color-primary-900: #FFEDD5;
+  --oks-color-primary-950: #FFF7ED;
+  --oks-color-primary: #C2410C;
+  --oks-color-primary-hover: #9A3412;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #3F2216;
+  --oks-color-primary-text: #FDBA74;
+  --oks-color-focus: #FB923C;
+}
+
+:root:root:has(.oks-admin[data-accent="green"]) {
+  --oks-color-primary-50: #ECFDF5;
+  --oks-color-primary-100: #D1FAE5;
+  --oks-color-primary-200: #A7F3D0;
+  --oks-color-primary-300: #6EE7B7;
+  --oks-color-primary-400: #34D399;
+  --oks-color-primary-500: #10B981;
+  --oks-color-primary-600: #059669;
+  --oks-color-primary-700: #047857;
+  --oks-color-primary-800: #065F46;
+  --oks-color-primary-900: #064E3B;
+  --oks-color-primary-950: #022C22;
+  --oks-color-primary: #047857;
+  --oks-color-primary-hover: #065F46;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #ECFDF5;
+  --oks-color-primary-text: #047857;
+  --oks-color-focus: #047857;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="green"]) {
+  --oks-color-primary-50: #022C22;
+  --oks-color-primary-100: #064E3B;
+  --oks-color-primary-200: #065F46;
+  --oks-color-primary-300: #047857;
+  --oks-color-primary-400: #059669;
+  --oks-color-primary-500: #10B981;
+  --oks-color-primary-600: #34D399;
+  --oks-color-primary-700: #6EE7B7;
+  --oks-color-primary-800: #A7F3D0;
+  --oks-color-primary-900: #D1FAE5;
+  --oks-color-primary-950: #ECFDF5;
+  --oks-color-primary: #047857;
+  --oks-color-primary-hover: #065F46;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #112E28;
+  --oks-color-primary-text: #6EE7B7;
+  --oks-color-focus: #34D399;
+}
+
+:root:root:has(.oks-admin[data-accent="teal"]) {
+  --oks-color-primary-50: #F0FDFA;
+  --oks-color-primary-100: #CCFBF1;
+  --oks-color-primary-200: #99F6E4;
+  --oks-color-primary-300: #5EEAD4;
+  --oks-color-primary-400: #2DD4BF;
+  --oks-color-primary-500: #14B8A6;
+  --oks-color-primary-600: #0D9488;
+  --oks-color-primary-700: #0F766E;
+  --oks-color-primary-800: #115E59;
+  --oks-color-primary-900: #134E4A;
+  --oks-color-primary-950: #042F2E;
+  --oks-color-primary: #0F766E;
+  --oks-color-primary-hover: #115E59;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #F0FDFA;
+  --oks-color-primary-text: #0F766E;
+  --oks-color-focus: #0F766E;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="teal"]) {
+  --oks-color-primary-50: #042F2E;
+  --oks-color-primary-100: #134E4A;
+  --oks-color-primary-200: #115E59;
+  --oks-color-primary-300: #0F766E;
+  --oks-color-primary-400: #0D9488;
+  --oks-color-primary-500: #14B8A6;
+  --oks-color-primary-600: #2DD4BF;
+  --oks-color-primary-700: #5EEAD4;
+  --oks-color-primary-800: #99F6E4;
+  --oks-color-primary-900: #CCFBF1;
+  --oks-color-primary-950: #F0FDFA;
+  --oks-color-primary: #0F766E;
+  --oks-color-primary-hover: #115E59;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #132E2E;
+  --oks-color-primary-text: #5EEAD4;
+  --oks-color-focus: #2DD4BF;
+}
+
+:root:root:has(.oks-admin[data-accent="graphite"]) {
+  --oks-color-primary-50: #F4F4F6;
+  --oks-color-primary-100: #E8E8EC;
+  --oks-color-primary-200: #D2D2D8;
+  --oks-color-primary-300: #B4B4BD;
+  --oks-color-primary-400: #8A8A95;
+  --oks-color-primary-500: #686873;
+  --oks-color-primary-600: #55555F;
+  --oks-color-primary-700: #3F3F47;
+  --oks-color-primary-800: #2E2E35;
+  --oks-color-primary-900: #18181C;
+  --oks-color-primary-950: #0B0B0E;
+  --oks-color-primary: #18181C;
+  --oks-color-primary-hover: #2E2E35;
+  --oks-color-on-primary: #FFFFFF;
+  --oks-color-primary-soft: #E8E8EC;
+  --oks-color-primary-text: #3F3F47;
+  --oks-color-focus: #55555F;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-accent="graphite"]) {
+  --oks-color-primary-50: #0B0B0E;
+  --oks-color-primary-100: #18181C;
+  --oks-color-primary-200: #2E2E35;
+  --oks-color-primary-300: #3F3F47;
+  --oks-color-primary-400: #55555F;
+  --oks-color-primary-500: #686873;
+  --oks-color-primary-600: #8A8A95;
+  --oks-color-primary-700: #B4B4BD;
+  --oks-color-primary-800: #D2D2D8;
+  --oks-color-primary-900: #E8E8EC;
+  --oks-color-primary-950: #F4F4F6;
+  --oks-color-primary: #E8E8EC;
+  --oks-color-primary-hover: #D2D2D8;
+  --oks-color-on-primary: #0B0B0E;
+  --oks-color-primary-soft: #2A2A31;
+  --oks-color-primary-text: #D2D2D8;
+  --oks-color-focus: #B4B4BD;
+}
+
+:root:root:has(.oks-admin[data-look="soft"]) {
+  --oks-color-canvas: #ECEAE6;
+  --oks-color-surface: #ECEAE6;
+  --oks-color-surface-raised: #FAF9F7;
+  --oks-color-surface-sunken: #F1EFEB;
+  --oks-color-surface-hover: #F1EFEB;
+  --oks-color-nav-hover: #F6F5F2;
+  --oks-color-border: #E3E0DB;
+  --oks-color-fg: #1A1918;
+  --oks-color-fg-muted: #5E5953;
+  --oks-color-fg-subtle: #6E6862;
+  --oks-radius-md: 14px;
+  --oks-radius-lg: 20px;
+  --oks-nav-width: 96px;
+}
+
+:root:root[data-theme="dark"]:has(.oks-admin[data-look="soft"]) {
+  --oks-color-canvas: #141311;
+  --oks-color-surface: #141311;
+  --oks-color-surface-raised: #1D1C1A;
+  --oks-color-surface-sunken: #181715;
+  --oks-color-surface-hover: #262422;
+  --oks-color-nav-hover: #22201E;
+  --oks-color-border: #2C2A27;
+  --oks-color-fg: #F2F0EC;
+  --oks-color-fg-muted: #B0AAA2;
+  --oks-color-fg-subtle: #9A948C;
+}
+
+:root:root:has(.oks-admin[data-font="inter"]) {
+  --oks-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root:root:has(.oks-admin[data-font="plex"]) {
+  --oks-font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root:root:has(.oks-admin[data-font="source"]) {
+  --oks-font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root:root:has(.oks-admin[data-font="system"]) {
+  --oks-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

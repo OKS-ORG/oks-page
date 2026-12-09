@@ -26,14 +26,7 @@ const option = (name) => {
 
 /** What each package puts in its published folder, besides package.json, README and LICENSE. */
 export const FILES = {
-  "@oks-page/admin": [
-    "dist",
-    "src/shell.css",
-    "src/looks.css",
-    "src/base.css",
-    "src/logo.svg",
-    "src/logo-dark.svg",
-  ],
+  "@oks-page/admin": ["dist", "src/design/tokens.css", "src/logo.svg", "src/logo-dark.svg"],
   "@oks-page/db": ["dist", "drizzle"],
   [JSON.parse(readFileSync(join(root, "brand.json"), "utf8")).product]: [
     "dist",

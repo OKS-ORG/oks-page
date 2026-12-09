@@ -42,7 +42,6 @@ export async function startTestSite(entryBody: string): Promise<TestSite> {
     entry,
     `import { createRoot } from "react-dom/client";
 import "oks-ui/styles.css";
-import "${join(src, "shell.css")}";
 import { Shell } from "${join(src, "shell.tsx")}";
 import { ListTable } from "${join(src, "list-table.tsx")}";
 import { EntryEditor } from "${join(src, "entry-editor.tsx")}";

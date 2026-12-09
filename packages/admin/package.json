@@ -21,9 +21,7 @@
       "types": "./dist/layout-editor.d.ts",
       "default": "./dist/layout-editor.js"
     },
-    "./shell.css": "./src/shell.css",
-    "./base.css": "./src/base.css",
-    "./looks.css": "./src/looks.css"
+    "./tokens.css": "./src/design/tokens.css"
   },
   "dependencies": {
     "@oks-page/content-safety": "workspace:*",
@@ -41,9 +39,7 @@
   },
   "files": [
     "dist",
-    "src/shell.css",
-    "src/looks.css",
-    "src/base.css",
+    "src/design/tokens.css",
     "src/logo.svg",
     "src/logo-dark.svg"
   ],
