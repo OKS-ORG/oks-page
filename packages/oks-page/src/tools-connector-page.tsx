@@ -9,6 +9,7 @@ import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { ConnectorScreen } from "./connector-screen";
 import { getRunner } from "./db";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Connection", robots: { index: false } };
 
@@ -24,9 +25,10 @@ export default async function ToolsConnectorPage() {
   return (
     <AdminFrame
       title="Connection"
-      breadcrumbs={[{ label: "Tools" }, { label: "Connection" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Connection" }]}
       ownHead
     >
+      <SettingsLinks current="connector" />
       <ConnectorScreen keys={keys} />
     </AdminFrame>
   );

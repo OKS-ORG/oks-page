@@ -1,0 +1,755 @@
+/*
+ * The admin frame of the approved design (dashboard-simple, 10 December 2026): side menu, header, trail, title line and
+ * footer. Only the frame lives here; each screen is rebuilt from its own approved mockup. Colours, sizes and type come from
+ * the design tokens (tokens.css) and oks-ui's own --oks-* names, so light, dark and every accent work without changes.
+ */
+
+body:has(> .oks-admin),
+body:has(.oks-admin) {
+  margin: 0;
+}
+.oks-admin {
+  min-height: 100vh;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg);
+  font: var(--oks-type-body);
+}
+.oks-admin *,
+.oks-admin *::before,
+.oks-admin *::after {
+  box-sizing: border-box;
+}
+.oks-sr-only,
+.oks-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.oks-skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 50;
+  padding: 8px 14px;
+  border-radius: var(--oks-radius-md);
+  background: var(--oks-color-primary);
+  color: var(--oks-color-on-primary);
+  font: var(--oks-type-label);
+}
+.oks-skip:focus {
+  top: 12px;
+}
+
+/* ---------- The two columns ---------- */
+.oks-shell {
+  display: flex;
+  min-height: 100vh;
+}
+.oks-shell-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ---------- Side menu ---------- */
+/* oks-ui sets its menu values on the menu itself, so they are given there. */
+.oks-sidebar .oksNav,
+.oks-drawer-menu .oksNav {
+  --oks-nav-width: 100%;
+  --oks-nav-item-radius: 10px;
+  --oks-nav-bg-hover: var(--oks-color-surface-hover);
+  --oks-nav-bg-active: var(--oks-color-primary-soft);
+  --oks-nav-fg: var(--oks-color-neutral-700);
+  --oks-nav-fg-hover: var(--oks-color-fg);
+  --oks-nav-fg-active: var(--oks-color-primary-text);
+}
+.oks-sidebar[data-collapsed="true"] .oksNav {
+  --oks-nav-collapsed-width: 100%;
+}
+.oks-sidebar {
+  position: sticky;
+  top: 0;
+  flex: none;
+  width: 248px;
+  height: 100vh;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--oks-color-surface);
+  border-inline-end: 1px solid var(--oks-color-border);
+}
+.oks-sidebar[data-collapsed="true"] {
+  width: 76px;
+  padding-inline: 12px;
+}
+.oks-sidebar-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 16px 8px;
+}
+.oks-sidebar[data-collapsed="true"] .oks-sidebar-top {
+  flex-direction: column;
+  padding: 0 0 12px;
+}
+.oks-site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+.oks-site-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--oks-color-primary);
+  color: var(--oks-color-on-primary);
+  font-weight: 700;
+}
+.oks-site-words {
+  min-width: 0;
+}
+.oks-site-words b,
+.oks-site-words span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-site-words b {
+  font: var(--oks-type-title-sm);
+}
+.oks-site-words span {
+  font: var(--oks-type-caption);
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+}
+.oks-menu-toggle {
+  flex: none;
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-menu-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+.oks-menu-foot {
+  padding-top: 8px;
+}
+.oks-sidebar .oksNavSectionTitle,
+.oks-drawer-menu .oksNavSectionTitle {
+  font: var(--oks-type-overline);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-subtle);
+  padding: 14px 12px 6px;
+}
+.oks-sidebar .oksNavLink,
+.oks-drawer-menu .oksNavLink {
+  min-height: 38px;
+  padding-inline: 12px;
+  gap: 12px;
+}
+.oks-sidebar .oksNavIcon,
+.oks-drawer-menu .oksNavIcon {
+  color: var(--oks-color-neutral-500);
+}
+.oks-sidebar .oksNavLink[aria-current="page"] .oksNavIcon,
+.oks-drawer-menu .oksNavLink[aria-current="page"] .oksNavIcon {
+  color: var(--oks-color-primary);
+}
+.oks-sidebar .oksNavLink[aria-current="page"],
+.oks-drawer-menu .oksNavLink[aria-current="page"] {
+  font-weight: 600;
+}
+.oks-notice {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--oks-color-primary-100), var(--oks-color-primary-soft));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.oks-notice > b {
+  font: var(--oks-type-label);
+  font-weight: 600;
+  color: var(--oks-color-primary-text);
+}
+.oks-notice > span {
+  font: var(--oks-type-caption);
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+  margin-bottom: 6px;
+}
+
+/* An editor draws its own bar: no side menu beside it. */
+.oks-shell:has(> .oks-shell-body[data-bar="own"]) > .oks-sidebar {
+  display: none;
+}
+
+/* ---------- Header ---------- */
+.oks-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--oks-header-height);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--oks-color-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-header-grow {
+  flex: 1;
+}
+.oks-header-search {
+  flex: 0 1 360px;
+  min-width: 200px;
+  height: 40px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 12px;
+  border-radius: var(--oks-radius-lg);
+  /* Muted, not subtle: the words must keep 4.5:1 on the soft box in light and dark. */
+  color: var(--oks-color-fg-muted);
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.oks-header-search-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-kbd {
+  margin-inline-start: auto;
+  font: var(--oks-type-caption);
+  color: var(--oks-color-fg-muted);
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.oks-header-icon,
+.oks-toggle-icon,
+.oks-account-caret {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-account-caret {
+  width: 16px;
+  height: 16px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-header-site {
+  flex: none;
+}
+.oks-header-me {
+  flex: none;
+  padding-inline-start: 12px;
+  margin-inline-start: 4px;
+  border-inline-start: 1px solid var(--oks-color-border);
+}
+.oks-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--oks-type-title-sm);
+  color: inherit;
+  text-decoration: none;
+}
+.oks-brand-logo {
+  height: 28px;
+  width: auto;
+}
+
+/* The account, in the header. */
+.oks-account {
+  height: auto;
+  min-height: 44px;
+  padding: 2px 6px;
+  text-align: start;
+}
+.oks-account-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oks-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--oks-color-warning-100);
+  color: var(--oks-color-warning-800);
+  font-weight: 600;
+}
+.oks-avatar[data-initial]::before {
+  content: attr(data-initial);
+}
+.oks-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.oks-account-text {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+.oks-account-text b {
+  font: var(--oks-type-label);
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-account-text span {
+  font: var(--oks-type-caption);
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+}
+
+/* ---------- The screen ---------- */
+.oks-shell-body > main {
+  flex: 1;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  outline: none;
+}
+.oks-shell-body > main > h1 {
+  margin: 0;
+  font: var(--oks-type-title-lg);
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.oks-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-title-row h1 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.oks-title-actions {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.oks-phone-tools {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 8px;
+}
+.oks-phone-search-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.oks-trail {
+  margin-bottom: -10px;
+  font: var(--oks-type-small);
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+
+/* ---------- Footer ---------- */
+.oks-footer {
+  margin-top: 8px;
+  padding: 18px 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--oks-color-border);
+  background: var(--oks-color-surface);
+  font: var(--oks-type-caption);
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-footer-version {
+  margin-inline-start: 6px;
+  padding: 3px 10px;
+  border-radius: var(--oks-radius-full);
+  background: var(--oks-color-canvas);
+  font-weight: 500;
+  color: var(--oks-color-neutral-700);
+}
+.oks-footer-links {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 20px;
+}
+.oks-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+.oks-footer a:hover {
+  color: var(--oks-color-primary-text);
+}
+
+/* ---------- Drawer menu (tablet and phone) ---------- */
+.oks-drawer-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+}
+.oks-drawer-menu .oks-site {
+  flex: none;
+  padding: 4px 8px 12px;
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 1100px) {
+  .oks-header-search {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .oks-header {
+    height: 60px;
+    padding: 0 16px;
+    gap: 8px;
+  }
+  .oks-header-me {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .oks-shell-body > main {
+    padding: 16px;
+    gap: 14px;
+  }
+  .oks-shell-body > main > h1,
+  .oks-title-row h1 {
+    font-size: 22px;
+  }
+  .oks-footer {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .oks-footer-links {
+    display: none;
+  }
+}
+
+/* ---------- List table ---------- */
+/* A wide table scrolls sideways inside its own box; the page itself never does. */
+.oks-list-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.oks-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ---------- Tab strip (open pages) ---------- */
+.oks-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 28px;
+  border-bottom: 1px solid var(--oks-color-border);
+  background: var(--oks-color-surface);
+}
+.oks-tablist {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.oks-tab-tools {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.oks-tab,
+.oks-tab-tools button,
+.oks-popup a {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--oks-radius-md);
+  background: transparent;
+  color: var(--oks-color-fg);
+  font: var(--oks-type-label);
+  cursor: pointer;
+}
+.oks-popup-wrap {
+  position: relative;
+}
+.oks-popup {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  min-width: 180px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: var(--oks-radius-lg);
+  box-shadow: var(--oks-shadow-lg, 0 12px 32px rgb(0 0 0 / 0.12));
+}
+.oks-popup[hidden] {
+  display: none;
+}
+.oks-popup a {
+  display: flex;
+  width: 100%;
+  text-decoration: none;
+}
+
+/* ---------- Settings list (Settings screens) ---------- */
+.oks-settings-links ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-settings-links > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-settings-sub > span {
+  display: block;
+  padding: 0 10px 4px;
+  font: var(--oks-type-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-muted);
+}
+.oks-settings-links a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--oks-radius-md);
+  color: var(--oks-color-fg);
+  font: var(--oks-type-label);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.oks-settings-links a:hover {
+  background: var(--oks-color-surface-hover, var(--oks-color-primary-soft));
+}
+.oks-settings-links a[aria-current="page"] {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary-text);
+  font-weight: 600;
+}
+
+/* From 1024 px the list is a column beside the screen, as in the approved Settings boards: it stays in view under the header
+   and scrolls on its own when it is taller than the window. Everything after it on the screen takes the second column. */
+@media (min-width: 1024px) {
+  .oks-shell-body > main:has(> .oks-settings-links) {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    column-gap: 24px;
+    row-gap: 0;
+    align-content: start;
+    align-items: start;
+  }
+  .oks-shell-body > main:has(> .oks-settings-links) > * {
+    grid-column: 1 / -1;
+    margin-block-end: 20px;
+  }
+  .oks-shell-body > main > .oks-settings-links ~ * {
+    grid-column: 2;
+  }
+  .oks-shell-body > main > .oks-settings-links {
+    grid-column: 1;
+    grid-row: auto / span 40;
+    position: sticky;
+    top: calc(var(--oks-header-height) + 20px);
+    max-height: calc(100vh - var(--oks-header-height) - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    background: var(--oks-color-surface);
+    border: 1px solid var(--oks-color-border);
+    border-radius: 16px;
+  }
+}
+
+/* On a narrow screen the Settings list is one row that slides sideways (settings-links.tsx opens it at the current screen). */
+@media (max-width: 1023px) {
+  .oks-settings-links > ul {
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .oks-settings-sub,
+  .oks-settings-sub > ul {
+    display: flex;
+    gap: 4px;
+  }
+  .oks-settings-sub > span {
+    display: none;
+  }
+}
+
+/* ---------- Until each screen is rebuilt (BUILD-PLAN phases 3 to 8) ---------- */
+/* The writing editor's preview sizes: as on a tablet or a phone. */
+.oks-paper[data-size="tablet"] {
+  max-width: 768px;
+  margin-inline: auto;
+}
+.oks-paper[data-size="phone"] {
+  max-width: 390px;
+  margin-inline: auto;
+}
+/* Links on their own line are at least 24 px tall to press (WCAG 2.5.8). */
+.oks-list-title,
+.oks-dcard-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.oks-admin summary {
+  min-height: 24px;
+  line-height: 24px;
+  cursor: pointer;
+}
+/* The "open" arrow at the end of a list row. */
+.oks-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--oks-radius-sm);
+  color: var(--oks-color-fg-muted);
+  text-decoration: none;
+}
+.oks-chevron:hover {
+  background: var(--oks-color-neutral-100);
+}
+
+/* Six boxes for a one-time code: one field over the boxes takes the typing, the boxes show the digits. */
+.oks-code {
+  position: relative;
+  display: inline-block;
+}
+.oks-code > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  outline: none;
+  font-size: 16px;
+}
+.oks-code > div {
+  display: flex;
+  gap: 8px;
+}
+.oks-code > div > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border: 1px solid var(--oks-color-border-input);
+  border-radius: var(--oks-radius-md);
+  background: var(--oks-color-surface);
+  font: 600 20px/1 var(--oks-font-mono, monospace);
+  color: var(--oks-color-fg);
+}
+.oks-code:focus-within > div > span[data-next] {
+  border-color: var(--oks-color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--oks-color-focus) 25%, transparent);
+}
+
+/* A plain link in running or help text is a 24 px tall target too (WCAG 2.5.8), without changing the words around it. */
+:where(.oks-admin main) a:where(:not([class])) {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+/* A live preview (Look of the site, the site editor): a box of fixed height that the scaled page sits in. The script sizes
+   the page from the box, so the box must not take its height from the page, or each one makes the other taller. */
+.oks-custom-frame,
+.oks-site-editor-holder {
+  position: relative;
+  height: clamp(420px, 70vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--oks-color-border);
+  border-radius: var(--oks-radius-md);
+  background: var(--oks-color-neutral-50);
+}
+.oks-custom-frame > iframe,
+.oks-site-editor-holder > iframe {
+  position: absolute;
+  top: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+[dir="rtl"] .oks-custom-frame > iframe,
+[dir="rtl"] .oks-site-editor-holder > iframe {
+  transform-origin: 100% 0;
+}
+
+/* An icon that does not say its size stays the size of the words around it (a screen's own styles may say more). */
+:where(.oks-admin main) svg:where(:not([width])) {
+  width: 1.25em;
+  height: 1.25em;
+}

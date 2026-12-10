@@ -23,7 +23,7 @@ const nav = [
 ];
 window.__changes = [];
 createRoot(document.getElementById("root")).render(
-  <Shell dir={dir} nav={nav} selectedKey="pages" title="Pages" account={{ name: "Maya Meyer", detail: "maya@example.com", href: "#account" }} notice={{ text: "Update available. Open Updates to see what is new.", href: "#updates" }} onCollapsedChange={(c) => window.__changes.push(c)}>
+  <Shell dir={dir} nav={nav} selectedKey="pages" title="Pages" account={{ name: "Maya Meyer", detail: "maya@example.com", href: "#account" }} notice={{ title: "Update available", text: "A new version is ready.", href: "#updates", action: "See what's new" }} onCollapsedChange={(c) => window.__changes.push(c)}>
     <p>Content</p>
   </Shell>);
 `;
@@ -39,7 +39,7 @@ afterAll(async () => {
 describe.skipIf(!browserPath)("the side menu", () => {
   test("a main item opens its sub-items under it, and closes them again", async () => {
     const { page } = await site.open(1280);
-    const posts = page.getByRole("button", { name: "Posts" });
+    const posts = page.getByRole("button", { name: "Posts", exact: true });
     expect(await posts.getAttribute("aria-expanded")).toBe("false");
     expect(await page.getByRole("link", { name: "All posts" }).isVisible()).toBe(false);
     await posts.click();
@@ -165,17 +165,18 @@ describe.skipIf(!browserPath)("the side menu", () => {
     await page.close();
   });
 
-  test("one search, in the top bar, and the account and the update note at the bottom of the menu", async () => {
+  test("one search, in the header with the account, and the update note at the foot of the menu", async () => {
     const { page } = await site.open(1280);
     expect(await page.getByRole("link", { name: /Maya Meyer/ }).getAttribute("href")).toBe(
       "#account",
     );
     expect(await page.getByText("maya@example.com").count()).toBe(1);
-    expect(await page.getByRole("link", { name: /Update available/ }).getAttribute("href")).toBe(
+    expect(await page.getByText("Update available", { exact: true }).count()).toBe(1);
+    expect(await page.getByRole("link", { name: "See what's new" }).getAttribute("href")).toBe(
       "#updates",
     );
     expect(await page.getByRole("button", { name: /^Jump to/ }).count()).toBe(0);
-    await page.getByRole("button", { name: /Search pages, settings, actions/ }).click();
+    await page.getByRole("button", { name: /Search pages, posts, settings/ }).click();
     await page.getByPlaceholder("Search the admin").waitFor({ state: "visible" });
     await page.close();
   });

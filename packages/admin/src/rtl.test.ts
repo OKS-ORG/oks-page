@@ -43,19 +43,24 @@ describe.skipIf(!browserPath)("the admin shell in right-to-left", () => {
     }
   });
 
-  test("RTL-10: the breadcrumbs and the search box swap sides", async () => {
+  test("RTL-10: the trail above the title and the search box move to the other side", async () => {
     const ltr = await site.open(1280, "light", "?dir=ltr");
     const rtl = await site.open(1280, "light", "?dir=rtl");
+    // Which half of the screen each starts in: the left half in left-to-right, the right half in right-to-left.
     const sides = (page: typeof ltr.page) =>
       page.evaluate(() => {
-        const crumb = document.querySelector(".oks-header nav")!.getBoundingClientRect();
-        const search = [...document.querySelectorAll(".oks-header button")]
-          .find((b) => b.textContent?.startsWith("Search"))!
-          .getBoundingClientRect();
-        return crumb.left < search.left ? "crumbs-first-on-left" : "crumbs-first-on-right";
+        const half = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return r.left + r.width / 2 < window.innerWidth / 2 ? "left" : "right";
+        };
+        return {
+          // The first link of the trail: the trail's own box spans the whole width.
+          trail: half(document.querySelector(".oks-trail a")!),
+          search: half(document.querySelector(".oks-header-search")!),
+        };
       });
-    expect(await sides(ltr.page)).toBe("crumbs-first-on-left");
-    expect(await sides(rtl.page)).toBe("crumbs-first-on-right");
+    expect(await sides(ltr.page)).toEqual({ trail: "left", search: "left" });
+    expect(await sides(rtl.page)).toEqual({ trail: "right", search: "right" });
     await ltr.page.close();
     await rtl.page.close();
   });

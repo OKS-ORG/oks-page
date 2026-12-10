@@ -186,38 +186,23 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       href: "/admin/account",
       ...(user.photo ? { photo: user.photo } : {}),
       menu: [
-        { key: "profile", label: "Profile", href: "/admin/account/profile" },
+        { key: "profile", label: "Your account", href: "/admin/account/profile" },
         { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
+        { key: "view-site", label: "View site", href: "/" },
         { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
       ],
     }),
     [user.name, user.email, user.photo, hints.roleLabel],
   );
-  // The bar at the bottom of a phone (board 7): the places among these that this person may use.
-  const phoneBar = useMemo(() => {
-    const leaves = navLeaves(nav);
-    return PHONE_PLACES.flatMap((key) => {
-      const leaf = leaves.find((n) => n.key === key);
-      if (!leaf) return [];
-      const icon = navIcon(key);
-      return [
-        {
-          key,
-          label: key === "posts" ? "Posts" : leaf.label,
-          href: leaf.href,
-          ...(icon ? { icon } : {}),
-        },
-      ];
-    });
-  }, [nav]);
   const footer = useMemo(
     () => ({
       product: brand.name || product,
       version,
+      ...(hints.site?.name ? { site: hints.site.name } : {}),
       ...(brand.footerText ? { text: brand.footerText } : {}),
       ...(brand.helpHref ? { helpHref: brand.helpHref } : {}),
     }),
-    [brand.name, brand.footerText, brand.helpHref, product, version],
+    [brand.name, brand.footerText, brand.helpHref, product, version, hints.site?.name],
   );
   const shellBrand = useMemo(
     () =>
@@ -233,8 +218,10 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       {...(hints.updateWaiting
         ? {
             notice: {
-              text: "Update available. Open Updates to see what is new.",
+              title: "Update available",
+              text: "A new version is ready. Your site stays online while it updates.",
               href: "/admin/tools/updates",
+              action: "See what's new",
             },
           }
         : {})}
@@ -247,7 +234,6 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       footer={footer}
       {...(shellBrand ? { brand: shellBrand } : {})}
       searchItems={items}
-      phoneBar={phoneBar}
       {...(canSearch ? { onSearch } : {})}
       onNavigate={move}
     >
@@ -257,9 +243,6 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
 }
 
 const SITE_LINK = { label: "View site", href: "/" };
-
-/** The places of the phone's bottom bar, in the board's order; "More" follows them. */
-const PHONE_PLACES = ["home", "pages", "posts", "media"];
 
 export interface AdminFrameProps {
   title: string;
@@ -273,7 +256,7 @@ export interface AdminFrameProps {
   rail?: boolean;
   /** The screen draws its own top bar (the page and post editors). */
   ownBar?: boolean;
-  /** The one button of the phone's top bar (board 7), usually "New". */
+  /** The one button of the phone's title line, usually "New". */
   phoneAction?: ReactNode;
   children: ReactNode;
 }

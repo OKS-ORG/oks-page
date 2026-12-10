@@ -2,10 +2,11 @@
 // without a circle of imports.
 import { createContext, useContext } from "react";
 import type { FooterInfo } from "./tabs.js";
+import type { SidebarAccount } from "./sidebar.js";
 
 export interface FrameValue {
   wide: boolean;
-  /** A phone (board 7): the screen's head is the top bar, and a bar of places sits at the bottom. */
+  /** A phone: the menu is a drawer and the account shows only its picture. */
   phone: boolean;
   /** Opens the drawer; closing it puts the focus back on this button. */
   openMenu: (button: HTMLButtonElement | null) => void;
@@ -16,6 +17,8 @@ export interface FrameValue {
   brand: { name: string; logoUrl?: string } | undefined;
   /** The menu section the current screen sits in ("Content"), the first part of its trail (the approved design). */
   section: string | undefined;
+  /** Who is signed in, drawn at the end of the header. */
+  account: SidebarAccount | undefined;
 }
 
 export const FrameContext = createContext<FrameValue | null>(null);
@@ -23,5 +26,5 @@ export const FrameContext = createContext<FrameValue | null>(null);
 /** The frame around this screen, or null outside one. */
 export const useFrame = (): FrameValue | null => useContext(FrameContext);
 
-/** A phone, as board 7 draws the admin on one. */
-export const PHONE_QUERY = "(max-width: 600px)";
+/** A phone, as the approved design draws the admin on one (below 761 px). */
+export const PHONE_QUERY = "(max-width: 760px)";

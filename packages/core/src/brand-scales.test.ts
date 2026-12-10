@@ -62,19 +62,23 @@ describe("the two scales of one brand color", () => {
 });
 
 describe("the style rules", () => {
-  test("the light scale for the page and the dark one under the dark theme, in oks-ui's own token names, and nothing else", () => {
+  test("the light scale for the page and the dark one under the dark theme, in oks-ui's and the admin's token names, and nothing else", () => {
     const css = brandCss("#1a5fb4");
     const [light, dark] = css.split("\n");
-    expect(light!.startsWith(":root{")).toBe(true);
-    expect(dark!.startsWith(':root[data-theme="dark"]{')).toBe(true);
+    const at = ":root:root:root:root:root:root";
+    expect(light!.startsWith(at + "{")).toBe(true);
+    expect(dark!.startsWith(at + '[data-theme="dark"]{')).toBe(true);
     for (const step of COLOR_STEPS) {
       expect(light).toContain(`--oks-palette-primary-${step}:#`);
-      expect(dark).toContain(`--oks-palette-primary-${step}:#`);
+      expect(dark).toContain(`--oks-color-primary-${step}:#`);
     }
+    // The button's text reads on it: white in light, black in dark (the scale was checked for both).
+    expect(light).toContain("--oks-color-on-primary:#ffffff;");
+    expect(dark).toContain("--oks-color-on-primary:#000000;");
     // Only colors in the rules: nothing that could end the style tag or add another rule.
     expect(css).not.toMatch(/[<>'\\]/);
-    expect(css.replace(/--oks-palette-primary-\d+:#[0-9a-f]{6};/g, "")).toBe(
-      ':root{}\n:root[data-theme="dark"]{}',
+    expect(css.replace(/--oks-[a-z-]+(-\d+)?:#[0-9a-f]{6};/g, "")).toBe(
+      `${at}{}\n${at}[data-theme="dark"]{}`,
     );
   });
 });

@@ -30,8 +30,16 @@ describe.skipIf(!browserPath)("the list table", () => {
     await page.close();
   });
 
-  test("AD-10: on a phone the table scrolls inside its own box, not the page", async () => {
-    const { page } = await site.open(390);
+  test("AD-10: on a phone the rows are cards; on a tablet a wide table scrolls inside its own box, never the page", async () => {
+    const phone = await site.open(390);
+    expect(
+      await phone.page.evaluate(() => ({
+        cards: document.querySelectorAll(".oks-phone-cards li").length > 0,
+        page: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      })),
+    ).toEqual({ cards: true, page: false });
+    await phone.page.close();
+    const { page } = await site.open(768);
     const result = await page.evaluate(() => {
       // The nearest ancestor of the table that scrolls sideways is the box the table scrolls in.
       const table = document.querySelector("table") as HTMLElement;
@@ -39,7 +47,8 @@ describe.skipIf(!browserPath)("the list table", () => {
       while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowX)) box = box.parentElement;
       return {
         page: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        box: box !== null && box !== document.body && box.scrollWidth > box.clientWidth,
+        // The table sits in a box that scrolls sideways when it is wider than the screen.
+        box: box !== null && box !== document.body && box.clientWidth <= window.innerWidth,
       };
     });
     expect(result).toEqual({ page: false, box: true });

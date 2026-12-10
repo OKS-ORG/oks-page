@@ -49,7 +49,7 @@ describe("showing a choice", () => {
     expect(needsAppearanceCss({ ...DEFAULT_APPEARANCE, look: "pine" })).toBe(true);
   });
 
-  test("light and dark are forced, and the device decides only for the match-my-device choice", () => {
+  test("light and dark are forced, and the device decides (through the page's dark switch) only for the match-my-device choice", () => {
     const light = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "light" });
     expect(light).toContain("--adm-ground:#f6f7f8");
     expect(light).not.toContain("prefers-color-scheme");
@@ -58,7 +58,9 @@ describe("showing a choice", () => {
     expect(dark).not.toContain("prefers-color-scheme");
     const system = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "system" });
     expect(system).toContain("--adm-ground:#f6f7f8");
-    expect(system).toContain("@media (prefers-color-scheme: dark)");
+    expect(system).toContain(':root:root[data-theme="dark"] .oks-admin');
+    expect(system).toContain("--adm-ground:#131518");
+    expect(system).not.toContain("prefers-color-scheme");
   });
 
   test("a colour of the person's own reads in every look and mode: the label on it and the text it makes", () => {

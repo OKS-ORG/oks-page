@@ -9,6 +9,7 @@ import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { CollectScreen } from "./collect-screen";
 import { getRunner } from "./db";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Client content", robots: { index: false } };
 
@@ -25,9 +26,10 @@ export default async function ToolsCollectPage() {
   return (
     <AdminFrame
       title="Client content"
-      breadcrumbs={[{ label: "Tools" }, { label: "Client content" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Client content" }]}
       ownHead
     >
+      <SettingsLinks current="collect" />
       <CollectScreen links={links} inbox={inbox} />
     </AdminFrame>
   );

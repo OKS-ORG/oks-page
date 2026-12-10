@@ -8,6 +8,7 @@ import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PrivacyRequestsScreen } from "./privacy-requests-screen";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Privacy requests", robots: { index: false } };
 
@@ -21,9 +22,10 @@ export default async function ToolsPrivacyPage() {
   return (
     <AdminFrame
       title="Privacy requests"
-      breadcrumbs={[{ label: "Tools" }, { label: "Privacy requests" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Privacy requests" }]}
       ownHead
     >
+      <SettingsLinks current="privacy-requests" />
       <PrivacyRequestsScreen />
     </AdminFrame>
   );

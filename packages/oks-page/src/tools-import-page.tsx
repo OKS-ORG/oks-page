@@ -9,6 +9,7 @@ import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ImportExportScreen } from "./import-export-screen";
+import { SettingsLinks } from "./settings-links";
 
 export async function ImportExportPage() {
   await connection();
@@ -25,8 +26,9 @@ export async function ImportExportPage() {
     <AdminFrame
       title="Import and export"
       subtitle="Bring content in from another site, or take a full copy of this one."
-      breadcrumbs={[{ label: "Tools" }, { label: "Import and export" }]}
+      breadcrumbs={[{ label: "Settings" }, { label: "Import and export" }]}
     >
+      <SettingsLinks current="import" />
       <title>Import and export</title>
       <ImportExportScreen mayExport={mayExport} mayReplace={mayReplace} mayAdd={mayAdd} />
     </AdminFrame>

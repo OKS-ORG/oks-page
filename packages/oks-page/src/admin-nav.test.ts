@@ -9,43 +9,30 @@ const keysOf = (role: string) => {
 };
 
 describe("the menu for each default role", () => {
-  test("administrator sees everything", () => {
+  test("administrator sees every place of the approved menu", () => {
     expect(keysOf("administrator")).toEqual([
       "home",
       "pages",
       "posts",
-      "taxonomies",
       "media",
-      "comments",
-      "themes",
-      "look",
-      "site-editor",
-      "menus",
-      "plugins",
-      "users",
       "content",
-      "publish",
-      "import",
-      "tools",
+      "themes",
+      "plugins",
+      "comments",
+      "users",
       "statistics",
-      "handoff",
-      "collect",
-      "privacy-requests",
-      "connector",
-      "agency",
       "settings",
     ]);
   });
-  test("editor manages categories and tags but has no settings", () => {
+  test("editor manages content, menus and comments but has no settings", () => {
     expect(keysOf("editor")).toEqual([
       "home",
       "pages",
       "posts",
-      "taxonomies",
       "media",
-      "comments",
-      "menus",
       "content",
+      "menus",
+      "comments",
     ]);
   });
   test("author writes and uploads, but has no settings", () => {
@@ -65,63 +52,52 @@ describe("the menu for each default role", () => {
   });
 });
 
-describe("the menu groups and sub-menus (the sidebar board)", () => {
-  const everything = () => {
-    const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
-    return navFor((c) => caps.includes(c));
-  };
-  test("the main lines follow the design: the Dashboard, then Content, Site and Manage", () => {
-    expect(everything().map((i) => `${i.group ?? "-"}: ${i.label}`)).toEqual([
-      "-: Home",
+describe("the menu headings (approved side menu, 10 December 2026)", () => {
+  const caps = DEFAULT_ROLES.find((r) => r.key === "administrator")!.capabilities;
+  const everything = (flags = {}) => navFor((c) => caps.includes(c), flags);
+  test("Dashboard, then Content, Website, People and Grow; Settings sits apart at the foot", () => {
+    expect(everything().map((i) => `${i.foot ? "foot" : (i.group ?? "-")}: ${i.label}`)).toEqual([
+      "-: Dashboard",
       "Content: Pages",
       "Content: Posts",
       "Content: Media",
-      "Content: Comments",
-      "Site: Design",
-      "Site: Menus",
-      "Site: Plugins",
-      "Manage: People",
-      "Manage: Tools",
-      "Manage: Settings",
+      "Content: Content types",
+      "Website: Themes",
+      "Website: Plugins",
+      "People: Inbox",
+      "People: Users",
+      "Grow: Insights",
+      "foot: Settings",
+    ]);
+    expect(everything().some((i) => i.children)).toBe(false);
+  });
+  test("the Agency dashboard shows only with an active Agency key, under its own heading", () => {
+    expect(everything().some((i) => i.key === "agency")).toBe(false);
+    const agency = everything({ agency: true }).find((i) => i.key === "agency");
+    expect([agency?.group, agency?.href]).toEqual(["Agency", "/admin/tools/agency"]);
+  });
+  test("the places without a line of their own mark the line they belong to", () => {
+    const covers = (key: string) => everything().find((i) => i.key === key)?.covers;
+    expect(covers("posts")).toEqual(["taxonomies"]);
+    expect(covers("themes")).toEqual(["look", "site-editor", "menus"]);
+    expect(covers("settings")).toEqual([
+      "general",
+      "backups",
+      "updates",
+      "health",
+      "publish",
+      "import",
+      "tools",
+      "handoff",
+      "collect",
+      "privacy-requests",
+      "connector",
     ]);
   });
-  test("the screens the design does not draw sit one level down; Settings is one line", () => {
-    const under = (key: string) =>
-      everything()
-        .find((i) => i.key === key)
-        ?.children?.map((c) => c.label);
-    expect(under("posts-menu")).toEqual(["All posts", "Categories and tags"]);
-    expect(under("design")).toEqual(["Themes", "Look", "Site editor"]);
-    expect(under("tools-menu")).toEqual([
-      "Content",
-      "Publish",
-      "Import and export",
-      "Search",
-      "Statistics",
-      "Handoff",
-      "Client content",
-      "Privacy requests",
-      "Connection",
-      "Agency dashboard",
-    ]);
-    expect(under("settings")).toBeUndefined();
-    const settings = everything().find((i) => i.key === "settings");
-    expect(settings?.covers).toEqual(["general", "backups", "updates", "health"]);
-  });
-  test("a sub-menu with one place left is that place itself", () => {
-    const writer = navFor((c) => c === "content.create");
-    expect(writer.map((i) => [i.label, i.href, i.children])).toEqual([
-      ["Home", "/admin", undefined],
-      ["Pages", "/admin/pages", undefined],
-      ["Posts", "/admin/posts", undefined],
-    ]);
+  test("someone who may change the menus but not the themes gets Menus as its own line", () => {
     const editor = DEFAULT_ROLES.find((r) => r.key === "editor")!.capabilities;
-    const design = navFor((c) => editor.includes(c)).find((i) => i.group === "Site");
-    expect([design?.label, design?.href, design?.children]).toEqual([
-      "Menus",
-      "/admin/menus",
-      undefined,
-    ]);
+    const website = navFor((c) => editor.includes(c)).filter((i) => i.group === "Website");
+    expect(website.map((i) => [i.label, i.href])).toEqual([["Menus", "/admin/menus"]]);
   });
 });
 

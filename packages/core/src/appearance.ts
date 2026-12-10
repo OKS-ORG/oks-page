@@ -116,7 +116,10 @@ export function appearanceCss(a: Appearance): string {
   const at = ":root:root .oks-admin[data-look][data-appearance]";
   if (a.mode === "light") return rules(at, vars("light"));
   if (a.mode === "dark") return rules(at, vars("dark"));
-  return `${rules(at, vars("light"))}\n@media (prefers-color-scheme: dark){${rules(at, vars("dark"))}}`;
+  // "Match my device": the page's mode script writes the device's mode into data-theme before the first paint, and oks-ui
+  // and the admin's tokens switch on it. The look switches on the same attribute, so all of them always agree.
+  const dark = ':root:root[data-theme="dark"] .oks-admin[data-look][data-appearance]';
+  return `${rules(at, vars("light"))}\n${rules(dark, vars("dark"))}`;
 }
 
 /** Whether a stored choice differs from what the look's own file gives, so the page needs the extra rules. */

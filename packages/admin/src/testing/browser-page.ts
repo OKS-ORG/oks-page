@@ -42,6 +42,8 @@ export async function startTestSite(entryBody: string): Promise<TestSite> {
     entry,
     `import { createRoot } from "react-dom/client";
 import "oks-ui/styles.css";
+import "${join(src, "design", "tokens.css")}";
+import "${join(src, "design", "frame.css")}";
 import { Shell } from "${join(src, "shell.tsx")}";
 import { ListTable } from "${join(src, "list-table.tsx")}";
 import { EntryEditor } from "${join(src, "entry-editor.tsx")}";
@@ -68,7 +70,7 @@ ${entryBody}`,
   }
   writeFileSync(
     join(dir, "index.html"),
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script src="/app.js"></script></body></html>',
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><link rel="stylesheet" href="/app.css"></head><body><div id="root" class="oks-admin"></div><script src="/app.js"></script></body></html>',
   );
   const server: Server = createServer((req, res) => {
     const name = req.url === "/app.js" || req.url === "/app.css" ? req.url : "/index.html";

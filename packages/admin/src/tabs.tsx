@@ -172,23 +172,35 @@ export interface FooterInfo {
   version: string;
   helpHref?: string;
   docsHref?: string;
-  /** A line of the owner's own instead of "Developed with …" (white-label, spec 11, section 5). */
+  /** A line of the owner's own instead of "Made with …" (white-label, spec 11, section 5). */
   text?: string;
+  /** The site's name, for the "© year" line. */
+  site?: string;
 }
 
-/** The slim line at the bottom (D112). The owner can hide it: the caller then passes nothing. */
+/** The line at the bottom of every screen (the approved design; D112: the owner can hide it, and then nothing is passed). */
 export function ShellFooter({ info }: { info: FooterInfo }) {
   return (
     <footer className="oks-footer">
+      {info.site ? (
+        <span>
+          © {new Date().getFullYear()} {info.site}
+        </span>
+      ) : null}
       <span>
         {info.text ?? (
           <>
-            Developed with {info.product} · Version {info.version}
+            Made with {info.product}
+            {info.version ? <span className="oks-footer-version">{info.version}</span> : null}
           </>
         )}
       </span>
-      {info.helpHref ? <a href={info.helpHref}>Help</a> : null}
-      {info.docsHref ? <a href={info.docsHref}>Docs</a> : null}
+      {info.helpHref || info.docsHref ? (
+        <nav aria-label="Help links" className="oks-footer-links">
+          {info.helpHref ? <a href={info.helpHref}>Help centre</a> : null}
+          {info.docsHref ? <a href={info.docsHref}>Docs</a> : null}
+        </nav>
+      ) : null}
     </footer>
   );
 }

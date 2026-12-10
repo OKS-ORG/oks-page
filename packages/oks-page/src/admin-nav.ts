@@ -6,12 +6,20 @@ export interface NavLeaf {
 }
 
 export interface NavItem extends NavLeaf {
-  /** The heading the item sits under in the menu: "Content", "Site" or "Manage". Home has none. */
+  /** The heading the item sits under in the menu ("Content", "Website", "People", "Grow"). Dashboard has none. */
   group?: string;
   /** Other screens that belong to this place: the menu marks it while one of them is open. */
   covers?: string[];
-  /** The lines under an item that opens in place (one level, docs/18-new-look.md). */
+  /** The lines under an item that opens in place (one level). The approved menu (10 December 2026) has none. */
   children?: NavLeaf[];
+  /** Drawn at the foot of the menu, apart from the rest (Settings, in the approved design). */
+  foot?: boolean;
+}
+
+/** What the menu needs to know besides the person's rights. */
+export interface NavFlags {
+  /** The site holds an active Agency key: the Agency dashboard has its own heading. */
+  agency?: boolean;
 }
 
 const ANY = (can: (capability: string) => boolean, capabilities: string[]) =>
@@ -19,10 +27,15 @@ const ANY = (can: (capability: string) => boolean, capabilities: string[]) =>
 
 type Rule = NavLeaf & { needs: string[] };
 
-/** One place of the menu: a plain link, or a heading with places under it. */
-type Entry = (Rule | { key: string; label: string; children: Rule[] }) & {
+/** One place of the menu. */
+type Entry = Rule & {
   group?: string;
   covers?: string[];
+  foot?: boolean;
+  /** Shown only when the place with this key is not (Menus, for someone who may not open Themes). */
+  unless?: string;
+  /** Shown only with an active Agency key. */
+  agency?: boolean;
 };
 
 const WRITING = ["content.create", "content.edit_own", "content.edit_any"];
@@ -34,93 +47,78 @@ const rule = (key: string, label: string, href: string, needs: string[] = SETTIN
   needs,
 });
 
-/** In the order of the design's side menu (1 December 2026); the screens it does not draw keep their group. */
+/**
+ * The screens that sit in the Settings list (settings-links.tsx) rather than in the menu: the menu marks Settings while one
+ * of them is open.
+ */
+const IN_SETTINGS = [
+  "general",
+  "backups",
+  "updates",
+  "health",
+  "publish",
+  "import",
+  "tools",
+  "handoff",
+  "collect",
+  "privacy-requests",
+  "connector",
+];
+
+/** In the order of the approved side menu (10 December 2026, dashboard-simple). */
 const ENTRIES: Entry[] = [
-  rule("home", "Home", "/admin", []),
+  rule("home", "Dashboard", "/admin", []),
   { ...rule("pages", "Pages", "/admin/pages", WRITING), group: "Content" },
-  {
-    key: "posts-menu",
-    label: "Posts",
-    group: "Content",
-    children: [
-      rule("posts", "All posts", "/admin/posts", WRITING),
-      rule("taxonomies", "Categories and tags", "/admin/categories", ["content.publish_any"]),
-    ],
-  },
+  { ...rule("posts", "Posts", "/admin/posts", WRITING), group: "Content", covers: ["taxonomies"] },
   {
     ...rule("media", "Media", "/admin/media", ["media.upload", "media.edit_own", "media.edit_any"]),
     group: "Content",
   },
-  { ...rule("comments", "Comments", "/admin/comments", ["comments.moderate"]), group: "Content" },
+  // The content types a site made get their own lines here later (BUILD-PLAN phase 2); until then one line for them.
   {
-    key: "design",
-    label: "Design",
-    group: "Site",
-    children: [
-      rule("themes", "Themes", "/admin/settings/themes"),
-      rule("look", "Look", "/admin/settings/look"),
-      rule("site-editor", "Site editor", "/admin/settings/site-editor"),
-    ],
+    ...rule("content", "Content types", "/admin/content", [
+      "content_types.manage",
+      "content.publish_any",
+    ]),
+    group: "Content",
   },
-  { ...rule("menus", "Menus", "/admin/menus", ["menus.manage"]), group: "Site" },
-  { ...rule("plugins", "Plugins", "/admin/tools/plugins", ["plugins.manage"]), group: "Site" },
-  { ...rule("users", "People", "/admin/users", ["users.manage"]), group: "Manage" },
   {
-    key: "tools-menu",
-    label: "Tools",
-    group: "Manage",
-    children: [
-      // The design's side menu does not draw these two: they sit here (1 December 2026).
-      rule("content", "Content", "/admin/content", ["content_types.manage", "content.publish_any"]),
-      rule("publish", "Publish", "/admin/tools/publish"),
-      rule("import", "Import and export", "/admin/tools/import"),
-      rule("tools", "Search", "/admin/tools/search"),
-      rule("statistics", "Statistics", "/admin/tools/statistics"),
-      rule("handoff", "Handoff", "/admin/tools/handoff"),
-      rule("collect", "Client content", "/admin/tools/collect"),
-      rule("privacy-requests", "Privacy requests", "/admin/tools/privacy"),
-      rule("connector", "Connection", "/admin/tools/connector"),
-      rule("agency", "Agency dashboard", "/admin/tools/agency"),
-    ],
+    ...rule("themes", "Themes", "/admin/settings/themes"),
+    group: "Website",
+    covers: ["look", "site-editor", "menus"],
   },
-  // One line: the settings screens have one list of their own, on the screen (backups, updates and health are in it).
+  // Someone who may change the menus but not the themes still reaches them.
   {
-    ...rule("settings", "Settings", "/admin/settings/general"),
-    group: "Manage",
-    covers: ["general", "backups", "updates", "health"],
+    ...rule("menus", "Menus", "/admin/menus", ["menus.manage"]),
+    group: "Website",
+    unless: "themes",
   },
+  { ...rule("plugins", "Plugins", "/admin/tools/plugins", ["plugins.manage"]), group: "Website" },
+  { ...rule("comments", "Inbox", "/admin/comments", ["comments.moderate"]), group: "People" },
+  { ...rule("users", "Users", "/admin/users", ["users.manage"]), group: "People" },
+  { ...rule("statistics", "Insights", "/admin/tools/statistics"), group: "Grow" },
+  {
+    ...rule("agency", "Agency dashboard", "/admin/tools/agency"),
+    group: "Agency",
+    agency: true,
+  },
+  { ...rule("settings", "Settings", "/admin/settings/general"), foot: true, covers: IN_SETTINGS },
 ];
 
-/**
- * The menu items a person with these capabilities sees. Dashboard is for everyone who is signed in. A sub-menu with one
- * place left in it is drawn as that place itself.
- */
-export function navFor(can: (capability: string) => boolean): NavItem[] {
+/** The menu items a person with these capabilities sees. Dashboard is for everyone who is signed in. */
+export function navFor(can: (capability: string) => boolean, flags: NavFlags = {}): NavItem[] {
   const mine = (r: Rule) => r.needs.length === 0 || ANY(can, r.needs);
-  const leaf = ({ key, label, href }: Rule): NavLeaf => ({ key, label, href });
-  const out: NavItem[] = [];
-  for (const entry of ENTRIES) {
-    const group = entry.group ? { group: entry.group } : {};
-    if (!("children" in entry)) {
-      const covers = entry.covers ? { covers: entry.covers } : {};
-      if (mine(entry)) out.push({ ...leaf(entry), ...group, ...covers });
-      continue;
-    }
-    const children = entry.children.filter(mine).map(leaf);
-    if (children.length === 0) continue;
-    if (children.length === 1) {
-      const only = children[0]!;
-      // "All posts" alone is simply "Posts".
-      out.push({
-        ...only,
-        label: only.key === "posts" ? entry.label : only.label,
-        ...group,
-      });
-      continue;
-    }
-    out.push({ key: entry.key, label: entry.label, href: children[0]!.href, children, ...group });
-  }
-  return out;
+  const shown = ENTRIES.filter((e) => mine(e) && (!e.agency || flags.agency === true));
+  return shown
+    .filter((e) => !e.unless || !shown.some((s) => s.key === e.unless))
+    .map(({ key, label, href, group, covers, foot }) => ({
+      key,
+      label,
+      href,
+      ...(group ? { group } : {}),
+      ...(covers ? { covers } : {}),
+      ...(foot ? { foot } : {}),
+    }));
 }
 
 /**

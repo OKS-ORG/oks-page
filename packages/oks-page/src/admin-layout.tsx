@@ -26,6 +26,8 @@ import type { ReactNode } from "react";
 import "oks-ui/components.css";
 // The admin design system's tokens (scripts/design-tokens.mjs): after oks-ui's, and they win over its defaults.
 import "@oks-page/admin/tokens.css";
+// The frame of the approved design (side menu, header, footer); each screen brings its own styles.
+import "@oks-page/admin/frame.css";
 import { actorOf } from "./admin-actor";
 import { AdminMenu } from "./admin-frame";
 import { navFor, type NavItem } from "./admin-nav";
@@ -160,7 +162,11 @@ async function loadPerson(): Promise<{
     };
     if (!member.mustSetUpTwoFactor) {
       const actor = await actorOf(member);
-      menu.nav = navFor((c) => actor.can(c));
+      // The Agency dashboard has its own heading only on a site with an active Agency key.
+      const agency = await listLicences(runner, member.siteId, licencePublicKeys())
+        .then((l) => agencyActive(l, host.replace(/:\d+$/, ""), new Date()))
+        .catch(() => false);
+      menu.nav = navFor((c) => actor.can(c), { agency });
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {

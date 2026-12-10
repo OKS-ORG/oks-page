@@ -156,7 +156,7 @@
   --oks-duration-slow: 260ms;
   --oks-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --oks-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --oks-font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --oks-font-sans: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --oks-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --oks-type-display: 600 32px/40px var(--oks-font-sans);
   --oks-type-display-tracking: -0.02em;

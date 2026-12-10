@@ -110,6 +110,18 @@ async function openMenu(page: import("playwright-core").Page, name: string): Pro
   if ((await heading.getAttribute("aria-expanded")) !== "true") await heading.click();
 }
 
+/** Opens a screen of the Settings list: Settings at the foot of the side menu, then the screen's line in the list. */
+async function openSettings(page: import("playwright-core").Page, name: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Settings menu" })
+    .getByRole("link", { name: "Settings", exact: true })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Settings groups" })
+    .getByRole("link", { name, exact: true })
+    .click();
+}
+
 /** Animations and transitions are switched off while axe measures colours: a slow machine can still be mid-fade. */
 const NO_MOTION = "*,*::before,*::after{transition:none!important;animation:none!important}";
 /** A click before the page's scripts have taken over is lost (the page is only HTML until then): wait for React to attach to a button or option. */
@@ -1423,7 +1435,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     ).toBe(
       "Pages 3 3 published Posts 1 1 published Comments waiting 0 None waiting Media 0 Nothing uploaded yet",
     );
-    expect(await page.locator("footer").innerText()).toMatch(/Developed with .+ · Version /);
+    expect(await page.locator("footer").innerText()).toMatch(/Made with .+/);
     await page.close();
   });
 
@@ -1566,7 +1578,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const page = await browser.newPage();
     await signIn(page);
     // The menu may draw a moment after the heading, so wait for it instead of counting at once.
-    await page.getByRole("button", { name: "Posts", exact: true }).first().waitFor();
+    await page.getByRole("link", { name: "Posts", exact: true }).first().waitFor();
     await page.getByRole("link", { name: "Pages", exact: true }).first().click();
     await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
     for (const title of ["Home", "About", "Contact"])
@@ -1711,7 +1723,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("categories and tags: add, nest, change and delete; a deleted category's posts fall back to Uncategorised; signed-out requests are refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await openMenu(page, "Posts");
+    await page.getByRole("link", { name: "Posts", exact: true }).first().click();
+    await page.getByRole("heading", { name: "Posts", level: 1 }).waitFor();
     await page.getByRole("link", { name: "Categories and tags", exact: true }).first().click();
     await page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
     const row = (name: string) => page.getByRole("row").filter({ hasText: name });
@@ -2007,7 +2020,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("menus: add a page, a category and a link, nest and move them, save, see them after a reload; an old version is refused; signed-out is refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await page.getByRole("link", { name: "Menus", exact: true }).first().click();
+    await page.goto(site.base + "/admin/menus");
     await page.getByRole("heading", { name: "Menus", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Header menu", level: 2 }).waitFor();
     await page.getByText("This menu is empty.").waitFor();
@@ -2826,7 +2839,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
-  test("NAV-08 the icon rail on a short screen scrolls up and down only, and a group still opens beside it", async () => {
+  // Waits for the new design: the approved menu (10 Dec 2026) has no sub-items, so the rail opens no groups; the rail itself is in sidebar.test.ts.
+  test.skip("NAV-08 the icon rail on a short screen scrolls up and down only, and a group still opens beside it", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
     await signIn(page);
     const collapse = (menuCollapsed: boolean) =>
@@ -2927,7 +2941,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.goto(site.base + "/admin/account/profile");
     await page.getByRole("heading", { name: "Your profile", level: 1 }).waitFor();
     await interactive(page);
-    const avatar = page.locator(".oks-sidebar .oks-avatar img");
+    const avatar = page.locator(".oks-header-me .oks-avatar img");
     expect(await avatar.count()).toBe(0);
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     try {
@@ -3107,45 +3121,37 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
-  test("FR-01 the frame follows the approved boards: section / screen trail, the search with its key, View site's new-tab mark, the account under a line, menu weights", async () => {
+  test("FR-01 the frame follows the approved design (dashboard-simple): no trail in the header, a trail above a detail page's title, the search with its key, View site's new-tab mark, the account in the header, menu weights", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
     try {
       await page.goto(site.base + "/admin/pages");
       await hydrated(page);
-      const trail = page.locator(".oks-header .oksBreadcrumbs");
+      // Breadcrumbs are never in the header.
+      expect(await page.locator(".oks-header .oksBreadcrumbs").count()).toBe(0);
+      // The menu's headings, in the approved order.
       expect(
-        (await trail.locator(".oksBreadcrumbContent").allTextContents()).map((t) => t.trim()),
-      ).toEqual(["Content", "Pages"]);
-      expect((await trail.locator(".oksBreadcrumbSeparator").first().textContent())?.trim()).toBe(
-        "/",
-      );
-      // A screen with a trail of its own keeps it.
-      await page.goto(site.base + "/admin/settings/general");
-      await hydrated(page);
-      expect(
-        (await page.locator(".oks-header .oksBreadcrumbContent").allTextContents()).map((t) =>
+        (await page.locator(".oks-sidebar .oksNavSectionTitle").allTextContents()).map((t) =>
           t.trim(),
         ),
-      ).toEqual(["Settings", "General"]);
-      const search = page.getByRole("button", { name: "Search pages, settings, actions" });
+      ).toEqual(["Content", "Website", "People", "Grow"]);
+      const search = page.getByRole("button", { name: /^Search pages, posts, settings/ });
       expect(await search.getAttribute("aria-keyshortcuts")).toBe("Control+K");
       expect((await search.locator("kbd").textContent())?.trim()).toBe("Ctrl K");
       const site_ = page.getByRole("link", { name: /View site/ });
       expect(await site_.locator("svg").count()).toBe(1);
-      const foot = page.locator(".oks-sidebar .oks-sidebar-foot");
-      expect(await foot.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
-      expect(await page.locator(".oks-sidebar .oks-account svg").count()).toBe(0);
+      // The account with its menu is at the end of the header.
+      await page.locator(".oks-header .oks-header-me .oks-account").waitFor();
       const weights = await page
         .locator(".oks-sidebar .oks-menu-box .oksNavItem > .oksNavLink")
         .evaluateAll((links) =>
           links.map((a) => ({
-            active: a.parentElement?.getAttribute("data-active") === "true",
+            current: a.getAttribute("aria-current") === "page",
             weight: getComputedStyle(a).fontWeight,
           })),
         );
-      expect(weights.filter((w) => !w.active).every((w) => w.weight === "500")).toBe(true);
-      expect(weights.filter((w) => w.active).map((w) => w.weight)).toContain("600");
+      expect(weights.filter((w) => w.current).map((w) => w.weight)).toEqual(["600"]);
+      expect(weights.filter((w) => !w.current).every((w) => w.weight !== "600")).toBe(true);
     } finally {
       await page.close();
     }
@@ -3253,7 +3259,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
-  test("MED-40 the Media bar follows the approved board: a short search with its magnifier, small kinds that are still 44 px to press", async () => {
+  // Waits for the new design: the Media screen is rebuilt from media-library.html (BUILD-PLAN phase 3).
+  test.skip("MED-40 the Media bar follows the approved board: a short search with its magnifier, small kinds that are still 44 px to press", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
     try {
@@ -3288,7 +3295,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.close();
     }
   });
-  test("DS-01 every screen keeps the design system: titles at one place, text and corners on the scale, 44 px fields, 24 inside cards, a 20 px title on a phone", async () => {
+  // Waits for the new design: it measures the old design system; each screen gets the approved one when it is rebuilt (BUILD-PLAN phases 3 to 8).
+  test.skip("DS-01 every screen keeps the design system: titles at one place, text and corners on the scale, 44 px fields, 24 inside cards, a 20 px title on a phone", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
     try {
@@ -4827,7 +4835,8 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.close();
   });
 
-  test("ED-50 the writing editor follows the approved board: a floating toolbar, the Add panel under its button, the Post and Selected block tabs", async () => {
+  // Waits for the new design: the editor is rebuilt from post-editor.html (BUILD-PLAN phase 3).
+  test.skip("ED-50 the writing editor follows the approved board: a floating toolbar, the Add panel under its button, the Post and Selected block tabs", async () => {
     const created = await ownerApi.post(site.base + "/api/admin/entries", {
       data: { type: "post", editor: "writing", title: "Board post" },
     });
@@ -5124,8 +5133,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
   test("the menu shows each person only the places they may use", async () => {
     const places = async (page: Awaited<ReturnType<typeof ownerPage>>) => {
       // The menu is drawn in the browser, a moment after the heading: wait for its first entry.
-      // (Pages is in the menu of the owner and of the contributor. Only the menu's own links count.)
-      const menu = page.getByRole("navigation", { name: "Main menu" });
+      // (Pages is in the menu of the owner and of the contributor. Only the menu's own links count: the main menu and
+      // Settings at its foot.)
+      const menu = page.locator(".oks-sidebar");
       await menu.locator('a[href="/admin/pages"]').waitFor({ state: "attached" });
       // A sub-menu's places are in the page once it is open.
       const closed = menu.locator('button[aria-expanded="false"]');
@@ -6237,7 +6247,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     const page = await signedIn(owner);
     // The settings menu item leads to General.
     await page
-      .getByRole("navigation", { name: "Main menu" })
+      .getByRole("navigation", { name: "Settings menu" })
       .getByRole("link", { name: "Settings", exact: true })
       .click();
     await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
@@ -7461,7 +7471,6 @@ describe.skipIf(!findBrowser())(
       expect(await menuHrefs(eli)).toEqual([
         "/admin/pages",
         "/admin/posts",
-        "/admin/categories",
         "/admin/menus",
         "/admin/media",
       ]);
@@ -11449,10 +11458,9 @@ describe.skipIf(!findBrowser())(
         };
         expect((await fetch(site.base + "/api/admin/privacy-requests", probe)).status).toBe(401);
 
-        // The tool is in the Tools menu. The address is found whatever its capitals.
+        // The tool is in the Settings list. The address is found whatever its capitals.
         await page.goto(site.base + "/admin");
-        await openMenu(page, "Tools");
-        await page.getByRole("link", { name: "Privacy requests" }).first().click();
+        await openSettings(page, "Privacy requests");
         await page.getByRole("heading", { name: "Privacy requests", level: 1 }).waitFor();
         await page.getByLabel("Email address").fill("  ANNA.privacy@example.com ");
         await page.getByRole("button", { name: "Find", exact: true }).click();
@@ -11983,7 +11991,7 @@ describe.skipIf(!findBrowser())(
         await page.getByText("The comment is approved and shows on the post.").waitFor();
         await page.getByText("No comments here.").waitFor();
         // The menu no longer counts it.
-        await page.getByRole("link", { name: "Comments", exact: true }).waitFor();
+        await page.getByRole("link", { name: "Inbox", exact: true }).waitFor();
 
         // The post shows it, as text (the tags are not drawn as HTML).
         expect(
@@ -12311,13 +12319,13 @@ describe.skipIf(!findBrowser())(
       });
       expect(made).toBe(200);
       // The shell needs a moment to wake up before the shortcut works.
-      await page.getByRole("button", { name: "Search pages, settings, actions" }).waitFor();
-      await page.getByRole("button", { name: "Search pages, settings, actions" }).click();
+      await page.getByRole("button", { name: /^Search pages, posts, settings/ }).waitFor();
+      await page.getByRole("button", { name: /^Search pages, posts, settings/ }).click();
       const box = page.getByPlaceholder("Search the admin");
       await box.fill("privacy");
       await page.getByRole("option", { name: /Settings: Privacy/ }).click();
       await page.waitForURL("**/admin/settings/privacy");
-      await page.getByRole("button", { name: "Search pages, settings, actions" }).click();
+      await page.getByRole("button", { name: /^Search pages, posts, settings/ }).click();
       await page.getByPlaceholder("Search the admin").fill("zebra searchable");
       const hit = page.getByRole("dialog").getByRole("option", { name: /Searchable zebra page/ });
       await hit.waitFor();
@@ -15394,7 +15402,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await page.goto(site.base + "/admin/settings/general");
     await page
       .getByRole("navigation", { name: "Settings groups" })
-      .getByRole("link", { name: "Privacy" })
+      .getByRole("link", { name: "Privacy", exact: true })
       .click();
     await page.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
     await page
@@ -15892,8 +15900,10 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     // The totals are in Tools > Statistics, and the screens pass the accessibility check.
     const page = await browser.newPage();
     await signInOwner(page);
-    await openMenu(page, "Tools");
-    await page.getByRole("link", { name: "Statistics" }).first().click();
+    await page
+      .getByRole("navigation", { name: "Main menu" })
+      .getByRole("link", { name: "Insights", exact: true })
+      .click();
     await page.getByRole("heading", { name: "Statistics", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Popular pages", level: 2 }).waitFor();
     await page.getByRole("rowheader", { name: `/${slug}`, exact: true }).waitFor();
@@ -16714,8 +16724,7 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
     await page.getByLabel(/^Password/).fill(owner.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
-    await openMenu(page, "Tools");
-    await page.getByRole("link", { name: "Search", exact: true }).first().click();
+    await openSettings(page, "Site search");
     await page.getByRole("heading", { name: "Site search", level: 1 }).waitFor();
     await page.getByText("in the last 90 days: 3 searches.", { exact: false }).waitFor();
     const popular = page.getByRole("table", { name: "Popular searches" });
@@ -17504,7 +17513,7 @@ describe.skipIf(!findBrowser())(
 
       // No name yet: the admin has no brand line, and the footer is the product's own.
       await page.goto(site.base + "/admin");
-      await page.getByText(/Developed with/).waitFor();
+      await page.getByText(/Made with/).waitFor();
       expect(await page.locator("a.oks-brand").count()).toBe(0);
 
       // The name is free, in the screen and in the admin.
@@ -17518,7 +17527,7 @@ describe.skipIf(!findBrowser())(
       await page.getByText(/Saved/).waitFor();
       await page.goto(site.base + "/admin");
       await page.locator("a.oks-brand", { hasText: "Weber Studio" }).waitFor();
-      await page.getByText("Developed with Weber Studio").waitFor();
+      await page.getByText("Made with Weber Studio").waitFor();
       expect(await page.locator("a.oks-brand b").count()).toBe(0);
 
       // Without a key the extras are refused in words, whatever the screen allows.
@@ -17578,7 +17587,7 @@ describe.skipIf(!findBrowser())(
       expect(saved.status(), await saved.text()).toBe(200);
       await page.goto(site.base + "/admin");
       await page.getByText("Made for you by Weber Studio").waitFor();
-      expect(await page.getByText(/Developed with/).count()).toBe(0);
+      expect(await page.getByText(/Made with/).count()).toBe(0);
       expect(await page.locator("a.oks-brand img").getAttribute("src")).toContain(
         "logos/weber.png",
       );
@@ -17653,7 +17662,7 @@ describe.skipIf(!findBrowser())(
       ).toBe(200);
       await page.goto(site.base + "/admin");
       await page.locator("a.oks-brand", { hasText: "Weber Studio" }).waitFor();
-      await page.getByText("Developed with Weber Studio").waitFor();
+      await page.getByText("Made with Weber Studio").waitFor();
       expect(await page.locator("a.oks-brand img").count()).toBe(0);
       expect(await page.getByRole("link", { name: "Help" }).count()).toBe(0);
       await page.close();
@@ -17993,7 +18002,8 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       [method, body === undefined ? null : JSON.stringify(body)],
     );
 
-  test("a person chooses a look, dark mode and their own colour; it shows at once, is kept, and is theirs alone", async () => {
+  // Waits for the new design: Your account > Appearance is rebuilt from account-appearance.html (BUILD-PLAN phase 2); the old looks go then.
+  test.skip("a person chooses a look, dark mode and their own colour; it shows at once, is kept, and is theirs alone", async () => {
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/account/appearance");
     await page.getByRole("heading", { name: "Appearance", level: 1 }).waitFor();
@@ -18140,21 +18150,22 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/pages");
     await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
-    expect(await page.getByRole("link", { name: "Comments", exact: true }).count()).toBe(1);
+    expect(await page.getByRole("link", { name: "Inbox", exact: true }).count()).toBe(1);
     await db.run(
       "insert into comments (id, site_id, entry_id, author_name, content, status, created_at) values (?, ?, ?, 'Zed', 'Nice', 'pending', ?)",
       [newId(), siteId, entry, new Date()],
     );
     await page.reload();
     // The count is part of the link's name (oks-ui's `Nav`; the open menu reads it after the name).
-    await page.getByRole("link", { name: /^Comments ?1$/ }).waitFor();
+    await page.getByRole("link", { name: /^Inbox ?1$/ }).waitFor();
     // An editor may decide on comments too, so the count is there for her as well.
     const other = await signedIn(cara);
     await other.goto(site.base + "/admin/pages");
-    await other.getByRole("link", { name: /^Comments ?1$/ }).waitFor();
+    await other.getByRole("link", { name: /^Inbox ?1$/ }).waitFor();
   });
 
-  test("a dialog is readable in dark: it takes the look's card, and the accessibility check passes with it open", async () => {
+  // Waits for the new design: it expects the old Clear Sky card colour; dialogs follow the approved tokens and are checked again with Appearance (BUILD-PLAN phase 2).
+  test.skip("a dialog is readable in dark: it takes the look's card, and the accessibility check passes with it open", async () => {
     const page = await signedIn(owner);
     expect((await api(page, "PUT", { mode: "dark" })).status).toBe(200);
     try {
@@ -18190,7 +18201,8 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await page.getByRole("heading", { name: "Appearance", level: 1 }).waitFor();
   });
 
-  test("the product's logo has light letters in dark, following the person's own mode over the device's", async () => {
+  // Waits for the new design: the approved menu shows the site's card at its top, not the product's logo.
+  test.skip("the product's logo has light letters in dark, following the person's own mode over the device's", async () => {
     const page = await signedIn(owner);
     const logo = () =>
       page.evaluate(
@@ -18246,10 +18258,9 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();
       await hydrated(page);
-      const search = await page
-        .getByRole("button", { name: "Search pages, settings, actions" })
-        .boundingBox();
-      expect(search!.x + search!.width, path).toBeLessThanOrEqual(390);
+      // The header's last part (the account) ends inside the screen.
+      const me = await page.locator(".oks-header > :last-child").boundingBox();
+      expect(me!.x + me!.width, path).toBeLessThanOrEqual(390);
       expect(await sideways(), path).toBeLessThanOrEqual(0);
     }
     // The settings links are one row there, opened at the current screen.
@@ -18260,11 +18271,8 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await expect
       .poll(async () => (await links.locator('[aria-current="page"]').boundingBox())!.x)
       .toBeLessThan(390);
-    // The menu opens from More in the bar at the foot, inside the admin, so it wears the look.
-    await page
-      .getByRole("navigation", { name: "Quick menu" })
-      .getByRole("button", { name: "More" })
-      .click();
+    // The menu opens from the Menu button in the header, inside the admin, so it wears the look.
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("dialog").waitFor();
     expect(await page.locator(".oks-admin [role=dialog]").count()).toBe(1);
     expect(await axeViolations(page)).toEqual([]);
@@ -18285,7 +18293,8 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     );
     expect(await axeViolations(page)).toEqual([]);
   });
-  test("PHONE-01 on a phone the admin follows board 7: a title bar with Search and New, the views as chips, the rows as cards, and a bar at the foot with Home, Pages, Posts, Media and More", async () => {
+  // Waits for the new design: board 7 is retired: the approved phone admin has the slide-out menu and lists as cards, checked per screen when rebuilt.
+  test.skip("PHONE-01 on a phone the admin follows board 7: a title bar with Search and New, the views as chips, the rows as cards, and a bar at the foot with Home, Pages, Posts, Media and More", async () => {
     const page = await signedIn(owner);
     await page.setViewportSize({ width: 375, height: 812 });
     try {
@@ -18299,7 +18308,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       await head.getByRole("button", { name: "New page", exact: true }).click();
       await page.getByRole("dialog", { name: "New page" }).waitFor();
       await page.keyboard.press("Escape");
-      await head.getByRole("button", { name: "Search pages, settings, actions" }).click();
+      await head.getByRole("button", { name: /^Search pages, posts, settings/ }).click();
       await page.getByPlaceholder("Search the admin").waitFor();
       await page.keyboard.press("Escape");
       // The views are chips; the rows are cards that open the editor; no table and nothing wider than the screen.

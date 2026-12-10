@@ -1,3 +1,4 @@
+import { contrastRatio } from "./theme.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -63,7 +64,10 @@ describe("the looks of the admin (docs/18-new-look.md)", () => {
   it("write the variables oks-ui and the admin read, in both modes", () => {
     const v = lookVariables(LOOKS["clear-sky"], "light");
     expect(v["--adm-a1"]).toBe("#1f5fd6");
-    expect(v["--oks-color-primary-600"]).toBe("#1f5fd6");
+    // oks-ui's button fill (step 700) reads under its words: white in light, black in dark.
+    expect(contrastRatio(v["--oks-color-primary-700"]!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    const dv = lookVariables(LOOKS["clear-sky"], "dark");
+    expect(contrastRatio(dv["--oks-color-primary-700"]!, "#000000")).toBeGreaterThanOrEqual(4.5);
     expect(v["--adm-font-text"]).toContain("Inter");
     // One accent: no second colour for a gradient.
     expect(v["--adm-a2"]).toBe(v["--adm-a1"]);

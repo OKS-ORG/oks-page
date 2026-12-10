@@ -119,9 +119,7 @@ describe.skipIf(!browserPath)("the tab strip and the footer", () => {
 
   test("the footer shows the product, version, Help and Docs, and can be left out", async () => {
     const { page } = await site.open(1280);
-    expect(await page.locator("footer").textContent()).toContain(
-      "Developed with oks.page · Version 1.0.0",
-    );
+    expect(await page.locator("footer").textContent()).toContain("Made with oks.page1.0.0");
     expect(await page.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe("#docs");
     await page.close();
     const off = await site.open(1280, "light", "?footer=off");

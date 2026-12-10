@@ -3,6 +3,7 @@
 // `UPDATE_LOOKS=1 pnpm vitest run packages/core/src/looks.test.ts`), and that test fails when the file is out of date or a
 // colour pair is not readable. No browser code here.
 import { accentScale, SCALE_STEPS } from "./accent.js";
+import { brandScales } from "./theme.js";
 
 export const LOOK_KEYS = ["clear-sky", "pine", "ember"] as const;
 export type LookKey = (typeof LOOK_KEYS)[number];
@@ -225,7 +226,11 @@ export function lookVariables(look: Look, mode: "light" | "dark"): Record<string
     "--adm-font-text": look.stacks.text,
     "--adm-heading-weight": String(look.headingWeight),
   };
-  for (const step of SCALE_STEPS) v[`--oks-color-primary-${step}`] = scale[step];
+  // oks-ui fills a button with step 700 and writes white on it in light, black in dark: the checked brand scale of the
+  // accent keeps that readable (the old scale could put a mid grey under black words).
+  const ui = brandScales(c.accent)?.[mode];
+  for (const step of SCALE_STEPS)
+    v[`--oks-color-primary-${step}`] = ui?.[step as keyof typeof ui] ?? scale[step];
   v["--oks-color-surface"] = c.card;
   v["--oks-color-fg"] = c.text;
   v["--oks-color-fg-muted"] = c.muted;

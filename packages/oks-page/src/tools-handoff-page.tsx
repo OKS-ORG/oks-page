@@ -21,6 +21,7 @@ import { backupContext } from "./backup-context";
 import { getRunner } from "./db";
 import { HandoffScreen } from "./handoff-screen";
 import { siteSecrets } from "./mail";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Handoff", robots: { index: false } };
 
@@ -55,7 +56,8 @@ export default async function ToolsHandoffPage() {
         : null,
   }));
   return (
-    <AdminFrame title="Handoff" breadcrumbs={[{ label: "Tools" }, { label: "Handoff" }]} ownHead>
+    <AdminFrame title="Handoff" breadcrumbs={[{ label: "Settings" }, { label: "Handoff" }]} ownHead>
+      <SettingsLinks current="handoff" />
       <HandoffScreen
         initial={view}
         bundle={actor.can("export") && actor.can("import")}

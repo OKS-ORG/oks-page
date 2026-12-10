@@ -39,12 +39,12 @@ describe.skipIf(!browserPath)("the admin shell", () => {
     }
   });
 
-  test("AD-02: the sidebar shows at 1025 px and above; a Menu button below", async () => {
-    const wide = await site.open(1025);
+  test("AD-02: the sidebar shows at 1024 px and above; a Menu button below", async () => {
+    const wide = await site.open(1024);
     expect(await wide.page.locator("aside nav").count()).toBe(1);
     expect(await wide.page.getByRole("button", { name: "Menu", exact: true }).count()).toBe(0);
     await wide.page.close();
-    const narrow = await site.open(1024);
+    const narrow = await site.open(1023);
     expect(await narrow.page.locator("aside").count()).toBe(0);
     expect(await narrow.page.getByRole("button", { name: "Menu", exact: true }).count()).toBe(1);
     await narrow.page.close();
@@ -62,7 +62,9 @@ describe.skipIf(!browserPath)("the admin shell", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Menu");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
+      "Menu",
+    );
     await page.close();
   });
 

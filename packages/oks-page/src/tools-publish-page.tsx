@@ -9,6 +9,7 @@ import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { PublishScreen } from "./publish-screen";
 import { exportFolder, exportReady, publishRunning, zipFolder } from "./publish-runner";
+import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Publish", robots: { index: false } };
 
@@ -20,7 +21,8 @@ export default async function PublishPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
-    <AdminFrame title="Publish" breadcrumbs={[{ label: "Tools" }, { label: "Publish" }]} ownHead>
+    <AdminFrame title="Publish" breadcrumbs={[{ label: "Settings" }, { label: "Publish" }]} ownHead>
+      <SettingsLinks current="publish" />
       <PublishScreen
         initial={{
           targets: (await listPublishTargets(getRunner(), member.siteId)).map(publicTarget),

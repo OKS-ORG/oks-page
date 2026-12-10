@@ -1,6 +1,7 @@
-// The side menu (spec 07, sections 3 and 3a; D110, D143; docs/18-new-look.md): the logo and the button that folds the
-// menu to an icon rail, "Jump to", the menu itself, the update note and the account with its small menu. The menu, the
-// buttons, the name tips and the account menu are oks-ui's (docs/20-ui-rules.md); this file only puts them together.
+// The side menu of the approved admin design (dashboard-simple, 10 December 2026): the site at the top with the button that
+// folds the menu to an icon rail, the menu under its headings, Settings at the foot and the update note. The account with
+// its small menu sits in the header (shell.tsx). The menu, the buttons, the name tips and the account menu are oks-ui's;
+// this file only puts them together.
 import {
   Button,
   Dropdown,
@@ -29,6 +30,8 @@ export interface ShellNavItem extends MenuLink {
   group?: string;
   /** A count beside the name ("3"). */
   badge?: string;
+  /** Drawn at the foot of the menu, apart from the rest (Settings). */
+  foot?: boolean;
 }
 
 export interface SidebarAccount {
@@ -72,9 +75,13 @@ export function SiteCard({ site, collapsed }: { site: SidebarSite; collapsed: bo
   );
 }
 
+/** A note card at the foot of the menu: a short title, a line, and one button. */
 export interface SidebarNotice {
+  title: string;
   text: string;
   href: string;
+  /** The button's words. */
+  action: string;
 }
 
 export interface SidebarProps {
@@ -83,11 +90,7 @@ export interface SidebarProps {
   /** The icon rail instead of the menu with text. */
   collapsed: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
-  /** Opens the search ("Jump to", Ctrl K). Leave it out for a menu without search. */
-  onJump?: () => void;
-  /** Who is signed in, at the bottom of the menu. */
-  account?: SidebarAccount;
-  /** A short note above the account, such as "Update available". */
+  /** A note card at the foot, such as "Update available". */
   notice?: SidebarNotice;
   /** The site being looked after. */
   site?: SidebarSite;
@@ -149,7 +152,8 @@ export function SidebarMenu({
   nav,
   selectedKey,
   collapsed,
-}: Pick<SidebarProps, "nav" | "selectedKey" | "collapsed">) {
+  label = "Main menu",
+}: Pick<SidebarProps, "nav" | "selectedKey" | "collapsed"> & { label?: string }) {
   // The sub-menu that holds the page in use is open; the person's own opened ones stay open.
   const holding = nav
     .filter((n) => n.children?.some((c) => c.key === selectedKey) || n.key === selectedKey)
@@ -236,7 +240,7 @@ export function SidebarMenu({
   return (
     <div className="oks-menu-box" ref={box}>
       <Nav
-        aria-label="Main menu"
+        aria-label={label}
         items={navData(nav)}
         selectedKey={selectedKey}
         isCollapsed={collapsed}
@@ -260,9 +264,13 @@ export function SidebarMenu({
 export function AccountBlock({
   account,
   collapsed,
+  placement = "bottom-end",
 }: {
   account: SidebarAccount;
+  /** Only the round picture (a phone). */
   collapsed: boolean;
+  /** Where the menu opens: under the header's account by default. */
+  placement?: "bottom-end" | "top-start";
 }) {
   const initial = account.name.trim().slice(0, 1).toUpperCase() || "?";
   const content = (
@@ -289,7 +297,7 @@ export function AccountBlock({
           ) : null}
         </span>
       )}
-      {/* A menu opens above: the arrow says so. */}
+      {collapsed || !account.menu?.length ? null : icon("M6 9l6 6 6-6", "oks-account-caret")}
     </span>
   );
   // The menu is drawn inside the admin, so the look's colours and font reach it.
@@ -310,18 +318,9 @@ export function AccountBlock({
       </Button>
     );
   return (
-    <Dropdown
-      placement="top-start"
-      fullWidth={!collapsed}
-      {...(host ? { portalContainer: host } : {})}
-    >
+    <Dropdown placement={placement} {...(host ? { portalContainer: host } : {})}>
       <DropdownTrigger>
-        <Button
-          variant="ghost"
-          className="oks-account"
-          aria-label={`${shown}, account menu`}
-          fullWidth={!collapsed}
-        >
+        <Button variant="ghost" className="oks-account" aria-label={`${shown}, account menu`}>
           {content}
         </Button>
       </DropdownTrigger>
@@ -346,14 +345,52 @@ const icon = (d: string, className: string) => (
   </svg>
 );
 
-/** The sidebar of a wide screen: the logo and the button that switches between the menu and the rail, the search, the menu, the account. */
+/** The site, the menu with Settings at its foot, and the note card (the approved design). */
+export function SideMenus({
+  nav,
+  selectedKey,
+  collapsed,
+}: Pick<SidebarProps, "nav" | "selectedKey" | "collapsed">) {
+  const main = nav.filter((n) => !n.foot);
+  const foot = nav.filter((n) => n.foot);
+  return (
+    <>
+      <div className="oks-menu-scroll">
+        <SidebarMenu nav={main} selectedKey={selectedKey} collapsed={collapsed} />
+      </div>
+      {foot.length > 0 ? (
+        <div className="oks-menu-foot">
+          <SidebarMenu
+            nav={foot}
+            selectedKey={selectedKey}
+            collapsed={collapsed}
+            label="Settings menu"
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The note card at the foot of the menu: a title, a line and one button. */
+export function NoticeCard({ notice }: { notice: SidebarNotice }) {
+  return (
+    <div className="oks-notice">
+      <b>{notice.title}</b>
+      <span>{notice.text}</span>
+      <Button href={notice.href} color="primary" variant="solid" size="sm" fullWidth>
+        {notice.action}
+      </Button>
+    </div>
+  );
+}
+
+/** The sidebar of a wide screen: the site and the fold button, the menu, Settings at its foot, the note card. */
 export function Sidebar({
   nav,
   selectedKey,
   collapsed,
   onCollapsedChange,
-  onJump,
-  account,
   notice,
   site,
 }: SidebarProps) {
@@ -361,59 +398,22 @@ export function Sidebar({
   return (
     <aside className="oks-sidebar" data-collapsed={collapsed}>
       <div className="oks-sidebar-top">
+        {site ? <SiteCard site={site} collapsed={collapsed} /> : null}
+        {/* No tip: after a press the focus stays on the button, and a tip would cover the menu it just folded. */}
         <Button
           variant="ghost"
           isIconOnly
+          size="sm"
           className="oks-menu-toggle"
           aria-label={fold}
           aria-keyshortcuts="["
           onPress={() => onCollapsedChange?.(!collapsed)}
         >
-          {icon("M15 6l-6 6 6 6", "oks-toggle-icon")}
+          {icon(collapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6", "oks-toggle-icon")}
         </Button>
       </div>
-      {onJump ? (
-        <Button
-          variant="bordered"
-          className="oks-jump"
-          isIconOnly={collapsed}
-          fullWidth={!collapsed}
-          aria-keyshortcuts="Control+K"
-          {...(collapsed ? { "aria-label": "Jump to" } : {})}
-          {...(collapsed
-            ? {}
-            : {
-                startContent: icon(
-                  "M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4",
-                  "oks-jump-icon",
-                ),
-              })}
-          onPress={onJump}
-        >
-          {collapsed ? (
-            icon("M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4", "oks-jump-icon")
-          ) : (
-            <span className="oks-jump-line">
-              <span>Jump to...</span>
-              <kbd>Ctrl K</kbd>
-            </span>
-          )}
-        </Button>
-      ) : null}
-      {site ? <SiteCard site={site} collapsed={collapsed} /> : null}
-      <div className="oks-menu-scroll">
-        <SidebarMenu nav={nav} selectedKey={selectedKey} collapsed={collapsed} />
-      </div>
-      {notice || account ? (
-        <div className="oks-sidebar-foot">
-          {notice && !collapsed ? (
-            <a className="oks-notice" href={notice.href}>
-              {notice.text}
-            </a>
-          ) : null}
-          {account ? <AccountBlock account={account} collapsed={collapsed} /> : null}
-        </div>
-      ) : null}
+      <SideMenus nav={nav} selectedKey={selectedKey} collapsed={collapsed} />
+      {notice && !collapsed ? <NoticeCard notice={notice} /> : null}
     </aside>
   );
 }

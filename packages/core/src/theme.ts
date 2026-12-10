@@ -385,9 +385,17 @@ export function brandScales(hex: string): { light: Scale; dark: Scale } | null {
 export function brandCss(hex: string): string {
   const scales = brandScales(hex);
   if (!scales) return "";
-  const rules = (s: Scale) =>
-    COLOR_STEPS.map((step) => `--oks-palette-primary-${step}:${s[step]};`).join("");
-  return `:root{${rules(scales.light)}}\n:root[data-theme="dark"]{${rules(scales.dark)}}`;
+  // The admin's tokens (admin/src/design/tokens.css) name the steps and the roles: the button is step 700, which
+  // `brandScaleOk` checked against its text (white in light, black in dark), its hover 800, the soft fill 100 with 800 on it.
+  const rules = (s: Scale, on: string) =>
+    COLOR_STEPS.map(
+      (step) => `--oks-palette-primary-${step}:${s[step]};--oks-color-primary-${step}:${s[step]};`,
+    ).join("") +
+    `--oks-color-primary:${s[700]};--oks-color-primary-hover:${s[800]};--oks-color-on-primary:${on};` +
+    `--oks-color-primary-soft:${s[100]};--oks-color-primary-text:${s[800]};--oks-color-focus:${s[600]};`;
+  // Heavier than every accent of tokens.css (up to five parts), in each mode.
+  const at = ":root:root:root:root:root:root";
+  return `${at}{${rules(scales.light, "#ffffff")}}\n${at}[data-theme="dark"]{${rules(scales.dark, "#000000")}}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
