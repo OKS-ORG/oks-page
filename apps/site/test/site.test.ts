@@ -101,15 +101,6 @@ async function saveEditor(
   await (await wanted).finished();
 }
 
-/** Opens a heading of the admin's side menu ("Tools"), unless it is open already. */
-async function openMenu(page: import("playwright-core").Page, name: string): Promise<void> {
-  const heading = page
-    .getByRole("navigation", { name: "Main menu" })
-    .getByRole("button", { name, exact: true });
-  await heading.waitFor();
-  if ((await heading.getAttribute("aria-expanded")) !== "true") await heading.click();
-}
-
 /** Opens a screen of the Settings list: Settings at the foot of the side menu, then the screen's line in the list. */
 async function openSettings(page: import("playwright-core").Page, name: string): Promise<void> {
   await page
