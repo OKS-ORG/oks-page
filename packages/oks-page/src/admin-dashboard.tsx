@@ -14,6 +14,13 @@ import type { DashboardData } from "./dashboard-data";
 import type { PostRow } from "./dashboard-cards";
 import { ago, greeting } from "./dashboard-words";
 import { formatWhen, useInBrowser } from "./time-format";
+import type { DashboardSpan } from "@oks-page/core/dashboard-layout";
+import {
+  AddCardPanel,
+  DashboardGrid,
+  useDashboardLayout,
+  type DashboardItem,
+} from "./dashboard-grid";
 
 export interface AdminDashboardProps {
   user: { name: string; email: string };
@@ -50,6 +57,8 @@ const PATHS = {
   database:
     "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   warn: "M12 3l10 18H2z M12 10v5 M12 18h.01",
+  restore: "M4 12a8 8 0 1 0 2.3-5.7 M4 4v4h4 M12 8v4l3 2",
+  grid: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
   done: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 12l3 3 5-6",
 } as const;
 type IconName = keyof typeof PATHS;
@@ -167,6 +176,9 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
   const [postTab, setPostTab] = useState<"all" | "published" | "scheduled" | "draft">("all");
   const [settingUpHidden, setSettingUpHidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const { layout, change, reset } = useDashboardLayout(data.layout);
 
   const can = {
     posts: navHas(nav, "posts"),
@@ -348,34 +360,737 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
           };
   const healthy = s ? s.health === null || /^healthy/i.test(s.health) : true;
 
+  // Every card the dashboard can show, in its default order and width (twelfths of the row); the person's own layout orders,
+  // sizes and hides them (Edit dashboard).
+  const items: DashboardItem[] = [];
+  const add = (
+    key: string,
+    title: string,
+    about: string,
+    icon: IconName,
+    span: DashboardSpan,
+    spans: DashboardSpan[],
+    node: ReactNode,
+    small = false,
+  ) => items.push({ key, title, about, icon: <Icon name={icon} />, span, spans, node, small });
+  const WIDE: DashboardSpan[] = [4, 6, 8, 12];
+  if (quick.length > 0)
+    add(
+      "quick",
+      "Quick actions",
+      "Write a post, add a page, upload, change the look",
+      "plus",
+      12,
+      [12],
+      <nav className="oks-d-quick" aria-label="Quick actions">
+        {quick.map((q) => (
+          <a key={q.key} href={q.href} className="oks-d-quick-item">
+            <span className="oks-d-tile">
+              <Icon name={q.icon} />
+            </span>
+            <span>
+              <b>{q.title}</b>
+              <small>{q.sub}</small>
+            </span>
+            <Icon name="arrow" className="oks-d-chevron" />
+          </a>
+        ))}
+      </nav>,
+    );
+  for (const n of numbers)
+    add(
+      `number-${n.key}`,
+      n.label,
+      "A number at the top of your dashboard",
+      "chart",
+      3,
+      [3, 6, 12],
+      <a href={n.href} className="oks-d-number">
+        <span className="oks-d-number-label">{n.label}</span>
+        <span className="oks-d-number-row">
+          <b>{number(n.value)}</b>
+          {n.trend && n.trend.some((x) => x > 0) ? spark(n.trend) : null}
+        </span>
+        <span className="oks-d-number-note">
+          {n.change}
+          <span>{n.note}</span>
+        </span>
+      </a>,
+      true,
+    );
+  if (v && stats) {
+    add(
+      "visitors",
+      "Visitors",
+      "People each day, last 30 days",
+      "chart",
+      8,
+      WIDE,
+      <DCard
+        id="visitors-title"
+        icon="chart"
+        title="Visitors"
+        sub="How many people came to your website each day"
+      >
+        {v.visitors.now === 0 && v.visitors.before === 0 ? (
+          <p className="oks-d-empty">
+            No visitors counted yet. The graph starts with the first one.
+          </p>
+        ) : (
+          <>
+            <p className="oks-d-legend" aria-hidden="true">
+              <span data-series="now">Last 30 days</span>
+              <span data-series="before">30 days before</span>
+            </p>
+            <Chart
+              type="area"
+              height={260}
+              className="oks-d-chart"
+              ariaLabel="Visitors each day, the last 30 days and the 30 days before"
+              legend={false}
+              palette={{ colors: [CHART[0]!, "var(--oks-color-primary-300)"] }}
+              line={{ curve: "smooth", strokeWidth: 2.5 }}
+              data={{
+                categories: v.days.map((d) =>
+                  new Intl.DateTimeFormat("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    timeZone: "UTC",
+                  }).format(Date.parse(`${d.day}T12:00:00Z`)),
+                ),
+                series: [
+                  {
+                    id: "now",
+                    name: "Last 30 days",
+                    values: v.days.map((d) => d.visitors),
+                  },
+                  {
+                    id: "before",
+                    name: "30 days before",
+                    values: v.days.map((d) => d.before),
+                    isProjection: true,
+                  },
+                ],
+              }}
+            />
+          </>
+        )}
+      </DCard>,
+    );
+    add(
+      "sources",
+      "Where visitors come from",
+      "Search, social media, other sites",
+      "route",
+      4,
+      WIDE,
+      <DCard id="sources-title" icon="route" title="Where visitors come from" sub="Last 30 days">
+        {sourceTotal === 0 ? (
+          <p className="oks-d-empty">
+            No visits counted yet. They show here from the first visitor on.
+          </p>
+        ) : (
+          <>
+            <Chart
+              type="donut"
+              height={180}
+              className="oks-d-donut"
+              ariaLabel="Where visitors come from"
+              legend={false}
+              palette={{ colors: CHART }}
+              pie={{
+                donut: true,
+                center: true,
+                renderCenter: ({ formatted }) => (
+                  <span className="oks-d-donut-center">
+                    <b>{formatted}</b>
+                    <small>views</small>
+                  </span>
+                ),
+              }}
+              data={{
+                categories: v.sources.map((x) => x.label),
+                series: [{ values: v.sources.map((x) => x.count) }],
+              }}
+            />
+            <ul className="oks-d-sources">
+              {v.sources.map((x, i) => (
+                <li key={x.key}>
+                  <span className="oks-d-swatch" data-i={i} aria-hidden="true" />
+                  <span>{x.label}</span>
+                  <b>{number(x.count)}</b>
+                  <small>{`${Math.round((x.count / sourceTotal) * 100)}%`}</small>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </DCard>,
+    );
+  } else if (v)
+    add(
+      "stats-off",
+      "See who visits your website",
+      "Turn on visitor numbers",
+      "chart",
+      12,
+      [12],
+      <section className="oks-d-off" aria-labelledby="stats-off-title">
+        <span className="oks-d-tile">
+          <Icon name="chart" />
+        </span>
+        <span>
+          <h2 id="stats-off-title">See who visits your website</h2>
+          <p>
+            Turn on visitor numbers to see visitors, page views and where they come from. No cookies
+            are used.
+          </p>
+        </span>
+        <Button variant="bordered" href="/admin/insights">
+          Turn on
+        </Button>
+      </section>,
+    );
+  if (stats && v)
+    add(
+      "popular",
+      "Most visited",
+      "Pages and posts people read most",
+      "trend",
+      6,
+      WIDE,
+      <DCard
+        id="popular-title"
+        icon="trend"
+        title="Most visited"
+        sub="Pages and posts people read most"
+        aside={
+          <a className="oks-d-link" href="/admin/insights">
+            See Insights
+          </a>
+        }
+      >
+        {v.popular.length === 0 ? (
+          <p className="oks-d-empty">Nothing read yet in the last 30 days.</p>
+        ) : (
+          <ol className="oks-d-popular">
+            {v.popular.map((p, i) => (
+              <li key={p.path}>
+                <span className="oks-d-rank">{i + 1}</span>
+                <span className="oks-d-popular-what">
+                  <span>{p.title}</span>
+                  <Progress
+                    className="oks-d-bar"
+                    size="sm"
+                    aria-label={`${p.title}: ${number(p.count)} visits`}
+                    value={Math.max(p.count, v.popular[0]!.count / 25)}
+                    maxValue={v.popular[0]!.count}
+                  />
+                </span>
+                <b>{number(p.count)}</b>
+              </li>
+            ))}
+          </ol>
+        )}
+      </DCard>,
+    );
+  if (waiting)
+    add(
+      "comments",
+      "Comments waiting for you",
+      "Approve or reply in one press",
+      "bubble",
+      6,
+      WIDE,
+      <DCard
+        id="comments-title"
+        icon="bubble"
+        title="Comments waiting for you"
+        sub="Approve them to show them on your website"
+        aside={
+          waiting.count > 0 ? (
+            <Chip size="sm" variant="soft" color="warning">
+              {`${waiting.count} new`}
+            </Chip>
+          ) : null
+        }
+      >
+        {data.waitingList.length === 0 ? (
+          <p className="oks-d-empty">No comments are waiting. New ones show here first.</p>
+        ) : (
+          <ul className="oks-d-comments">
+            {data.waitingList.map((c) => (
+              <li key={c.id}>
+                <span className="oks-d-avatar" aria-hidden="true">
+                  {initials(c.author)}
+                </span>
+                <span className="oks-d-comment-words">
+                  <span>
+                    <b>{c.author}</b>
+                    {` · on ${c.entryTitle} · `}
+                    <time dateTime={c.at} title={full(c.at)}>
+                      {when(c.at)}
+                    </time>
+                  </span>
+                  <q>{c.text}</q>
+                </span>
+                <span className="oks-d-comment-actions">
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="soft"
+                    color="success"
+                    aria-label={`Approve the comment by ${c.author}`}
+                    isDisabled={busy !== null}
+                    onPress={() => void approve(c.id)}
+                  >
+                    <Icon name="check" className="oks-d-btn-icon" />
+                  </Button>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="bordered"
+                    aria-label={`Reply to ${c.author} in the Inbox`}
+                    href="/admin/inbox"
+                  >
+                    <Icon name="reply" className="oks-d-btn-icon" />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DCard>,
+    );
+  if (can.posts || can.pages)
+    add(
+      "drafts",
+      "Continue writing",
+      "Your drafts and planned posts",
+      "doc",
+      6,
+      WIDE,
+      <DCard
+        id="drafts-title"
+        icon="doc"
+        title="Continue writing"
+        sub="Your drafts and planned posts"
+        aside={
+          <a
+            className="oks-d-link"
+            href={can.posts ? "/admin/posts?status=draft" : "/admin/pages?status=draft"}
+          >
+            All drafts
+          </a>
+        }
+      >
+        {data.drafts.length === 0 ? (
+          <p className="oks-d-empty">
+            No drafts. Anything you start and do not publish waits here.
+          </p>
+        ) : (
+          <ul className="oks-d-drafts" aria-label="Continue writing">
+            {data.drafts.map((d) => (
+              <li key={d.id}>
+                <span className="oks-d-draft-mark" data-type={d.type} aria-hidden="true" />
+                <span className="oks-d-draft-words">
+                  <b>{d.title || "(no title)"}</b>
+                  <span>
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      color={d.status === "scheduled" ? "primary" : "default"}
+                    >
+                      {d.status === "scheduled" ? "Scheduled" : "Draft"}
+                    </Chip>
+                    {d.status === "scheduled" && d.scheduledAt ? (
+                      <span>
+                        Goes live{" "}
+                        <time dateTime={d.scheduledAt} title={full(d.scheduledAt)}>
+                          {full(d.scheduledAt)}
+                        </time>
+                      </span>
+                    ) : (
+                      <span>
+                        Edited{" "}
+                        <time dateTime={d.updatedAt} title={full(d.updatedAt)}>
+                          {when(d.updatedAt)}
+                        </time>
+                        {d.words > 0 ? ` · ${number(d.words)} words` : ""}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="bordered"
+                  href={d.href}
+                  aria-label={`Open ${d.title || "the draft"}`}
+                >
+                  Open
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DCard>,
+    );
+  if (data.website)
+    add(
+      "activity",
+      "Recent activity",
+      "What happened on your website",
+      "history",
+      6,
+      WIDE,
+      <DCard
+        id="activity-title"
+        icon="history"
+        title="Recent activity"
+        sub="What happened on your website"
+      >
+        {data.activity.length === 0 ? (
+          <p className="oks-d-empty">Nothing yet. Publishing, uploads and new people show here.</p>
+        ) : (
+          <ul className="oks-d-activity">
+            {data.activity.map((a) => (
+              <li key={a.key}>
+                <span className="oks-d-activity-icon" data-kind={a.kind} aria-hidden="true">
+                  <Icon
+                    name={
+                      a.kind === "published"
+                        ? "globe"
+                        : a.kind === "uploaded"
+                          ? "photo"
+                          : a.kind === "joined"
+                            ? "user"
+                            : "database"
+                    }
+                  />
+                </span>
+                <span className="oks-d-activity-words">
+                  <span>
+                    {a.kind === "published" ? (
+                      <>
+                        {`${a.who === user.name ? "You" : a.who} published `}
+                        {a.href ? <a href={a.href}>{a.what}</a> : a.what}
+                      </>
+                    ) : a.kind === "uploaded" ? (
+                      `${a.who === user.name ? "You" : a.who} uploaded ${a.what}`
+                    ) : a.kind === "joined" ? (
+                      `${a.who} joined as ${/^[aeiou]/.test(a.what) ? "an" : "a"} ${a.what}`
+                    ) : (
+                      a.what
+                    )}
+                  </span>
+                  <small>{a.where}</small>
+                </span>
+                <time dateTime={a.at} title={full(a.at)}>
+                  {when(a.at)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DCard>,
+    );
+  if (data.website && s) {
+    add(
+      "website",
+      "Your website",
+      "Theme, last change, view site",
+      "globe",
+      6,
+      WIDE,
+      <DCard
+        id="website-title"
+        icon="globe"
+        title="Your website"
+        aside={<span className="oks-d-online">Online</span>}
+      >
+        <div className="oks-d-site-preview" aria-hidden="true">
+          <span className="oks-d-site-dots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <b>{data.siteName}</b>
+          <span className="oks-d-site-line" />
+        </div>
+        <dl className="oks-d-facts">
+          <div>
+            <dt>Theme</dt>
+            <dd>{data.website.theme}</dd>
+          </div>
+          <div>
+            <dt>Last change</dt>
+            <dd>
+              {data.website.lastChange ? when(data.website.lastChange) : "Nothing published yet"}
+            </dd>
+          </div>
+        </dl>
+        <span className="oks-d-two">
+          {can.themes ? (
+            <Button
+              variant="bordered"
+              href="/admin/themes"
+              startContent={<Icon name="palette" className="oks-d-btn-icon" />}
+            >
+              Edit look
+            </Button>
+          ) : null}
+          <Button
+            color="primary"
+            href="/"
+            target="_blank"
+            rel="noopener"
+            startContent={<Icon name="external" className="oks-d-btn-icon" />}
+          >
+            View site
+          </Button>
+        </span>
+      </DCard>,
+    );
+    add(
+      "health",
+      "Website health",
+      "Updates, secure connection, backups",
+      "pulse",
+      6,
+      WIDE,
+      <DCard
+        id="health-title"
+        icon="pulse"
+        title="Website health"
+        sub={s.health ?? "Not checked yet"}
+        aside={
+          <a className="oks-d-link" href="/admin/tools/health">
+            Details
+          </a>
+        }
+      >
+        <div className="oks-d-health-state">
+          <Chip size="sm" variant="soft" color={healthy ? "success" : "warning"}>
+            {healthy ? "Good" : "Needs attention"}
+          </Chip>
+        </div>
+        <ul className="oks-d-checks">
+          <li data-ok={updates?.ok ? "true" : "false"}>
+            <Icon name={updates?.ok ? "done" : "warn"} className="oks-d-check-icon" />
+            <span>{updates?.text}</span>
+            {updates?.href ? (
+              <a className="oks-d-link" href={updates.href}>
+                {updates.action}
+              </a>
+            ) : null}
+          </li>
+          <li data-ok={s.certificate === "none" ? "false" : "true"}>
+            <Icon name={s.certificate === "none" ? "warn" : "done"} className="oks-d-check-icon" />
+            <span>Secure connection</span>
+            <b>{s.certificate === "none" ? "Off" : "On"}</b>
+          </li>
+          <li data-ok={s.lastBackup ? "true" : "false"}>
+            <Icon name={s.lastBackup ? "done" : "warn"} className="oks-d-check-icon" />
+            <span>Backups</span>
+            <b>
+              {s.lastBackup
+                ? s.nextBackup
+                  ? "Daily"
+                  : when(s.lastBackup)
+                : s.nextBackup
+                  ? "Daily, none yet"
+                  : "None yet"}
+            </b>
+          </li>
+        </ul>
+      </DCard>,
+    );
+  }
+  if (can.posts)
+    add(
+      "posts",
+      "Recent posts",
+      "The latest posts on your website",
+      "pen",
+      12,
+      [8, 12],
+      <DCard
+        id="posts-title"
+        icon="pen"
+        title="Recent posts"
+        sub="The latest posts on your website"
+        className="oks-d-posts"
+        aside={
+          <span className="oks-d-posts-tools">
+            <span className="oks-d-tabs" role="group" aria-label="Show">
+              {(["all", "published", "scheduled", "draft"] as const).map((t) => (
+                <Button
+                  key={t}
+                  size="sm"
+                  variant={postTab === t ? "bordered" : "ghost"}
+                  aria-pressed={postTab === t}
+                  onPress={() => setPostTab(t)}
+                >
+                  {t === "all" ? "All" : t === "draft" ? "Drafts" : capital(t)}
+                </Button>
+              ))}
+            </span>
+            <Button size="sm" variant="bordered" href="/admin/posts">
+              See all posts
+            </Button>
+          </span>
+        }
+      >
+        {posts.length === 0 ? (
+          <p className="oks-d-empty">
+            {data.posts.length === 0
+              ? "No posts yet. Your first one shows here."
+              : "None of these."}
+          </p>
+        ) : (
+          <Table
+            aria-label="Recent posts"
+            removeWrapper
+            selectionMode="none"
+            rows={posts}
+            getRowKey={(row: PostRow) => row.id}
+            columns={[
+              {
+                key: "title",
+                header: "Title",
+                render: (row: PostRow) => (
+                  <a className="oks-d-post-title" href={row.href}>
+                    {row.title || "(no title)"}
+                  </a>
+                ),
+              },
+              {
+                key: "author",
+                header: "Author",
+                render: (row: PostRow) => (
+                  <span className="oks-d-author">
+                    <span className="oks-d-avatar" data-size="sm" aria-hidden="true">
+                      {initials(row.author)}
+                    </span>
+                    {row.author.split(" ")[0]}
+                  </span>
+                ),
+              },
+              {
+                key: "category",
+                header: "Category",
+                render: (row: PostRow) => row.category || "—",
+              },
+              {
+                key: "date",
+                header: "Date",
+                render: (row: PostRow) => (row.date ? day(row.date) : "—"),
+              },
+              ...(stats
+                ? [
+                    {
+                      key: "views",
+                      header: "Views",
+                      render: (row: PostRow) => (row.views === null ? "—" : number(row.views)),
+                    },
+                  ]
+                : []),
+              {
+                key: "comments",
+                header: "Comments",
+                render: (row: PostRow) => (row.status === "published" ? number(row.comments) : "—"),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (row: PostRow) => (
+                  <Chip size="sm" variant="soft" color={STATUS[row.status] ?? "default"}>
+                    {capital(row.status)}
+                  </Chip>
+                ),
+              },
+            ]}
+          />
+        )}
+      </DCard>,
+    );
+
+  const newButton = can.posts ? (
+    <Button
+      color="primary"
+      href="/admin/posts/new"
+      startContent={<Icon name="plus" className="oks-d-btn-icon" />}
+    >
+      New post
+    </Button>
+  ) : can.pages ? (
+    <Button
+      color="primary"
+      href="/admin/pages/new"
+      startContent={<Icon name="plus" className="oks-d-btn-icon" />}
+    >
+      New page
+    </Button>
+  ) : null;
+
   return (
     <AdminFrame
       title={hello}
       subtitle="Here is what is happening on your website today."
       actions={
-        can.posts ? (
-          <Button
-            color="primary"
-            href="/admin/posts/new"
-            startContent={<Icon name="plus" className="oks-d-btn-icon" />}
-          >
-            New post
-          </Button>
-        ) : can.pages ? (
-          <Button
-            color="primary"
-            href="/admin/pages/new"
-            startContent={<Icon name="plus" className="oks-d-btn-icon" />}
-          >
-            New page
-          </Button>
-        ) : null
+        editing ? (
+          <>
+            <Button
+              variant="bordered"
+              startContent={<Icon name="restore" className="oks-d-btn-icon" />}
+              onPress={() => void reset()}
+            >
+              Reset to default
+            </Button>
+            <Button
+              color="primary"
+              startContent={<Icon name="check" className="oks-d-btn-icon" />}
+              onPress={() => {
+                setEditing(false);
+                announce("Your dashboard is saved.");
+              }}
+            >
+              Done
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="bordered"
+              startContent={<Icon name="grid" className="oks-d-btn-icon" />}
+              onPress={() => setEditing(true)}
+            >
+              Edit dashboard
+            </Button>
+            {newButton}
+          </>
+        )
       }
       breadcrumbs={[{ label: "Dashboard" }]}
     >
-      <div className="oks-d">
+      <div className="oks-d" data-editing={editing ? "true" : undefined}>
+        {editing ? (
+          <div className="oks-d-editbar" role="status">
+            <span className="oks-d-tile">
+              <Icon name="grid" />
+            </span>
+            <p>
+              <b>Editing your dashboard.</b>{" "}
+              <span className="oks-d-wide-words">
+                Drag a card by its handle to move it, make it wider or narrower, or hide it.
+              </span>
+              <span className="oks-d-phone-words">Move a card with its arrows, or hide it.</span>{" "}
+              Only you see this layout; it is saved as you go.
+            </p>
+          </div>
+        ) : null}
         {data.setup && !settingUpHidden ? (
-          <section className="oks-d-setup" aria-labelledby="setup-title">
+          <section className="oks-d-setup" aria-labelledby="setup-title" inert={editing}>
             <div className="oks-d-setup-words">
               <h2 id="setup-title">Finish setting up your website</h2>
               <p>{`${data.setup.total - data.setup.done} ${data.setup.total - data.setup.done === 1 ? "step" : "steps"} left. Each one takes about a minute.`}</p>
@@ -419,7 +1134,12 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
             </Button>
           </section>
         ) : !data.setup && data.needs.length > 0 ? (
-          <section className="oks-d-setup" data-tone="attention" aria-labelledby="needs-title">
+          <section
+            className="oks-d-setup"
+            data-tone="attention"
+            aria-labelledby="needs-title"
+            inert={editing}
+          >
             <div className="oks-d-setup-words">
               <h2 id="needs-title">Needs your attention</h2>
               <ul className="oks-d-steps" aria-label="Needs attention">
@@ -440,592 +1160,32 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
           </section>
         ) : null}
 
-        {quick.length > 0 ? (
-          <nav className="oks-d-quick" aria-label="Quick actions">
-            {quick.map((q) => (
-              <a key={q.key} href={q.href} className="oks-d-quick-item">
-                <span className="oks-d-tile">
-                  <Icon name={q.icon} />
-                </span>
-                <span>
-                  <b>{q.title}</b>
-                  <small>{q.sub}</small>
-                </span>
-                <Icon name="arrow" className="oks-d-chevron" />
-              </a>
-            ))}
-          </nav>
-        ) : null}
+        <DashboardGrid items={items} layout={layout} editing={editing} onLayout={change} />
 
-        <div className="oks-d-numbers" role="group" aria-label="Your website in numbers">
-          {numbers.map((n) => (
-            <a key={n.key} href={n.href} className="oks-d-number">
-              <span className="oks-d-number-label">{n.label}</span>
-              <span className="oks-d-number-row">
-                <b>{number(n.value)}</b>
-                {n.trend && n.trend.some((x) => x > 0) ? spark(n.trend) : null}
-              </span>
-              <span className="oks-d-number-note">
-                {n.change}
-                <span>{n.note}</span>
-              </span>
-            </a>
-          ))}
-        </div>
-
-        {v ? (
-          stats ? (
-            <div className="oks-d-row" data-shape="wide">
-              <DCard
-                id="visitors-title"
-                icon="chart"
-                title="Visitors"
-                sub="How many people came to your website each day"
-              >
-                {v.visitors.now === 0 && v.visitors.before === 0 ? (
-                  <p className="oks-d-empty">
-                    No visitors counted yet. The graph starts with the first one.
-                  </p>
-                ) : (
-                  <>
-                    <p className="oks-d-legend" aria-hidden="true">
-                      <span data-series="now">Last 30 days</span>
-                      <span data-series="before">30 days before</span>
-                    </p>
-                    <Chart
-                      type="area"
-                      height={260}
-                      className="oks-d-chart"
-                      ariaLabel="Visitors each day, the last 30 days and the 30 days before"
-                      legend={false}
-                      palette={{ colors: [CHART[0]!, "var(--oks-color-primary-300)"] }}
-                      line={{ curve: "smooth", strokeWidth: 2.5 }}
-                      data={{
-                        categories: v.days.map((d) =>
-                          new Intl.DateTimeFormat("en-GB", {
-                            day: "numeric",
-                            month: "short",
-                            timeZone: "UTC",
-                          }).format(Date.parse(`${d.day}T12:00:00Z`)),
-                        ),
-                        series: [
-                          {
-                            id: "now",
-                            name: "Last 30 days",
-                            values: v.days.map((d) => d.visitors),
-                          },
-                          {
-                            id: "before",
-                            name: "30 days before",
-                            values: v.days.map((d) => d.before),
-                            isProjection: true,
-                          },
-                        ],
-                      }}
-                    />
-                  </>
-                )}
-              </DCard>
-              <DCard
-                id="sources-title"
-                icon="route"
-                title="Where visitors come from"
-                sub="Last 30 days"
-              >
-                {sourceTotal === 0 ? (
-                  <p className="oks-d-empty">
-                    No visits counted yet. They show here from the first visitor on.
-                  </p>
-                ) : (
-                  <>
-                    <Chart
-                      type="donut"
-                      height={180}
-                      className="oks-d-donut"
-                      ariaLabel="Where visitors come from"
-                      legend={false}
-                      palette={{ colors: CHART }}
-                      pie={{
-                        donut: true,
-                        center: true,
-                        renderCenter: ({ formatted }) => (
-                          <span className="oks-d-donut-center">
-                            <b>{formatted}</b>
-                            <small>views</small>
-                          </span>
-                        ),
-                      }}
-                      data={{
-                        categories: v.sources.map((x) => x.label),
-                        series: [{ values: v.sources.map((x) => x.count) }],
-                      }}
-                    />
-                    <ul className="oks-d-sources">
-                      {v.sources.map((x, i) => (
-                        <li key={x.key}>
-                          <span className="oks-d-swatch" data-i={i} aria-hidden="true" />
-                          <span>{x.label}</span>
-                          <b>{number(x.count)}</b>
-                          <small>{`${Math.round((x.count / sourceTotal) * 100)}%`}</small>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </DCard>
-            </div>
-          ) : (
-            <section className="oks-d-off" aria-labelledby="stats-off-title">
-              <span className="oks-d-tile">
-                <Icon name="chart" />
-              </span>
-              <span>
-                <h2 id="stats-off-title">See who visits your website</h2>
-                <p>
-                  Turn on visitor numbers to see visitors, page views and where they come from. No
-                  cookies are used.
-                </p>
-              </span>
-              <Button variant="bordered" href="/admin/insights">
-                Turn on
-              </Button>
-            </section>
-          )
-        ) : null}
-
-        {(stats && v) || data.waitingList.length > 0 || waiting ? (
-          <div className="oks-d-row">
-            {stats && v ? (
-              <DCard
-                id="popular-title"
-                icon="trend"
-                title="Most visited"
-                sub="Pages and posts people read most"
-                aside={
-                  <a className="oks-d-link" href="/admin/insights">
-                    See Insights
-                  </a>
-                }
-              >
-                {v.popular.length === 0 ? (
-                  <p className="oks-d-empty">Nothing read yet in the last 30 days.</p>
-                ) : (
-                  <ol className="oks-d-popular">
-                    {v.popular.map((p, i) => (
-                      <li key={p.path}>
-                        <span className="oks-d-rank">{i + 1}</span>
-                        <span className="oks-d-popular-what">
-                          <span>{p.title}</span>
-                          <Progress
-                            className="oks-d-bar"
-                            size="sm"
-                            aria-label={`${p.title}: ${number(p.count)} visits`}
-                            value={Math.max(p.count, v.popular[0]!.count / 25)}
-                            maxValue={v.popular[0]!.count}
-                          />
-                        </span>
-                        <b>{number(p.count)}</b>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </DCard>
-            ) : null}
-            {waiting ? (
-              <DCard
-                id="comments-title"
-                icon="bubble"
-                title="Comments waiting for you"
-                sub="Approve them to show them on your website"
-                aside={
-                  waiting.count > 0 ? (
-                    <Chip size="sm" variant="soft" color="warning">
-                      {`${waiting.count} new`}
-                    </Chip>
-                  ) : null
-                }
-              >
-                {data.waitingList.length === 0 ? (
-                  <p className="oks-d-empty">No comments are waiting. New ones show here first.</p>
-                ) : (
-                  <ul className="oks-d-comments">
-                    {data.waitingList.map((c) => (
-                      <li key={c.id}>
-                        <span className="oks-d-avatar" aria-hidden="true">
-                          {initials(c.author)}
-                        </span>
-                        <span className="oks-d-comment-words">
-                          <span>
-                            <b>{c.author}</b>
-                            {` · on ${c.entryTitle} · `}
-                            <time dateTime={c.at} title={full(c.at)}>
-                              {when(c.at)}
-                            </time>
-                          </span>
-                          <q>{c.text}</q>
-                        </span>
-                        <span className="oks-d-comment-actions">
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="soft"
-                            color="success"
-                            aria-label={`Approve the comment by ${c.author}`}
-                            isDisabled={busy !== null}
-                            onPress={() => void approve(c.id)}
-                          >
-                            <Icon name="check" className="oks-d-btn-icon" />
-                          </Button>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="bordered"
-                            aria-label={`Reply to ${c.author} in the Inbox`}
-                            href="/admin/inbox"
-                          >
-                            <Icon name="reply" className="oks-d-btn-icon" />
-                          </Button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DCard>
-            ) : null}
-          </div>
-        ) : null}
-
-        {data.drafts.length > 0 || data.activity.length > 0 || can.posts || can.pages ? (
-          <div className="oks-d-row">
-            {can.posts || can.pages ? (
-              <DCard
-                id="drafts-title"
-                icon="doc"
-                title="Continue writing"
-                sub="Your drafts and planned posts"
-                aside={
-                  <a
-                    className="oks-d-link"
-                    href={can.posts ? "/admin/posts?status=draft" : "/admin/pages?status=draft"}
-                  >
-                    All drafts
-                  </a>
-                }
-              >
-                {data.drafts.length === 0 ? (
-                  <p className="oks-d-empty">
-                    No drafts. Anything you start and do not publish waits here.
-                  </p>
-                ) : (
-                  <ul className="oks-d-drafts" aria-label="Continue writing">
-                    {data.drafts.map((d) => (
-                      <li key={d.id}>
-                        <span className="oks-d-draft-mark" data-type={d.type} aria-hidden="true" />
-                        <span className="oks-d-draft-words">
-                          <b>{d.title || "(no title)"}</b>
-                          <span>
-                            <Chip
-                              size="sm"
-                              variant="soft"
-                              color={d.status === "scheduled" ? "primary" : "default"}
-                            >
-                              {d.status === "scheduled" ? "Scheduled" : "Draft"}
-                            </Chip>
-                            {d.status === "scheduled" && d.scheduledAt ? (
-                              <span>
-                                Goes live{" "}
-                                <time dateTime={d.scheduledAt} title={full(d.scheduledAt)}>
-                                  {full(d.scheduledAt)}
-                                </time>
-                              </span>
-                            ) : (
-                              <span>
-                                Edited{" "}
-                                <time dateTime={d.updatedAt} title={full(d.updatedAt)}>
-                                  {when(d.updatedAt)}
-                                </time>
-                                {d.words > 0 ? ` · ${number(d.words)} words` : ""}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="bordered"
-                          href={d.href}
-                          aria-label={`Open ${d.title || "the draft"}`}
-                        >
-                          Open
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DCard>
-            ) : null}
-            {data.website ? (
-              <DCard
-                id="activity-title"
-                icon="history"
-                title="Recent activity"
-                sub="What happened on your website"
-              >
-                {data.activity.length === 0 ? (
-                  <p className="oks-d-empty">
-                    Nothing yet. Publishing, uploads and new people show here.
-                  </p>
-                ) : (
-                  <ul className="oks-d-activity">
-                    {data.activity.map((a) => (
-                      <li key={a.key}>
-                        <span className="oks-d-activity-icon" data-kind={a.kind} aria-hidden="true">
-                          <Icon
-                            name={
-                              a.kind === "published"
-                                ? "globe"
-                                : a.kind === "uploaded"
-                                  ? "photo"
-                                  : a.kind === "joined"
-                                    ? "user"
-                                    : "database"
-                            }
-                          />
-                        </span>
-                        <span className="oks-d-activity-words">
-                          <span>
-                            {a.kind === "published" ? (
-                              <>
-                                {`${a.who === user.name ? "You" : a.who} published `}
-                                {a.href ? <a href={a.href}>{a.what}</a> : a.what}
-                              </>
-                            ) : a.kind === "uploaded" ? (
-                              `${a.who === user.name ? "You" : a.who} uploaded ${a.what}`
-                            ) : a.kind === "joined" ? (
-                              `${a.who} joined as ${/^[aeiou]/.test(a.what) ? "an" : "a"} ${a.what}`
-                            ) : (
-                              a.what
-                            )}
-                          </span>
-                          <small>{a.where}</small>
-                        </span>
-                        <time dateTime={a.at} title={full(a.at)}>
-                          {when(a.at)}
-                        </time>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DCard>
-            ) : null}
-          </div>
-        ) : null}
-
-        {data.website && s ? (
-          <div className="oks-d-row">
-            <DCard
-              id="website-title"
-              icon="globe"
-              title="Your website"
-              aside={<span className="oks-d-online">Online</span>}
-            >
-              <div className="oks-d-site-preview" aria-hidden="true">
-                <span className="oks-d-site-dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <b>{data.siteName}</b>
-                <span className="oks-d-site-line" />
-              </div>
-              <dl className="oks-d-facts">
-                <div>
-                  <dt>Theme</dt>
-                  <dd>{data.website.theme}</dd>
-                </div>
-                <div>
-                  <dt>Last change</dt>
-                  <dd>
-                    {data.website.lastChange
-                      ? when(data.website.lastChange)
-                      : "Nothing published yet"}
-                  </dd>
-                </div>
-              </dl>
-              <span className="oks-d-two">
-                {can.themes ? (
-                  <Button
-                    variant="bordered"
-                    href="/admin/themes"
-                    startContent={<Icon name="palette" className="oks-d-btn-icon" />}
-                  >
-                    Edit look
-                  </Button>
-                ) : null}
-                <Button
-                  color="primary"
-                  href="/"
-                  target="_blank"
-                  rel="noopener"
-                  startContent={<Icon name="external" className="oks-d-btn-icon" />}
-                >
-                  View site
-                </Button>
-              </span>
-            </DCard>
-            <DCard
-              id="health-title"
-              icon="pulse"
-              title="Website health"
-              sub={s.health ?? "Not checked yet"}
-              aside={
-                <a className="oks-d-link" href="/admin/tools/health">
-                  Details
-                </a>
-              }
-            >
-              <div className="oks-d-health-state">
-                <Chip size="sm" variant="soft" color={healthy ? "success" : "warning"}>
-                  {healthy ? "Good" : "Needs attention"}
-                </Chip>
-              </div>
-              <ul className="oks-d-checks">
-                <li data-ok={updates?.ok ? "true" : "false"}>
-                  <Icon name={updates?.ok ? "done" : "warn"} className="oks-d-check-icon" />
-                  <span>{updates?.text}</span>
-                  {updates?.href ? (
-                    <a className="oks-d-link" href={updates.href}>
-                      {updates.action}
-                    </a>
-                  ) : null}
-                </li>
-                <li data-ok={s.certificate === "none" ? "false" : "true"}>
-                  <Icon
-                    name={s.certificate === "none" ? "warn" : "done"}
-                    className="oks-d-check-icon"
-                  />
-                  <span>Secure connection</span>
-                  <b>{s.certificate === "none" ? "Off" : "On"}</b>
-                </li>
-                <li data-ok={s.lastBackup ? "true" : "false"}>
-                  <Icon name={s.lastBackup ? "done" : "warn"} className="oks-d-check-icon" />
-                  <span>Backups</span>
-                  <b>
-                    {s.lastBackup
-                      ? s.nextBackup
-                        ? "Daily"
-                        : when(s.lastBackup)
-                      : s.nextBackup
-                        ? "Daily, none yet"
-                        : "None yet"}
-                  </b>
-                </li>
-              </ul>
-            </DCard>
-          </div>
-        ) : null}
-
-        {can.posts ? (
-          <DCard
-            id="posts-title"
-            icon="pen"
-            title="Recent posts"
-            sub="The latest posts on your website"
-            className="oks-d-posts"
-            aside={
-              <span className="oks-d-posts-tools">
-                <span className="oks-d-tabs" role="group" aria-label="Show">
-                  {(["all", "published", "scheduled", "draft"] as const).map((t) => (
-                    <Button
-                      key={t}
-                      size="sm"
-                      variant={postTab === t ? "bordered" : "ghost"}
-                      aria-pressed={postTab === t}
-                      onPress={() => setPostTab(t)}
-                    >
-                      {t === "all" ? "All" : t === "draft" ? "Drafts" : capital(t)}
-                    </Button>
-                  ))}
-                </span>
-                <Button size="sm" variant="bordered" href="/admin/posts">
-                  See all posts
-                </Button>
-              </span>
-            }
+        <section className="oks-d-addcard" aria-labelledby="addcard-title">
+          <span className="oks-d-tile">
+            <Icon name="plus" />
+          </span>
+          <span>
+            <b id="addcard-title">Add a card</b>
+            Put back a card you hid. Plugins can offer their own cards here later, like orders or
+            bookings.
+          </span>
+          <Button
+            size="sm"
+            {...(editing ? { color: "primary" as const } : { variant: "bordered" as const })}
+            onPress={() => setPanelOpen(true)}
           >
-            {posts.length === 0 ? (
-              <p className="oks-d-empty">
-                {data.posts.length === 0
-                  ? "No posts yet. Your first one shows here."
-                  : "None of these."}
-              </p>
-            ) : (
-              <Table
-                aria-label="Recent posts"
-                removeWrapper
-                selectionMode="none"
-                rows={posts}
-                getRowKey={(row: PostRow) => row.id}
-                columns={[
-                  {
-                    key: "title",
-                    header: "Title",
-                    render: (row: PostRow) => (
-                      <a className="oks-d-post-title" href={row.href}>
-                        {row.title || "(no title)"}
-                      </a>
-                    ),
-                  },
-                  {
-                    key: "author",
-                    header: "Author",
-                    render: (row: PostRow) => (
-                      <span className="oks-d-author">
-                        <span className="oks-d-avatar" data-size="sm" aria-hidden="true">
-                          {initials(row.author)}
-                        </span>
-                        {row.author.split(" ")[0]}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "category",
-                    header: "Category",
-                    render: (row: PostRow) => row.category || "—",
-                  },
-                  {
-                    key: "date",
-                    header: "Date",
-                    render: (row: PostRow) => (row.date ? day(row.date) : "—"),
-                  },
-                  ...(stats
-                    ? [
-                        {
-                          key: "views",
-                          header: "Views",
-                          render: (row: PostRow) => (row.views === null ? "—" : number(row.views)),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: "comments",
-                    header: "Comments",
-                    render: (row: PostRow) =>
-                      row.status === "published" ? number(row.comments) : "—",
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    render: (row: PostRow) => (
-                      <Chip size="sm" variant="soft" color={STATUS[row.status] ?? "default"}>
-                        {capital(row.status)}
-                      </Chip>
-                    ),
-                  },
-                ]}
-              />
-            )}
-          </DCard>
-        ) : null}
+            {editing ? "Add a card" : "Browse cards"}
+          </Button>
+        </section>
+        <AddCardPanel
+          isOpen={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          items={items}
+          layout={layout}
+          onLayout={change}
+        />
       </div>
     </AdminFrame>
   );

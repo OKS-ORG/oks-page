@@ -935,3 +935,428 @@
     display: none;
   }
 }
+
+/* ---------- The cards in the person's order and widths (dashboard-edit.html, approved 11 Dec 2026) ---------- */
+/* Twelve columns; each card says how many it takes at each width, and the last card of a row takes the rest. */
+.oks-d-grid {
+  --oks-sortable-columns: repeat(12, minmax(0, 1fr));
+  --oks-sortable-gap: var(--oks-d-gap);
+  --oks-sortable-line: var(--oks-color-primary);
+  display: grid;
+  grid-template-columns: var(--oks-sortable-columns);
+  gap: var(--oks-d-gap);
+  min-width: 0;
+}
+.oksSortable.oks-d-grid {
+  display: block;
+}
+.oks-d-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-d-cell > *,
+.oks-d-cell-in,
+.oks-d-editable,
+.oks-d-editable-card,
+.oks-d-editable-card > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.oks-d-cell-in,
+.oks-d-editable,
+.oks-d-editable-card {
+  display: flex;
+  flex-direction: column;
+}
+.oks-d-cell[data-fill="1"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="1"]) {
+  grid-column: span 1;
+}
+.oks-d-cell[data-fill="2"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="2"]) {
+  grid-column: span 2;
+}
+.oks-d-cell[data-fill="3"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="3"]) {
+  grid-column: span 3;
+}
+.oks-d-cell[data-fill="4"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="4"]) {
+  grid-column: span 4;
+}
+.oks-d-cell[data-fill="5"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="5"]) {
+  grid-column: span 5;
+}
+.oks-d-cell[data-fill="6"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="6"]) {
+  grid-column: span 6;
+}
+.oks-d-cell[data-fill="7"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="7"]) {
+  grid-column: span 7;
+}
+.oks-d-cell[data-fill="8"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="8"]) {
+  grid-column: span 8;
+}
+.oks-d-cell[data-fill="9"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="9"]) {
+  grid-column: span 9;
+}
+.oks-d-cell[data-fill="10"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="10"]) {
+  grid-column: span 10;
+}
+.oks-d-cell[data-fill="11"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="11"]) {
+  grid-column: span 11;
+}
+.oks-d-cell[data-fill="12"],
+.oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill="12"]) {
+  grid-column: span 12;
+}
+@media (max-width: 1279px) {
+  .oks-d-cell[data-fill-mid="1"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="1"]) {
+    grid-column: span 1;
+  }
+  .oks-d-cell[data-fill-mid="2"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="2"]) {
+    grid-column: span 2;
+  }
+  .oks-d-cell[data-fill-mid="3"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="3"]) {
+    grid-column: span 3;
+  }
+  .oks-d-cell[data-fill-mid="4"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="4"]) {
+    grid-column: span 4;
+  }
+  .oks-d-cell[data-fill-mid="5"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="5"]) {
+    grid-column: span 5;
+  }
+  .oks-d-cell[data-fill-mid="6"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="6"]) {
+    grid-column: span 6;
+  }
+  .oks-d-cell[data-fill-mid="7"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="7"]) {
+    grid-column: span 7;
+  }
+  .oks-d-cell[data-fill-mid="8"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="8"]) {
+    grid-column: span 8;
+  }
+  .oks-d-cell[data-fill-mid="9"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="9"]) {
+    grid-column: span 9;
+  }
+  .oks-d-cell[data-fill-mid="10"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="10"]) {
+    grid-column: span 10;
+  }
+  .oks-d-cell[data-fill-mid="11"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="11"]) {
+    grid-column: span 11;
+  }
+  .oks-d-cell[data-fill-mid="12"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-mid="12"]) {
+    grid-column: span 12;
+  }
+}
+@media (max-width: 1100px) {
+  .oks-d-cell[data-fill-narrow="1"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="1"]) {
+    grid-column: span 1;
+  }
+  .oks-d-cell[data-fill-narrow="2"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="2"]) {
+    grid-column: span 2;
+  }
+  .oks-d-cell[data-fill-narrow="3"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="3"]) {
+    grid-column: span 3;
+  }
+  .oks-d-cell[data-fill-narrow="4"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="4"]) {
+    grid-column: span 4;
+  }
+  .oks-d-cell[data-fill-narrow="5"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="5"]) {
+    grid-column: span 5;
+  }
+  .oks-d-cell[data-fill-narrow="6"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="6"]) {
+    grid-column: span 6;
+  }
+  .oks-d-cell[data-fill-narrow="7"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="7"]) {
+    grid-column: span 7;
+  }
+  .oks-d-cell[data-fill-narrow="8"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="8"]) {
+    grid-column: span 8;
+  }
+  .oks-d-cell[data-fill-narrow="9"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="9"]) {
+    grid-column: span 9;
+  }
+  .oks-d-cell[data-fill-narrow="10"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="10"]) {
+    grid-column: span 10;
+  }
+  .oks-d-cell[data-fill-narrow="11"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="11"]) {
+    grid-column: span 11;
+  }
+  .oks-d-cell[data-fill-narrow="12"],
+  .oks-d-grid .oksSortableItem:has(> .oks-d-cell-in > [data-fill-narrow="12"]) {
+    grid-column: span 12;
+  }
+}
+
+/* ---------- Edit dashboard ---------- */
+.oks-d-editbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--oks-radius-lg);
+  border: 1px solid var(--oks-color-primary-200);
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-fg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-d-editbar .oks-d-tile {
+  flex: none;
+  background: var(--oks-color-surface);
+}
+.oks-d-editbar p {
+  margin: 0;
+}
+.oks-d-phone-words {
+  display: none;
+}
+.oks-d[data-editing="true"] .oks-d-setup {
+  opacity: 0.55;
+}
+/* A dashed outline round each card, and the tool strip on its top edge. */
+.oks-d-editable {
+  position: relative;
+  border-radius: var(--oks-radius-xl);
+  outline: 1.5px dashed var(--oks-color-primary-300);
+  outline-offset: 0;
+}
+.oks-d-editable[data-moving="true"] {
+  outline-style: solid;
+  outline-color: var(--oks-color-primary);
+}
+.oks-d-editable-card {
+  user-select: none;
+}
+.oks-d-tools {
+  position: absolute;
+  z-index: 2;
+  top: -17px;
+  inset-inline-end: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 34px;
+  border-radius: var(--oks-radius-md);
+  border: 1px solid var(--oks-color-border);
+  background: var(--oks-color-surface);
+  box-shadow: var(--oks-shadow-sm);
+}
+.oks-d-tools .oksButton {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}
+/* oks-ui Sortable's handle sits at the start of the strip. */
+.oks-d-grid .oks-d-handle {
+  position: absolute;
+  z-index: 3;
+  top: -15px;
+  margin: 0;
+  width: 30px;
+  height: 30px;
+}
+.oks-d-grid .oksSortableItem {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: var(--oks-radius-xl);
+}
+.oks-d-phone-only {
+  display: none;
+}
+/* The handle's place: the strip's width from the end, plus its own. */
+.oks-d-grid .oksSortableItem:has(.oks-d-wide-only) .oks-d-handle {
+  inset-inline-end: calc(14px + 2px + 30px + 2px + 30px + 2px + 1px);
+}
+.oks-d-grid .oksSortableItem:not(:has(.oks-d-wide-only)) .oks-d-handle {
+  inset-inline-end: calc(14px + 2px + 30px + 2px + 1px);
+}
+/* Room above each card for its tool strip. */
+.oks-d[data-editing="true"] .oks-d-grid > .oksSortableList {
+  row-gap: calc(var(--oks-d-gap) + 16px);
+  padding-top: 16px;
+}
+
+/* The row under the cards: put back a card you hid. */
+.oks-d-addcard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--oks-radius-xl);
+  border: 1.5px dashed var(--oks-color-border-strong);
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-d-addcard .oks-d-tile {
+  flex: none;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  color: var(--oks-color-fg-muted);
+}
+.oks-d-addcard > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.oks-d-addcard b {
+  display: block;
+  color: var(--oks-color-fg);
+  font-size: 14px;
+}
+.oks-d-addcard .oksButton {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* ---------- Add a card ---------- */
+.oks-ac-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.oks-ac-intro {
+  margin: 0 0 6px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.oks-ac-body h3 {
+  margin: 10px 0 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.oks-ac-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--oks-color-border);
+  border-radius: var(--oks-radius-lg);
+}
+.oks-ac-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.oks-ac-list li + li {
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-ac-list .oks-d-tile {
+  flex: none;
+  background: var(--oks-color-neutral-soft);
+  color: var(--oks-color-fg-muted);
+}
+.oks-ac-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.oks-ac-words small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-ac-on {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-ac-on .oks-d-btn-icon {
+  color: var(--oks-color-success-600);
+}
+.oks-ac-empty {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--oks-color-border-strong);
+  border-radius: var(--oks-radius-lg);
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.oks-ac-plugins {
+  display: flex;
+  gap: 10px;
+}
+.oks-ac-plugins .oks-d-btn-icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--oks-color-primary);
+}
+.oks-ac-plugins b {
+  color: var(--oks-color-fg);
+}
+.oks-ac-foot {
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .oks-d-wide-words,
+  .oks-d-grid .oks-d-handle,
+  .oks-d-wide-only {
+    display: none;
+  }
+  .oks-d-phone-words {
+    display: inline;
+  }
+  .oks-d-phone-only {
+    display: inline-flex;
+  }
+  .oks-d-tools {
+    padding-inline-start: 2px;
+  }
+  .oks-d-editbar {
+    align-items: flex-start;
+  }
+  .oks-d-addcard {
+    flex-wrap: wrap;
+  }
+  .oks-d-addcard .oksButton {
+    flex: 1 1 100%;
+  }
+  /* On a phone the panel is a sheet from the bottom with round top corners. */
+  .oks-ac {
+    border-radius: var(--oks-radius-xl) var(--oks-radius-xl) 0 0;
+  }
+}

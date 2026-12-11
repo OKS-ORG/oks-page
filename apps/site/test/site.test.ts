@@ -1423,9 +1423,9 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       .getByRole("table", { name: "Recent posts" })
       .getByRole("row", { name: /Hello world/ })
       .waitFor();
-    const numbers = (
-      await page.getByRole("group", { name: "Your website in numbers" }).innerText()
-    ).replace(/\s+/g, " ");
+    const numbers = (await page.locator(".oks-d-number").allInnerTexts())
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(numbers).toContain("Posts 1 1 live · 0 drafts");
     expect(numbers).toContain("Comments waiting 0 none waiting");
     expect(await page.locator("footer").innerText()).toMatch(/Made with .+/);
@@ -1530,9 +1530,11 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const draft = String(((await made.json()) as { id: string }).id);
     try {
       await page.reload();
-      const numbers = page.getByRole("group", { name: "Your website in numbers" });
+      const numbers = page.locator(".oks-d-number").first();
       await numbers.waitFor();
-      const text = (await numbers.innerText()).replace(/\s+/g, " ");
+      const text = (await page.locator(".oks-d-number").allInnerTexts())
+        .join(" ")
+        .replace(/\s+/g, " ");
       expect(text).toContain("Visitors 360");
       expect(text).toContain("Page views 900");
       expect(text.match(/↑ 20\.0%/g)).toHaveLength(2);
@@ -1576,8 +1578,77 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       await db.run("delete from stats_daily where site_id = ?", [siteId]);
       await db.run("delete from comments where id = ?", [comment]);
       await page.close();
+      // This sign-in is not counted against the tests after this one (five tries per address in five minutes).
+      await db.run("delete from rate_limits");
     }
   });
+
+  test("DASH-02: Edit dashboard: a card hidden, moved from the keyboard and made wider stays so for that person; Add a card puts it back; arrows on a phone; Reset to default; never a reload", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    const order = () => page.locator(".oks-d-grid h2").allInnerTexts();
+    const saved = async () =>
+      (await db.run("select value from settings where key like 'dashboard:%'")).length;
+    try {
+      const before = await order();
+      expect(before.at(-1)).toBe("Recent posts");
+      await page.evaluate(() => Object.assign(window, { stayed: true }));
+      await page.getByRole("button", { name: "Edit dashboard" }).click();
+      await page.getByText("Editing your dashboard.").waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      // Hide a card.
+      await page.getByRole("button", { name: "Hide Website health" }).click();
+      await expect.poll(order).not.toContain("Website health");
+      // Move a card to the start from the keyboard: pick it up, Home, put it down.
+      await page.getByRole("button", { name: "Move Recent posts", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Space");
+      await expect.poll(async () => (await order())[0]).toBe("Recent posts");
+      // Make a card wider: from half to two thirds.
+      await page
+        .getByRole("button", { name: "Make Continue writing wider or narrower (now half)" })
+        .click();
+      await page
+        .getByRole("button", { name: "Make Continue writing wider or narrower (now two thirds)" })
+        .waitFor();
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.getByRole("button", { name: "Edit dashboard" }).waitFor();
+      expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+      // Saved for this person: the page loaded again shows the same.
+      await expect.poll(saved).toBe(1);
+      await page.reload();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+      await page.evaluate(() => Object.assign(window, { stayed: true }));
+      expect((await order())[0]).toBe("Recent posts");
+      expect(await order()).not.toContain("Website health");
+      // Add a card puts the hidden one back, at the end.
+      await page.getByRole("button", { name: "Browse cards" }).click();
+      const panel = page.getByRole("dialog", { name: "Add a card" });
+      await panel.getByRole("button", { name: "Add Website health" }).click();
+      await expect.poll(async () => (await order()).at(-1)).toBe("Website health");
+      await panel.getByText("No hidden cards.", { exact: false }).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      // On a phone the arrows move a card.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Edit dashboard" }).click();
+      await page.getByRole("button", { name: "Move Website health up" }).click();
+      await expect.poll(async () => (await order()).at(-2)).toBe("Website health");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      // Reset to default: every card back in its place, nothing kept.
+      await page.getByRole("button", { name: "Reset to default" }).click();
+      await expect.poll(order).toEqual(before);
+      await expect.poll(saved).toBe(0);
+      expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    } finally {
+      await db.run("delete from settings where key like 'dashboard:%'");
+      await page.close();
+      await db.run("delete from rate_limits");
+    }
+  }, 120_000);
 });
 
 // These tests sign in and open many pages while the whole workspace runs at once, so they get more time.

@@ -122,6 +122,8 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/admin/appearance/route.ts":
     'export { DELETE, GET, PUT } from "oks-page/api-appearance";\n',
   "app/api/admin/attention/route.ts": 'export { GET } from "oks-page/api-attention";\n',
+  "app/api/admin/dashboard-layout/route.ts":
+    'export { DELETE, GET, PUT } from "oks-page/api-dashboard-layout";\n',
   "app/api/admin/lock/route.ts": 'export { POST } from "oks-page/api-lock-route";\n',
   "app/api/admin/unlock/route.ts": 'export { POST } from "oks-page/api-unlock-route";\n',
   "app/api/admin/starter-content/route.ts":

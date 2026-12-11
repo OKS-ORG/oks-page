@@ -9,8 +9,10 @@ import {
   lastGoodBackup,
   listBlockedStyles,
   loadActiveThemeVersion,
+  loadDashboardLayout,
   loadGeneralSettings,
   loadPrivacySettings,
+  type DashboardLayout,
 } from "@oks-page/core";
 import { backupContext } from "./backup-context";
 import {
@@ -35,6 +37,8 @@ const DAY = 86_400_000;
 
 export interface DashboardData {
   siteName: string;
+  /** The person's own order, widths and hidden cards (Edit dashboard); empty when they never changed it. */
+  layout: DashboardLayout;
   /** The site's time zone, or null when it is automatic (each person's own browser). */
   timeZone: string | null;
   /** Every page and post that is not in the trash, entries still in draft (any type), and files in the media library. */
@@ -300,6 +304,7 @@ export async function loadDashboard(
         )
       )[0]?.["at"];
   return {
+    layout: await loadDashboardLayout(runner, siteId, viewer.userId),
     visitors,
     waitingList: cards && viewer.canModerate ? await waitingComments(runner, siteId) : [],
     drafts: cards ? await draftCards(runner, siteId, viewer.userId, viewer.canEditAny) : [],

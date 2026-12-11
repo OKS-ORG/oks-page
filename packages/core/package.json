@@ -30,6 +30,10 @@
       "types": "./dist/appearance.d.ts",
       "default": "./dist/appearance.js"
     },
+    "./dashboard-layout": {
+      "types": "./dist/dashboard-layout.d.ts",
+      "default": "./dist/dashboard-layout.js"
+    },
     "./timezone": {
       "types": "./dist/timezone.d.ts",
       "default": "./dist/timezone.js"
