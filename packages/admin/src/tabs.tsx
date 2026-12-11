@@ -176,16 +176,47 @@ export interface FooterInfo {
   text?: string;
   /** The site's name, for the "© year" line. */
   site?: string;
+  /** How the site is: "All systems working", or what is broken with a link to it. Left out for those who cannot act. */
+  status?: { ok: boolean; text: string; href?: string };
+  /** Links at the end (What's new, Privacy), after Help centre and Docs. */
+  links?: { label: string; href: string }[];
 }
 
 /** The line at the bottom of every screen (the approved design; D112: the owner can hide it, and then nothing is passed). */
 export function ShellFooter({ info }: { info: FooterInfo }) {
+  const links = [
+    ...(info.helpHref ? [{ label: "Help centre", href: info.helpHref }] : []),
+    ...(info.docsHref ? [{ label: "Docs", href: info.docsHref }] : []),
+    ...(info.links ?? []),
+  ];
+  const sep = <span className="oks-footer-sep" aria-hidden="true" />;
   return (
     <footer className="oks-footer">
+      {info.status ? (
+        <>
+          {info.status.href ? (
+            <a
+              className="oks-footer-status"
+              data-ok={info.status.ok ? "true" : "false"}
+              href={info.status.href}
+            >
+              {info.status.text}
+            </a>
+          ) : (
+            <span className="oks-footer-status" data-ok={info.status.ok ? "true" : "false"}>
+              {info.status.text}
+            </span>
+          )}
+          {sep}
+        </>
+      ) : null}
       {info.site ? (
-        <span>
-          © {new Date().getFullYear()} {info.site}
-        </span>
+        <>
+          <span>
+            © {new Date().getFullYear()} {info.site}
+          </span>
+          {sep}
+        </>
       ) : null}
       <span>
         {info.text ?? (
@@ -195,10 +226,13 @@ export function ShellFooter({ info }: { info: FooterInfo }) {
           </>
         )}
       </span>
-      {info.helpHref || info.docsHref ? (
+      {links.length > 0 ? (
         <nav aria-label="Help links" className="oks-footer-links">
-          {info.helpHref ? <a href={info.helpHref}>Help centre</a> : null}
-          {info.docsHref ? <a href={info.docsHref}>Docs</a> : null}
+          {links.map((l) => (
+            <a key={l.label} href={l.href}>
+              {l.label}
+            </a>
+          ))}
         </nav>
       ) : null}
     </footer>

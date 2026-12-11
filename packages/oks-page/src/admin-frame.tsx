@@ -311,6 +311,9 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
     }),
     [user.name, user.email, user.photo, hints.roleLabel, lockNow],
   );
+  // The site's state, for those who look after it: from the bell's lines, where what is broken is red.
+  const manages = navHas(nav, "settings");
+  const broken = bell.items?.find((n) => n.tone === "err");
   const footer = useMemo(
     () => ({
       product: brand.name || product,
@@ -318,8 +321,29 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       ...(hints.site?.name ? { site: hints.site.name } : {}),
       ...(brand.footerText ? { text: brand.footerText } : {}),
       ...(brand.helpHref ? { helpHref: brand.helpHref } : {}),
+      ...(manages && bell.items
+        ? {
+            status: broken
+              ? { ok: false, text: "Something is not working", href: broken.href }
+              : { ok: true, text: "All systems working" },
+            links: [
+              { label: "What's new", href: "/admin/tools/updates" },
+              { label: "Privacy", href: "/admin/settings/privacy" },
+            ],
+          }
+        : {}),
     }),
-    [brand.name, brand.footerText, brand.helpHref, product, version, hints.site?.name],
+    [
+      brand.name,
+      brand.footerText,
+      brand.helpHref,
+      product,
+      version,
+      hints.site?.name,
+      manages,
+      bell.items,
+      broken,
+    ],
   );
   const shellBrand = useMemo(
     () =>

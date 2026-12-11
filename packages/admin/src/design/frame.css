@@ -566,6 +566,9 @@ html:has(.oks-admin .oks-header) {
   font-weight: 400;
   color: var(--oks-color-fg-muted);
   white-space: nowrap;
+  /* A long line of the owner's own wraps instead of spilling out (the approved design). */
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
 .oks-footer-version {
   margin-inline-start: 6px;
@@ -580,12 +583,47 @@ html:has(.oks-admin .oks-header) {
   display: flex;
   gap: 20px;
 }
+/* The site's state (the approved design): a green dot and "All systems working", or what is broken in red. */
+.oks-footer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--oks-color-success-700);
+}
+.oks-footer-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px var(--oks-color-success-soft);
+}
+.oks-footer .oks-footer-status[data-ok="false"] {
+  color: var(--oks-color-danger-700);
+}
+.oks-footer-status[data-ok="false"]::before {
+  box-shadow: 0 0 0 3px var(--oks-color-danger-soft);
+}
+.oks-footer-sep {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--oks-color-border);
+}
 .oks-footer a {
   color: inherit;
   text-decoration: none;
 }
 .oks-footer a:hover {
   color: var(--oks-color-primary-text);
+}
+
+/* No footer links below 1000 px (the approved design). */
+@media (max-width: 1000px) {
+  .oks-footer-links {
+    display: none;
+  }
 }
 
 /* ---------- Drawer menu (tablet and phone) ---------- */
@@ -630,7 +668,8 @@ html:has(.oks-admin .oks-header) {
     flex-wrap: wrap;
     gap: 10px;
   }
-  .oks-footer-links {
+  .oks-footer-links,
+  .oks-footer-sep {
     display: none;
   }
 }

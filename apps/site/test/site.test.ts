@@ -3431,6 +3431,40 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("FR-09 the footer says how the site is, from the same lines as the bell, and its links open without loading the page", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      const answer = await page.request.get(site.base + "/api/admin/attention");
+      const items = ((await answer.json()) as { items: { kind: string; href: string }[] }).items;
+      const broken = items.find((n) => n.kind === "err");
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const footer = page.locator("footer.oks-footer");
+      const status = footer.locator(".oks-footer-status");
+      await status.waitFor();
+      if (broken) {
+        expect(await status.textContent()).toBe("Something is not working");
+        expect(await status.getAttribute("href")).toBe(broken.href);
+      } else {
+        expect(await status.textContent()).toBe("All systems working");
+        expect(await status.getAttribute("data-ok")).toBe("true");
+      }
+      await footer.getByText(/© \d{4}/).waitFor();
+      await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+      await footer.getByRole("link", { name: "What's new" }).click();
+      await page.waitForURL(site.base + "/admin/tools/updates");
+      expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(
+        true,
+      );
+      expect(await footer.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(
+        "/admin/settings/privacy",
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
   test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
