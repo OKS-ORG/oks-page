@@ -5744,10 +5744,16 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.getByRole("menuitemradio", { name: "Name A to Z" }).click();
       await card.getByRole("button", { name: "Order: Name A to Z" }).waitFor();
       await expect.poll(() => page.getByRole("region", { name: "Today" }).count()).toBe(0);
-      const names = await page.locator(".oks-tile-name").allInnerTexts();
-      expect(names).toEqual(
-        [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
-      );
+      // The old list stays on screen until the new order arrives, so wait for it (GitHub's slower machines read it first).
+      const inOrder = async () => {
+        const names = await page.locator(".oks-tile-name").allInnerTexts();
+        return (
+          names.length > 1 &&
+          names.join("|") ===
+            [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).join("|")
+        );
+      };
+      await expect.poll(inOrder).toBe(true);
       // The panel: arrows to the file before and after, Copy and Download.
       await page.locator(".oks-tile").nth(1).click();
       const panel = page.getByRole("region", { name: "File details" });
