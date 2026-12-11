@@ -3505,14 +3505,34 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await note.waitFor();
       expect(await note.getAttribute("class")).toContain("oks-note-success");
       // The approved soft green, with a thin green border.
-      const colours = await note.evaluate((e) => {
-        const c = getComputedStyle(e);
-        return [
-          c.getPropertyValue("--oks-toast-bg").trim(),
-          c.getPropertyValue("--oks-color-success-soft").trim(),
-        ];
+      // The colour drawn, against the kind's token turned into a colour the same way.
+      const surface = note.locator(".oksToastSurface");
+      const drawnAndWanted = (kind: string) =>
+        surface.evaluate((e, k) => {
+          const probe = document.createElement("i");
+          probe.style.color = getComputedStyle(e).getPropertyValue(`--oks-color-${k}-soft`);
+          e.append(probe);
+          const want = getComputedStyle(probe).color;
+          probe.remove();
+          return [getComputedStyle(e).backgroundColor, want];
+        }, kind);
+      const green = await drawnAndWanted("success");
+      expect(green[0]).toBe(green[1]);
+      // The words in the normal text colour, not oks-ui's green.
+      const words = await surface.locator(".oksToastMessage").evaluate((e) => {
+        const probe = document.createElement("i");
+        probe.style.color = getComputedStyle(e).getPropertyValue("--oks-color-fg");
+        e.append(probe);
+        const want = getComputedStyle(probe).color;
+        probe.remove();
+        return [getComputedStyle(e).color, want];
       });
-      expect(colours[0]).toBe(colours[1]);
+      expect(words[0]).toBe(words[1]);
+      // Another kind takes its own colour: the class decides, not oks-ui's own green.
+      await surface.evaluate((e) => e.classList.replace("oks-note-success", "oks-note-danger"));
+      const red = await drawnAndWanted("danger");
+      expect(red[0]).toBe(red[1]);
+      expect(red[0]).not.toBe(green[0]);
       const box = (await note.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(12);
       expect(box.x + box.width).toBeLessThanOrEqual(390 - 12 + 0.5);

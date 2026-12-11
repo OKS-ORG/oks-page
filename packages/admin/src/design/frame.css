@@ -1494,31 +1494,34 @@ html:has(.oks-admin .oks-header) {
     padding: 12px;
   }
 }
+/* oks-ui writes its own colours on the note itself, so the admin's go on the surface inside it, which draws them. */
+.oks-admin .oksToastSurface.oks-note {
+  --oks-toast-fg: var(--oks-color-fg);
+}
 .oks-admin .oksToast {
   --oks-toast-radius: var(--oks-radius-lg);
-  --oks-toast-fg: var(--oks-color-fg);
   --oks-toast-padding-x: 14px;
   --oks-toast-padding-y: 12px;
   --oks-toast-message-font-size: 14px;
   width: 100%;
   box-sizing: border-box;
 }
-.oks-admin .oksToast.oks-note-success {
+.oks-admin .oksToastSurface.oks-note-success {
   --oks-toast-bg: var(--oks-color-success-soft);
   --oks-toast-icon-fg: var(--oks-color-success-text);
   --oks-toast-border: color-mix(in srgb, var(--oks-color-success-text) 25%, transparent);
 }
-.oks-admin .oksToast.oks-note-info {
+.oks-admin .oksToastSurface.oks-note-info {
   --oks-toast-bg: var(--oks-color-info-soft);
   --oks-toast-icon-fg: var(--oks-color-info-text);
   --oks-toast-border: color-mix(in srgb, var(--oks-color-info-text) 25%, transparent);
 }
-.oks-admin .oksToast.oks-note-warning {
+.oks-admin .oksToastSurface.oks-note-warning {
   --oks-toast-bg: var(--oks-color-warning-soft);
   --oks-toast-icon-fg: var(--oks-color-warning-text);
   --oks-toast-border: color-mix(in srgb, var(--oks-color-warning-text) 25%, transparent);
 }
-.oks-admin .oksToast.oks-note-danger {
+.oks-admin .oksToastSurface.oks-note-danger {
   --oks-toast-bg: var(--oks-color-danger-soft);
   --oks-toast-icon-fg: var(--oks-color-danger-text);
   --oks-toast-border: color-mix(in srgb, var(--oks-color-danger-text) 25%, transparent);
