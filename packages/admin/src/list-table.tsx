@@ -37,6 +37,14 @@ export interface ListTableProps<Row extends Record<string, unknown>> {
   phoneCard?: (row: Row) => PhoneCard;
 }
 
+const PREVIOUS = "M15 6l-6 6 6 6";
+const NEXT = "M9 6l6 6-6 6";
+const icon = (d: string) => (
+  <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true" className="oks-list-arrow">
+    <path d={d} />
+  </svg>
+);
+
 const compare = (a: unknown, b: unknown): number => {
   if (a == null) return b == null ? 0 : 1;
   if (b == null) return -1;
@@ -109,41 +117,75 @@ export function ListTable<Row extends Record<string, unknown>>({
           {...(onSelectionChange ? { onSelectionChange } : {})}
         />
       </div>
-      <div className="oks-list-foot">
-        {/* Always on the screen, so a screen reader says the new count after a search, a filter, an order or a page. */}
-        <p className="oks-list-count" role="status">{`Showing ${first} to ${last} of ${total}`}</p>
-        {/* As on the approved board: Previous and Next are always there (greyed at the ends); with three pages or more the
-            numbers sit between them, so the last page is one press away (founder, 8 Dec). */}
-        <div className="oks-list-pages">
+      {phone ? (
+        // On a phone every list ends with one row: "‹ Previous · Page 1 of 6 · Next ›" (founder's rule), never numbers.
+        <div className="oks-list-foot" data-phone="true">
           <Button
             size="sm"
             variant="bordered"
             isDisabled={current <= 1}
             onPress={() => setPage(current - 1)}
+            startContent={icon(PREVIOUS)}
           >
             Previous
           </Button>
-          {pages >= 3 ? (
-            <Pagination
-              aria-label={`${label} pages`}
-              // oks-ui counts the pages itself from the rows and the page size.
-              total={total}
-              pageSize={PAGE_SIZE}
-              page={current}
-              onChange={setPage}
-              hideNavigation
-            />
-          ) : null}
+          <p className="oks-list-count" role="status">{`Page ${current} of ${pages}`}</p>
           <Button
             size="sm"
             variant="bordered"
             isDisabled={current >= pages}
             onPress={() => setPage(current + 1)}
+            endContent={icon(NEXT)}
           >
             Next
           </Button>
         </div>
-      </div>
+      ) : (
+        <div className="oks-list-foot">
+          {/* Always on the screen, so a screen reader says the new count after a search, a filter, an order or a page. */}
+          <p className="oks-list-count" role="status">
+            Showing{" "}
+            <b>
+              {first}–{last}
+            </b>{" "}
+            of {total}
+          </p>
+          {/* The approved board: arrows at both ends (greyed there), the page numbers between them once there are two. */}
+          <div className="oks-list-pages">
+            <Button
+              size="sm"
+              variant="bordered"
+              isIconOnly
+              aria-label="Previous page"
+              isDisabled={current <= 1}
+              onPress={() => setPage(current - 1)}
+            >
+              {icon(PREVIOUS)}
+            </Button>
+            {pages >= 2 ? (
+              <Pagination
+                aria-label={`${label} pages`}
+                // oks-ui counts the pages itself from the rows and the page size.
+                total={total}
+                pageSize={PAGE_SIZE}
+                page={current}
+                onChange={setPage}
+                hideNavigation
+              />
+            ) : null}
+            <Button
+              size="sm"
+              variant="bordered"
+              isIconOnly
+              aria-label="Next page"
+              isDisabled={current >= pages}
+              onPress={() => setPage(current + 1)}
+            >
+              {icon(NEXT)}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

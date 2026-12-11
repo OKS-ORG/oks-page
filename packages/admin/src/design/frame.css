@@ -687,6 +687,70 @@ html:has(.oks-admin .oks-header) {
   justify-content: space-between;
   gap: 12px;
 }
+/* The approved board (pages-list.html): quiet column names, 12 px rows apart, a light line under each. */
+.oks-admin .oks-list {
+  --oks-table-header-bg: var(--oks-color-canvas);
+  --oks-table-cell-x: 12px;
+  --oks-table-cell-y: 12px;
+  --oks-table-row-hover: #fafbfc;
+  --oks-table-row-selected: #f7f9ff;
+}
+.oks-admin .oks-list .oksTableHeaderCell {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--oks-color-fg-muted);
+}
+.oks-list-count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-list-count b {
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-list-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-list-pages .oksButton[data-size],
+.oks-admin .oks-list-pages .oksPaginationPage {
+  --oks-button-height: 32px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.oks-admin .oks-list-pages .oksPaginationPage {
+  border: 1px solid var(--oks-color-border);
+  background: var(--oks-color-surface);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-list-pages .oksPaginationPage[data-selected="true"] {
+  border-color: var(--oks-color-primary-100);
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary-700);
+}
+.oks-list-arrow {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* On a phone: one row, Previous at the start, "Page 1 of 6" in the middle, Next at the end. */
+.oks-list-foot[data-phone] {
+  flex-wrap: nowrap;
+}
+.oks-list-foot[data-phone] .oks-list-count {
+  white-space: nowrap;
+}
 
 /* ---------- Tab strip (open pages) ---------- */
 .oks-tabs {

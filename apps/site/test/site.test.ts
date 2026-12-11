@@ -2691,7 +2691,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     );
     await page.goto(site.base + "/admin/posts");
     await hydrated(page);
-    await page.getByText(`Showing 1 to 50 of ${others}`).waitFor();
+    await page.getByText(`Showing 1–50 of ${others}`).waitFor();
     await page.getByRole("table").getByRole("link", { name: "Long 260", exact: true }).waitFor();
     // The last page holds the oldest of them, which a list of the first 200 never showed.
     const pages = Math.ceil(others / 50);
@@ -2699,18 +2699,18 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       .getByRole("navigation", { name: "posts pages" })
       .getByRole("button", { name: `Go to page ${pages}`, exact: true })
       .click();
-    await page.getByText(`Showing ${(pages - 1) * 50 + 1} to ${others} of ${others}`).waitFor();
+    await page.getByText(`Showing ${(pages - 1) * 50 + 1}–${others} of ${others}`).waitFor();
     expect(new URL(page.url()).searchParams.get("page")).toBe(String(pages));
     // The search asks the server, starts again on page 1 and is kept in the address.
     await page.getByRole("searchbox", { name: "Search posts" }).fill("long 003");
-    await page.getByText("Showing 1 to 1 of 1").waitFor();
+    await page.getByText("Showing 1–1 of 1").waitFor();
     // The count is a status that was there all along, so a screen reader says the new one (audit Q5).
-    await page.getByRole("status").filter({ hasText: "Showing 1 to 1 of 1" }).waitFor();
+    await page.getByRole("status").filter({ hasText: "Showing 1–1 of 1" }).waitFor();
     await page.getByRole("table").getByRole("link", { name: "Long 003", exact: true }).waitFor();
     expect(new URL(page.url()).searchParams.get("q")).toBe("long 003");
     expect(new URL(page.url()).searchParams.get("page")).toBeNull();
     await page.reload();
-    await page.getByText("Showing 1 to 1 of 1").waitFor();
+    await page.getByText("Showing 1–1 of 1").waitFor();
     expect(await page.getByRole("searchbox", { name: "Search posts" }).inputValue()).toBe(
       "long 003",
     );
@@ -3465,6 +3465,31 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("FR-10 on a phone a list ends with one row, Previous, Page 1 of N, Next, and no page numbers", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const foot = page.locator(".oks-list-foot");
+      await foot
+        .getByRole("status")
+        .filter({ hasText: /^Page 1 of \d+$/ })
+        .waitFor();
+      expect(await foot.getByRole("button", { name: "Previous" }).isDisabled()).toBe(true);
+      await foot.getByRole("button", { name: "Next" }).waitFor();
+      expect(await foot.getByRole("navigation").count()).toBe(0);
+      // One row: everything in it sits on the same line, inside the screen.
+      const boxes = await foot
+        .locator(":scope > *")
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      expect(new Set(boxes.map((b) => Math.round(b.top + b.height / 2))).size).toBe(1);
+      expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
@@ -3508,9 +3533,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         .locator("svg circle")
         .evaluateAll((cs) => cs.map((c) => c.getAttribute("cy")));
       expect(new Set(dots).size).toBe(1);
-      // The foot: Previous and Next are always there, greyed at the ends.
-      expect(await page.getByRole("button", { name: "Previous" }).isDisabled()).toBe(true);
-      await page.getByRole("button", { name: "Next" }).waitFor();
+      // The foot: the arrows are always there, greyed at the ends.
+      expect(await page.getByRole("button", { name: "Previous page" }).isDisabled()).toBe(true);
+      await page.getByRole("button", { name: "Next page" }).waitFor();
       // Ticked rows: the bar, and one change for each.
       const tick = (title: string) =>
         page
