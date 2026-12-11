@@ -44,6 +44,7 @@ export async function startTestSite(entryBody: string): Promise<TestSite> {
 import "oks-ui/styles.css";
 import "${join(src, "design", "tokens.css")}";
 import "${join(src, "design", "frame.css")}";
+import "${join(src, "design", "dashboard.css")}";
 import { Shell } from "${join(src, "shell.tsx")}";
 import { ListTable } from "${join(src, "list-table.tsx")}";
 import { EntryEditor } from "${join(src, "entry-editor.tsx")}";

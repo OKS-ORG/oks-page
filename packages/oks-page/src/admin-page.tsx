@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { navFor } from "./admin-nav";
+import { navFor, navHas } from "./admin-nav";
 import { signedInMember } from "./admin-session";
 import { AdminDashboard } from "./admin-dashboard";
 import { loadDashboard } from "./dashboard-data";
@@ -18,16 +18,19 @@ export default async function AdminPage() {
   const me = await signedInMember();
   if (!me) redirect("/admin/login");
   const actor = await actorOf(me);
+  const nav = navFor((c) => actor.can(c));
   return (
     <AdminDashboard
       user={me.user}
-      nav={navFor((c) => actor.can(c))}
+      nav={nav}
       data={await loadDashboard(me.siteId, {
         userId: me.user.id,
         canManageSettings: actor.can("settings.manage"),
         canModerate: actor.can("comments.moderate"),
         canEditAny: actor.can("content.edit_any"),
         canReadPrivate: actor.can("content.read_private"),
+        canSeePosts: navHas(nav, "posts"),
+        cards: true,
       })}
     />
   );

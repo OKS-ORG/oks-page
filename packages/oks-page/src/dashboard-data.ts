@@ -8,10 +8,23 @@ import {
   healthLine,
   lastGoodBackup,
   listBlockedStyles,
+  loadActiveThemeVersion,
   loadGeneralSettings,
   loadPrivacySettings,
 } from "@oks-page/core";
 import { backupContext } from "./backup-context";
+import {
+  activityLines,
+  draftCards,
+  latestPosts,
+  visitorCards,
+  waitingComments,
+  type ActivityLine,
+  type DraftCard,
+  type PostRow,
+  type VisitorCards,
+  type WaitingComment,
+} from "./dashboard-cards";
 import { needsList, type NeedItem } from "./dashboard-needs";
 import { setupOf, type SetupState } from "./dashboard-setup";
 import { getRunner } from "./db";
@@ -65,11 +78,29 @@ export interface DashboardData {
     nextBackup: string | null;
     /** Days left on the certificate of the public address; "none" without an https address. */
     certificate: number | "none" | "unknown";
+    /** Size of the last good backup, in bytes. */
+    lastBackupSize: number;
   } | null;
+  /** Visitors, sources and the most visited pages, for people who see the statistics; null for others. */
+  visitors: VisitorCards | null;
+  /** The newest comments that wait, for people who decide on comments. */
+  waitingList: WaitingComment[];
+  /** Drafts and planned entries to go on with. */
+  drafts: DraftCard[];
+  /** What happened lately, for people who manage the site. */
+  activity: ActivityLine[];
+  /** The latest posts, for people who may open posts. */
+  posts: PostRow[];
+  /** The website card, for people who manage the site. */
+  website: { theme: string; lastChange: string | null } | null;
 }
 
 export interface DashboardViewer {
   userId: string;
+  /** May open the post list. */
+  canSeePosts?: boolean;
+  /** Read the cards of the dashboard screen too (the bell reads only what needs the person). */
+  cards?: boolean;
   canManageSettings: boolean;
   canModerate: boolean;
   /** May open and publish anyone's entries. */
@@ -105,7 +136,13 @@ async function systemOf(
     lastBackup: last ? new Date(last.createdAt).toISOString() : null,
     nextBackup: daily ? new Date(now < slot ? slot : slot + DAY).toISOString() : null,
     certificate: knownCertificate(),
+    lastBackupSize: last?.size ?? 0,
   };
+}
+
+/** The theme in use, or the built-in design when the site has none of its own. */
+async function themeName(siteId: string): Promise<string> {
+  return (await loadActiveThemeVersion(getRunner(), siteId))?.name ?? "Built-in design";
 }
 
 export async function loadDashboard(
@@ -252,7 +289,46 @@ export async function loadDashboard(
       })
     : null;
 
+  const cards = viewer.cards === true;
+  const visitors = cards && manages ? await orNull(visitorCards(runner, siteId, now)) : null;
+  const lastChange = !cards
+    ? null
+    : (
+        await runner.all(
+          `select max("updated_at") as "at" from "entries" where "site_id" = ? and "status" = 'published'`,
+          [siteId],
+        )
+      )[0]?.["at"];
   return {
+    visitors,
+    waitingList: cards && viewer.canModerate ? await waitingComments(runner, siteId) : [],
+    drafts: cards ? await draftCards(runner, siteId, viewer.userId, viewer.canEditAny) : [],
+    activity:
+      cards && manages
+        ? await activityLines(
+            runner,
+            siteId,
+            system?.lastBackup ? { at: system.lastBackup, size: system.lastBackupSize } : null,
+          )
+        : [],
+    posts:
+      cards && viewer.canSeePosts
+        ? await latestPosts(
+            runner,
+            siteId,
+            viewer.userId,
+            viewer.canReadPrivate,
+            visitors?.on === true,
+            now,
+          )
+        : [],
+    website:
+      cards && manages
+        ? {
+            theme: await themeName(siteId),
+            lastChange: lastChange == null ? null : toIso(lastChange),
+          }
+        : null,
     comments,
     siteName: general.siteName,
     timeZone: general.timeZone,

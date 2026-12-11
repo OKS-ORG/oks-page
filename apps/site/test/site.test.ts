@@ -1418,14 +1418,16 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const account = page.getByRole("button", { name: "Anna Administrator, account menu" });
     await account.waitFor();
     expect(await account.count()).toBe(1);
-    expect(
-      await page.getByRole("list", { name: "Continue where you left off" }).innerText(),
-    ).toContain("Hello world");
-    expect(
-      (await page.getByRole("group", { name: "Your content" }).innerText()).replace(/\s+/g, " "),
-    ).toBe(
-      "Pages 3 3 published Posts 1 1 published Comments waiting 0 None waiting Media 0 Nothing uploaded yet",
-    );
+    // The latest posts stand in the table at the foot; the number cards count what the site holds (step 304).
+    await page
+      .getByRole("table", { name: "Recent posts" })
+      .getByRole("row", { name: /Hello world/ })
+      .waitFor();
+    const numbers = (
+      await page.getByRole("group", { name: "Your website in numbers" }).innerText()
+    ).replace(/\s+/g, " ");
+    expect(numbers).toContain("Posts 1 1 live · 0 drafts");
+    expect(numbers).toContain("Comments waiting 0 none waiting");
     expect(await page.locator("footer").innerText()).toMatch(/Made with .+/);
     await page.close();
   });
@@ -1488,6 +1490,93 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await page.waitForURL("**/admin/login");
     expect(await page.getByText("Anna's Garden").count()).toBe(0);
     await context.close();
+  });
+
+  test("DASH-01: the dashboard's cards tell the truth: the last 30 days beside the 30 before, a comment approved in place without a reload, a draft with its time, and no sideways scroll on a phone", async () => {
+    const siteId = String((await db.run("select id from sites"))[0]!["id"]);
+    const post = String(
+      (
+        await db.run(
+          "select id from entries where type_key = 'post' and status = 'published' limit 1",
+        )
+      )[0]!["id"],
+    );
+    // 12 visitors and 30 views a day for the last 30 days, 10 and 25 for the 30 before: both 20 % up.
+    const DAY = 24 * 60 * 60 * 1000;
+    for (let i = 0; i < 60; i++) {
+      const day = new Date(Date.now() - i * DAY).toISOString().slice(0, 10);
+      for (const [kind, count] of [
+        ["visitors", i < 30 ? 12 : 10],
+        ["views", i < 30 ? 30 : 25],
+      ] as const)
+        await db.run(
+          "insert into stats_daily (site_id, day, kind, key, count) values (?, ?, ?, '', ?)",
+          [siteId, day, kind, count],
+        );
+    }
+    const comment = newId();
+    await db.run(
+      "insert into comments (id, site_id, entry_id, author_name, content, status, created_at) values (?, ?, ?, 'Dana', 'Lovely roses this year', 'pending', ?)",
+      [comment, siteId, post, new Date()],
+    );
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    const made = await page.request.post(site.base + "/api/admin/entries", {
+      headers: { origin: site.base },
+      data: { type: "post", title: "Bulbs for spring" },
+    });
+    expect(made.status()).toBe(200);
+    const draft = String(((await made.json()) as { id: string }).id);
+    try {
+      await page.reload();
+      const numbers = page.getByRole("group", { name: "Your website in numbers" });
+      await numbers.waitFor();
+      const text = (await numbers.innerText()).replace(/\s+/g, " ");
+      expect(text).toContain("Visitors 360");
+      expect(text).toContain("Page views 900");
+      expect(text.match(/↑ 20\.0%/g)).toHaveLength(2);
+      // The draft waits under Continue writing, with the full time on its words.
+      const drafts = page.getByRole("list", { name: "Continue writing" });
+      const row = drafts.getByRole("listitem").filter({ hasText: "Bulbs for spring" });
+      await row.waitFor();
+      expect(await row.locator("time[title]").count()).toBe(1);
+      expect(
+        await row.getByRole("link", { name: "Open Bulbs for spring" }).getAttribute("href"),
+      ).toBe(`/admin/posts/${draft}`);
+      // Approving a comment works in place: the page is not loaded again and the comment leaves the card.
+      await page.evaluate(() => Object.assign(window, { stayed: true }));
+      const waiting = page.getByRole("region", { name: "Comments waiting for you" });
+      await waiting.getByText("Lovely roses this year").waitFor();
+      await waiting.getByRole("button", { name: "Approve the comment by Dana" }).click();
+      await expect
+        .poll(
+          async () =>
+            (await db.run("select status from comments where id = ?", [comment]))[0]!["status"],
+        )
+        .toBe("approved");
+      await waiting.getByText("Lovely roses this year").waitFor({ state: "detached" });
+      expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+      // The health card leads to every check.
+      expect(
+        await page
+          .getByRole("region", { name: "Website health" })
+          .getByRole("link", { name: "Details" })
+          .getAttribute("href"),
+      ).toBe("/admin/tools/health");
+      // On a phone nothing makes the page wider than the screen.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await numbers.waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    } finally {
+      await page.request.delete(site.base + `/api/admin/entries/${draft}`, {
+        headers: { origin: site.base },
+      });
+      await db.run("delete from stats_daily where site_id = ?", [siteId]);
+      await db.run("delete from comments where id = ?", [comment]);
+      await page.close();
+    }
   });
 });
 
@@ -6784,9 +6873,6 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.getByText("Choose a time in the future.").first().waitFor();
 
     // The dates in the lists and on the dashboard are in the site's zone, not the browser's.
-    const updated = Number(
-      (await db.run("select updated_at from entries where id = ?", [id]))[0]!["updated_at"],
-    );
     await page.goto(`${site.base}/admin/posts`);
     // A post's date in the list is when it goes live: short words, with the full time, in the site's zone, on them.
     const goesLive = written(Date.parse("2091-03-10T04:00:00Z"), "Asia/Kolkata");
@@ -6799,10 +6885,10 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       .getByText("10 Mar 2091, 09:30")
       .waitFor();
     await page.goto(`${site.base}/admin`);
-    // The dashboard says how long ago; the full time, in the site's zone, is on the words.
+    // The dashboard's Continue writing card gives the time it goes live in the site's zone, also on the words.
     await page
-      .getByRole("list", { name: "Continue where you left off" })
-      .locator(`time[title="${written(updated, "Asia/Kolkata")}"]`)
+      .getByRole("list", { name: "Continue writing" })
+      .locator(`time[title="${goesLive}"]`)
       .first()
       .waitFor();
 
@@ -6845,12 +6931,10 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await expect
       .poll(() => away.getByLabel("Publish at").inputValue())
       .toBe(zonedBox(Date.parse("2091-03-10T04:00:00Z"), "Pacific/Kiritimati"));
-    const latest = Number(
-      (await db.run("select updated_at from entries where id = ?", [id]))[0]!["updated_at"],
-    );
     await away.goto(site.base + "/admin");
     await away
-      .locator(`time[title="${written(latest, "Pacific/Kiritimati")}"]`)
+      .getByRole("list", { name: "Continue writing" })
+      .locator(`time[title="${written(Date.parse("2091-03-10T04:00:00Z"), "Pacific/Kiritimati")}"]`)
       .first()
       .waitFor();
     // The same with a zone chosen for the site.
@@ -12546,7 +12630,7 @@ describe.skipIf(!findBrowser())(
         expect(sent.status, JSON.stringify(sent.json)).toBe(200);
         await page.goto(site.base + "/admin");
         await page
-          .getByRole("list", { name: "Needs attention" })
+          .getByRole("list", { name: /^(Steps left|Needs attention)$/ })
           .getByText("1 waiting for review", { exact: true })
           .waitFor();
         await page.goto(site.base + `/admin/posts/${id}`);
@@ -14409,8 +14493,11 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
 
   test("off until a test email is accepted: the note, a refused password keeps it off, the right one turns it on; the password never comes back; editors are refused (EM-01, EM-02, EM-05)", async () => {
     const page = await signedIn(owner);
-    // The dashboard says email is off, with a way to set it up; an editor does not get the note.
-    await page.getByText("Password reset and invitations by email are off.").waitFor();
+    // The dashboard says email is off, with a way to set it up (the chip's tooltip says why); an editor does not get the note.
+    await page
+      .getByRole("link", { name: "Set up email: Email is not set up" })
+      .and(page.locator('[title="Password reset and invitations by email are off."]'))
+      .waitFor();
     const editor = await signedIn(cara);
     expect(await editor.getByText("Email is not set up").count()).toBe(0);
     const api = (await editor.request.get(site.base + "/api/admin/settings/email")).status();
@@ -14493,7 +14580,10 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
       .getByText("Email is off. Password reset and invitations by email are off too.")
       .waitFor();
     await page.goto(site.base + "/admin");
-    await page.getByText("Password reset and invitations by email are off.").waitFor();
+    await page
+      .getByRole("link", { name: "Set up email: Email is not set up" })
+      .and(page.locator('[title="Password reset and invitations by email are off."]'))
+      .waitFor();
   });
 
   test("by email: an invitation, and a forgotten password with its link and the notice afterwards (spec 13, section 5)", async () => {
@@ -14731,8 +14821,12 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
       .first()
       .waitFor();
     await page.goto(site.base + "/admin");
-    await page.getByText("Emails are not going out", { exact: false }).waitFor();
-    await page.getByRole("link", { name: "Open the email settings" }).waitFor();
+    // The chip leads to the email settings; its tooltip says what went wrong.
+    const chip = page.getByRole("link", {
+      name: "Open the email settings: Emails are not going out",
+    });
+    await chip.waitFor();
+    expect(await chip.getAttribute("title")).toContain("The last 3 emails could not be sent.");
     expect(await axeViolations(page)).toEqual([]);
   });
 
@@ -17008,8 +17102,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.locator('[data-health="email-setup"]').waitFor();
     // The dashboard counts what needs the owner, and leads to all the checks.
     await owners.goto(site.base + "/admin");
-    await owners.getByText(/things? needs? you today\./).waitFor();
-    const line = owners.getByRole("link", { name: "See all checks" });
+    const health = owners.getByRole("region", { name: "Website health" });
+    await health.getByText(/\d+ things? needs? attention/).waitFor();
+    const line = health.getByRole("link", { name: "Details" });
     await line.waitFor();
     expect(await line.getAttribute("href")).toBe("/admin/tools/health");
     expect(await axeViolations(owners)).toEqual([]);

@@ -22,7 +22,8 @@
       "default": "./dist/layout-editor.js"
     },
     "./tokens.css": "./src/design/tokens.css",
-    "./frame.css": "./src/design/frame.css"
+    "./frame.css": "./src/design/frame.css",
+    "./dashboard.css": "./src/design/dashboard.css"
   },
   "dependencies": {
     "@oks-page/content-safety": "workspace:*",
@@ -42,6 +43,7 @@
     "dist",
     "src/design/tokens.css",
     "src/design/frame.css",
+    "src/design/dashboard.css",
     "src/logo.svg",
     "src/logo-dark.svg"
   ],
