@@ -3298,6 +3298,75 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("FR-06 Inbox, Insights and Themes have their own addresses; the old ones forward there with what follows the ?", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      for (const [old, now] of [
+        ["/admin/comments?status=held", "/admin/inbox?status=held"],
+        ["/admin/tools/statistics?days=30", "/admin/insights?days=30"],
+        ["/admin/settings/themes", "/admin/themes"],
+      ] as const) {
+        await page.goto(site.base + old);
+        await page.waitForURL(site.base + now);
+        await page.locator("main h1").first().waitFor();
+      }
+      // The menu goes to the new addresses at once.
+      const menu = page.locator(".oks-sidebar");
+      expect(await menu.getByRole("link", { name: /^Inbox/ }).getAttribute("href")).toBe(
+        "/admin/inbox",
+      );
+      expect(await menu.getByRole("link", { name: "Insights" }).getAttribute("href")).toBe(
+        "/admin/insights",
+      );
+      expect(await menu.getByRole("link", { name: "Themes" }).getAttribute("href")).toBe(
+        "/admin/themes",
+      );
+      // Each marks its own line in the menu.
+      await page.goto(site.base + "/admin/insights");
+      expect(await menu.getByRole("link", { name: "Insights" }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-07 the bell lists what needs the person, with a red dot while something waits; a line opens its screen without loading the page", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const answer = await page.request.get(site.base + "/api/admin/attention");
+      expect(answer.status()).toBe(200);
+      const items = ((await answer.json()) as { items: { title: string; href: string }[] }).items;
+      // A new test site has setup left (email at least), so the list is not empty.
+      expect(items.length).toBeGreaterThan(0);
+      const bell = page.getByRole("button", { name: `Things that need you, ${items.length}` });
+      await bell.waitFor();
+      expect(await page.locator(".oks-header-bell .oks-header-dot").count()).toBe(1);
+      await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+      await bell.click();
+      const list = page.getByRole("menu", { name: "Things that need you" });
+      await list.waitFor();
+      await page.getByText("Needs your attention").waitFor();
+      expect((await list.getByRole("menuitem").allTextContents()).length).toBe(items.length);
+      const first = items[0]!;
+      await list.getByRole("menuitem", { name: new RegExp(first.title) }).click();
+      await page.waitForURL(site.base + first.href);
+      expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(
+        true,
+      );
+      // Nobody signed in: no list.
+      const outsider = await browser.newPage();
+      expect((await outsider.request.get(site.base + "/api/admin/attention")).status()).toBe(401);
+      await outsider.close();
+    } finally {
+      await page.close();
+    }
+  });
+
   test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
@@ -3450,7 +3519,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       const screens = [
         "/admin",
         "/admin/pages",
-        "/admin/comments",
+        "/admin/inbox",
         "/admin/media",
         "/admin/tools/plugins",
         "/admin/tools/health",
@@ -3535,7 +3604,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         ).toEqual([]);
       }
       await page.setViewportSize({ width: 390, height: 844 });
-      for (const path of ["/admin", "/admin/comments", "/admin/settings/general"]) {
+      for (const path of ["/admin", "/admin/inbox", "/admin/settings/general"]) {
         await page.goto(site.base + path);
         await hydrated(page);
         const m = await page.evaluate(measure);
@@ -3645,7 +3714,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       "/admin/pages",
       "/admin/posts",
       "/admin/media",
-      "/admin/comments",
+      "/admin/inbox",
       "/admin/users",
       "/admin/settings/general",
     ]) {
@@ -8201,7 +8270,7 @@ describe.skipIf(!findBrowser())(
 
     test("theme packages: upload a theme file, read the report, use it, update it, go back, and remove it; files are served by fingerprint and never in the admin", async () => {
       const page = await signedIn(owner);
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("heading", { name: "Themes", level: 1 }).waitFor();
       await page.getByText("No themes are installed yet.").waitFor();
       for (const width of [1280, 390]) {
@@ -8292,7 +8361,7 @@ describe.skipIf(!findBrowser())(
       expect(packages.status).toBe(404);
 
       // A new version of the theme in use is used at once; going back restores the old one, at once too.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "maple-1.1.0.tgz",
@@ -8331,7 +8400,7 @@ describe.skipIf(!findBrowser())(
       expect(
         (await call(editor, "POST", "/api/admin/themes/default", { action: "use" })).status,
       ).toBe(403);
-      await editor.goto(site.base + "/admin/settings/themes");
+      await editor.goto(site.base + "/admin/themes");
       await editor.waitForURL((url) => url.pathname === "/admin");
       expect((await fetch(site.base + "/api/admin/themes")).status).toBe(401);
     });
@@ -8361,7 +8430,7 @@ describe.skipIf(!findBrowser())(
         revision: made.revision,
       });
       expect(saved.status).toBe(200);
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "maple-try.tgz",
@@ -8418,7 +8487,7 @@ describe.skipIf(!findBrowser())(
       expect(await missing.text()).not.toContain("Words for the try-out.");
 
       // Remove the theme again so the other tests start as before.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Remove Maple" }).click();
       await page.getByRole("button", { name: "Yes, remove Maple" }).click();
       await page.getByText("Maple is removed.").waitFor();
@@ -8450,7 +8519,7 @@ describe.skipIf(!findBrowser())(
           ],
         }),
       });
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "story-1.0.0.tgz",
@@ -8491,7 +8560,7 @@ describe.skipIf(!findBrowser())(
       expect(await page.getByText("#b45309").count()).toBe(0);
 
       // Put the site back as it was.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Use the built-in design" }).click();
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
@@ -8793,7 +8862,7 @@ describe.skipIf(!findBrowser())(
     test("saved sections in page content: place one as a copy or linked in the editor; a change published in Design reaches the page; deleting the section keeps the page the same", async () => {
       const page = await signedIn(owner);
       // A theme must be installed to publish a section (Publish belongs to a theme's design).
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "plain-1.0.0.tgz",
@@ -8935,7 +9004,7 @@ describe.skipIf(!findBrowser())(
         .toBe("Saved.");
 
       // Back to the built-in design, and remove the theme.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Use the built-in design" }).click();
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
@@ -12115,7 +12184,7 @@ describe.skipIf(!findBrowser())(
         expect(refused.status).toBe(400);
 
         // Switch them on in the admin.
-        await page.goto(site.base + "/admin/comments");
+        await page.goto(site.base + "/admin/inbox");
         await page.getByText("Comments are off", { exact: true }).waitFor();
         await page.getByRole("link", { name: "Turn them on" }).click();
         await page.waitForURL("**/admin/settings/**");
@@ -12143,7 +12212,7 @@ describe.skipIf(!findBrowser())(
         expect(await reader.getByText("Nice").count()).toBe(0);
 
         // The editor sees one comment waiting, and approves it.
-        await page.goto(site.base + "/admin/comments");
+        await page.goto(site.base + "/admin/inbox");
         const item = page.getByRole("list", { name: "Comments" }).getByRole("listitem");
         await item.first().waitFor();
         expect(await item.count()).toBe(1);
@@ -12230,7 +12299,7 @@ describe.skipIf(!findBrowser())(
           });
           expect(waits.status).toBe(200);
         }
-        await page.goto(site.base + "/admin/comments");
+        await page.goto(site.base + "/admin/inbox");
         await page.getByRole("button", { name: /A question from Cleo/ }).click();
         await one.getByRole("button", { name: "Approve and reply" }).click();
         await one.getByLabel("Your reply").fill("Yes, on Saturday.");
@@ -12785,7 +12854,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
       expect(await page.getByText("Hard to read").count()).toBe(0);
 
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "dusk-1.0.0.tgz",
@@ -12825,7 +12894,7 @@ describe.skipIf(!findBrowser())(
       await tickBox(page.getByLabel("Like the visitor's device (light or dark)"), true);
 
       // Back to the built-in design and remove Dusk: the warning is gone.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Use the built-in design" }).click();
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
@@ -12848,7 +12917,7 @@ describe.skipIf(!findBrowser())(
       expect(
         (await call(page, "PUT", "/api/admin/settings/theme", { mainColor: null })).status,
       ).toBe(200);
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "sun-1.0.0.tgz",
@@ -12884,7 +12953,7 @@ describe.skipIf(!findBrowser())(
       await page.reload();
       await weakButton.waitFor();
       // Put the site back as it was.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Use the built-in design" }).click();
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
@@ -12902,7 +12971,7 @@ describe.skipIf(!findBrowser())(
         tgz({
           "theme.json": JSON.stringify({ key, name: key.toUpperCase(), version: "1.0.0", rtl }),
         });
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       for (const [key, rtl] of [
         ["rtla", "untested"],
         ["rtlb", "supported"],
@@ -13011,7 +13080,7 @@ describe.skipIf(!findBrowser())(
 
     test("TH-67: the design screens use plain words: no screen says template, part, pattern, override or token", async () => {
       const page = await signedIn(owner);
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "maple-th67.tgz",
@@ -13030,7 +13099,7 @@ describe.skipIf(!findBrowser())(
         }
       ).themes.find((t) => t.name === "Maple")!.id;
       for (const path of [
-        "/admin/settings/themes",
+        "/admin/themes",
         `/admin/themes/${themeId}/preview`,
         "/admin/settings/look",
         "/admin/settings/site-editor",
@@ -13046,7 +13115,7 @@ describe.skipIf(!findBrowser())(
           `${path}: ${found ? words.slice(Math.max(0, found.index - 40), found.index + 60) : ""}`,
         ).toBeNull();
       }
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByRole("button", { name: "Use the built-in design" }).click();
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
@@ -13143,7 +13212,7 @@ describe.skipIf(!findBrowser())(
       const before = await (await fetch(site.base + "/")).text();
       expect(before).not.toContain("oks-site-title");
 
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "willow.tgz",
@@ -13459,7 +13528,7 @@ describe.skipIf(!findBrowser())(
           block("part", { name: "footer" }),
         ),
       });
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page
         .getByLabel("Theme file (.tgz)")
@@ -13544,7 +13613,7 @@ describe.skipIf(!findBrowser())(
           blocks: [block("paragraph", {}, [], words("Find us at the market"))],
         }),
       });
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page
         .getByLabel("Theme file (.tgz)")
@@ -13972,7 +14041,7 @@ describe.skipIf(!findBrowser())(
       expect((await call(editor, "GET", `/api/admin/themes/${birch.id}/export`)).status).toBe(403);
 
       await page.setViewportSize({ width: 1280, height: 900 });
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await page.getByText("Export Birch as a theme").click();
       await page.getByLabel("Name of the new theme").first().waitFor();
       const row = page
@@ -13989,7 +14058,7 @@ describe.skipIf(!findBrowser())(
       expect([file[0], file[1]]).toEqual([0x1f, 0x8b]);
 
       // It installs as a new theme (Birch itself is untouched) and draws the same front page.
-      await page.goto(site.base + "/admin/settings/themes");
+      await page.goto(site.base + "/admin/themes");
       await openInstall(page);
       await page.getByLabel("Theme file (.tgz)").setInputFiles({
         name: "birch-for-anna-1.0.0.tgz",

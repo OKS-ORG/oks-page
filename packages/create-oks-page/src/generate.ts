@@ -297,6 +297,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default, metadata } from ${from("comments-page")};\n`,
     },
     {
+      path: "app/admin/inbox/page.tsx",
+      content: `export { default, metadata } from ${from("inbox-page")};\n`,
+    },
+    {
       path: "app/admin/settings/screens/page.tsx",
       content: `export { default, metadata } from ${from("settings-screens-page")};\n`,
     },
@@ -431,6 +435,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default, metadata } from ${from("tools-statistics-page")};\n`,
     },
     {
+      path: "app/admin/insights/page.tsx",
+      content: `export { default, metadata } from ${from("insights-page")};\n`,
+    },
+    {
       path: "app/admin/tools/privacy/page.tsx",
       content: `export { default, metadata } from ${from("tools-privacy-page")};\n`,
     },
@@ -477,6 +485,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     {
       path: "app/api/admin/appearance/route.ts",
       content: `export { DELETE, GET, PUT } from ${from("api-appearance")};\n`,
+    },
+    {
+      path: "app/api/admin/attention/route.ts",
+      content: `export { GET } from ${from("api-attention")};\n`,
     },
     {
       path: "app/api/admin/starter-content/route.ts",
@@ -756,6 +768,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     {
       path: "app/admin/settings/themes/page.tsx",
       content: `export { default, metadata } from ${from("settings-themes-page")};\n`,
+    },
+    {
+      path: "app/admin/themes/page.tsx",
+      content: `export { default, metadata } from ${from("themes-page")};\n`,
     },
     {
       path: "app/admin/themes/[id]/preview/page.tsx",

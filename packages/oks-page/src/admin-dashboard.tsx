@@ -117,7 +117,7 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
           label: "Comments waiting",
           value: waiting.count,
           note: waiting.oldest ? `Oldest from ${when(waiting.oldest)}`.trim() : "None waiting",
-          href: "/admin/comments",
+          href: "/admin/inbox",
         }
       : {
           key: "drafts",

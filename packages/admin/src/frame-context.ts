@@ -21,6 +21,27 @@ export interface FrameValue {
   account: SidebarAccount | undefined;
   /** The round light/dark button of the header: whether the admin is dark now, and what a press does. */
   colorMode: ColorModeSwitch | undefined;
+  /** The header's bell: the things that need the person. */
+  bell: HeaderBell | undefined;
+}
+
+/** One thing that needs the person, in the bell's list; pressing it opens `href`. */
+export interface BellItem {
+  key: string;
+  title: string;
+  text: string;
+  href: string;
+  /** "err" for something broken, "warn" for something missing, "info" for the day's work. */
+  tone: "info" | "warn" | "err";
+  /** The mark of the line, as the dashboard draws it. */
+  icon: "mail" | "shield" | "refresh" | "comments" | "clock" | "warn";
+}
+
+/** The header's bell. `items` is null until the list has been read. */
+export interface HeaderBell {
+  items: BellItem[] | null;
+  /** Called when the list opens, so it can be read again. */
+  onOpen?: () => void;
 }
 
 /** The header's light/dark button. */

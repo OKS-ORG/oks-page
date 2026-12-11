@@ -22,7 +22,9 @@ import {
   PHONE_QUERY,
   type ColorModeSwitch,
   type FrameValue,
+  type HeaderBell,
 } from "./frame-context.js";
+import { BellButton } from "./bell.js";
 import { ShellFooter, TabStrip, type FooterInfo, type TabStripProps } from "./tabs.js";
 import {
   Breadcrumbs,
@@ -76,6 +78,8 @@ export interface ShellFrameProps {
   brand?: { name: string; logoUrl?: string };
   /** The round light/dark button in the header. Leave it out to draw none. */
   colorMode?: ColorModeSwitch;
+  /** The bell in the header: the things that need the person. Leave it out to draw none. */
+  bell?: HeaderBell;
   /** The screen: a `ShellScreen`. */
   children: ReactNode;
 }
@@ -136,6 +140,7 @@ export function ShellFrame({
   brand,
   siteLink,
   colorMode,
+  bell,
   children,
 }: ShellFrameProps) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
@@ -216,6 +221,7 @@ export function ShellFrame({
       section,
       account,
       colorMode,
+      bell,
     }),
     [
       wide,
@@ -229,6 +235,7 @@ export function ShellFrame({
       section,
       account,
       colorMode,
+      bell,
     ],
   );
   return (
@@ -392,6 +399,7 @@ export function ShellScreen({
                 : svg("M12 3h.4a7.5 7.5 0 0 0 7.9 12.4A9 9 0 1 1 12 3z", "oks-header-icon")}
             </Button>
           ) : null}
+          {frame?.bell ? <BellButton bell={frame.bell} /> : null}
           {frame?.account ? (
             <div className="oks-header-me">
               <AccountBlock account={frame.account} collapsed={phone} />

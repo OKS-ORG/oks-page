@@ -102,7 +102,7 @@ export function needsList(f: NeedFacts): NeedItem[] {
       text: f.comments.oldest ? "The oldest is from" : "Waiting for a decision",
       ...(f.comments.oldest ? { since: f.comments.oldest } : {}),
       action: "Open",
-      href: "/admin/comments",
+      href: "/admin/inbox",
     });
   if (f.waiting && f.waiting.count > 0)
     out.push({

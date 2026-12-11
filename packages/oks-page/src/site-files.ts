@@ -45,6 +45,7 @@ export const SITE_FILES: Record<string, string> = {
   "app/admin/content/[type]/[id]/page.tsx":
     'export { default, metadata } from "oks-page/entry-edit-page";\n',
   "app/admin/comments/page.tsx": 'export { default, metadata } from "oks-page/comments-page";\n',
+  "app/admin/inbox/page.tsx": 'export { default, metadata } from "oks-page/inbox-page";\n',
   "app/admin/settings/screens/page.tsx":
     'export { default, metadata } from "oks-page/settings-screens-page";\n',
   "app/admin/settings/languages/page.tsx":
@@ -96,6 +97,7 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/admin/bundle/route.ts": 'export { GET, POST } from "oks-page/api-bundle";\n',
   "app/admin/tools/statistics/page.tsx":
     'export { default, metadata } from "oks-page/tools-statistics-page";\n',
+  "app/admin/insights/page.tsx": 'export { default, metadata } from "oks-page/insights-page";\n',
   "app/admin/tools/privacy/page.tsx":
     'export { default, metadata } from "oks-page/tools-privacy-page";\n',
   "app/admin/tools/search/page.tsx":
@@ -119,6 +121,7 @@ export const SITE_FILES: Record<string, string> = {
     'export { default, metadata } from "oks-page/appearance-page";\n',
   "app/api/admin/appearance/route.ts":
     'export { DELETE, GET, PUT } from "oks-page/api-appearance";\n',
+  "app/api/admin/attention/route.ts": 'export { GET } from "oks-page/api-attention";\n',
   "app/api/admin/starter-content/route.ts":
     'export { POST } from "oks-page/api-starter-content";\n',
   "app/admin/account/profile/page.tsx":
@@ -225,6 +228,7 @@ export const SITE_FILES: Record<string, string> = {
     'export { GET, PUT } from "oks-page/api-settings-theme";\n',
   "app/admin/settings/themes/page.tsx":
     'export { default, metadata } from "oks-page/settings-themes-page";\n',
+  "app/admin/themes/page.tsx": 'export { default, metadata } from "oks-page/themes-page";\n',
   "app/admin/themes/[id]/preview/page.tsx":
     'export { default, metadata } from "oks-page/theme-preview-page";\n',
   "app/admin/themes/[id]/preview/frame/page.tsx":

@@ -42,7 +42,7 @@ export function ThemePreviewScreen({
             : `This is how your own pages would look with ${themeName}. Your site does not change: ${themeName} is not in use.`
         }
         actions={
-          <Button variant="bordered" href="/admin/settings/themes">
+          <Button variant="bordered" href="/admin/themes">
             Back to the themes
           </Button>
         }

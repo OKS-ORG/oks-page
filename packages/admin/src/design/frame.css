@@ -1029,3 +1029,79 @@ html:has(.oks-admin .oks-header) {
   border-radius: 16px;
   background: var(--oks-color-surface);
 }
+
+/* The bell (chosen by the founder, 11 Dec 2026): a round header button with a red dot while something waits, and a list of
+   what needs the person, each line with the dashboard's mark on a tint (red broken, amber missing, blue the day's work). */
+.oks-header-bell {
+  position: relative;
+}
+.oks-admin .oks-bell-menu {
+  width: min(360px, calc(100vw - 24px));
+}
+.oks-bell-head {
+  margin: 0;
+  padding: 8px 10px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--oks-color-fg);
+}
+.oks-bell-empty {
+  margin: 0;
+  padding: 10px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-bell-menu .oksDropdownItem {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.oks-bell-menu .oksDropdownItemWrapper {
+  min-width: 0;
+  gap: 2px;
+}
+.oks-bell-menu .oksDropdownItemTitle,
+.oks-bell-menu .oksDropdownItemDescription {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.oks-bell-menu .oksDropdownItemTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-bell-menu .oksDropdownItemDescription {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--oks-color-fg-muted);
+}
+.oks-bell-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary-700);
+}
+.oks-bell-icon[data-tone="warn"] {
+  background: var(--oks-color-warning-soft);
+  color: var(--oks-color-warning-700);
+}
+.oks-bell-icon[data-tone="err"] {
+  background: var(--oks-color-danger-soft);
+  color: var(--oks-color-danger-700);
+}
+.oks-bell-svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

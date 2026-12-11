@@ -128,7 +128,7 @@ export async function POST(request: Request) {
         .trim()
         .slice(0, 80),
       siteName: (await loadGeneralSettings(runner, siteId)).siteName,
-      link: `${siteOrigin(request)}/admin/comments`,
+      link: `${siteOrigin(request)}/admin/inbox`,
     });
     if (sent > 0) kickEmailJobs();
   } catch (error) {

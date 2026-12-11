@@ -107,7 +107,7 @@ export default async function SiteEditorPage() {
       ) : (
         <p>
           The site editor changes the layouts of the theme in use. Your site uses the built-in
-          design, or a theme without layouts. <a href="/admin/settings/themes">Choose a theme</a>.
+          design, or a theme without layouts. <a href="/admin/themes">Choose a theme</a>.
         </p>
       )}
     </AdminFrame>

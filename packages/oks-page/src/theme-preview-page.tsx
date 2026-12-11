@@ -40,7 +40,7 @@ export default async function ThemePreviewPage({ params }: Props) {
       title={`Try ${theme.name}`}
       breadcrumbs={[
         { label: "Settings" },
-        { label: "Themes", href: "/admin/settings/themes" },
+        { label: "Themes", href: "/admin/themes" },
         { label: "Try" },
       ]}
       ownHead

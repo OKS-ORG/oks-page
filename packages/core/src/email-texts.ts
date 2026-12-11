@@ -358,7 +358,7 @@ export const EMAIL_TEXTS: EmailTextDefinition[] = [
       post: "Spring in the garden",
       commenter: "Carla",
       count: "3 comments are",
-      link: "https://example.com/admin/comments",
+      link: "https://example.com/admin/inbox",
     },
   },
   {

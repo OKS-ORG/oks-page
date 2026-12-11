@@ -250,7 +250,7 @@ export function PrivacySettingsScreen({
               anyone&apos;s address: each visitor is a code made with a secret that changes every
               day, used to count them once that day and deleted the next day. Only daily totals are
               kept. Browsers that send &ldquo;do not track&rdquo; are not counted. See the totals in{" "}
-              <a href="/admin/tools/statistics">Tools &gt; Statistics</a>.
+              <a href="/admin/insights">Insights</a>.
             </>
           }
         >

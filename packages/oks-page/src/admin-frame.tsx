@@ -1,7 +1,13 @@
 "use client";
 // The admin shell: the menu with the account menu and Sign out (`AdminMenu`, drawn once by the layout), and one screen inside
 // it with its top bar, title and footer (`AdminFrame`, drawn by each screen).
-import { ShellFrame, ShellScreen, useInShellFrame } from "@oks-page/admin";
+import {
+  ShellFrame,
+  ShellScreen,
+  useInShellFrame,
+  type BellItem,
+  type HeaderBell,
+} from "@oks-page/admin";
 import { usePathname, useRouter } from "next/navigation";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import {
@@ -20,6 +26,7 @@ import { request } from "./admin-request";
 import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
 import { adminMove, useAdminMove } from "./admin-navigation";
+import type { NeedItem } from "./dashboard-needs";
 import { navIcon } from "./nav-icons";
 import { forgetAdminPage, noteAdminPage } from "./last-admin-page";
 
@@ -157,6 +164,37 @@ function useColorModeSwitch(): { dark: boolean; onToggle: () => void } {
 }
 
 /** A screen that wants the icon rail (an editor) tells the menu around it while it is shown. */
+/** "yesterday", "3 days ago": how long ago, in the reader's own words. */
+function ago(iso: string, now = Date.now()): string {
+  const days = Math.round((new Date(iso).getTime() - now) / 86_400_000);
+  return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(days, "day");
+}
+
+/**
+ * The header's bell (the founder's choice, 11 Dec 2026): the dashboard's "Needs attention" lines, read once when the admin
+ * opens, again when the bell is pressed, and again when the menu's own counts change (a comment decided, an update made).
+ */
+function useBell(commentsWaiting: number, updateWaiting: boolean): HeaderBell {
+  const [items, setItems] = useState<BellItem[] | null>(null);
+  const read = useCallback(() => {
+    void request<{ items: NeedItem[] }>("/api/admin/attention").then((answer) => {
+      if (!answer.ok || !answer.body) return;
+      setItems(
+        answer.body.items.map((n) => ({
+          key: n.key,
+          title: n.title,
+          text: n.since ? `${n.text} ${ago(n.since)}.` : n.text,
+          href: n.href,
+          tone: n.kind,
+          icon: n.icon,
+        })),
+      );
+    });
+  }, []);
+  useEffect(read, [read, commentsWaiting, updateWaiting]);
+  return useMemo(() => ({ items, onOpen: read }), [items, read]);
+}
+
 const RailContext = createContext<((on: boolean) => void) | null>(null);
 
 export interface AdminMenuProps {
@@ -193,6 +231,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
   }, []);
   const hints = useMenuHints();
   const colorMode = useColorModeSwitch();
+  const bell = useBell(hints.commentsWaiting, hints.updateWaiting);
   const move = useAdminMove();
   const place = placeOf(path);
   const shellNav = useMemo(
@@ -265,6 +304,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       account={account}
       siteLink={SITE_LINK}
       colorMode={colorMode}
+      {...(nav.length > 0 ? { bell } : {})}
       {...(hints.site ? { site: { ...hints.site, href: "/admin" } } : {})}
       selectedKey={nav.find((n) => n.covers?.includes(place))?.key ?? place}
       footer={footer}

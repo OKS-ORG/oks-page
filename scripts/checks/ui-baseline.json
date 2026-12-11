@@ -26,7 +26,7 @@
   "packages/oks-page/src/theme-preview-screen.tsx": 1,
   "packages/oks-page/src/themes-screen.tsx": 9,
   "packages/oks-page/src/tools-search-page.tsx": 3,
-  "packages/oks-page/src/tools-statistics-page.tsx": 3,
+  "packages/oks-page/src/insights-page.tsx": 3,
   "packages/oks-page/src/update-banner.tsx": 5,
   "packages/oks-page/src/updates-screen.tsx": 1
 }

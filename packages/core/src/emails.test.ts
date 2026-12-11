@@ -270,7 +270,7 @@ for (const { kind, open, skip } of openers) {
         postTitle: "Hello",
         commenter: "Carla",
         siteName: "Anna's Garden",
-        link: "https://garden.example/admin/comments",
+        link: "https://garden.example/admin/inbox",
       };
       const now = () => T.getTime();
       expect(await sendCommentWaitingEmails(db.runner, siteId, secrets, input, now)).toBe(2);
