@@ -160,6 +160,9 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
           .toBe(true);
       }
       await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+      // The header's bell asks the site what needs the person; leaving before the answer makes WebKit report the cut
+      // request as an error (as on the public pages, XB-01), so the test lets the dashboard finish first.
+      await page.waitForLoadState("networkidle");
       signedIn ??= await page.context().cookies();
     };
 

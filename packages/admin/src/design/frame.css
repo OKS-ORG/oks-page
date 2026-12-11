@@ -1273,3 +1273,85 @@ html:has(.oks-admin .oks-header) {
     box-shadow: none;
   }
 }
+
+/* The person menu (approved 10 Dec 2026, admin-lock-menu.html): who is signed in at the top, a line icon on each line,
+   a line before Lock now. */
+.oks-admin .oks-account-menu {
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  box-shadow: 0 16px 40px rgb(17 19 24 / 0.14);
+}
+.oks-account-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-account-menu-head > span:last-child {
+  min-width: 0;
+}
+.oks-account-menu-head b,
+.oks-account-menu-head small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-account-menu-head b {
+  font-size: 13px;
+  color: var(--oks-color-fg);
+}
+.oks-account-menu-head small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-account-menu .oksDropdownItem {
+  height: 38px;
+  min-height: 38px;
+  padding-block: 0;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--oks-color-fg);
+}
+.oks-account-menu .oksDropdownItem[data-hover="true"],
+.oks-account-menu .oksDropdownItem[data-focus-visible="true"],
+.oks-account-menu .oksDropdownItem:hover {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary-700);
+}
+.oks-account-menu-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--oks-color-fg-muted);
+}
+.oks-account-menu .oksDropdownItem[data-hover="true"] .oks-account-menu-icon,
+.oks-account-menu .oksDropdownItem:hover .oks-account-menu-icon {
+  color: var(--oks-color-primary);
+}
+/* On a phone the person menu runs the width of the screen, 12 px from each side. */
+@media (max-width: 760px) {
+  .oks-admin .oks-account-menu {
+    width: calc(100vw - 24px);
+  }
+}
+.oks-admin .oks-account-menu {
+  --oks-dropdown-gap: 0px;
+}
+.oks-account-menu .oksDropdownItemDivider {
+  margin: 6px 4px;
+}

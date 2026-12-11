@@ -44,6 +44,8 @@ export interface SidebarAccount {
   menu?: AccountAction[];
   /** The person's photo (Your account > Profile); without one their first letter is shown. */
   photo?: string;
+  /** Shown at the top of the open menu, under the name. */
+  email?: string;
 }
 
 /** A line of the account menu: a link, or something that happens here (such as signing out). */
@@ -52,6 +54,10 @@ export interface AccountAction {
   label: string;
   href?: string;
   onSelect?: () => void;
+  /** A 24 px line icon (an SVG path) before the words. */
+  icon?: string;
+  /** A line under it, apart from what follows. */
+  divider?: boolean;
 }
 
 /** The site being looked after, as a card above the menu (the approved design). */
@@ -280,18 +286,19 @@ export function AccountBlock({
       .slice(0, 2)
       .map((w) => w.slice(0, 1).toUpperCase())
       .join("") || "?";
+  const avatar = account.photo ? (
+    <span className="oks-avatar" aria-hidden="true" data-photo="">
+      {/* A 32 px photo from the site's own library: next/image would only add a resize round trip. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={account.photo} alt="" />
+    </span>
+  ) : (
+    <span className="oks-avatar" aria-hidden="true" data-initial={initial} />
+  );
   const content = (
     <span className="oks-account-line">
       {/* The letter is drawn by the style sheet: as text it would read "A Anna…", not the words the button's name says. */}
-      {account.photo ? (
-        <span className="oks-avatar" aria-hidden="true" data-photo="">
-          {/* A 32 px photo from the site's own library: next/image would only add a resize round trip. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={account.photo} alt="" />
-        </span>
-      ) : (
-        <span className="oks-avatar" aria-hidden="true" data-initial={initial} />
-      )}
+      {avatar}
       {collapsed ? null : (
         <span className="oks-account-text">
           <b>{account.name}</b>
@@ -331,12 +338,27 @@ export function AccountBlock({
           {content}
         </Button>
       </DropdownTrigger>
-      <DropdownMenu aria-label="Account">
+      <DropdownMenu
+        aria-label="Account"
+        classNames={{ base: "oks-account-menu" }}
+        topContent={
+          <div className="oks-account-menu-head">
+            {avatar}
+            <span>
+              <b>{account.name}</b>
+              {account.email ? <small>{account.email}</small> : null}
+            </span>
+          </div>
+        }
+      >
         {account.menu.map((a) => (
           <DropdownItem
             key={a.key}
+            textValue={a.label}
             {...(a.href ? { href: a.href } : {})}
             {...(a.onSelect ? { onAction: a.onSelect } : {})}
+            {...(a.icon ? { startContent: icon(a.icon, "oks-account-menu-icon") } : {})}
+            {...(a.divider ? { showDivider: true } : {})}
           >
             {a.label}
           </DropdownItem>
