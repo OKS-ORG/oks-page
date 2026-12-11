@@ -1,6 +1,6 @@
 // /admin/restore/<token>: the link in the email about a client's change to a live page (decision D60). It shows what would change and has
 // one button; opening the link changes nothing. For people who may publish; anyone else, or nobody signed in, is led away.
-import { describeClientEdit, isSetupDone } from "@oks-page/core";
+import { describeClientEdit, isSetupDone, loadGeneralSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -27,16 +27,28 @@ export default async function RestorePage({ params }: { params: Promise<{ token:
   if (!actor.can("content.publish_any")) redirect("/admin");
   const { token } = await params;
   const described = await describeClientEdit(runner, actor, member.siteId, siteSecrets(), token);
+  const { timeZone } = await loadGeneralSettings(runner, member.siteId);
+  // The small trail above the title (page-restore.html): Pages › the page.
+  const page = described.ok
+    ? [
+        {
+          label: described.view.title || "(no title)",
+          href: `/admin/pages/${described.view.entryId}`,
+        },
+      ]
+    : [];
   return (
     <AdminFrame
       title="Put the earlier version back"
+      ownHead={described.ok}
       breadcrumbs={[
         { label: "Pages", href: "/admin/pages" },
+        ...page,
         { label: "Put the earlier version back" },
       ]}
     >
       {described.ok ? (
-        <RestoreScreen token={token} view={described.view} />
+        <RestoreScreen token={token} view={described.view} timeZone={timeZone ?? null} />
       ) : (
         <p role="alert">{described.message}</p>
       )}

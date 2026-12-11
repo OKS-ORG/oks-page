@@ -2,6 +2,7 @@
 // section 5) once and gives them to the screens. A site that is not set up yet, or a database that cannot be read, simply gets
 // the product's own look: the admin must always open.
 import {
+  listContentTypes,
   adminBrand,
   agencyActive,
   appearanceCss,
@@ -163,7 +164,11 @@ async function loadPerson(): Promise<{
       const agency = await listLicences(runner, member.siteId, licencePublicKeys())
         .then((l) => agencyActive(l, host.replace(/:\d+$/, ""), new Date()))
         .catch(() => false);
-      menu.nav = navFor((c) => actor.can(c), { agency });
+      // The types the site made get their own lines (content-cakes.html).
+      const types = await listContentTypes(runner, member.siteId)
+        .then((all) => all.filter((t) => !t.builtIn).map((t) => ({ key: t.key, label: t.label })))
+        .catch(() => []);
+      menu.nav = navFor((c) => actor.can(c), { agency, types });
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {

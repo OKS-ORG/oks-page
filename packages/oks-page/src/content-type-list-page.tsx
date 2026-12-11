@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ContentListPage } from "./content-list-page";
+import { singularOf } from "./content-type-draft";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 
@@ -30,7 +31,9 @@ export default async function ContentTypeListPage({
       kind={{
         type,
         segment: `content/${type}`,
-        singular: (info?.label ?? type).toLowerCase(),
+        singular: singularOf(info?.label ?? type),
+        plural: (info?.label ?? type).toLowerCase(),
+        prefix: info?.urlPrefix ?? "",
         title: info?.label ?? "Content",
       }}
     />

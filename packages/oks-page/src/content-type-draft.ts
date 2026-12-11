@@ -69,3 +69,12 @@ export function countChanges(draft: Draft, saved: Draft | null): number {
     saved.fields.filter((f) => !after.has(f.key)).length
   );
 }
+
+/** One of a type, from its name for many: "Cakes" gives "cake", "Stories" "story", "Glass" and "News" stay. */
+export function singularOf(label: string): string {
+  const word = label.trim().toLowerCase();
+  if (/[^aeiou]ies$/.test(word)) return `${word.slice(0, -3)}y`;
+  if (/(ss|us|is|news)$/.test(word)) return word;
+  if (/(ches|shes|xes|sses)$/.test(word)) return word.slice(0, -2);
+  return word.endsWith("s") ? word.slice(0, -1) : word;
+}

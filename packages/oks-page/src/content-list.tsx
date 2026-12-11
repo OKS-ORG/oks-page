@@ -39,6 +39,10 @@ export interface ContentListProps {
   type: string;
   segment: string;
   singular: string;
+  /** The word for many of them ("cakes"), where it is not the screen's address ("content/cakes"). */
+  plural?: string;
+  /** A type the site made: what comes before its entries' names ("shop/"). */
+  prefix?: string;
   /** One page of the list, found by the server in the order asked for. */
   entries: ListedEntry[];
   /** How many match the view, the search and the filters, and which page this is. */
@@ -191,6 +195,9 @@ const plusIcon = (
 
 /** A small line icon of the lists (24 grid, drawn with the text colour). */
 /** The filter and sort buttons' small icons (the approved board). */
+/** The mark of a type the site made: the shape of its menu line. */
+const OWN_MARK =
+  "M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7 3h10M8 11h8M8 15h5";
 const FILTER_ICONS = {
   category: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   author: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
@@ -282,6 +289,8 @@ export function ContentList({
   type,
   segment,
   singular,
+  plural,
+  prefix = "",
   entries,
   total,
   page,
@@ -298,6 +307,9 @@ export function ContentList({
   extras = {},
   statsOn = false,
 }: ContentListProps) {
+  // A type the site made (content-cakes.html): simple rows, its own words, no author or date filters.
+  const own = type !== "page" && type !== "post";
+  const many = plural ?? segment;
   const when = useWhen(timeZone);
   // Posts have their own columns and filters (the Posts board); every other kind is listed as pages are.
   const posts = type === "post";
@@ -483,7 +495,7 @@ export function ContentList({
       if (!answer.ok) failed.push(`${quoted(row.title)}: ${answer.message}`);
     }
     const done = chosen.length - failed.length;
-    const name = (n: number) => `${n} ${n === 1 ? singular : segment}`;
+    const name = (n: number) => `${n} ${n === 1 ? singular : many}`;
     const said =
       what === "trash"
         ? `${name(done)} moved to the trash. You can restore ${done === 1 ? "it" : "them"} from there for 30 days.`
@@ -520,33 +532,25 @@ export function ContentList({
   }
 
   const inTrashView = view === "trash";
-  const counted =
-    allCount === 0
-      ? `No ${segment} yet.`
-      : `${allCount} ${allCount === 1 ? singular : segment}: ${
-          FILTERS.filter((f) => counts[f.key])
-            .map((f) => {
-              const words =
-                f.key === "draft" && counts[f.key] === 1 ? "draft" : f.label.toLowerCase();
-              return `${counts[f.key]} ${words}`;
-            })
-            .join(", ") || "none shown"
-        }.`;
   const purpose =
     type === "page"
       ? "The fixed parts of your site, such as Home, About and Contact."
       : type === "post"
         ? "News and articles for your blog, newest first."
-        : counted;
+        : `${allCount} ${allCount === 1 ? singular : many}, shown on your site under /${prefix}. A content type you made in Settings › Content types.`;
   const summary = [purpose, waitingLine(waiting)].filter(Boolean).join(" ");
   const selected = inTrashView ? "trash" : filter;
   const views = [
     { key: "all", label: "All", count: allCount },
-    // "Waiting for review" and "Private" are offered only when something is in them.
+    // "Waiting for review" and "Private" are offered only when something is in them; on a type the site made, Scheduled too.
     ...FILTERS.filter(
-      (f) => (f.key !== "pending" && f.key !== "private") || counts[f.key] || filter === f.key,
+      (f) =>
+        (f.key !== "pending" && f.key !== "private" && (f.key !== "scheduled" || !own)) ||
+        counts[f.key] ||
+        filter === f.key,
     ).map((f) => ({
       ...f,
+      ...(own && f.key === "pending" ? { label: "Review" } : {}),
       count: counts[f.key] ?? 0,
     })),
     { key: "trash", label: "Trash", count: trashed.length },
@@ -567,7 +571,7 @@ export function ContentList({
       <>
         <p className="oks-list-note">Things in the trash are deleted for good after 30 days.</p>
         <ListTable
-          label={`${segment} in the trash`}
+          label={`${many} in the trash`}
           rows={trashed.map((e) => ({ ...e, deleted: when(e.trashedAt) }))}
           getRowKey={(row) => row.id}
           columns={[
@@ -854,6 +858,42 @@ export function ContentList({
         menuColumn,
       ];
 
+  const ownCard = (row: Row) => ({
+    title: (
+      <span className="oks-l-phone">
+        <span className="oks-l-mark" data-own="" aria-hidden="true">
+          <LineIcon d={OWN_MARK} />
+        </span>
+        <span className="oks-l-phone-words">
+          <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
+            {row.title || "(no title)"}
+          </a>
+          <span className="oks-l-small">
+            {STATUS_WORDS[row.status] ?? row.status}
+            {" · "}
+            {dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone))}
+            {row.authorName ? ` · ${row.authorName.split(" ")[0]}` : ""}
+          </span>
+        </span>
+      </span>
+    ),
+    end: (
+      <span className="oks-l-own-end">
+        {statusColumn.render?.(row, { rowIndex: 0 })}
+        <RowMenu
+          title={row.title}
+          upright={false}
+          editHref={`/admin/${segment}/${row.id}`}
+          {...(row.status === "published"
+            ? { view: { label: "View", href: siteAddress(row) } }
+            : { view: { label: "Preview", href: `/preview/${row.id}` } })}
+          {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
+          onTrash={() => setTrashing(row)}
+        />
+      </span>
+    ),
+  });
+
   const liveList: ReactNode =
     allCount === 0 ? (
       <EmptyState
@@ -866,7 +906,7 @@ export function ContentList({
           <div className="oks-list-bulk" role="region" aria-label="Selected">
             <p>
               <span className="oks-l-tick" aria-hidden="true" />
-              {`${ticked.size} ${ticked.size === 1 ? singular : segment} selected`}
+              {`${ticked.size} ${ticked.size === 1 ? singular : many} selected`}
             </p>
             <span className="oks-row-actions">
               <Button
@@ -910,7 +950,7 @@ export function ContentList({
         ) : null}
         <ListTable
           key={ticks}
-          label={segment}
+          label={many}
           onSelectionChange={(keys) => setTicked(new Set([...keys].map(String)))}
           rows={entries as Row[]}
           getRowKey={(row) => row.id}
@@ -924,42 +964,47 @@ export function ContentList({
             pageSize: Number(address.per) || 50,
             onPageSizeChange: (size) => go({ per: size === 50 ? "" : String(size) }),
           }}
-          unit={total === 1 ? singular : segment}
-          phoneCard={(row) => ({
-            title: (
-              <span className="oks-l-phone">
-                {titleMark(row)}
-                <span className="oks-l-phone-words">
-                  {titleWords(row)}
-                  {statusColumn.render?.(row, { rowIndex: 0 })}
-                  <span className="oks-l-small">
-                    {posts
-                      ? dated(postMoment(row), (now) => postDate(row, now, zone))
-                      : dated(row.updatedAt, (now) =>
-                          listWhen(Date.parse(row.updatedAt), now, zone),
-                        )}
-                    {row.authorName ? ` by ${row.authorName.split(" ")[0]}` : ""}
-                  </span>
-                </span>
-              </span>
-            ),
-            end: (
-              <RowMenu
-                title={row.title}
-                upright={false}
-                editHref={`/admin/${segment}/${row.id}`}
-                {...(row.status === "published"
-                  ? { view: { label: "View", href: siteAddress(row) } }
-                  : { view: { label: "Preview", href: `/preview/${row.id}` } })}
-                {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
-                onTrash={() => setTrashing(row)}
-              />
-            ),
-          })}
+          unit={total === 1 ? singular : many}
+          cards={own}
+          phoneCard={(row) =>
+            own
+              ? ownCard(row)
+              : {
+                  title: (
+                    <span className="oks-l-phone">
+                      {titleMark(row)}
+                      <span className="oks-l-phone-words">
+                        {titleWords(row)}
+                        {statusColumn.render?.(row, { rowIndex: 0 })}
+                        <span className="oks-l-small">
+                          {posts
+                            ? dated(postMoment(row), (now) => postDate(row, now, zone))
+                            : dated(row.updatedAt, (now) =>
+                                listWhen(Date.parse(row.updatedAt), now, zone),
+                              )}
+                          {row.authorName ? ` by ${row.authorName.split(" ")[0]}` : ""}
+                        </span>
+                      </span>
+                    </span>
+                  ),
+                  end: (
+                    <RowMenu
+                      title={row.title}
+                      upright={false}
+                      editHref={`/admin/${segment}/${row.id}`}
+                      {...(row.status === "published"
+                        ? { view: { label: "View", href: siteAddress(row) } }
+                        : { view: { label: "Preview", href: `/preview/${row.id}` } })}
+                      {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
+                      onTrash={() => setTrashing(row)}
+                    />
+                  ),
+                }
+          }
         />
         {/* Always there (empty and hidden while something matches): a status that appears with its words is often not read. */}
         <p role="status" className={total === 0 ? undefined : "oks-sr-only"}>
-          {total === 0 ? `No ${segment} match that.` : ""}
+          {total === 0 ? `No ${many} match that.` : ""}
         </p>
       </>
     );
@@ -968,8 +1013,8 @@ export function ContentList({
     <TextField
       type="search"
       className="oks-list-search"
-      aria-label={`Search ${segment}`}
-      placeholder={`Search ${segment}`}
+      aria-label={`Search ${many}`}
+      placeholder={own ? `Find a ${singular}` : `Search ${many}`}
       startIcon={searchIcon}
       value={search}
       onChange={setSearch}
@@ -981,7 +1026,7 @@ export function ContentList({
       <ScreenHead
         title={screenTitle}
         subtitle={summary}
-        {...(canAdd && !inTrashView
+        {...(canAdd && !inTrashView && !own
           ? {
               phoneAction: (
                 <Button
@@ -1043,12 +1088,12 @@ export function ContentList({
       </Modal>
       <div
         className="oks-list-filter"
-        data-kind={posts ? "posts" : "pages"}
+        data-kind={own ? "own" : posts ? "posts" : "pages"}
         data-view={inTrashView ? "trash" : "live"}
       >
         {
           <Tabs
-            aria-label={`${segment} views`}
+            aria-label={`${many} views`}
             variant="underlined"
             color="primary"
             keyboardActivation="manual"
@@ -1079,10 +1124,10 @@ export function ContentList({
             ))}
           </Tabs>
         }
-        {inTrashView || phone ? null : (
+        {inTrashView || (phone && !own) ? null : (
           <div className="oks-list-find">
             {find}
-            <div className="oks-list-sort">
+            <div className="oks-list-sort" hidden={phone}>
               <ListFilter
                 label="Sort"
                 all={sortWords(SORTS[0]!)}
@@ -1096,7 +1141,7 @@ export function ContentList({
             </div>
           </div>
         )}
-        {inTrashView || phone ? null : (
+        {inTrashView || phone || own ? null : (
           <div className="oks-list-choosers">
             {posts ? (
               <ListFilter
@@ -1145,7 +1190,7 @@ export function ContentList({
       <Modal
         isOpen={importOpen && canAdd && !inTrashView}
         onClose={() => setImportOpen(false)}
-        title={`Import ${segment}`}
+        title={`Import ${many}`}
       >
         <Accordion selectionMode="single">
           <AccordionItem itemKey="csv" title="Import from a CSV file">

@@ -42,8 +42,12 @@ const PATHS: Record<string, string> = {
 };
 
 /** The icon of a menu entry, or undefined (the menu then shows the first letter). */
+/** A content type the site made: a stack of cards (one shape for every type; the board's cake is only Rosa's example). */
+const TYPE_PATH =
+  "M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7 3h10M8 11h8M8 15h5";
+
 export function navIcon(key: string): ReactNode | undefined {
-  const d = PATHS[key];
+  const d = key.startsWith("type:") ? TYPE_PATH : PATHS[key];
   if (!d) return undefined;
   return (
     <svg

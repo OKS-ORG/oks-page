@@ -46,6 +46,8 @@ export interface ListTableProps<Row extends Record<string, unknown>> {
   unit?: string;
   /** What each card shows on a phone. */
   phoneCard?: (row: Row) => PhoneCard;
+  /** The cards and the Previous / Page / Next row at every width, not only on a phone (content-cakes.html). */
+  cards?: boolean;
 }
 
 const PREVIOUS = "M15 6l-6 6 6 6";
@@ -75,9 +77,10 @@ export function ListTable<Row extends Record<string, unknown>>({
   paged,
   unit,
   phoneCard,
+  cards = false,
 }: ListTableProps<Row>) {
   const size = paged?.pageSize ?? PAGE_SIZE;
-  const phone = Boolean(useFrame()?.phone);
+  const phone = Boolean(useFrame()?.phone) || cards;
   const [ownPage, setOwnPage] = useState(1);
   const [ownSort, setOwnSort] = useState<ListSort | null>(null);
   const sort = givenSort !== undefined ? givenSort : ownSort;
@@ -97,7 +100,7 @@ export function ListTable<Row extends Record<string, unknown>>({
   const first = shown.length === 0 ? 0 : (current - 1) * size + 1;
   const last = shown.length === 0 ? 0 : first + shown.length - 1;
   return (
-    <div className="oks-list">
+    <div className="oks-list" data-cards={cards ? "" : undefined}>
       {phone ? (
         <ul className="oks-phone-cards" aria-label={label}>
           {shown.map((row, rowIndex) => (
@@ -135,7 +138,7 @@ export function ListTable<Row extends Record<string, unknown>>({
         <div className="oks-list-foot" data-phone="true">
           <Button
             size="sm"
-            variant="bordered"
+            variant={cards ? "ghost" : "bordered"}
             isDisabled={current <= 1}
             onPress={() => setPage(current - 1)}
             startContent={icon(PREVIOUS)}
@@ -145,7 +148,8 @@ export function ListTable<Row extends Record<string, unknown>>({
           <p className="oks-list-count" role="status">{`Page ${current} of ${pages}`}</p>
           <Button
             size="sm"
-            variant="bordered"
+            variant={cards ? "ghost" : "bordered"}
+            color={cards ? "primary" : "default"}
             isDisabled={current >= pages}
             onPress={() => setPage(current + 1)}
             endContent={icon(NEXT)}

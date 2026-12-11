@@ -10244,10 +10244,17 @@ describe.skipIf(!findBrowser())(
         await page
           .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Content types" })
           .waitFor();
-        // Pages and posts are listed as built in.
-        await page
-          .getByRole("navigation", { name: "Content types" })
-          .getByRole("button", { name: /^Page\s*Built in/ })
+        // Pages and posts are listed as built in (settings-content-types.html).
+        const rows = page.getByRole("list", { name: "Content types" });
+        await rows
+          .getByRole("listitem")
+          .filter({ hasText: /^Pages/ })
+          .getByText("Built in")
+          .waitFor();
+        await rows
+          .getByRole("listitem")
+          .filter({ hasText: /^Posts/ })
+          .getByText("Built in")
           .waitFor();
         await interactive(page);
         await page.getByRole("button", { name: "New content type" }).click();
@@ -10301,9 +10308,10 @@ describe.skipIf(!findBrowser())(
           },
         ]);
 
-        // The Content menu lists the new type, and its list opens.
+        // The side menu has a line for the new type under Content (content-cakes.html), and the Content page lists it.
         await page.goto(site.base + "/admin/content");
-        await page.getByRole("link", { name: "Gadget" }).click();
+        await page.locator(".oks-sidebar").getByRole("link", { name: "Gadget" }).waitFor();
+        await page.locator("main").getByRole("link", { name: "Gadget" }).click();
         await page.getByRole("heading", { name: "Gadget" }).first().waitFor();
 
         const made = await call(page, "POST", "/api/admin/entries", {
@@ -17116,8 +17124,22 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await owners.goto(site.base + href);
     await owners.getByRole("heading", { name: "Put the earlier version back", level: 1 }).waitFor();
-    if (process.env["OKS_SHOTS"])
-      await owners.screenshot({ path: `${process.env["OKS_SHOTS"]}/restore.png`, fullPage: true });
+    if (process.env["OKS_SHOTS"]) {
+      for (const [width, height] of [
+        [1280, 720],
+        [1180, 820],
+        [390, 844],
+        [1920, 1080],
+      ] as const) {
+        await owners.setViewportSize({ width, height });
+        await owners.waitForTimeout(400);
+        await owners.screenshot({
+          path: `${process.env["OKS_SHOTS"]}/restore-${width}.png`,
+          fullPage: true,
+        });
+      }
+      await owners.setViewportSize({ width: 1280, height: 720 });
+    }
     await owners.getByText(/Removed:.*We grow roses\./).waitFor();
     await owners.getByText(/Added:.*We sell cars now\./).waitFor();
     expect(await axeViolations(owners)).toEqual([]);

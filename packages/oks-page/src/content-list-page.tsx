@@ -28,6 +28,9 @@ export interface ContentKind {
   segment: string;
   singular: string;
   title: string;
+  /** A type the site made: the word for many ("cakes") and what comes before its entries' names ("shop/"). */
+  plural?: string;
+  prefix?: string;
 }
 
 type Params = Partial<Record<keyof ListAddress | "view", string | string[]>>;
@@ -104,12 +107,22 @@ export async function ContentListPage({
       ? await pendingCommentCount(getRunner(), member.siteId)
       : 0;
   return (
-    <AdminFrame title={kind.title} ownHead breadcrumbs={[{ label: kind.title }]}>
+    <AdminFrame
+      title={kind.title}
+      ownHead
+      // A type the site made shows the small trail "Content" above its title (content-cakes.html).
+      breadcrumbs={
+        kind.plural
+          ? [{ label: "Content", href: "/admin/content" }, { label: kind.title }]
+          : [{ label: kind.title }]
+      }
+    >
       <ContentList
         title={kind.title}
         type={kind.type}
         segment={kind.segment}
         singular={kind.singular}
+        {...(kind.plural ? { plural: kind.plural, prefix: kind.prefix ?? "" } : {})}
         entries={found.entries}
         total={found.total}
         page={found.page}

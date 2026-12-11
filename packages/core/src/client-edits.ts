@@ -361,6 +361,9 @@ export interface ClientEditView {
   /** True when the page was saved again after the client's change (restoring would replace that too). */
   savedSince: boolean;
   compare: RevisionCompare;
+  /** Who made the change and when (ISO), from its line in the log; null when the line is not kept any more. */
+  client: string | null;
+  at: string | null;
 }
 
 /** What a restore link shows: the page, and what would change. Nothing is changed by looking. */
@@ -385,6 +388,22 @@ export async function describeClientEdit(
   const compared = await compareRevision(runner, actor, siteId, read.entryId, read.copyId);
   if (!compared.ok)
     return { ok: false, code: "not_found", message: "The earlier version is not kept any more." };
+  // The change's line in the log says who made it and when.
+  const logged = (
+    await runner.all(
+      `select "detail", "created_at" from "audit_log" where "site_id" = ? and "action" = 'content.client_edit' and "target_id" = ?
+        order by "created_at" desc limit 50`,
+      [siteId, read.entryId],
+    )
+  ).find(
+    (r) => (parse(runner, r["detail"]) as { copyId?: unknown } | null)?.copyId === read.copyId,
+  );
+  const detail = logged ? ((parse(runner, logged["detail"]) ?? {}) as Record<string, unknown>) : {};
+  const loggedAt = logged
+    ? Number.isNaN(toMs(logged["created_at"]))
+      ? Date.parse(String(logged["created_at"]))
+      : toMs(logged["created_at"])
+    : Number.NaN;
   return {
     ok: true,
     view: {
@@ -392,6 +411,8 @@ export async function describeClientEdit(
       title: String(row["title"]),
       savedSince: Number(row["revision"]) > read.revisionAfter,
       compare: compared.compare,
+      client: typeof detail["client"] === "string" && detail["client"] ? detail["client"] : null,
+      at: Number.isNaN(loggedAt) ? null : new Date(loggedAt).toISOString(),
     },
   };
 }

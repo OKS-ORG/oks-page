@@ -538,3 +538,327 @@
 .oks-admin .oks-terms-box .oks-list-count {
   font-size: 13px;
 }
+
+/* ---------- A content type's list (content-cakes.html): one box of rows with lines between, the pager row inside it. ---------- */
+.oks-admin .oks-list[data-cards] .oks-phone-cards {
+  border: 1px solid var(--oks-color-border);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+}
+.oks-admin .oks-list[data-cards] .oks-phone-card {
+  border: 0;
+  border-bottom: 1px solid var(--oks-color-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+.oks-admin .oks-list[data-cards] .oks-phone-card:not([data-plain]) .oksCardBody {
+  align-items: center;
+  padding: 12px 14px;
+}
+.oks-admin .oks-list[data-cards] .oks-l-phone-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-list[data-cards] .oks-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+}
+.oks-admin .oks-list[data-cards] .oks-list-title:hover {
+  text-decoration: underline;
+}
+.oks-admin .oks-list[data-cards] .oks-l-small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-l-mark[data-own] {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-l-own-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-list[data-cards] .oks-list-foot {
+  padding: 4px 6px;
+  background: var(--oks-color-canvas);
+  border: 1px solid var(--oks-color-border);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+.oks-admin .oks-list[data-cards] .oks-list-foot .oksButton,
+.oks-admin .oks-list[data-cards] .oks-list-count {
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  /* The board's phone: the views without their counts, one wide New button, no Import. */
+  .oks-admin .oks-list-filter[data-kind="own"] .oks-tab-name .oksChip {
+    display: none;
+  }
+  .oks-admin .oks-list-filter[data-kind="own"] .oks-phone-cards {
+    margin: 0;
+  }
+  .oks-admin .oks-list[data-cards] .oks-l-own-end .oksChip {
+    display: none;
+  }
+  .oks-admin
+    main:has(.oks-list-filter[data-kind="own"])
+    .oks-title-actions
+    > .oksButton[data-variant="bordered"] {
+    display: none;
+  }
+  .oks-admin main:has(.oks-list-filter[data-kind="own"]) .oks-title-actions,
+  .oks-admin
+    main:has(.oks-list-filter[data-kind="own"])
+    .oks-title-actions
+    > .oksButton[data-color="primary"] {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- Settings › Content types (settings-content-types.html): two cards, words on the left, the rows on the right. ---------- */
+.oks-admin .oks-types {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-types-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 32px;
+  padding: 24px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-types-intro h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.oks-admin .oks-types-intro p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-types-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.oks-admin .oks-types-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-admin .oks-types-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 14px;
+}
+.oks-admin .oks-types-rows li + li {
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-types-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-types-rows li:not(:has(.oksChip)) .oks-types-mark {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-types-icon {
+  width: 16px;
+  height: 16px;
+}
+.oks-admin .oks-types-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-types-words strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-types-words small {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-types-rows .oksButton,
+.oks-admin .oks-types-rows .oksChip {
+  flex: none;
+}
+.oks-admin .oks-types-basics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.oks-admin .oks-types-label {
+  margin: 4px 0 -6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-types-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-types .oks-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-types .oks-set-actions p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+/* Beside the settings list the card is narrow below 1280 px: the words go above the rows (the board's 1180). */
+@media (max-width: 1279px) {
+  .oks-admin .oks-types-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-types-card {
+    padding: 16px;
+  }
+  .oks-admin .oks-types-basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Put the earlier version back (page-restore.html): the warning, then one card with the lines the client changed. ---------- */
+.oks-admin .oks-restore {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+/* The two buttons stay on one line; the words beside them wrap. */
+@media (min-width: 761px) {
+  .oks-admin main:has(.oks-restore) .oks-title-actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+.oks-admin .oks-restore-icon {
+  width: 16px;
+  height: 16px;
+}
+.oks-admin .oks-restore-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  gap: 32px;
+  padding: 24px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-restore-intro h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.oks-admin .oks-restore-intro p,
+.oks-admin .oks-restore-title {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-restore-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-restore-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-admin .oks-restore-lines li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-restore-lines li + li {
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-restore-lines li strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-restore-lines li[data-kind="removed"] {
+  background: var(--oks-color-danger-50);
+}
+.oks-admin .oks-restore-lines li[data-kind="removed"] strong {
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-restore-lines li[data-kind="added"] {
+  background: var(--oks-color-success-50);
+}
+.oks-admin .oks-restore-lines li[data-kind="added"] strong {
+  color: var(--oks-color-success-700);
+}
+@media (max-width: 1023px) {
+  .oks-admin .oks-restore-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-restore-card {
+    padding: 16px;
+  }
+  .oks-admin .oks-restore-lines li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  /* The board's phone: the trail leads to the page, so only the one wide button. */
+  .oks-admin main:has(.oks-restore) .oks-title-actions > .oksButton[data-variant="bordered"] {
+    display: none;
+  }
+  .oks-admin main:has(.oks-restore) .oks-title-actions,
+  .oks-admin main:has(.oks-restore) .oks-title-actions > .oksButton[data-color="primary"] {
+    flex: 1 1 100%;
+  }
+}

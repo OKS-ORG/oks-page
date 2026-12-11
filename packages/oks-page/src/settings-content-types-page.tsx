@@ -1,6 +1,7 @@
 // Settings > Content types, for a signed-in member who may manage content types.
 import { isSetupDone, listContentTypes } from "@oks-page/core";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
@@ -20,7 +21,10 @@ export default async function ContentTypesSettingsPage() {
   if (!actor.can("content_types.manage")) redirect("/admin");
   return (
     <SettingsFrame current="content-types">
-      <ContentTypesScreen initial={await listContentTypes(getRunner(), member.siteId)} />
+      <ContentTypesScreen
+        initial={await listContentTypes(getRunner(), member.siteId)}
+        host={(await headers()).get("host") ?? ""}
+      />
     </SettingsFrame>
   );
 }

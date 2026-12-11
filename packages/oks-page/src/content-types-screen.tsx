@@ -1,10 +1,10 @@
 "use client";
-// Settings > Content types (its board, "Tools: Content types"): the kinds of content at the left, and the chosen one at
-// the right with its name, address and fields. Pages and posts are built in and only shown. A field opens in a window;
-// the bar at the foot saves the type. A type with entries cannot be deleted or change its address.
+// Settings > Content types (settings-content-types.html, approved 10 Dec 2026): a card with every kind of content (pages
+// and posts built in, the site's own with Edit), then a card for the one being changed: its name, address and fields, each
+// field opened in a window by its pencil. The bar at the foot saves the type. A type with entries cannot be deleted or
+// change its address.
 import type { ContentTypeInfo, FieldDef } from "@oks-page/core";
-import { Alert, Button, Chip, Table, TextField } from "oks-ui";
-import type { TableColumn } from "oks-ui";
+import { Alert, Button, Chip, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { FieldWindow, NEW_FIELD } from "./content-field-window";
@@ -14,11 +14,36 @@ import {
   countChanges,
   draftOf,
   freeKey,
+  singularOf,
   type Draft,
 } from "./content-type-draft";
 import { ChangesBar, useLeaveWarning } from "./settings-rows";
 
-type Row = FieldDef & Record<string, unknown>;
+/** The built-in types by the names of their menu lines (content types board). */
+const BUILT_IN_NAMES: Record<string, string> = { page: "Pages", post: "Posts" };
+const PAGE_MARK =
+  "M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z";
+const POST_MARK = "M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4";
+const OWN_MARK =
+  "M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7 3h10M8 11h8M8 15h5";
+const PLUS = "M12 5v14M5 12h14";
+const PEN = "M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4";
+
+const TypeIcon = ({ d }: { d: string }) => (
+  <svg
+    className="oks-types-icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d={d} />
+  </svg>
+);
 
 /** Stands for "this type" while a new type has no key yet. (No key may look like it.) */
 const SELF = "*";
@@ -30,16 +55,14 @@ const inOrder = (types: ContentTypeInfo[]) => [
   ...types.filter((t) => !t.builtIn).sort(byLabel),
 ];
 
-const tick = (on: boolean) => (
-  <>
-    <span aria-hidden="true" data-on={on}>
-      {on ? "✓" : "–"}
-    </span>
-    <span className="oks-sr-only">{on ? "Yes" : "No"}</span>
-  </>
-);
-
-export function ContentTypesScreen({ initial }: { initial: ContentTypeInfo[] }) {
+export function ContentTypesScreen({
+  initial,
+  host,
+}: {
+  initial: ContentTypeInfo[];
+  /** The site's address without https (rosasbakery.com), shown before a type's address. */
+  host: string;
+}) {
   const [types, setTypes] = useState(() => inOrder(initial));
   const first = types.find((t) => !t.builtIn) ?? types[0]!;
   const [chosen, setChosen] = useState<string>(first.key);
@@ -123,156 +146,173 @@ export function ContentTypesScreen({ initial }: { initial: ContentTypeInfo[] }) 
     setNote("The content type is deleted.");
   }
 
-  const columns: TableColumn<Row>[] = [
-    {
-      key: "label",
-      header: "Field",
-      render: (f) => (
-        <Button
-          variant="ghost"
-          className="oks-type-field"
-          aria-label={`Change field ${f.label}`}
-          onPress={() => setField(f)}
-        >
-          <span>
-            <strong>{f.label}</strong>
-            {f.help ? <small>{f.help}</small> : null}
-          </span>
-        </Button>
-      ),
-    },
-    {
-      key: "type",
-      header: "Type",
-      render: (f) => (
-        <Chip size="sm" variant="soft">
-          {KIND_WORDS[f.type]}
-        </Chip>
-      ),
-    },
-    { key: "required", header: "Required", render: (f) => tick(f.required) },
-    { key: "sortable", header: "Sort by it", render: (f) => tick(f.sortable) },
-    { key: "filterable", header: "Filter by it", render: (f) => tick(f.filterable) },
-  ];
-
   const taken = draft.fields.filter((f) => f.key !== field?.key).map((f) => f.key);
+  /** What a field row says under its name: its kind, and whether it is required, sorts or filters. */
+  const fieldLine = (f: FieldDef) =>
+    [
+      KIND_WORDS[f.type],
+      f.required ? "required" : "",
+      f.sortable ? "sorts the list" : "",
+      f.filterable ? "filters the list" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const editing = chosen === "" || (type !== undefined && !builtIn);
+  const one = singularOf(draft.label || "entry");
 
   return (
-    <div className="oks-set-form">
-      <div className="oks-types-top">
-        <Button color="primary" onPress={() => open("")}>
-          New content type
-        </Button>
-      </div>
+    <div className="oks-set-form oks-types">
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <div className="oks-types">
-        <nav className="oks-types-card" aria-label="Content types">
-          <ul>
+      <section className="oks-types-card" aria-labelledby="types-all">
+        <div className="oks-types-intro">
+          <h2 id="types-all">Your content types</h2>
+          <p>Kinds of content your site has. Pages and posts are built in.</p>
+        </div>
+        <div className="oks-types-side">
+          <ul className="oks-types-rows" aria-label="Content types">
             {types.map((t) => (
-              <li key={t.key}>
-                <Button
-                  variant={t.key === chosen ? "soft" : "ghost"}
-                  color="primary"
-                  aria-current={t.key === chosen}
-                  onPress={() => open(t.key)}
-                >
-                  <span>
-                    <strong>{t.label}</strong>
-                    <small>
-                      {t.builtIn ? "Built in" : "Yours"} · {t.entryCount}
-                    </small>
-                  </span>
-                </Button>
+              <li key={t.key} data-current={t.key === chosen ? "" : undefined}>
+                <span className="oks-types-mark" aria-hidden="true">
+                  <TypeIcon
+                    d={t.key === "page" ? PAGE_MARK : t.key === "post" ? POST_MARK : OWN_MARK}
+                  />
+                </span>
+                <span className="oks-types-words">
+                  <strong>{t.builtIn ? (BUILT_IN_NAMES[t.key] ?? t.label) : t.label}</strong>
+                  <small>
+                    {t.builtIn
+                      ? `Address: /${t.urlPrefix}…`
+                      : `${t.entryCount} ${t.entryCount === 1 ? "item" : "items"} · /${t.urlPrefix}…`}
+                  </small>
+                </span>
+                {t.builtIn ? (
+                  <Chip size="sm" variant="soft">
+                    Built in
+                  </Chip>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="bordered"
+                    aria-label={`Edit ${t.label}`}
+                    aria-pressed={t.key === chosen}
+                    onPress={() => open(t.key)}
+                  >
+                    Edit
+                  </Button>
+                )}
               </li>
             ))}
             {chosen === "" ? (
-              <li>
-                <Button variant="soft" color="primary" aria-current={true}>
-                  <span>
-                    <strong>{draft.label || "New content type"}</strong>
-                    <small>Not saved yet</small>
-                  </span>
-                </Button>
+              <li data-current="">
+                <span className="oks-types-mark" aria-hidden="true">
+                  <TypeIcon d={OWN_MARK} />
+                </span>
+                <span className="oks-types-words">
+                  <strong>{draft.label || "New content type"}</strong>
+                  <small>Not saved yet</small>
+                </span>
               </li>
             ) : null}
           </ul>
-        </nav>
-        <section
-          className="oks-types-card oks-types-chosen"
-          aria-label={type ? type.label : "New content type"}
-        >
-          <div className="oks-types-basics">
-            <TextField
-              label="Name"
-              maxLength={80}
-              readOnly={builtIn}
-              value={draft.label}
-              onChange={(label) => change({ label })}
-            />
-            <TextField
-              label="Address"
-              placeholder="shop/"
-              readOnly={builtIn || (type?.entryCount ?? 0) > 0}
-              value={draft.urlPrefix}
-              description={
-                (type?.entryCount ?? 0) > 0 && !builtIn
-                  ? `Its entries are at /${draft.urlPrefix}name-of-the-entry. The address cannot change while the type has entries.`
-                  : `Its entries are at /${draft.urlPrefix}name-of-the-entry.`
-              }
-              onChange={(urlPrefix) => change({ urlPrefix })}
-            />
+          <div>
+            <Button
+              size="sm"
+              variant="bordered"
+              startContent={<TypeIcon d={PLUS} />}
+              onPress={() => open("")}
+            >
+              New content type
+            </Button>
           </div>
-          {builtIn ? (
+        </div>
+      </section>
+      {editing ? (
+        <section className="oks-types-card" aria-labelledby="types-chosen">
+          <div className="oks-types-intro">
+            <h2 id="types-chosen">{draft.label || "New content type"}</h2>
+            <p>{`Each ${one} has these fields, filled in when you add one.`}</p>
+          </div>
+          <div className="oks-types-side">
+            <div className="oks-types-basics">
+              <TextField
+                label="Name"
+                maxLength={80}
+                value={draft.label}
+                onChange={(label) => change({ label })}
+              />
+              <TextField
+                label="Address"
+                placeholder="shop/"
+                prefix={`${host}/`}
+                readOnly={(type?.entryCount ?? 0) > 0}
+                value={draft.urlPrefix}
+                {...((type?.entryCount ?? 0) > 0
+                  ? { description: "It cannot change while the type has entries." }
+                  : {})}
+                onChange={(urlPrefix) => change({ urlPrefix })}
+              />
+            </div>
+            <h3 className="oks-types-label">Fields</h3>
+            {draft.fields.length === 0 ? (
+              <p className="oks-types-note">No fields yet.</p>
+            ) : (
+              <ul className="oks-types-rows" aria-label="Fields">
+                {draft.fields.map((f) => (
+                  <li key={f.key}>
+                    <span className="oks-types-words">
+                      <strong>{f.label}</strong>
+                      <small>{fieldLine(f)}</small>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      isIconOnly
+                      aria-label={`Change field ${f.label}`}
+                      onPress={() => setField(f)}
+                    >
+                      <TypeIcon d={PEN} />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <Button
+                size="sm"
+                variant="bordered"
+                startContent={<TypeIcon d={PLUS} />}
+                onPress={() => setField(NEW_FIELD)}
+              >
+                Add a field
+              </Button>
+            </div>
             <p className="oks-types-note">
-              Pages and posts are built in: their name, address and fields cannot be changed.
+              {`Field types: ${Object.values(KIND_WORDS)
+                .map((w) => w.toLowerCase())
+                .join(", ")
+                .replace(/, ([^,]+)$/, " and $1")}.`}
             </p>
-          ) : (
-            <>
-              <div className="oks-types-fields">
-                <h2>Fields</h2>
-                <Button variant="bordered" onPress={() => setField(NEW_FIELD)}>
-                  Add a field
+            {type ? (
+              <div className="oks-set-actions">
+                <Button
+                  variant="bordered"
+                  color="danger"
+                  isDisabled={type.entryCount > 0}
+                  onPress={() => void remove(type.key)}
+                >
+                  Delete this type
                 </Button>
+                {type.entryCount > 0 ? (
+                  <p>
+                    A type with entries cannot be deleted. Move its entries to the trash and empty
+                    it first.
+                  </p>
+                ) : null}
               </div>
-              {draft.fields.length === 0 ? (
-                <p className="oks-types-note">No fields yet.</p>
-              ) : (
-                <div className="oks-list oks-list-scroll">
-                  <Table
-                    aria-label="Fields"
-                    removeWrapper
-                    columns={columns}
-                    rows={draft.fields as Row[]}
-                    getRowKey={(f) => f.key}
-                  />
-                </div>
-              )}
-              <p className="oks-types-note">
-                A field that sorts or filters gets a fast index by itself. Removing a field never
-                deletes saved values without asking.
-              </p>
-              {type ? (
-                <div className="oks-set-actions">
-                  <Button
-                    variant="bordered"
-                    color="danger"
-                    isDisabled={type.entryCount > 0}
-                    onPress={() => void remove(type.key)}
-                  >
-                    Delete this type
-                  </Button>
-                  {type.entryCount > 0 ? (
-                    <p>
-                      A type with entries cannot be deleted. Move its entries to the trash and empty
-                      it first.
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
-          )}
+            ) : null}
+          </div>
         </section>
-      </div>
+      ) : null}
       <ChangesBar
         changes={unsaved ? changes : 0}
         note={note}

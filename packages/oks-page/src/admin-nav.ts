@@ -20,7 +20,12 @@ export interface NavItem extends NavLeaf {
 export interface NavFlags {
   /** The site holds an active Agency key: the Agency dashboard has its own heading. */
   agency?: boolean;
+  /** The content types the site made (Cakes): each has its own line under Content, after Media (content-cakes.html). */
+  types?: { key: string; label: string }[];
 }
+
+/** The menu key of a content type's own line. */
+export const typePlace = (key: string) => `type:${key}`;
 
 const ANY = (can: (capability: string) => boolean, capabilities: string[]) =>
   capabilities.some((c) => can(c));
@@ -76,7 +81,7 @@ const ENTRIES: Entry[] = [
     group: "Content",
   },
   // The approved menu has no "Content types" line: it is in the Settings list (Features). Someone who may not open
-  // Settings still reaches it here. Each type a site made gets its own line later (BUILD-PLAN phase 2).
+  // Settings still reaches it here. Each type a site made gets its own line after Media (navFor).
   {
     ...rule("content", "Content types", "/admin/content", [
       "content_types.manage",
@@ -112,7 +117,7 @@ const ENTRIES: Entry[] = [
 export function navFor(can: (capability: string) => boolean, flags: NavFlags = {}): NavItem[] {
   const mine = (r: Rule) => r.needs.length === 0 || ANY(can, r.needs);
   const shown = ENTRIES.filter((e) => mine(e) && (!e.agency || flags.agency === true));
-  return shown
+  const items: NavItem[] = shown
     .filter((e) => !e.unless || !shown.some((s) => s.key === e.unless))
     .map(({ key, label, href, group, covers, foot }) => ({
       key,
@@ -122,6 +127,18 @@ export function navFor(can: (capability: string) => boolean, flags: NavFlags = {
       ...(covers ? { covers } : {}),
       ...(foot ? { foot } : {}),
     }));
+  // Whoever may write gets a line for each type the site made, after Media (or after the other Content lines).
+  if (!ANY(can, WRITING) || !flags.types?.length) return items;
+  const own: NavItem[] = flags.types.map((t) => ({
+    key: typePlace(t.key),
+    label: t.label,
+    href: `/admin/content/${t.key}`,
+    group: "Content",
+  }));
+  const media = items.findIndex((i) => i.key === "media");
+  const after = media >= 0 ? media : items.findLastIndex((i) => i.group === "Content");
+  items.splice(after + 1, 0, ...own);
+  return items;
 }
 
 /**
@@ -167,6 +184,9 @@ const PLACES: [string, string][] = [
 export function placeOf(pathname: string): string {
   const path = pathname.replace(/\/+$/, "");
   if (path === "/admin" || path === "") return "home";
+  // A content type's list and its entries sit at its own line.
+  const type = /^\/admin\/content\/([^/]+)/.exec(path);
+  if (type) return typePlace(type[1]!);
   const found = PLACES.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
   return found ? found[1] : "";
 }

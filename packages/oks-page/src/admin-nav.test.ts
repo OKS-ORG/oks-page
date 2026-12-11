@@ -93,6 +93,21 @@ describe("the menu headings (approved side menu, 10 December 2026)", () => {
       "content",
     ]);
   });
+  test("each type the site made has its own line under Content, after Media, for whoever may write", () => {
+    const types = [{ key: "cakes", label: "Cakes" }];
+    const all = navFor(() => true, { types });
+    const content = all.filter((i) => i.group === "Content").map((i) => [i.label, i.href]);
+    expect(content).toEqual([
+      ["Pages", "/admin/pages"],
+      ["Posts", "/admin/posts"],
+      ["Media", "/admin/media"],
+      ["Cakes", "/admin/content/cakes"],
+    ]);
+    // Someone who may not write sees no line for it.
+    expect(
+      navFor((c) => c === "comments.moderate", { types }).some((i) => i.label === "Cakes"),
+    ).toBe(false);
+  });
   test("Content types is in the Settings list; someone without Settings still finds it in the menu", () => {
     expect(everything().some((i) => i.key === "content")).toBe(false);
     const editor = DEFAULT_ROLES.find((r) => r.key === "editor")!.capabilities;
@@ -139,8 +154,9 @@ describe("the place of each screen in the menu", () => {
       ["/admin/tools/plugins/seo/settings", "plugins"],
       ["/admin/users", "users"],
       ["/admin/content", "content"],
-      ["/admin/content/recipe", "content"],
-      ["/admin/content/recipe/abc", "content"],
+      // A type the site made has its own line (content-cakes.html).
+      ["/admin/content/recipe", "type:recipe"],
+      ["/admin/content/recipe/abc", "type:recipe"],
       ["/admin/tools/publish", "publish"],
       ["/admin/tools/import", "import"],
       ["/admin/tools/search", "tools"],

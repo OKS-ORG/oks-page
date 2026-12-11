@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { countChanges, freeKey, keyOf, type Draft } from "./content-type-draft";
+import { countChanges, freeKey, keyOf, singularOf, type Draft } from "./content-type-draft";
 
 describe("keys made from names", () => {
   test("latin names give plain keys; accents are dropped", () => {
@@ -42,5 +42,13 @@ describe("unsaved changes of a content type", () => {
 
   test("a new type counts as one change and one for each field", () => {
     expect(countChanges({ ...saved, key: "" }, null)).toBe(3);
+  });
+});
+
+describe("one of a type, from its name for many", () => {
+  test("cakes give cake, stories story, boxes box; a word without a plural s stays", () => {
+    expect(
+      ["Cakes", "Stories", "Boxes", "Recipes", "Glass", "News", "Menu"].map(singularOf),
+    ).toEqual(["cake", "story", "box", "recipe", "glass", "news", "menu"]);
   });
 });
