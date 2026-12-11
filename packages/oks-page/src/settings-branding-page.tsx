@@ -5,12 +5,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { BrandingScreen } from "./branding-screen";
 import { getRunner } from "./db";
 import { licencePublicKeys } from "./licence-keys";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 import { mediaContext } from "./uploads";
 
 export const metadata: Metadata = { title: "Branding", robots: { index: false } };
@@ -36,17 +35,12 @@ export default async function BrandingSettingsPage() {
         .map((m) => ({ id: m.id, name: m.fileName }))
     : [];
   return (
-    <AdminFrame
-      title="Branding"
-      subtitle="What the admin calls itself."
-      breadcrumbs={[{ label: "Settings" }, { label: "Branding" }]}
-    >
-      <SettingsLinks current="branding" />
+    <SettingsFrame current="branding">
       <BrandingScreen
         initial={await loadWhiteLabel(runner, member.siteId)}
         agency={agency}
         pictures={pictures}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

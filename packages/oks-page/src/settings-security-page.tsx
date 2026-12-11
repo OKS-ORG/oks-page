@@ -9,11 +9,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SecuritySettingsFormScreen } from "./security-settings-form";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Security settings", robots: { index: false } };
 
@@ -26,17 +25,12 @@ export default async function SecuritySettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const settings = await loadSecuritySettings(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      title="Security"
-      subtitle="Two-factor sign-in, passwords and what public pages may load."
-      breadcrumbs={[{ label: "Settings" }, { label: "Security" }]}
-    >
-      <SettingsLinks current="security" />
+    <SettingsFrame current="security">
       <SecuritySettingsFormScreen
         initial={settings}
         blocked={await listBlockedStyles(getRunner(), member.siteId)}
         administrators={await listAdministrators(getRunner(), member.siteId)}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

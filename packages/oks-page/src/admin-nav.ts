@@ -63,6 +63,7 @@ const IN_SETTINGS = [
   "collect",
   "privacy-requests",
   "connector",
+  "content",
 ];
 
 /** In the order of the approved side menu (10 December 2026, dashboard-simple). */
@@ -74,13 +75,15 @@ const ENTRIES: Entry[] = [
     ...rule("media", "Media", "/admin/media", ["media.upload", "media.edit_own", "media.edit_any"]),
     group: "Content",
   },
-  // The content types a site made get their own lines here later (BUILD-PLAN phase 2); until then one line for them.
+  // The approved menu has no "Content types" line: it is in the Settings list (Features). Someone who may not open
+  // Settings still reaches it here. Each type a site made gets its own line later (BUILD-PLAN phase 2).
   {
     ...rule("content", "Content types", "/admin/content", [
       "content_types.manage",
       "content.publish_any",
     ]),
     group: "Content",
+    unless: "settings",
   },
   {
     ...rule("themes", "Themes", "/admin/settings/themes"),

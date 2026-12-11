@@ -10,10 +10,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 import { WritingSettingsScreen } from "./writing-settings-screen";
 
 export const metadata: Metadata = { title: "Writing settings", robots: { index: false } };
@@ -26,18 +25,13 @@ export default async function WritingSettingsPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
-    <AdminFrame
-      title="Writing"
-      subtitle="Defaults for new posts and for comments."
-      breadcrumbs={[{ label: "Settings" }, { label: "Writing" }]}
-    >
-      <SettingsLinks current="writing" />
+    <SettingsFrame current="writing">
       <WritingSettingsScreen
         initial={await loadWritingSettings(getRunner(), member.siteId)}
         categories={await listCategoryChoices(getRunner(), member.siteId)}
         layouts={await layoutChoices(getRunner(), member.siteId)}
         comments={await commentSettings(getRunner(), member.siteId)}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

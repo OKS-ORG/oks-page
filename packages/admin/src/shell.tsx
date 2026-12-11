@@ -17,7 +17,12 @@ import {
   type SidebarSite,
 } from "./sidebar.js";
 import { ScreenHead } from "./screen-head.js";
-import { FrameContext, PHONE_QUERY, type FrameValue } from "./frame-context.js";
+import {
+  FrameContext,
+  PHONE_QUERY,
+  type ColorModeSwitch,
+  type FrameValue,
+} from "./frame-context.js";
 import { ShellFooter, TabStrip, type FooterInfo, type TabStripProps } from "./tabs.js";
 import {
   Breadcrumbs,
@@ -69,6 +74,8 @@ export interface ShellFrameProps {
   siteLink?: { label: string; href: string };
   /** The name (and logo) of the admin, white-label (spec 11, section 5). Leave it out for the product's own look. */
   brand?: { name: string; logoUrl?: string };
+  /** The round light/dark button in the header. Leave it out to draw none. */
+  colorMode?: ColorModeSwitch;
   /** The screen: a `ShellScreen`. */
   children: ReactNode;
 }
@@ -128,6 +135,7 @@ export function ShellFrame({
   footer,
   brand,
   siteLink,
+  colorMode,
   children,
 }: ShellFrameProps) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
@@ -207,8 +215,21 @@ export function ShellFrame({
       brand,
       section,
       account,
+      colorMode,
     }),
-    [wide, phone, openMenu, closeMenu, openSearch, footer, siteLink, brand, section, account],
+    [
+      wide,
+      phone,
+      openMenu,
+      closeMenu,
+      openSearch,
+      footer,
+      siteLink,
+      brand,
+      section,
+      account,
+      colorMode,
+    ],
   );
   return (
     <div className="oks-shell" dir={dir} ref={setRoot}>
@@ -352,6 +373,23 @@ export function ShellScreen({
               {frame.siteLink.label}
               {/* The site opens in a tab of its own, so the admin stays where it was. */}
               <span className="oks-sr-only"> (opens in a new tab)</span>
+            </Button>
+          ) : null}
+          {frame?.colorMode && !phone ? (
+            <Button
+              isIconOnly
+              variant="bordered"
+              radius="full"
+              className="oks-header-round"
+              aria-label={frame.colorMode.dark ? "Switch to light mode" : "Switch to dark mode"}
+              onPress={frame.colorMode.onToggle}
+            >
+              {frame.colorMode.dark
+                ? svg(
+                    "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M3 12h1M12 3v1M20 12h1M12 20v1M5.6 5.6l.7.7M18.4 5.6l-.7.7M17.7 17.7l.7.7M6.3 17.7l-.7.7",
+                    "oks-header-icon",
+                  )
+                : svg("M12 3h.4a7.5 7.5 0 0 0 7.9 12.4A9 9 0 1 1 12 3z", "oks-header-icon")}
             </Button>
           ) : null}
           {frame?.account ? (

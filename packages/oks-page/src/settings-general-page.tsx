@@ -6,11 +6,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { GeneralSettingsFormScreen } from "./general-settings-form";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "General settings", robots: { index: false } };
 
@@ -28,12 +27,7 @@ export default async function GeneralSettingsPage() {
     process.env["OKS_SITE_URL"] ??
     `${head.get("x-forwarded-proto") ?? "http"}://${head.get("host") ?? "localhost"}`;
   return (
-    <AdminFrame
-      title="General"
-      subtitle="Your site's name, icon, address and time zone."
-      breadcrumbs={[{ label: "Settings" }, { label: "General" }]}
-    >
-      <SettingsLinks current="general" />
+    <SettingsFrame current="general">
       <GeneralSettingsFormScreen
         initial={settings}
         zones={timeZoneNames()}
@@ -42,6 +36,6 @@ export default async function GeneralSettingsPage() {
         }
         address={address}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

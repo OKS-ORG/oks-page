@@ -6,10 +6,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 import { SettingRow, SettingsCard } from "./settings-rows";
 
 export const metadata: Metadata = { title: "Domains", robots: { index: false } };
@@ -27,12 +26,7 @@ export default async function DomainsSettingsPage() {
     set ?? `${head.get("x-forwarded-proto") ?? "http"}://${head.get("host") ?? "localhost"}`;
   const secure = address.startsWith("https://");
   return (
-    <AdminFrame
-      title="Domains"
-      subtitle="The address your site is reached at."
-      breadcrumbs={[{ label: "Settings" }, { label: "Domains" }]}
-    >
-      <SettingsLinks current="domains" />
+    <SettingsFrame current="domains">
       <div className="oks-set-form">
         <SettingsCard title="Main address">
           <SettingRow
@@ -59,6 +53,6 @@ export default async function DomainsSettingsPage() {
           line="Connecting more domains to your site, and sending them to the main address, comes in a later release."
         />
       </div>
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

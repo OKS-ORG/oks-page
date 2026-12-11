@@ -5,10 +5,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 import { AdvancedSettingsScreen } from "./advanced-settings-screen";
 import { COPIES_CLEARED_KEY } from "./api-settings-advanced";
 import { MaintenanceSettingsFormScreen } from "./maintenance-settings-form";
@@ -32,17 +31,12 @@ export default async function AdvancedSettingsPage() {
     by: string;
   } | null;
   return (
-    <AdminFrame
-      title="Advanced"
-      subtitle="Settings most sites never need."
-      breadcrumbs={[{ label: "Settings" }, { label: "Advanced" }]}
-    >
-      <SettingsLinks current="advanced" />
+    <SettingsFrame current="advanced">
       <MaintenanceSettingsFormScreen
         initial={await loadMaintenanceSettings(getRunner(), member.siteId)}
       >
         <AdvancedSettingsScreen lastCleared={cleared ?? null} />
       </MaintenanceSettingsFormScreen>
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

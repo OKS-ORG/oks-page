@@ -11,11 +11,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { EmailSettingsScreen } from "./email-settings-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Email settings", robots: { index: false } };
 
@@ -29,12 +28,7 @@ export default async function EmailSettingsPage() {
   const settings = await loadEmailSettings(getRunner(), actor, member.siteId);
   const log = await listEmailLog(getRunner(), actor, member.siteId);
   return (
-    <AdminFrame
-      title="Email"
-      subtitle="How your site sends password resets, invitations and other emails."
-      breadcrumbs={[{ label: "Settings" }, { label: "Email" }]}
-    >
-      <SettingsLinks current="email" />
+    <SettingsFrame current="email">
       <EmailSettingsScreen
         initial={settings.ok ? settings.settings : null}
         presets={SMTP_PRESETS}
@@ -43,6 +37,6 @@ export default async function EmailSettingsPage() {
         initialHealth={await emailHealth(getRunner(), member.siteId)}
         adminEmail={member.user.email}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

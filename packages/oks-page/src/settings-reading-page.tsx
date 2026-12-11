@@ -4,11 +4,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ReadingSettingsScreen } from "./reading-settings-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Reading settings", robots: { index: false } };
 
@@ -20,17 +19,12 @@ export default async function ReadingSettingsPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
-    <AdminFrame
-      title="Reading"
-      subtitle="What visitors see first, how your posts' addresses look, and how lists and feeds show your posts."
-      breadcrumbs={[{ label: "Settings" }, { label: "Reading" }]}
-    >
-      <SettingsLinks current="reading" />
+    <SettingsFrame current="reading">
       <ReadingSettingsScreen
         initial={await loadReadingSettings(getRunner(), member.siteId)}
         pages={await listPageChoices(getRunner(), member.siteId)}
         postAddress={await loadPostAddress(getRunner(), member.siteId)}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

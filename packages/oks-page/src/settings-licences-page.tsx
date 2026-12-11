@@ -5,13 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { describeLicences } from "./api-licences";
 import { getRunner } from "./db";
 import { LicencesScreen } from "./licences-screen";
 import { licencePublicKeys } from "./licence-keys";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Licence keys", robots: { index: false } };
 
@@ -27,13 +26,8 @@ export default async function LicencesPage() {
   // The address the owner uses (without a port), for the development key rule.
   const host = ((await headers()).get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
   return (
-    <AdminFrame
-      title="Licence keys"
-      subtitle="Keys for paid plug-ins and themes."
-      breadcrumbs={[{ label: "Settings" }, { label: "Licence keys" }]}
-    >
-      <SettingsLinks current="licences" />
+    <SettingsFrame current="licences">
       <LicencesScreen initial={describeLicences(licences, host)} canCheck={keys.length > 0} />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

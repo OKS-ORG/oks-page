@@ -19,6 +19,14 @@ export interface FrameValue {
   section: string | undefined;
   /** Who is signed in, drawn at the end of the header. */
   account: SidebarAccount | undefined;
+  /** The round light/dark button of the header: whether the admin is dark now, and what a press does. */
+  colorMode: ColorModeSwitch | undefined;
+}
+
+/** The header's light/dark button. */
+export interface ColorModeSwitch {
+  dark: boolean;
+  onToggle: () => void;
 }
 
 export const FrameContext = createContext<FrameValue | null>(null);

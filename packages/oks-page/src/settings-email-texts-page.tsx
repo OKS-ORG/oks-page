@@ -4,11 +4,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { EmailTextsScreen } from "./email-texts-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Email texts", robots: { index: false } };
 
@@ -21,21 +20,19 @@ export default async function EmailTextsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const texts = await listEmailTexts(getRunner(), actor, member.siteId);
   return (
-    <AdminFrame
-      title="Email texts"
-      subtitle="Change what each email says."
-      breadcrumbs={[
+    <SettingsFrame
+      current="email"
+      trail={[
         { label: "Settings" },
         { label: "Email", href: "/admin/settings/email" },
         { label: "Email texts" },
       ]}
     >
-      <SettingsLinks current="email" />
       <EmailTextsScreen
         initial={texts.ok ? texts.texts : []}
         emailWorks={await emailWorks(getRunner(), member.siteId)}
         you={member.user.email}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

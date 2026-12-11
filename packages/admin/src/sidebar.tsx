@@ -272,7 +272,14 @@ export function AccountBlock({
   /** Where the menu opens: under the header's account by default. */
   placement?: "bottom-end" | "top-start";
 }) {
-  const initial = account.name.trim().slice(0, 1).toUpperCase() || "?";
+  // The first letters of the first two words, as the approved design draws them ("Omkar Sahu": "OS").
+  const initial =
+    account.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.slice(0, 1).toUpperCase())
+      .join("") || "?";
   const content = (
     <span className="oks-account-line">
       {/* The letter is drawn by the style sheet: as text it would read "A Anna…", not the words the button's name says. */}

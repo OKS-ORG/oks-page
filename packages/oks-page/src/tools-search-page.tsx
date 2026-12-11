@@ -10,10 +10,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Site search", robots: { index: false } };
 
@@ -71,8 +70,7 @@ export default async function SiteSearchToolPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const stats = await loadSearchStats(getRunner(), member.siteId);
   return (
-    <AdminFrame title="Site search" breadcrumbs={[{ label: "Settings" }, { label: "Site search" }]}>
-      <SettingsLinks current="search" />
+    <SettingsFrame current="search">
       <p>
         What visitors searched for on your site in the last {SEARCH_STATS_DAYS} days:{" "}
         {stats.total === 1 ? "1 search" : `${stats.total} searches`}. Only the words, the day and
@@ -105,6 +103,6 @@ export default async function SiteSearchToolPage() {
           />
         )}
       </section>
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

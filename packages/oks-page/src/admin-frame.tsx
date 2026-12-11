@@ -2,7 +2,7 @@
 // The admin shell: the menu with the account menu and Sign out (`AdminMenu`, drawn once by the layout), and one screen inside
 // it with its top bar, title and footer (`AdminFrame`, drawn by each screen).
 import { ShellFrame, ShellScreen, useInShellFrame } from "@oks-page/admin";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import {
   createContext,
@@ -12,6 +12,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
@@ -122,6 +123,39 @@ function useRememberedCollapse(): [boolean | undefined, (next: boolean) => void]
   return [value, remember];
 }
 
+/** Calls back when the mode written on <html> changes. */
+function watchTheme(changed: () => void): () => void {
+  const watcher = new MutationObserver(changed);
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => watcher.disconnect();
+}
+
+/**
+ * The header's light/dark button. A press turns the admin to the other mode at once (no page load) and keeps it as the
+ * person's own mode, the same choice as Your account › Appearance. "Match my device" starts from what the device shows.
+ */
+function useColorModeSwitch(): { dark: boolean; onToggle: () => void } {
+  const { mode } = useAdminAppearance();
+  const router = useRouter();
+  // What the page shows is read from <html data-theme>, which the page's mode script wrote before the first paint (the
+  // device's mode, for "match my device"); the server only knows the person's choice.
+  const dark = useSyncExternalStore(
+    watchTheme,
+    () => document.documentElement.getAttribute("data-theme") === "dark",
+    () => mode === "dark",
+  );
+  const onToggle = useCallback(() => {
+    const next = dark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    document.querySelector(".oks-admin")?.setAttribute("data-mode", next);
+    // The person's colours for the new mode come with the refreshed layout.
+    void request("/api/admin/appearance", { method: "PUT", json: { mode: next } }).then(() =>
+      router.refresh(),
+    );
+  }, [dark, router]);
+  return useMemo(() => ({ dark, onToggle }), [dark, onToggle]);
+}
+
 /** A screen that wants the icon rail (an editor) tells the menu around it while it is shown. */
 const RailContext = createContext<((on: boolean) => void) | null>(null);
 
@@ -158,6 +192,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
     setUnfolded(false);
   }, []);
   const hints = useMenuHints();
+  const colorMode = useColorModeSwitch();
   const move = useAdminMove();
   const place = placeOf(path);
   const shellNav = useMemo(
@@ -229,6 +264,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       onCollapsedChange={rail ? (collapsed) => setUnfolded(!collapsed) : remember}
       account={account}
       siteLink={SITE_LINK}
+      colorMode={colorMode}
       {...(hints.site ? { site: { ...hints.site, href: "/admin" } } : {})}
       selectedKey={nav.find((n) => n.covers?.includes(place))?.key ?? place}
       footer={footer}

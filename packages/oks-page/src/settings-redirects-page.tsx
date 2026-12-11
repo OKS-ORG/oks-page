@@ -4,11 +4,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { RedirectsScreen } from "./redirects-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Redirects", robots: { index: false } };
 
@@ -21,13 +20,8 @@ export default async function RedirectsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const redirects = await listRedirects(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      title="Redirects"
-      subtitle="When a published page or post gets a new address, a redirect from the old one is added by itself, so old links keep working. You can add your own."
-      breadcrumbs={[{ label: "Settings" }, { label: "Redirects" }]}
-    >
-      <SettingsLinks current="redirects" />
+    <SettingsFrame current="redirects">
       <RedirectsScreen redirects={redirects} />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

@@ -4,11 +4,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SeoSettingsFormScreen } from "./seo-settings-form";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Search engine settings", robots: { index: false } };
 
@@ -21,13 +20,8 @@ export default async function SeoSettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const settings = await loadSeoSettings(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      title="Search engines"
-      subtitle="Whether search engines are asked to list your site."
-      breadcrumbs={[{ label: "Settings" }, { label: "Search engines" }]}
-    >
-      <SettingsLinks current="seo" />
+    <SettingsFrame current="seo">
       <SeoSettingsFormScreen initial={settings} />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

@@ -6,5 +6,5 @@ export * from "./entry-editor.js";
 export * from "./list-table.js";
 export { Modal } from "./modal.js";
 export { ScreenHead, type ScreenHeadProps } from "./screen-head.js";
-export { PHONE_QUERY, useFrame, type FrameValue } from "./frame-context.js";
+export { PHONE_QUERY, useFrame, type ColorModeSwitch, type FrameValue } from "./frame-context.js";
 export * from "./layout-editor.js";

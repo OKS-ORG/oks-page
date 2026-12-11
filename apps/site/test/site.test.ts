@@ -2501,7 +2501,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
 
     // The screen lists them and adds one by hand.
     await page.goto(site.base + "/admin/settings/redirects");
-    await page.getByRole("heading", { name: "Redirects", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Redirects" })
+      .waitFor();
     await page.getByRole("cell", { name: "/blog/old-name", exact: true }).waitFor();
     await interactive(page);
     await page.evaluate(() => Object.assign(window, { stayed: true }));
@@ -2763,7 +2765,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const page = await browser.newPage();
     await signIn(page);
     await page.goto(site.base + "/admin/settings/reading");
-    await page.getByRole("heading", { name: "Reading", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Reading" })
+      .waitFor();
     await interactive(page);
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     await page.getByLabel("Posts per page").fill("7");
@@ -3018,9 +3022,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     for (const [width, path, heading] of [
       [1920, "/admin/account/profile", "Your profile"],
       [1440, "/admin/account/profile", "Your profile"],
-      [1920, "/admin/settings/reading", "Reading"],
-      [1920, "/admin/settings/email", "Email"],
-      [1920, "/admin/settings/general", "General"],
+      [1920, "/admin/settings/reading", "Settings"],
+      [1920, "/admin/settings/email", "Settings"],
+      [1920, "/admin/settings/general", "Settings"],
     ] as const) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(site.base + path);
@@ -3143,6 +3147,152 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         );
       expect(weights.filter((w) => w.current).map((w) => w.weight)).toEqual(["600"]);
       expect(weights.filter((w) => !w.current).every((w) => w.weight !== "600")).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-02 the frame matches the approved sizes: 40px search box with the key at its end, a small View site, cards without shadow, 40px buttons, the accent as the main button", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin");
+      await hydrated(page);
+      const box = (sel: string) =>
+        page
+          .locator(sel)
+          .first()
+          .evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const s = getComputedStyle(el);
+            return {
+              w: Math.round(r.width),
+              h: Math.round(r.height),
+              right: Math.round(r.right),
+              radius: s.borderTopLeftRadius,
+              border: s.borderTopColor,
+              bg: s.backgroundColor,
+              shadow: s.boxShadow,
+            };
+          });
+      const search = await box(".oks-header-search");
+      expect([search.w, search.h, search.radius]).toEqual([420, 40, "12px"]);
+      // The key sits at the far end of the box.
+      expect(search.right - (await box(".oks-header-search kbd")).right).toBeLessThanOrEqual(14);
+      const view = await box(".oks-header-site");
+      expect([view.h, view.radius]).toEqual([32, "10px"]);
+      // A light line, not a dark one.
+      expect(view.border).toBe("rgb(236, 238, 241)");
+      // The round light/dark button.
+      const round = await box(".oks-header-round");
+      expect([round.w, round.h]).toEqual([40, 40]);
+      expect((await box("main .oksCard")).shadow).toBe("none");
+      const main = await box('main .oksButton[data-variant="solid"][data-color="primary"]');
+      expect(main.h).toBe(40);
+      // The accent itself (#2453E0), as in the mockup.
+      expect(main.bg).toBe("rgb(36, 83, 224)");
+      // The menu: 38px lines touching, 20px icons; no "Content types" line (it is in the Settings list).
+      const lines = await page
+        .locator(".oks-sidebar .oks-menu-box .oksNavLink")
+        .evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height)));
+      expect(new Set(lines)).toEqual(new Set([38]));
+      expect(
+        await page.locator(".oks-sidebar").getByRole("link", { name: "Content types" }).count(),
+      ).toBe(0);
+      expect((await box(".oks-sidebar .oksNavIcon")).w).toBe(20);
+      // The account shows the person's initials.
+      expect(await page.locator(".oks-header-me .oks-avatar").getAttribute("data-initial")).toMatch(
+        /^[A-Z]{1,2}$/,
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-03 the light/dark button turns the admin dark at once, without loading the page, and the choice stays for the person", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      const theme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      expect(await theme()).toBe("light");
+      // A mark on the window: a page load would wipe it.
+      await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+      const saved = page.waitForResponse(
+        (r) => r.url().endsWith("/api/admin/appearance") && r.request().method() === "PUT",
+      );
+      await page.getByRole("button", { name: "Switch to dark mode" }).click();
+      expect(await theme()).toBe("dark");
+      expect((await saved).status()).toBe(200);
+      await page.getByRole("button", { name: "Switch to light mode" }).waitFor();
+      expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(
+        true,
+      );
+      // Kept for the person: dark again after a reload.
+      await page.reload();
+      await hydrated(page);
+      expect(await theme()).toBe("dark");
+      const back = page.waitForResponse(
+        (r) => r.url().endsWith("/api/admin/appearance") && r.request().method() === "PUT",
+      );
+      await page.getByRole("button", { name: "Switch to light mode" }).click();
+      expect(await theme()).toBe("light");
+      expect((await back).status()).toBe(200);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-04 every settings screen is titled Settings with Find a setting; the words typed leave only the matching screens, and Enter opens the first", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/settings/general");
+      await hydrated(page);
+      await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
+        .waitFor();
+      const list = page.getByRole("navigation", { name: "Settings groups" });
+      // Every line has its icon.
+      const lines = list.locator("a");
+      expect(await lines.count()).toBeGreaterThan(10);
+      expect(await list.locator("a svg").count()).toBe(await lines.count());
+      const find = page.getByRole("searchbox", { name: "Find a setting" });
+      await find.fill("secu");
+      expect((await lines.allTextContents()).map((t) => t.trim())).toEqual(["Security"]);
+      await find.fill("nothing like this");
+      await page.getByText("No setting has that name.").waitFor();
+      await find.fill("domains");
+      await find.press("Enter");
+      await page.waitForURL("**/admin/settings/domains");
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Domains" })
+        .waitFor();
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-05 on a phone the Settings list is a picker (Settings · General) that opens the list", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await signIn(page);
+    try {
+      await page.goto(site.base + "/admin/settings/general");
+      await hydrated(page);
+      const pick = page.getByRole("button", { name: /Settings\s*General/ });
+      expect(await pick.getAttribute("aria-expanded")).toBe("false");
+      const reading = page.getByRole("link", { name: "Reading", exact: true });
+      expect(await reading.isVisible()).toBe(false);
+      await pick.click();
+      expect(await pick.getAttribute("aria-expanded")).toBe("true");
+      await reading.click();
+      await page.waitForURL("**/admin/settings/reading");
+      // Nothing spills out of the phone's width.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        390,
+      );
     } finally {
       await page.close();
     }
@@ -3609,7 +3759,11 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await db.run("alter table redirects_away rename to redirects");
     }
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.getByRole("heading", { level: 1, name: "Redirects" }).waitFor();
+    // Redirects is a Settings screen: the Settings title, Redirects marked in the list.
+    await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Redirects" })
+      .waitFor();
     // The tab is named after the screen again.
     await expect.poll(() => page.title(), { timeout: 5000 }).toMatch(/^Redirects/);
     await page.close();
@@ -4533,7 +4687,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       // Reached through Settings (the Media board has no button for it).
       await page.goto(site.base + "/admin/settings/general");
       await page.getByRole("link", { name: "Media", exact: true }).last().click();
-      await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Media" })
+        .waitFor();
       await interactive(page);
       expect(await page.getByRole("textbox", { name: /Biggest file/ }).inputValue()).toBe("25");
       await page.getByRole("textbox", { name: /Biggest file/ }).fill("0");
@@ -5154,7 +5310,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     ]);
     // The settings screen marks Settings as the place you are in.
     await owner.goto(site.base + "/admin/settings/general");
-    await owner.getByRole("heading", { name: "General", level: 1 }).waitFor();
+    await owner
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
+      .waitFor();
     expect(
       await owner.locator('a[href="/admin/settings/general"][aria-current]').count(),
     ).toBeGreaterThan(0);
@@ -5326,7 +5484,9 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     // The rule "two-factor for administrators" (AU-37). It cannot be turned on by an administrator who has no
     // two-factor herself.
     await fifth.goto(site.base + "/admin/settings/security");
-    await fifth.getByRole("heading", { name: "Security", level: 1 }).waitFor();
+    await fifth
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Security" })
+      .waitFor();
     expect(await violations(fifth), "security settings").toEqual([]);
     await interactive(fifth);
     // The row's name belongs to the switch: a press on it turns it, as for a person.
@@ -5426,7 +5586,9 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     const page = await signedIn(owner);
     // The settings screen: the owner turns it on with a message.
     await page.goto(site.base + "/admin/settings/maintenance");
-    await page.getByRole("heading", { name: "Maintenance", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Maintenance" })
+      .waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -5648,7 +5810,9 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
 
     // The settings screen: closed to search engines.
     await page.goto(site.base + "/admin/settings/search-engines");
-    await page.getByRole("heading", { name: "Search engines", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Search engines" })
+      .waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -6241,7 +6405,9 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       .getByRole("navigation", { name: "Settings menu" })
       .getByRole("link", { name: "Settings", exact: true })
       .click();
-    await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
+      .waitFor();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Garden");
     expect(await page.getByLabel("Tagline").inputValue()).toBe("Plants and pots");
     expect(await page.locator("#general-zone").inputValue()).toBe("Pacific/Auckland");
@@ -6712,7 +6878,9 @@ describe.skipIf(!findBrowser())(
 
     test("5. (the part that exists) set the site title and tagline", async () => {
       await page.goto(`${site.base}/admin/settings/general`);
-      await page.getByRole("heading", { name: "General", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
+        .waitFor();
       await page.getByLabel("Site name").fill("Maple Street Bakery & Café");
       await page.getByLabel("Tagline").fill("Bread, baked slowly, every morning");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -8017,6 +8185,9 @@ describe.skipIf(!findBrowser())(
         Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
       );
       await noMotion(page);
+      // The screen is judged from its top: scrolled, the sticky header covers the top of the screen, and a button
+      // half under it would count as too small (the admin keeps what the keyboard moves to below the header).
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.addScriptTag({ content: axe.source });
       const result = await page.evaluate(() =>
         (window as unknown as { axe: typeof axe }).axe.run(document, {
@@ -9517,7 +9688,9 @@ describe.skipIf(!findBrowser())(
       const page = await signedIn(owner);
       {
         await page.goto(site.base + "/admin/settings/content-types");
-        await page.getByRole("heading", { name: "Content types", level: 1 }).waitFor();
+        await page
+          .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Content types" })
+          .waitFor();
         // Pages and posts are listed as built in.
         await page
           .getByRole("navigation", { name: "Content types" })
@@ -12404,7 +12577,9 @@ describe.skipIf(!findBrowser())(
     test("LIC-01: Settings > Licence keys: a signed key is added and listed, a forged one is refused, an ended key keeps working, a key can be removed, and an editor has no access", async () => {
       const page = await signedIn(owner);
       await page.goto(site.base + "/admin/settings/licences");
-      await page.getByRole("heading", { name: "Licence keys", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Licence keys" })
+        .waitFor();
       await page.getByText("No keys yet.").waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await interactive(page);
@@ -13979,7 +14154,9 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     expect(api).toBe(403);
 
     await page.getByRole("link", { name: "Set up email" }).click();
-    await page.getByRole("heading", { name: "Email", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Emails and email texts" })
+      .waitFor();
     await page.getByText("Password reset and invitations by email are off.").first().waitFor();
     expect(await axeViolations(page)).toEqual([]);
     await interactive(page);
@@ -14185,7 +14362,9 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/settings/email");
     await page.getByRole("link", { name: "Change the words of the emails" }).click();
-    await page.getByRole("heading", { name: "Email texts", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Emails and email texts" })
+      .waitFor();
     const list = page.getByRole("navigation", { name: "Emails" });
     await interactive(page);
     await list.getByRole("button", { name: /^Password reset\s*Security email · original/ }).click();
@@ -14872,7 +15051,9 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     }
 
     await page.goto(site.base + "/admin/settings/reading");
-    await page.getByRole("heading", { name: "Reading", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Reading" })
+      .waitFor();
     // Nothing to save yet, so no bar.
     expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
     expect(await axeViolations(page)).toEqual([]);
@@ -15091,7 +15272,9 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await page.goto(site.base + "/admin/settings/languages");
-    await page.getByRole("heading", { name: "Languages", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Languages" })
+      .waitFor();
     expect(await axeViolations(page)).toEqual([]);
     await interactive(page);
     await page.getByLabel("Language", { exact: true }).selectOption("ar");
@@ -15183,7 +15366,9 @@ describe.skipIf(!findBrowser())(
         201,
       );
       await page.goto(site.base + "/admin/settings/writing");
-      await page.getByRole("heading", { name: "Writing", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Writing" })
+        .waitFor();
       // Nothing to save yet, so no bar.
       expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
       expect(await axeViolations(page)).toEqual([]);
@@ -15300,7 +15485,9 @@ describe.skipIf(!findBrowser())(
         .getByRole("navigation", { name: "Settings groups" })
         .getByRole("link", { name: "Advanced" })
         .click();
-      await page.getByRole("heading", { name: "Advanced", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Advanced" })
+        .waitFor();
       await page.getByRole("heading", { name: "Maintenance mode" }).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await page.getByText("Not cleared by hand yet.").waitFor();
@@ -15395,7 +15582,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .getByRole("navigation", { name: "Settings groups" })
       .getByRole("link", { name: "Privacy", exact: true })
       .click();
-    await page.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Privacy" })
+      .waitFor();
     await page
       .getByText("Your site sets no cookies for visitors, so it does not need a cookie banner.")
       .waitFor();
@@ -15425,7 +15614,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .getByRole("navigation", { name: "Settings groups" })
       .getByRole("link", { name: "Domains" })
       .click();
-    await page.getByRole("heading", { name: "Domains", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Domains" })
+      .waitFor();
     await page
       .getByText(site.base.replace(/^http:\/\//, ""), { exact: false })
       .first()
@@ -16716,7 +16907,9 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await openSettings(page, "Site search");
-    await page.getByRole("heading", { name: "Site search", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Site search" })
+      .waitFor();
     await page.getByText("in the last 90 days: 3 searches.", { exact: false }).waitFor();
     const popular = page.getByRole("table", { name: "Popular searches" });
     await popular.getByRole("rowheader", { name: term }).waitFor();
@@ -17509,7 +17702,9 @@ describe.skipIf(!findBrowser())(
 
       // The name is free, in the screen and in the admin.
       await page.goto(site.base + "/admin/settings/branding");
-      await page.getByRole("heading", { name: "Branding", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Branding" })
+        .waitFor();
       await page.getByText("These need an Agency licence key").waitFor();
       expect(await page.getByLabel(/^Footer line/).isDisabled()).toBe(true);
       await interactive(page);
@@ -18254,14 +18449,13 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       expect(me!.x + me!.width, path).toBeLessThanOrEqual(390);
       expect(await sideways(), path).toBeLessThanOrEqual(0);
     }
-    // The settings links are one row there, opened at the current screen.
+    // The settings list is a picker there (Settings · Security), and the list stays closed until it is pressed.
     await page.goto(site.base + "/admin/settings/security");
     await hydrated(page);
-    const links = page.locator(".oks-settings-links > ul");
-    expect((await links.boundingBox())!.height).toBeLessThan(60);
-    await expect
-      .poll(async () => (await links.locator('[aria-current="page"]').boundingBox())!.x)
-      .toBeLessThan(390);
+    const pick = page.getByRole("button", { name: /Settings\s*Security/ });
+    expect((await pick.boundingBox())!.width).toBeLessThanOrEqual(390 - 32);
+    expect(await page.locator(".oks-settings-links > ul").isVisible()).toBe(false);
+    expect(await sideways()).toBeLessThanOrEqual(0);
     // The menu opens from the Menu button in the header, inside the admin, so it wears the look.
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("dialog").waitFor();
@@ -18410,7 +18604,9 @@ describe.skipIf(!findBrowser())("import and export", { timeout: 150_000 }, () =>
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     await page.goto(site.base + "/admin/tools/import");
-    await page.getByRole("heading", { name: "Import and export", level: 1 }).waitFor();
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Import and export" })
+      .waitFor();
     expect(await page.title()).toBe("Import and export");
     await interactive(page);
     expect(await violations(page), "import and export").toEqual([]);

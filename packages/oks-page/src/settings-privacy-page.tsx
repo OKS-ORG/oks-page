@@ -17,12 +17,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { loadConsentNeeds } from "./consent-needs";
 import { getRunner } from "./db";
 import { PrivacySettingsScreen } from "./privacy-settings-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Privacy settings", robots: { index: false } };
 
@@ -35,12 +34,7 @@ export default async function PrivacySettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const needs = await loadConsentNeeds(getRunner(), member.siteId);
   return (
-    <AdminFrame
-      title="Privacy"
-      subtitle="What your site collects from visitors, and what it tells them."
-      breadcrumbs={[{ label: "Settings" }, { label: "Privacy" }]}
-    >
-      <SettingsLinks current="privacy" />
+    <SettingsFrame current="privacy">
       <PrivacySettingsScreen
         cookies={SITE_COOKIES}
         noVisitorCookies={noVisitorCookies()}
@@ -56,6 +50,6 @@ export default async function PrivacySettingsPage() {
         defaultEmail={member.user.email}
         statisticsOn={await statisticsEnabled(getRunner(), member.siteId)}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

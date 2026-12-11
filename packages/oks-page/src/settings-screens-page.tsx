@@ -4,11 +4,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { ScreenSizesScreen } from "./screen-sizes-screen";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Screen sizes", robots: { index: false } };
 
@@ -20,13 +19,8 @@ export default async function ScreenSizesSettingsPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   return (
-    <AdminFrame
-      title="Screen sizes"
-      subtitle="Which screen sizes you design for in the layout editor."
-      breadcrumbs={[{ label: "Settings" }, { label: "Screen sizes" }]}
-    >
-      <SettingsLinks current="screens" />
+    <SettingsFrame current="screens">
       <ScreenSizesScreen initial={await loadScreenSizes(getRunner(), member.siteId)} />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

@@ -9,13 +9,12 @@ const keysOf = (role: string) => {
 };
 
 describe("the menu for each default role", () => {
-  test("administrator sees every place of the approved menu", () => {
+  test("administrator sees every place of the approved menu (Content types is in the Settings list)", () => {
     expect(keysOf("administrator")).toEqual([
       "home",
       "pages",
       "posts",
       "media",
-      "content",
       "themes",
       "plugins",
       "comments",
@@ -61,7 +60,6 @@ describe("the menu headings (approved side menu, 10 December 2026)", () => {
       "Content: Pages",
       "Content: Posts",
       "Content: Media",
-      "Content: Content types",
       "Website: Themes",
       "Website: Plugins",
       "People: Inbox",
@@ -92,7 +90,14 @@ describe("the menu headings (approved side menu, 10 December 2026)", () => {
       "collect",
       "privacy-requests",
       "connector",
+      "content",
     ]);
+  });
+  test("Content types is in the Settings list; someone without Settings still finds it in the menu", () => {
+    expect(everything().some((i) => i.key === "content")).toBe(false);
+    const editor = DEFAULT_ROLES.find((r) => r.key === "editor")!.capabilities;
+    const line = navFor((c) => editor.includes(c)).find((i) => i.key === "content");
+    expect([line?.group, line?.label]).toEqual(["Content", "Content types"]);
   });
   test("someone who may change the menus but not the themes gets Menus as its own line", () => {
     const editor = DEFAULT_ROLES.find((r) => r.key === "editor")!.capabilities;
