@@ -1,0 +1,838 @@
+/* The Media screen (step 306: media-library.html and media-upload.html, approved 9 and 10 Dec 2026). */
+
+.oks-m-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-m-down {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  color: var(--oks-color-fg-muted);
+}
+
+/* The title, then the card 24 px below it (as the board). */
+.oks-admin .oks-library {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* The library and its panel side by side; the panel slides over the files below 1280 px. */
+.oks-admin .oks-library-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-library-body[data-panel="open"] {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+/* One white card: the tools, the kinds, the files and the drop line. */
+.oks-admin .oks-library-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 20px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-library-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.oks-admin .oks-m-menu {
+  height: 40px;
+  gap: 8px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.oks-admin .oks-library-shapes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--oks-color-canvas);
+  border-radius: 10px;
+}
+.oks-admin .oks-library-shapes .oksButton {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-library-shapes .oksButton[aria-pressed="true"] {
+  background: var(--oks-color-surface);
+  color: var(--oks-color-primary);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+/* The kinds as one row of tabs, and "No description" at the end. */
+.oks-admin .oks-library-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-inline: -20px;
+  padding: 0 20px 16px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-library-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--oks-color-canvas);
+  border-radius: 10px;
+}
+.oks-admin .oks-library-pills .oksButton {
+  height: 34px;
+  gap: 6px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-library-pills .oksButton[aria-pressed="true"] {
+  background: var(--oks-color-surface);
+  color: var(--oks-color-fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+.oks-admin .oks-library-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-library-nodesc {
+  height: 34px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-warning-700);
+  background: var(--oks-color-warning-50);
+  border-color: var(--oks-color-warning-200);
+}
+.oks-admin .oks-library-nodesc[aria-pressed="true"] {
+  border-color: var(--oks-color-warning-500);
+}
+
+/* The bar while files go up. */
+.oks-admin .oks-library-upbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: var(--oks-color-primary-soft);
+  border: 1px solid var(--oks-color-primary-100);
+  border-radius: 12px;
+}
+.oks-admin .oks-library-upbar-mark {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-library-upbar-mark .oks-m-icon {
+  width: 22px;
+  height: 22px;
+}
+.oks-admin .oks-library-upbar-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.oks-admin .oks-library-upbar .oksProgressTrack,
+.oks-up-bar .oksProgressTrack {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--oks-color-neutral-100);
+}
+.oks-admin .oks-library-upbar .oksProgressIndicator,
+.oks-up-bar .oksProgressIndicator {
+  border-radius: 4px;
+  background: var(--oks-color-primary);
+}
+.oks-admin .oks-library-failed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-library-failed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--oks-color-danger-700);
+  background: var(--oks-color-danger-50);
+  border-radius: 10px;
+}
+
+/* The files, grouped by when they came. */
+.oks-admin .oks-library-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-admin .oks-library-group h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  height: 100%;
+  padding: 6px 6px 10px;
+  text-align: start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.oks-admin .oks-tile:hover {
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-tile[aria-pressed="true"] {
+  background: var(--oks-color-primary-soft);
+  border-color: var(--oks-color-primary);
+}
+.oks-admin .oks-tile-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: var(--oks-color-canvas);
+  border-radius: 8px;
+}
+.oks-admin .oks-tile-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.oks-admin .oks-tile-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-tile-kind .oks-m-icon {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.5;
+}
+.oks-admin .oks-tile-kind[data-kind="document"] {
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-tile-kind b {
+  font-size: 12px;
+}
+.oks-admin .oks-tile-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(15 23 42 / 0.75);
+  border-radius: 6px;
+}
+.oks-admin .oks-tile-warn {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  color: var(--oks-color-warning-700);
+  background: var(--oks-color-warning-50);
+  border-radius: 6px;
+}
+.oks-admin .oks-tile-badge + .oks-tile-warn {
+  left: 70px;
+}
+.oks-admin .oks-tile-name {
+  padding-inline: 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-tile-meta {
+  padding-inline: 4px;
+  font-size: 12px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-library-more {
+  align-self: center;
+}
+.oks-admin .oks-library-dropnote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  border: 1px dashed var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-library-dropnote .oks-m-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-library-dropnote b {
+  font-size: 14px;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-library-ticked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--oks-color-primary-soft);
+  border-radius: 12px;
+}
+.oks-admin .oks-library-ticked p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The File details panel. */
+.oks-admin .oks-library-panel {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 18px 18px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  box-shadow: none;
+}
+/* In the narrow, fixed panel the parts keep their own height and the panel scrolls. */
+.oks-admin .oks-library-panel > * {
+  flex-shrink: 0;
+}
+/* More details: a quiet line, the panel's own padding. */
+.oks-admin .oks-library-panel .oksAccordion {
+  --oks-accordion-pad-x: 0px;
+  --oks-accordion-pad-y: 4px;
+}
+.oks-admin .oks-library-panel .oksAccordionTrigger {
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-library-address > .oksButton {
+  flex: none;
+}
+.oks-admin .oks-library-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.oks-admin .oks-library-panel-head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.oks-admin .oks-library-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--oks-color-canvas);
+  border-radius: 12px;
+}
+.oks-admin .oks-library-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.oks-admin .oks-library-preview-tools {
+  position: absolute;
+  inset: auto 10px 10px;
+  display: flex;
+  gap: 6px;
+}
+.oks-admin .oks-library-preview-tools .oksButton {
+  flex: 1 1 0;
+  gap: 6px;
+  font-size: 12px;
+  background: rgb(255 255 255 / 0.92);
+}
+.oks-admin .oks-library-focal {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 0.35);
+  pointer-events: none;
+}
+.oks-admin .oks-library-focal[data-x="0"] {
+  left: 0%;
+}
+.oks-admin .oks-library-focal[data-y="0"] {
+  top: 0%;
+}
+.oks-admin .oks-library-focal[data-x="1"] {
+  left: 10%;
+}
+.oks-admin .oks-library-focal[data-y="1"] {
+  top: 10%;
+}
+.oks-admin .oks-library-focal[data-x="2"] {
+  left: 20%;
+}
+.oks-admin .oks-library-focal[data-y="2"] {
+  top: 20%;
+}
+.oks-admin .oks-library-focal[data-x="3"] {
+  left: 30%;
+}
+.oks-admin .oks-library-focal[data-y="3"] {
+  top: 30%;
+}
+.oks-admin .oks-library-focal[data-x="4"] {
+  left: 40%;
+}
+.oks-admin .oks-library-focal[data-y="4"] {
+  top: 40%;
+}
+.oks-admin .oks-library-focal[data-x="5"] {
+  left: 50%;
+}
+.oks-admin .oks-library-focal[data-y="5"] {
+  top: 50%;
+}
+.oks-admin .oks-library-focal[data-x="6"] {
+  left: 60%;
+}
+.oks-admin .oks-library-focal[data-y="6"] {
+  top: 60%;
+}
+.oks-admin .oks-library-focal[data-x="7"] {
+  left: 70%;
+}
+.oks-admin .oks-library-focal[data-y="7"] {
+  top: 70%;
+}
+.oks-admin .oks-library-focal[data-x="8"] {
+  left: 80%;
+}
+.oks-admin .oks-library-focal[data-y="8"] {
+  top: 80%;
+}
+.oks-admin .oks-library-focal[data-x="9"] {
+  left: 90%;
+}
+.oks-admin .oks-library-focal[data-y="9"] {
+  top: 90%;
+}
+.oks-admin .oks-library-focal[data-x="10"] {
+  left: 100%;
+}
+.oks-admin .oks-library-focal[data-y="10"] {
+  top: 100%;
+}
+.oks-admin .oks-library-focus-area {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(15 23 42 / 0.35);
+  border-radius: 0;
+  cursor: crosshair;
+}
+.oks-admin .oks-library-name h3 {
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 700;
+}
+.oks-admin .oks-library-name p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-library-used {
+  padding: 12px;
+  background: var(--oks-color-canvas);
+  border-radius: 10px;
+}
+.oks-admin .oks-library-used h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.oks-admin .oks-library-used ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-library-used li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.oks-admin .oks-library-used li a {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--oks-color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-library-used li span {
+  font-size: 12px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-library-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-library-address span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-library-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-library-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 8px;
+}
+.oks-admin .oks-library-saving {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-library-saving .oks-m-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Below 1280 px the panel slides over the files from the right. */
+@media (max-width: 1279px) {
+  .oks-admin .oks-library-body[data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-library-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(380px, 100vw);
+    overflow-y: auto;
+    border-radius: 0;
+    box-shadow: -12px 0 32px rgb(15 23 42 / 0.16);
+  }
+}
+
+/* The Upload files window (media-upload.html): 24 px sides, the lead line under the title, a line above the foot. */
+.oks-admin .oksModal.oks-up {
+  width: min(640px, calc(100vw - 32px));
+  max-width: 640px;
+}
+.oks-admin .oks-up .oksModalHeader {
+  padding: 24px 24px 0;
+  border: 0;
+}
+.oks-admin .oks-up .oksModalHeaderTitle {
+  font-size: 20px;
+  font-weight: 600;
+}
+/* The window draws its own line under the title; the board has none. */
+.oks-admin .oks-up > hr.oksDivider {
+  display: none;
+}
+.oks-admin .oks-up .oksModalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 4px 24px 24px;
+}
+.oks-admin .oks-up .oksModalFooter {
+  padding: 16px 24px;
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-up-lead {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-up-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px 28px;
+  text-align: center;
+  background: var(--oks-color-canvas);
+  border: 1px dashed var(--oks-color-neutral-300);
+  border-radius: 12px;
+}
+.oks-up-drop-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--oks-color-primary);
+  background: var(--oks-color-surface);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+.oks-up-drop-words {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-up-choose {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-up-choose.oksButton[data-variant="solid"] {
+  height: 44px;
+  padding-inline: 20px;
+  margin-bottom: 4px;
+}
+.oks-up-drop-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-up-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-up-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.oks-up-list li + li {
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-up-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--oks-color-fg-muted);
+  background: var(--oks-color-canvas);
+  border-radius: 8px;
+}
+.oks-up-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.oks-up-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.oks-up-name b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-up-size {
+  flex: none;
+  font-size: 12px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-up-state {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-up-list li[data-state="done"] .oks-up-state {
+  color: var(--oks-color-success-600);
+}
+.oks-up-list li[data-state="failed"] .oks-up-state {
+  color: var(--oks-color-danger-600);
+}
+.oks-up-percent {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oks-color-primary);
+}
+.oks-up-done {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--oks-color-success-600);
+  background: var(--oks-color-success-50);
+  border-radius: 50%;
+}
+.oks-up-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-up-privacy a {
+  color: var(--oks-color-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.oks-up-privacy a:hover {
+  text-decoration: underline;
+}
+.oks-up-count {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+
+/* Phone: two files to a row, the tools under each other. */
+@media (max-width: 760px) {
+  .oks-admin .oks-library-main {
+    padding: 12px 12px 16px;
+  }
+  /* As the board: the kinds without their counts on one line, No description under them; a phone shows the grid only. */
+  .oks-admin .oks-library-kinds {
+    margin-inline: -12px;
+    padding: 0 12px 12px;
+    justify-content: flex-start;
+  }
+  .oks-admin .oks-library-pills {
+    flex-wrap: nowrap;
+  }
+  .oks-admin .oks-library-pills .oks-library-count,
+  .oks-admin .oks-library-shapes {
+    display: none;
+  }
+  .oks-admin .oks-library-search {
+    flex-basis: 100%;
+  }
+  .oks-up-drop-mark {
+    display: none;
+  }
+  /* The board's phone: one wide Upload files button, the folders menu alone, only the name under a file
+     (its size and kind are still read out). */
+  .oks-admin .oks-library .oks-title-actions > .oksButton[data-variant="bordered"],
+  .oks-admin .oks-library-bar .oksButton[aria-label^="Order:"] {
+    display: none;
+  }
+  .oks-admin .oks-library .oks-title-actions,
+  .oks-admin .oks-library .oks-title-actions > .oksButton[data-color="primary"] {
+    flex: 1 1 100%;
+  }
+  .oks-admin .oks-tile-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .oks-admin .oks-library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .oks-admin .oks-library-dropnote {
+    display: none;
+  }
+}

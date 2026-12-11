@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import {
   describedAs,
   foldersShown,
+  groupFiles,
+  groupOf,
   lacksDescription,
   shapeWords,
   sizeWords,
@@ -40,7 +42,11 @@ describe("the words of the Media screen", () => {
     expect(typeName("image/webp")).toBe("WEBP");
     expect(typeName("application/pdf")).toBe("PDF");
     expect(typeName("audio/mpeg")).toBe("MP3");
-    expect(tileLine(picture)).toBe("Image · 1.2 MB");
+    expect(tileLine(picture)).toBe("2400 × 1600 · 1.2 MB");
+    expect(tileLine({ ...picture, mimeType: "video/mp4", width: null, height: null })).toBe(
+      "Video · 1.2 MB",
+    );
+    expect(tileLine({ ...picture, mimeType: "image/svg+xml" })).toBe("Vector · 1.2 MB");
     expect(shapeWords({ mimeType: "image/svg+xml", width: null, height: null })).toBe("Vector");
     expect(shapeWords({ mimeType: "video/mp4", width: null, height: null })).toBe("MP4");
   });
@@ -61,9 +67,32 @@ describe("the words of the Media screen", () => {
     expect(usedWords(pages)).toBe("About us, Gallery and 1 more");
   });
 
-  test("the line under the title counts the files, and says how to add more to those who may", () => {
-    expect(summaryLine(summary, true)).toBe("138 files. Drag files here to upload them.");
-    expect(summaryLine({ ...summary, files: 1 })).toBe("1 file.");
+  test("the line under the title says what the library is, counts the files and the room they take", () => {
+    expect(summaryLine(summary)).toBe(
+      "Photos, videos and files you use on your website. 138 files · 2.4 GB used",
+    );
+    expect(summaryLine({ ...summary, files: 1 })).toContain(" 1 file · ");
+  });
+
+  test("files are grouped by when they came, in the site's time zone", () => {
+    const now = Date.parse("2026-12-11T10:00:00Z");
+    const zone = "Asia/Kolkata";
+    expect(groupOf(Date.parse("2026-12-11T01:00:00Z"), now, zone)).toBe("Today");
+    // 20:00 on the 10th in London is already the 11th in Kolkata.
+    expect(groupOf(Date.parse("2026-12-10T20:00:00Z"), now, zone)).toBe("Today");
+    expect(groupOf(Date.parse("2026-12-10T10:00:00Z"), now, zone)).toBe("This week");
+    expect(groupOf(Date.parse("2026-11-20T10:00:00Z"), now, zone)).toBe("November");
+    expect(groupOf(Date.parse("2025-05-02T10:00:00Z"), now, zone)).toBe("May 2025");
+    const groups = groupFiles(
+      [
+        { createdAt: Date.parse("2026-12-11T05:00:00Z") },
+        { createdAt: Date.parse("2026-12-11T02:00:00Z") },
+        { createdAt: Date.parse("2026-12-08T02:00:00Z") },
+      ],
+      now,
+      zone,
+    );
+    expect(groups.map((g) => `${g.title} ${g.items.length}`)).toEqual(["Today 2", "This week 1"]);
   });
 
   test("sounds and No description are offered only when there is something to see", () => {

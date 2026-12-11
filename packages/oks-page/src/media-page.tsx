@@ -1,5 +1,11 @@
 // The media library screen, for a signed-in member who may use the library.
-import { isSetupDone, listMedia, loadGeneralSettings, mediaSummary } from "@oks-page/core";
+import {
+  isSetupDone,
+  listMedia,
+  loadGeneralSettings,
+  loadMediaSettingsForm,
+  mediaSummary,
+} from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -25,6 +31,7 @@ export default async function MediaPage() {
   const counted = await mediaSummary(getRunner(), actor, member.siteId);
   if (!list.ok || !counted.ok) redirect("/admin");
   const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
+  const media = await loadMediaSettingsForm(getRunner(), member.siteId);
   return (
     <AdminFrame title="Media" breadcrumbs={[{ label: "Media" }]} ownHead>
       <MediaLibraryScreen
@@ -33,6 +40,7 @@ export default async function MediaPage() {
         canDelete={actor.can("media.delete_any")}
         canManageFolders={actor.can("media.edit_any")}
         timeZone={timeZone ?? undefined}
+        limits={{ maxMegabytes: media.maxMegabytes, keepMetadata: media.keepMetadata }}
       />
     </AdminFrame>
   );

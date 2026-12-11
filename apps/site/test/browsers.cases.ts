@@ -288,11 +288,19 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
       await page.goto(site.base + "/admin/media");
       await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
       await ready(page);
-      await page
+      // Through the Upload files window: the file's row says it is up.
+      await page.getByRole("button", { name: "Upload files", exact: true }).click();
+      const box = page.getByRole("dialog", { name: "Upload files" });
+      await box
         .locator("input[type=file]")
         .first()
         .setInputFiles({ name: `${engine.name} dot.png`, mimeType: "image/png", buffer: PNG });
-      await page.getByText(`Uploaded ${engine.name} dot.png.`).waitFor();
+      await box
+        .getByRole("listitem")
+        .filter({ hasText: `${engine.name} dot.png` })
+        .filter({ hasText: "Uploaded" })
+        .waitFor();
+      await box.getByText("1 of 1 uploaded").waitFor();
       expect(problems).toEqual([]);
       await page.close();
     }, 90_000);

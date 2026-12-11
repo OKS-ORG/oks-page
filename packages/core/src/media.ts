@@ -59,6 +59,16 @@ export interface MediaVariantInfo {
   url: string;
 }
 
+/** The orders the library offers. */
+export const MEDIA_SORTS = ["newest", "oldest", "name", "largest"] as const;
+export type MediaSort = (typeof MEDIA_SORTS)[number];
+const MEDIA_ORDER: Record<MediaSort, string> = {
+  newest: `"created_at" desc, "id" desc`,
+  oldest: `"created_at" asc, "id" asc`,
+  name: `lower("filename") asc, "id" asc`,
+  largest: `"size_bytes" desc, "id" desc`,
+};
+
 export interface MediaItem {
   id: string;
   fileName: string;
@@ -310,6 +320,8 @@ export interface ListOptions {
   unused?: boolean;
   /** Only pictures that have no description for people who cannot see them. */
   noDescription?: boolean;
+  /** The order: newest first unless asked (the board's sort menu). */
+  sort?: MediaSort;
   /** Also say which pages and posts use each file. */
   withUses?: boolean;
   folderId?: string | null;
@@ -367,7 +379,7 @@ export async function listMedia(
   );
   const limit = Math.min(Math.max(options.limit ?? 60, 1), 200);
   const rows = await runner.all(
-    `select * from "media" where ${clause} order by "created_at" desc, "id" desc limit ? offset ?`,
+    `select * from "media" where ${clause} order by ${MEDIA_ORDER[options.sort ?? "newest"] ?? MEDIA_ORDER.newest} limit ? offset ?`,
     [...params, limit, Math.max(options.offset ?? 0, 0)],
   );
   const variants = await variantsOf(

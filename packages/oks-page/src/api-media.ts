@@ -6,6 +6,8 @@ import {
   createFolder,
   deleteFolder,
   listMedia,
+  MEDIA_SORTS,
+  type MediaSort,
   mediaSummary,
   moveMedia,
   renameFolder,
@@ -41,6 +43,8 @@ export async function GET(request: Request) {
   if (kind && KINDS.has(kind)) options.kind = kind as NonNullable<ListOptions["kind"]>;
   if (q.get("unused") === "1") options.unused = true;
   if (q.get("nodesc") === "1") options.noDescription = true;
+  const sort = q.get("sort");
+  if ((MEDIA_SORTS as readonly string[]).includes(sort ?? "")) options.sort = sort as MediaSort;
   if (q.get("uses") === "1") options.withUses = true;
   const folderId = q.get("folder");
   if (folderId) options.folderId = folderId;

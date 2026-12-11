@@ -15,7 +15,10 @@ import {
 export interface UploadNote {
   key: number;
   name: string;
-  state: "uploading" | "done" | "failed";
+  /** "waiting" until its turn: files go up one after the other. */
+  state: "waiting" | "uploading" | "done" | "failed";
+  /** The file's size, for the Upload files window. */
+  size: number;
   progress: number;
   message?: string;
 }
@@ -33,12 +36,15 @@ export function useLibrary(initial?: {
   const [kind, setKind] = useState<LibraryKind>("all");
   const [noDescription, setNoDescription] = useState(false);
   const [folder, setFolder] = useState("");
+  const [sort, setSort] = useState("newest");
   const [loading, setLoading] = useState(!initial);
   const [problem, setProblem] = useState<string | null>(null);
   const [uploads, setUploads] = useState<UploadNote[]>([]);
   const controller = useRef<AbortController | null>(null);
   const first = useRef(Boolean(initial));
   const counter = useRef(0);
+  // One stop for each file not yet up: Cancel stops them all, a row's × stops one.
+  const stops = useRef(new Map<number, AbortController>());
   const full = Boolean(initial?.summary);
 
   const reload = useCallback(
@@ -69,11 +75,11 @@ export function useLibrary(initial?: {
       return;
     }
     const timer = setTimeout(
-      () => void reload({ search, kind, noDescription, folder }),
+      () => void reload({ search, kind, noDescription, folder, sort }),
       search ? 250 : 0,
     );
     return () => clearTimeout(timer);
-  }, [search, kind, noDescription, folder, reload]);
+  }, [search, kind, noDescription, folder, sort, reload]);
 
   const loadMore = useCallback(async () => {
     setLoading(true);
@@ -83,6 +89,7 @@ export function useLibrary(initial?: {
         kind,
         noDescription,
         folder,
+        sort,
         full,
         offset: items.length,
       });
@@ -95,28 +102,51 @@ export function useLibrary(initial?: {
       setProblem((error as Error).message);
     }
     setLoading(false);
-  }, [search, kind, noDescription, folder, full, items.length]);
+  }, [search, kind, noDescription, folder, sort, full, items.length]);
 
   /** Uploads the files one after the other. Resolves with the ids of the files that were stored. */
   const upload = useCallback(
-    async (files: File[]): Promise<string[]> => {
+    async (files: File[], into?: string): Promise<string[]> => {
       const made: string[] = [];
       const names: string[] = [];
-      for (const file of files) {
-        const key = ++counter.current;
+      const keys = files.map(() => ++counter.current);
+      for (const key of keys) stops.current.set(key, new AbortController());
+      setUploads((all) => [
+        ...all,
+        ...files.map((file, i) => ({
+          key: keys[i]!,
+          name: file.name,
+          size: file.size,
+          state: "waiting" as const,
+          progress: 0,
+        })),
+      ]);
+      for (const [i, file] of files.entries()) {
+        const key = keys[i]!;
         const patch = (change: Partial<UploadNote>) =>
           setUploads((all) => all.map((n) => (n.key === key ? { ...n, ...change } : n)));
-        setUploads((all) => [...all, { key, name: file.name, state: "uploading", progress: 0 }]);
+        const stop = stops.current.get(key)!;
+        if (stop.signal.aborted) {
+          stops.current.delete(key);
+          patch({ state: "failed", message: "Cancelled." });
+          continue;
+        }
+        patch({ state: "uploading" });
         try {
           const result = await uploadFile(file, {
             onProgress: (progress) => patch({ progress }),
-            folder,
+            folder: into ?? folder,
+            signal: stop.signal,
           });
+          stops.current.delete(key);
           patch({ state: "done", progress: 1 });
           made.push(result.id);
           names.push(file.name);
         } catch (error) {
-          patch({ state: "failed", message: (error as Error).message });
+          patch({
+            state: "failed",
+            message: stop.signal.aborted ? "Cancelled." : (error as Error).message,
+          });
         }
       }
       // Said once for the whole batch (each line under the upload button shows its own progress; a failure is an alert there).
@@ -126,17 +156,23 @@ export function useLibrary(initial?: {
         );
       // The new files are shown: the search and the filters are cleared, the open folder stays.
       if (made.length > 0)
-        await reload({ folder }).then(() => {
+        await reload({ folder, sort }).then(() => {
           setSearch("");
           setKind("all");
           setNoDescription(false);
         });
       return made;
     },
-    [reload, folder],
+    [reload, folder, sort],
   );
 
   const dismissUpload = (key: number) => setUploads((all) => all.filter((n) => n.key !== key));
+  /** Stops the uploads under way: the file going up is stopped, the waiting ones are not sent. */
+  const cancelUploads = () => stops.current.forEach((stop) => stop.abort());
+  const cancelUpload = (key: number) => stops.current.get(key)?.abort();
+  /** Clears the finished notes (the Upload files window's Done). */
+  const clearUploads = () =>
+    setUploads((all) => all.filter((n) => n.state === "uploading" || n.state === "waiting"));
 
   return {
     items,
@@ -149,14 +185,19 @@ export function useLibrary(initial?: {
     setNoDescription,
     folder,
     setFolder,
+    sort,
+    setSort,
     summary,
     loading,
     problem,
     uploads,
+    cancelUploads,
+    cancelUpload,
+    clearUploads,
     dismissUpload,
     loadMore,
     upload,
-    reload: () => reload({ search, kind, noDescription, folder }),
+    reload: () => reload({ search, kind, noDescription, folder, sort }),
     hasMore: items.length < total,
   };
 }

@@ -70,6 +70,8 @@ export interface LibraryQuery {
   /** Only pictures without a description. */
   noDescription?: boolean;
   folder?: string;
+  /** "newest" (the default), "oldest", "name" or "largest". */
+  sort?: string;
 }
 
 export async function loadLibrary(
@@ -86,6 +88,7 @@ export async function loadLibrary(
   if (options.kind && options.kind !== "all") q.set("kind", API_KIND[options.kind]);
   if (options.noDescription) q.set("nodesc", "1");
   if (options.folder) q.set("folder", options.folder);
+  if (options.sort && options.sort !== "newest") q.set("sort", options.sort);
   if (options.full) {
     q.set("uses", "1");
     q.set("summary", "1");
@@ -140,7 +143,14 @@ export async function loadFile(
 
 export async function saveFile(
   id: string,
-  patch: { alt: string; caption: string; title: string; description: string },
+  patch: Partial<{
+    alt: string;
+    caption: string;
+    title: string;
+    description: string;
+    focalX: number | null;
+    focalY: number | null;
+  }>,
 ): Promise<void> {
   await requestOrThrow(`/api/admin/media/${id}`, {
     method: "PATCH",

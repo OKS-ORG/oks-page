@@ -39,9 +39,18 @@ export function kindWord(mimeType: string): string {
   return "Document";
 }
 
-/** The line under a tile's name: "Image \u00b7 412 KB". */
-export const tileLine = (item: Pick<MediaItem, "mimeType" | "sizeBytes">): string =>
-  `${kindWord(item.mimeType)} \u00b7 ${sizeWords(item.sizeBytes)}`;
+/** The line under a tile's name (the board): "2400 × 1600 · 412 KB" for a picture, "Video · 18 MB" for the rest. */
+export const tileLine = (
+  item: Pick<MediaItem, "mimeType" | "sizeBytes" | "width" | "height">,
+): string => {
+  const first =
+    item.mimeType === "image/svg+xml"
+      ? "Vector"
+      : item.mimeType.startsWith("image/") && dimensions(item)
+        ? dimensions(item)
+        : kindWord(item.mimeType);
+  return `${first} \u00b7 ${sizeWords(item.sizeBytes)}`;
+};
 
 export const isPicture = (item: Pick<MediaItem, "mimeType">): boolean =>
   item.mimeType.startsWith("image/");
@@ -68,9 +77,48 @@ export function usedWords(uses: Pick<MediaUse, "title">[]): string {
 const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
-/** "138 files. Drag files here to upload them." */
-export const summaryLine = (summary: MediaSummary, canUpload = false): string =>
-  `${count(summary.files, "file")}.${canUpload ? " Drag files here to upload them." : ""}`;
+/** The line under the title (the board): "Photos, videos and files you use on your website. 248 files · 1.2 GB used". */
+export const summaryLine = (summary: Pick<MediaSummary, "files" | "bytes">): string =>
+  `Photos, videos and files you use on your website. ${count(summary.files, "file")} \u00b7 ${sizeWords(summary.bytes)} used`;
+
+const dayKey = (ms: number, timeZone: string | undefined): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    ...(timeZone ? { timeZone } : {}),
+  }).format(ms);
+
+/** The heading a file is grouped under (the board): "Today", "This week", then the month ("November", "May 2025"). */
+export function groupOf(createdAt: number, now: number, timeZone?: string): string {
+  if (dayKey(createdAt, timeZone) === dayKey(now, timeZone)) return "Today";
+  if (now - createdAt < 7 * 24 * 60 * 60 * 1000 && createdAt <= now) return "This week";
+  const year = (ms: number) =>
+    new Intl.DateTimeFormat("en-GB", { year: "numeric", ...(timeZone ? { timeZone } : {}) }).format(
+      ms,
+    );
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    ...(year(createdAt) === year(now) ? {} : { year: "numeric" }),
+    ...(timeZone ? { timeZone } : {}),
+  }).format(createdAt);
+}
+
+/** The files in groups, in the order they come. */
+export function groupFiles<T extends { createdAt: number }>(
+  items: T[],
+  now: number,
+  timeZone?: string,
+): { title: string; items: T[] }[] {
+  const groups: { title: string; items: T[] }[] = [];
+  for (const item of items) {
+    const title = groupOf(item.createdAt, now, timeZone);
+    const last = groups[groups.length - 1];
+    if (last && last.title === title) last.items.push(item);
+    else groups.push({ title, items: [item] });
+  }
+  return groups;
+}
 
 export type LibraryView = "all" | "image" | "video" | "audio" | "document" | "nodesc";
 
