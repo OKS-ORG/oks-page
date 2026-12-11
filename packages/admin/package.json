@@ -23,7 +23,8 @@
     },
     "./tokens.css": "./src/design/tokens.css",
     "./frame.css": "./src/design/frame.css",
-    "./dashboard.css": "./src/design/dashboard.css"
+    "./dashboard.css": "./src/design/dashboard.css",
+    "./lists.css": "./src/design/lists.css"
   },
   "dependencies": {
     "@oks-page/content-safety": "workspace:*",
@@ -44,6 +45,7 @@
     "src/design/tokens.css",
     "src/design/frame.css",
     "src/design/dashboard.css",
+    "src/design/lists.css",
     "src/logo.svg",
     "src/logo-dark.svg"
   ],

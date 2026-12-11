@@ -5,10 +5,12 @@ import {
   Accordion,
   AccordionItem,
   Alert,
+  Avatar,
   Button,
   Chip,
   EmptyState,
   FileField,
+  Progress,
   SelectField,
   Tab,
   Tabs,
@@ -21,10 +23,11 @@ import { announceAfterLoad } from "./admin-notes";
 import { request } from "./admin-request";
 import { ListFilter, type FilterChoice } from "./list-filter";
 import { RowMenu } from "./row-menu";
-import { listWhen, postDate, postMoment, waitingLine, wordsLine } from "./list-words";
+import { listWhen, postDate, postMoment, waitingLine } from "./list-words";
 import { useInBrowser, useWhen } from "./time-format";
 import type { ListedEntry, TrashedEntry } from "@oks-page/core";
 import { adminMove } from "./admin-navigation";
+import type { ListExtra } from "./list-extras";
 
 /** An entry's title for a sentence: “About”, or "The entry with no title". */
 const quoted = (title: string) => (title.trim() ? `“${title.trim()}”` : "The entry with no title");
@@ -59,6 +62,10 @@ export interface ContentListProps {
   waiting?: number;
   /** Whether the screen offers the way to categories and tags. */
   canManageTerms?: boolean;
+  /** The extra columns of each row shown (visits, menus, home page or blog, first tag), by entry id. */
+  extras?: Record<string, ListExtra>;
+  /** Whether the Visits column is drawn: the person sees the statistics and counting is on. */
+  statsOn?: boolean;
 }
 
 /** A list's view, search, filters, order and page, as the address holds them ("" when not chosen). */
@@ -72,6 +79,8 @@ export interface ListAddress {
   sort: string;
   dir: string;
   page: string;
+  /** Rows on a page when not 50: "10" or "25". */
+  per: string;
 }
 
 interface ImportReply {
@@ -101,9 +110,12 @@ const STATUS_WORDS: Record<string, string> = {
   private: "Private",
 };
 /** The colour of a status label. */
-const STATUS_COLOURS: Record<string, "success" | "warning" | "primary"> = {
+const STATUS_COLOURS: Record<string, "success" | "warning" | "primary" | "default"> = {
   published: "success",
-  draft: "warning",
+  scheduled: "primary",
+  draft: "default",
+  pending: "warning",
+  private: "default",
 };
 const FILTERS: { key: string; label: string }[] = [
   { key: "published", label: "Published" },
@@ -115,12 +127,12 @@ const FILTERS: { key: string; label: string }[] = [
 const SORTS: { key: string; label: string; sort: ListSort }[] = [
   {
     key: "changed-desc",
-    label: "Last changed",
+    label: "Last edited",
     sort: { column: "updated", direction: "descending" },
   },
   {
     key: "changed-asc",
-    label: "First changed",
+    label: "First edited",
     sort: { column: "updated", direction: "ascending" },
   },
   { key: "title-asc", label: "Title A to Z", sort: { column: "title", direction: "ascending" } },
@@ -177,6 +189,78 @@ const plusIcon = (
   </svg>
 );
 
+/** A small line icon of the lists (24 grid, drawn with the text colour). */
+/** The filter and sort buttons' small icons (the approved board). */
+const FILTER_ICONS = {
+  category: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  author: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  date: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  sort: "M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3",
+};
+/** Each person keeps one soft colour, from their name (the board: Omkar orange, Priya green). */
+const PERSON_COLOURS = ["warning", "success", "info", "secondary", "primary"] as const;
+const colourOf = (name: string) =>
+  PERSON_COLOURS[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % PERSON_COLOURS.length]!;
+
+function LineIcon({ d, className = "oks-l-svg" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} focusable="false" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const ICONS = {
+  page: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5",
+  home: "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6",
+  blog: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+  open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  comment: "M4 5h16v11H9l-5 4z",
+  import: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
+  idea: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  share: "M6 12a2 2 0 1 0 0 .01M18 6a2 2 0 1 0 0 .01M18 18a2 2 0 1 0 0 .01M8 11l8-4M8 13l8 4",
+  plan: "M4 6h16v14H4zM4 10h16M9 3v4M15 3v4",
+} as const;
+
+/** The three notes under a list (the board): what the screen is for, and where the next thing is done. */
+const TIPS: Record<"page" | "post", { icon: keyof typeof ICONS; title: string; text: string }[]> = {
+  page: [
+    {
+      icon: "idea",
+      title: "Pages or posts?",
+      text: "Pages stay the same (About, Contact). Posts are news and articles listed on your Blog.",
+    },
+    {
+      icon: "menu",
+      title: "Show a page in your menu",
+      text: "Go to Themes › Menus and add the page to the header or the footer menu.",
+    },
+    {
+      icon: "share",
+      title: "Sharing on social media",
+      text: "Pages use your Settings › Social media sharing defaults until you change them.",
+    },
+  ],
+  post: [
+    {
+      icon: "plan",
+      title: "Plan ahead",
+      text: "Pick a date in the editor and the post goes live on its own.",
+    },
+    {
+      icon: "comment",
+      title: "Comments",
+      text: "New comments wait in the Inbox until you approve them.",
+    },
+    {
+      icon: "share",
+      title: "Sharing on social media",
+      text: "Posts get a picture made from the cover, using your Settings › Social media sharing defaults.",
+    },
+  ],
+};
+
 const searchIcon = (
   <svg
     viewBox="0 0 24 24"
@@ -211,6 +295,8 @@ export function ContentList({
   pictures = {},
   waiting = 0,
   canManageTerms = false,
+  extras = {},
+  statsOn = false,
 }: ContentListProps) {
   const when = useWhen(timeZone);
   // Posts have their own columns and filters (the Posts board); every other kind is listed as pages are.
@@ -275,6 +361,13 @@ export function ContentList({
     const later = setTimeout(() => go({ q: search.trim() }), 300);
     return () => clearTimeout(later);
   }, [search, address.q]);
+  /** Posts are ordered by their date: "Newest" and "Oldest" say it the board's way. */
+  const sortWords = (s: (typeof SORTS)[number]) =>
+    posts && s.key === "changed-desc"
+      ? "Newest"
+      : posts && s.key === "changed-asc"
+        ? "Oldest"
+        : s.label;
   const sortKey = SORTS.find(
     (s) => s.sort.column === sort?.column && s.sort.direction === sort?.direction,
   )?.key;
@@ -514,45 +607,79 @@ export function ContentList({
       {inBrowser ? words(Date.now()) : ""}
     </time>
   );
-  const titleColumn: TableColumn<Row> = {
-    key: "title",
-    header: "Title",
-    render: (row) => {
-      const words = (
-        <span>
+  const extra = (row: Row): ListExtra =>
+    extras[row.id] ?? { visits: null, menus: [], role: null, tag: "" };
+  /** Its address on the site: "/" for the home page. */
+  const siteAddress = (row: Row) => (extra(row).role === "home" ? "/" : `/${row.slug}`);
+  const titleWords = (row: Row) => {
+    const role = extra(row).role;
+    return (
+      <span className="oks-l-words">
+        <span className="oks-l-name">
           <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
             {row.title}
           </a>
-          <span className="oks-list-path">{posts ? wordsLine(row.words) : `/${row.slug}`}</span>
+          {role ? (
+            <Chip size="sm" variant="soft" color="primary">
+              {role === "home" ? "Home page" : "Posts page"}
+            </Chip>
+          ) : null}
         </span>
-      );
-      if (!posts) return words;
-      return (
-        <span className="oks-post-cell">
-          {pictures[row.picture] ? (
-            // The title beside it names the post: the picture is not read out.
-            <img className="oks-list-thumb" src={pictures[row.picture]} alt="" loading="lazy" />
-          ) : (
-            <span className="oks-list-thumb" aria-hidden="true" />
-          )}
-          {words}
-        </span>
-      );
-    },
+        <span className="oks-list-path">{siteAddress(row)}</span>
+      </span>
+    );
+  };
+  const titleMark = (row: Row) =>
+    posts ? (
+      pictures[row.picture] ? (
+        // The title beside it names the post: the picture is not read out.
+        <img className="oks-list-thumb" src={pictures[row.picture]} alt="" loading="lazy" />
+      ) : (
+        <span className="oks-list-thumb" aria-hidden="true" />
+      )
+    ) : (
+      <span className="oks-l-mark" data-role={extra(row).role ?? undefined} aria-hidden="true">
+        <LineIcon
+          d={
+            extra(row).role === "home"
+              ? ICONS.home
+              : extra(row).role === "posts"
+                ? ICONS.blog
+                : ICONS.page
+          }
+        />
+      </span>
+    );
+  const titleColumn: TableColumn<Row> = {
+    key: "title",
+    header: "Title",
+    render: (row) => (
+      <span className="oks-l-title">
+        {titleMark(row)}
+        {titleWords(row)}
+      </span>
+    ),
   };
   const statusColumn: TableColumn<Row> = {
     key: "status",
     header: "Status",
     render: (row) => (
-      <Chip size="sm" variant="soft" color={STATUS_COLOURS[row.status] ?? "primary"}>
-        {STATUS_WORDS[row.status] ?? row.status}
-      </Chip>
+      <span className="oks-l-status">
+        <Chip
+          size="sm"
+          variant="soft"
+          color={STATUS_COLOURS[row.status] ?? "primary"}
+          startContent={<span className="oks-l-dot" aria-hidden="true" />}
+        >
+          {STATUS_WORDS[row.status] ?? row.status}
+        </Chip>
+        {row.status === "scheduled" && row.scheduledAt ? (
+          <time className="oks-l-small" dateTime={row.scheduledAt} title={when(row.scheduledAt)}>
+            {when(row.scheduledAt)}
+          </time>
+        ) : null}
+      </span>
     ),
-  };
-  const authorColumn: TableColumn<Row> = {
-    key: "authorName",
-    header: "Author",
-    render: (row) => row.authorName,
   };
   const none = (
     <>
@@ -560,6 +687,63 @@ export function ContentList({
       <span className="oks-sr-only">None</span>
     </>
   );
+  const authorColumn: TableColumn<Row> = {
+    key: "authorName",
+    header: "Author",
+    render: (row) =>
+      row.authorName ? (
+        <span className="oks-l-person">
+          <Avatar
+            size="sm"
+            color={colourOf(row.authorName)}
+            colorDepth={100}
+            name={row.authorName}
+            className="oks-l-avatar"
+          />
+          {row.authorName.split(" ")[0]}
+        </span>
+      ) : (
+        none
+      ),
+  };
+  const most = Math.max(1, ...entries.map((e) => extras[e.id]?.visits ?? 0));
+  const visitsColumn: TableColumn<Row> = {
+    key: "visits",
+    header: (
+      <span>
+        Visits <small className="oks-l-head-small">30 days</small>
+      </span>
+    ),
+    ariaLabel: "Visits in the last 30 days",
+    align: "end",
+    render: (row) => {
+      const n = extra(row).visits ?? 0;
+      return n === 0 ? (
+        none
+      ) : (
+        <span className="oks-l-visits">
+          <b>{n.toLocaleString("en-GB")}</b>
+          <Progress
+            className="oks-l-bar"
+            size="sm"
+            aria-label={`${row.title || "(no title)"}: ${n.toLocaleString("en-GB")} visits in 30 days`}
+            value={Math.max(n, most / 25)}
+            maxValue={most}
+          />
+        </span>
+      );
+    },
+  };
+  const menusColumn: TableColumn<Row> = {
+    key: "menus",
+    header: "In menus",
+    render: (row) =>
+      extra(row).menus.length > 0 ? (
+        extra(row).menus.join(", ")
+      ) : (
+        <span className="oks-l-muted">Not in a menu</span>
+      ),
+  };
   const menuColumn: TableColumn<Row> = {
     key: "menu",
     header: "",
@@ -567,15 +751,34 @@ export function ContentList({
     align: "end",
     render: (row) => (
       <span className="oks-row-end">
-        <Button size="sm" variant="ghost" href={`/admin/${segment}/${row.id}`}>
+        <Button
+          size="sm"
+          variant="bordered"
+          className="oks-l-hover"
+          href={`/admin/${segment}/${row.id}`}
+        >
           Edit
         </Button>
+        {row.status === "published" ? (
+          <Button
+            size="sm"
+            variant="bordered"
+            isIconOnly
+            className="oks-l-hover"
+            href={siteAddress(row)}
+            target="_blank"
+            rel="noopener"
+            aria-label={`View ${row.title || "it"} on the site (opens in a new tab)`}
+          >
+            <LineIcon d={ICONS.open} />
+          </Button>
+        ) : null}
         <RowMenu
           title={row.title}
           upright={false}
           editHref={`/admin/${segment}/${row.id}`}
           {...(row.status === "published"
-            ? { view: { label: "View", href: `/${row.slug}` } }
+            ? { view: { label: "View", href: siteAddress(row) } }
             : { view: { label: "Preview", href: `/preview/${row.id}` } })}
           {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
           onTrash={() => setTrashing(row)}
@@ -583,38 +786,56 @@ export function ContentList({
       </span>
     ),
   };
+  /** A post's date, or a page's last change: short words, and the full time on them. */
+  const dateCell = (row: Row) =>
+    posts ? (
+      <span className="oks-l-date">
+        {dated(postMoment(row), (now) => postDate(row, now, zone))}
+        {row.authorName ? <small>{`by ${row.authorName.split(" ")[0]}`}</small> : null}
+      </span>
+    ) : (
+      dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone))
+    );
   const columns: TableColumn<Row>[] = posts
     ? [
         titleColumn,
-        authorColumn,
+        statusColumn,
         {
           key: "categories",
-          header: "Categories",
-          sortValue: (row) => row.categories.join(", "),
+          header: "Category",
           render: (row) =>
-            row.categories.length === 0 ? (
+            row.categories.length === 0 && !extra(row).tag ? (
               none
             ) : (
-              <span className="oks-list-labels">
-                {row.categories.map((name) => (
-                  <Chip key={name} size="sm" variant="soft">
-                    {name}
+              <span className="oks-l-category">
+                {row.categories[0] ? (
+                  <Chip size="sm" variant="soft">
+                    {row.categories[0]}
                   </Chip>
-                ))}
+                ) : null}
+                {extra(row).tag ? <small>{`#${extra(row).tag}`}</small> : null}
               </span>
             ),
         },
         {
           key: "comments",
           header: "Comments",
-          render: (row) => (row.comments === 0 ? none : `${row.comments}`),
+          render: (row) =>
+            row.comments === 0 ? (
+              none
+            ) : (
+              <span className="oks-l-comments">
+                <LineIcon d={ICONS.comment} />
+                {row.comments}
+              </span>
+            ),
         },
-        statusColumn,
+        ...(statsOn ? [visitsColumn] : []),
         {
           key: "updated",
           header: "Date",
           sortValue: (row) => postMoment(row),
-          render: (row) => dated(postMoment(row), (now) => postDate(row, now, zone)),
+          render: dateCell,
         },
         menuColumn,
       ]
@@ -622,12 +843,13 @@ export function ContentList({
         titleColumn,
         statusColumn,
         authorColumn,
+        menusColumn,
+        ...(statsOn ? [visitsColumn] : []),
         {
           key: "updated",
-          header: "Last changed",
+          header: "Last edited",
           sortValue: (row) => row.updatedAt,
-          render: (row) =>
-            dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone)),
+          render: dateCell,
         },
         menuColumn,
       ];
@@ -642,7 +864,10 @@ export function ContentList({
       <>
         {ticked.size > 0 ? (
           <div className="oks-list-bulk" role="region" aria-label="Selected">
-            <p>{`${ticked.size} ${ticked.size === 1 ? singular : segment} selected`}</p>
+            <p>
+              <span className="oks-l-tick" aria-hidden="true" />
+              {`${ticked.size} ${ticked.size === 1 ? singular : segment} selected`}
+            </p>
             <span className="oks-row-actions">
               <Button
                 size="sm"
@@ -658,7 +883,7 @@ export function ContentList({
                 isDisabled={bulkBusy}
                 onPress={() => void onTicked("draft")}
               >
-                Switch to draft
+                Unpublish
               </Button>
               <Button
                 size="sm"
@@ -667,9 +892,20 @@ export function ContentList({
                 isDisabled={bulkBusy}
                 onPress={() => void onTicked("trash")}
               >
-                Move to trash
+                Move to Trash
               </Button>
             </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="oks-l-clear"
+              onPress={() => {
+                setTicked(new Set());
+                setTicks((n) => n + 1);
+              }}
+            >
+              Clear selection
+            </Button>
           </div>
         ) : null}
         <ListTable
@@ -681,22 +917,44 @@ export function ContentList({
           sort={sort}
           onSortChange={setSort}
           columns={columns}
-          paged={{ total, page, onPageChange: (next) => go({ page: String(next) }) }}
+          paged={{
+            total,
+            page,
+            onPageChange: (next) => go({ page: String(next) }),
+            pageSize: Number(address.per) || 50,
+            onPageSizeChange: (size) => go({ per: size === 50 ? "" : String(size) }),
+          }}
+          unit={total === 1 ? singular : segment}
           phoneCard={(row) => ({
             title: (
-              <a className="oks-list-title" href={`/admin/${segment}/${row.id}`}>
-                {row.title}
-              </a>
+              <span className="oks-l-phone">
+                {titleMark(row)}
+                <span className="oks-l-phone-words">
+                  {titleWords(row)}
+                  {statusColumn.render?.(row, { rowIndex: 0 })}
+                  <span className="oks-l-small">
+                    {posts
+                      ? dated(postMoment(row), (now) => postDate(row, now, zone))
+                      : dated(row.updatedAt, (now) =>
+                          listWhen(Date.parse(row.updatedAt), now, zone),
+                        )}
+                    {row.authorName ? ` by ${row.authorName.split(" ")[0]}` : ""}
+                  </span>
+                </span>
+              </span>
             ),
-            meta: (
-              <>
-                {posts
-                  ? dated(postMoment(row), (now) => postDate(row, now, zone))
-                  : dated(row.updatedAt, (now) => listWhen(Date.parse(row.updatedAt), now, zone))}
-                {row.authorName ? ` · ${row.authorName}` : ""}
-              </>
+            end: (
+              <RowMenu
+                title={row.title}
+                upright={false}
+                editHref={`/admin/${segment}/${row.id}`}
+                {...(row.status === "published"
+                  ? { view: { label: "View", href: siteAddress(row) } }
+                  : { view: { label: "Preview", href: `/preview/${row.id}` } })}
+                {...(canAdd ? { onDuplicate: () => void onRow(row, "duplicate") } : {})}
+                onTrash={() => setTrashing(row)}
+              />
             ),
-            end: statusColumn.render?.(row, { rowIndex: 0 }),
           })}
         />
         {/* Always there (empty and hidden while something matches): a status that appears with its words is often not read. */}
@@ -709,6 +967,7 @@ export function ContentList({
   const find = (
     <TextField
       type="search"
+      className="oks-list-search"
       aria-label={`Search ${segment}`}
       placeholder={`Search ${segment}`}
       startIcon={searchIcon}
@@ -740,11 +999,21 @@ export function ContentList({
           canAdd && !inTrashView ? (
             <>
               {canManageTerms ? (
-                <Button variant="bordered" href="/admin/categories">
+                <Button
+                  variant="bordered"
+                  href="/admin/categories"
+                  startContent={<LineIcon d={ICONS.tag} />}
+                >
                   Categories and tags
                 </Button>
               ) : null}
-              <Button onPress={() => setImportOpen(true)}>Import</Button>
+              <Button
+                variant="bordered"
+                startContent={<LineIcon d={ICONS.import} />}
+                onPress={() => setImportOpen(true)}
+              >
+                Import
+              </Button>
               <Button color="primary" startContent={plusIcon} onPress={() => setAdding(true)}>
                 {`New ${singular}`}
               </Button>
@@ -777,24 +1046,7 @@ export function ContentList({
         data-kind={posts ? "posts" : "pages"}
         data-view={inTrashView ? "trash" : "live"}
       >
-        {phone ? (
-          <>
-            <div className="oks-phone-chips" role="group" aria-label={`${segment} views`}>
-              {views.map((v) => (
-                <Chip
-                  key={v.key}
-                  variant="bordered"
-                  radius="full"
-                  selected={selected === v.key}
-                  onSelectedChange={() => show(v.key)}
-                >
-                  {`${v.label} ${v.count}`}
-                </Chip>
-              ))}
-            </div>
-            {inTrashView ? trashList : liveList}
-          </>
-        ) : (
+        {
           <Tabs
             aria-label={`${segment} views`}
             variant="underlined"
@@ -826,32 +1078,39 @@ export function ContentList({
               </Tab>
             ))}
           </Tabs>
-        )}
+        }
         {inTrashView || phone ? null : (
           <div className="oks-list-find">
             {find}
-            <SelectField
-              native
-              placeholderOption={null}
-              aria-label={`Sort ${segment}`}
-              className="oks-list-sort"
-              value={sortKey ?? "changed-desc"}
-              onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
-              options={SORTS.map((s) => ({ value: s.key, label: s.label }))}
-            />
+            <div className="oks-list-sort">
+              <ListFilter
+                label="Sort"
+                all={sortWords(SORTS[0]!)}
+                sayAll
+                end
+                icon={<LineIcon d={FILTER_ICONS.sort} className="oks-list-icon" />}
+                choices={SORTS.slice(1).map((s) => ({ value: s.key, label: sortWords(s) }))}
+                value={sortKey && sortKey !== SORTS[0]!.key ? sortKey : ""}
+                onChange={(value) => setSort(SORTS.find((s) => s.key === value)?.sort ?? null)}
+              />
+            </div>
           </div>
         )}
-        {inTrashView || !posts || phone ? null : (
+        {inTrashView || phone ? null : (
           <div className="oks-list-choosers">
-            <ListFilter
-              label="Category"
-              all="All categories"
-              choices={named(choices.categories)}
-              value={category}
-              onChange={(value) => go({ category: value })}
-            />
+            {posts ? (
+              <ListFilter
+                label="Category"
+                icon={<LineIcon d={FILTER_ICONS.category} className="oks-list-icon" />}
+                all="All categories"
+                choices={named(choices.categories)}
+                value={category}
+                onChange={(value) => go({ category: value })}
+              />
+            ) : null}
             <ListFilter
               label="Author"
+              icon={<LineIcon d={FILTER_ICONS.author} className="oks-list-icon" />}
               all="All authors"
               choices={named(choices.authors)}
               value={author}
@@ -859,6 +1118,7 @@ export function ContentList({
             />
             <ListFilter
               label="Date"
+              icon={<LineIcon d={FILTER_ICONS.date} className="oks-list-icon" />}
               all="Any date"
               choices={choices.months}
               value={month}
@@ -867,6 +1127,21 @@ export function ContentList({
           </div>
         )}
       </div>
+      {inTrashView || (type !== "page" && type !== "post") ? null : (
+        <ul className="oks-l-tips" aria-label="Good to know">
+          {TIPS[type].map((tip) => (
+            <li key={tip.title}>
+              <span className="oks-l-tip-mark" aria-hidden="true">
+                <LineIcon d={ICONS[tip.icon]} />
+              </span>
+              <span>
+                <b>{tip.title}</b>
+                <span>{tip.text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <Modal
         isOpen={importOpen && canAdd && !inTrashView}
         onClose={() => setImportOpen(false)}

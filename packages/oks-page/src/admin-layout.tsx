@@ -29,6 +29,7 @@ import "@oks-page/admin/tokens.css";
 // The frame of the approved design (side menu, header, footer); each screen brings its own styles.
 import "@oks-page/admin/frame.css";
 import "@oks-page/admin/dashboard.css";
+import "@oks-page/admin/lists.css";
 import { actorOf } from "./admin-actor";
 import { AdminMenu } from "./admin-frame";
 import { navFor, type NavItem } from "./admin-nav";

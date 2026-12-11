@@ -6,6 +6,8 @@ import { listedFrom, type Actor, type ListedEntry } from "./content.js";
 
 /** The rows a list page holds (spec 07, section 6). */
 export const LIST_PAGE_SIZE = 50;
+/** The page sizes a person can pick under a list (the approved board's "10 per page"). */
+export const LIST_PAGE_SIZES = [10, 25, 50] as const;
 
 /** The columns a list can be put in order by. "moment" is a post's own date: when it goes live, went live, or was changed. */
 export type EntrySortColumn =
@@ -34,6 +36,8 @@ export interface EntryQuery {
   sort?: { column: EntrySortColumn; descending: boolean };
   /** From 1. A page past the last one gives the last one. */
   page?: number;
+  /** Rows on a page: one of LIST_PAGE_SIZES, else LIST_PAGE_SIZE. */
+  perPage?: number;
 }
 
 export interface EntryPage {
@@ -164,7 +168,10 @@ export async function findEntries(
       "n"
     ] ?? 0,
   );
-  const pages = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  const size = (LIST_PAGE_SIZES as readonly number[]).includes(query.perPage ?? 0)
+    ? query.perPage!
+    : LIST_PAGE_SIZE;
+  const pages = Math.max(1, Math.ceil(total / size));
   const page = Math.min(Math.max(Math.trunc(query.page ?? 1) || 1, 1), pages);
   const sort = query.sort ?? { column: "updated", descending: true };
   const direction = sort.descending ? "desc" : "asc";
@@ -175,7 +182,7 @@ export async function findEntries(
             e."scheduled_at", e."plain_text", e."meta", u."name" as author_name
        ${from} where ${where.join(" and ")}
       order by case when ${by} is null then 1 else 0 end, ${by} ${direction}, e."id"
-      limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}`,
+      limit ${size} offset ${(page - 1) * size}`,
     args,
   );
   return {

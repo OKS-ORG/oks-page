@@ -18,13 +18,26 @@ export async function TaxonomyPage({ taxonomyKey }: { taxonomyKey: "category" | 
   await ensureDefaultTaxonomies(getRunner(), member.siteId);
   const taxonomy = await loadTaxonomy(getRunner(), member.siteId, taxonomyKey);
   if (!taxonomy) notFound();
+  // The other list too, for the count on its tab.
+  const other = await loadTaxonomy(
+    getRunner(),
+    member.siteId,
+    taxonomyKey === "category" ? "tag" : "category",
+  );
+  const sizes = {
+    [taxonomyKey]: taxonomy.terms.length,
+    [other?.key ?? "x"]: other?.terms.length ?? 0,
+  };
   return (
     <AdminFrame
-      title={taxonomy.label}
-      breadcrumbs={[{ label: "Posts" }, { label: taxonomy.label }]}
+      title="Categories and tags"
+      breadcrumbs={[{ label: "Posts", href: "/admin/posts" }, { label: "Categories and tags" }]}
       ownHead
     >
-      <TaxonomyScreen taxonomy={taxonomy} />
+      <TaxonomyScreen
+        taxonomy={taxonomy}
+        counts={{ category: sizes["category"] ?? 0, tag: sizes["tag"] ?? 0 }}
+      />
     </AdminFrame>
   );
 }

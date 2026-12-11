@@ -1735,7 +1735,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     for (const title of ["Home", "About", "Contact"])
       await page.getByRole("table").getByRole("link", { name: title, exact: true }).waitFor();
     await page.goto(site.base + "/admin/posts");
-    await page.getByRole("link", { name: "Hello world" }).waitFor();
+    await page.getByRole("link", { name: "Hello world", exact: true }).waitFor();
     await page.close();
   });
 
@@ -1877,11 +1877,18 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.getByRole("link", { name: "Posts", exact: true }).first().click();
     await page.getByRole("heading", { name: "Posts", level: 1 }).waitFor();
     await page.getByRole("link", { name: "Categories and tags", exact: true }).first().click();
-    await page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
-    const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+    await page.getByRole("heading", { name: "Categories and tags", level: 1 }).waitFor();
+    const row = (name: string) =>
+      page.locator("ul.oks-terms-list > li").filter({ has: page.getByText(name, { exact: true }) });
+    const dialog = page.getByRole("dialog");
     await row("Uncategorised").first().waitFor();
-    // Uncategorised can be changed but never deleted.
-    expect(await row("Uncategorised").getByRole("button", { name: "Delete" }).count()).toBe(0);
+    // Uncategorised can be changed but never deleted: its change window has no Delete.
+    await interactive(page);
+    await row("Uncategorised").getByRole("button", { name: "Edit Uncategorised" }).click();
+    await dialog.getByLabel("Name").waitFor();
+    expect(await dialog.getByRole("button", { name: "Delete" }).count()).toBe(0);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "detached" });
 
     const add = async (name: string, parent?: string) => {
       await interactive(page);
@@ -1893,7 +1900,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     };
     await add("News");
     await add("Sports", "News");
-    await row("– Sports").first().waitFor();
+    await row("Sports").getByText("Under News").waitFor();
 
     const axeProblems = async (label: string) => {
       await noMotion(page);
@@ -1917,8 +1924,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // Change a name; the address stays.
-    await row("News").first().getByRole("button", { name: "Edit" }).click();
-    const dialog = page.getByRole("dialog");
+    await row("News").getByRole("button", { name: "Edit News" }).click();
     await dialog.getByLabel("Name").fill("News and views");
     await axeProblems("the change window");
     await dialog.getByRole("button", { name: "Save" }).click();
@@ -1928,7 +1934,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await termId("news")).toBeTruthy();
 
     // An address that is taken is refused in words, and the window stays open.
-    await row("News and views").first().getByRole("button", { name: "Edit" }).click();
+    await row("News and views").getByRole("button", { name: "Edit News and views" }).click();
     await dialog.getByLabel("Address").fill("sports");
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByText("Another one already has this address.").waitFor();
@@ -1945,13 +1951,15 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.reload();
     await row("News and views").first().waitFor();
     await interactive(page); // a press before the page is awake is lost (seen on GitHub, Node 24)
-    await row("News and views").first().getByRole("button", { name: "Delete" }).click();
+    // Delete is in the change window.
+    await row("News and views").getByRole("button", { name: "Edit News and views" }).click();
+    await dialog.getByRole("button", { name: "Delete" }).click();
     const confirm = page.getByRole("alertdialog");
     await confirm.getByText(/Posts that have only this category move to Uncategorised/).waitFor();
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
     await page.getByText("News and views").first().waitFor({ state: "detached" });
     await row("Sports").first().waitFor();
-    expect(await page.getByText("– Sports").count()).toBe(0);
+    expect(await row("Sports").getByText("Under ", { exact: false }).count()).toBe(0);
     const after = await db.run(
       "select t.slug from entry_terms et join terms t on t.id = et.term_id where et.entry_id = ?",
       [postId],
@@ -1959,8 +1967,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(after.map((r) => r["slug"])).toEqual(["uncategorised"]);
 
     // Tags: flat, no parent choice.
-    await page.getByRole("link", { name: "Tags", exact: true }).first().click();
-    await page.getByRole("heading", { name: "Tags", level: 1 }).waitFor();
+    const tabs = page.getByRole("navigation", { name: "Posts grouping" });
+    await tabs.getByRole("link", { name: /^Tags/ }).click();
+    await tabs.locator('a[aria-current="page"]', { hasText: "Tags" }).waitFor();
     expect(await page.getByLabel("Parent category").count()).toBe(0);
     await interactive(page);
     await page.getByRole("button", { name: "New tag", exact: true }).click();
@@ -2803,11 +2812,12 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     // The posts: words, categories and comments in their own columns; a filter writes its choice on its button.
     await page.goto(site.base + "/admin/posts");
     await hydrated(page);
-    for (const name of ["Title", "Author", "Categories", "Comments", "Status", "Date"])
+    for (const name of ["Title", "Status", "Category", "Comments", "Date"])
       await page.getByRole("columnheader", { name }).waitFor();
     const rows = page.locator("tbody tr");
     const all = await rows.count();
-    expect(await rows.first().textContent()).toMatch(/\d+ words?/);
+    // Each post shows its address under its title.
+    expect(await rows.first().textContent()).toMatch(/\/blog\//);
     await page.getByRole("button", { name: "Category", exact: true }).click();
     // The menu opens under its button, not over the side list.
     await page.getByRole("menuitemradio", { name: "All categories" }).waitFor();
@@ -3753,11 +3763,18 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       expect(
         await page.getByRole("button", { name: "New page", exact: true }).locator("svg").count(),
       ).toBe(1);
-      const sort = page.getByRole("combobox", { name: "Sort pages" });
-      expect(await sort.locator("option:checked").textContent()).toBe("Last changed");
-      await page.getByRole("columnheader", { name: "Last changed" }).waitFor();
+      await page.getByRole("button", { name: "Sort: Last edited" }).waitFor();
+      // The foot offers the page size.
+      expect(
+        await page
+          .getByRole("combobox", { name: "Rows on a page" })
+          .locator("option:checked")
+          .textContent(),
+      ).toBe("50 per page");
+      await page.getByRole("columnheader", { name: "Last edited" }).waitFor();
       expect(await page.locator("table .oksTableSortButton").count()).toBe(0);
-      expect(await page.locator("table .oksAvatar").count()).toBe(0);
+      // Each page shows who wrote it, with their picture.
+      expect(await page.locator("table .oksAvatar").count()).toBeGreaterThan(0);
       const dots = await page
         .locator("tbody tr")
         .first()
@@ -3787,7 +3804,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         .getByText("Published")
         .waitFor();
       await tick("Bulk one");
-      await page.getByRole("button", { name: "Switch to draft" }).click();
+      await page.getByRole("button", { name: "Unpublish" }).click();
       await expect.poll(() => status(made[0]!)).toBe("draft");
       expect(await status(made[1]!)).toBe("published");
       await page.getByText("1 page switched to draft.").waitFor();
@@ -4190,6 +4207,37 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     // The tab is named after the screen again.
     await expect.poll(() => page.title(), { timeout: 5000 }).toMatch(/^Redirects/);
     await page.close();
+  });
+
+  test("LIST-08 on a phone the Pages list follows the approved board: the views as tabs, the rows as cards with their menu at the top right, nothing wider than the screen", async () => {
+    const page = await browser.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await signIn(page);
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      await page.getByRole("tab", { name: /^All \d+$/, selected: true }).waitFor();
+      const cards = page.getByRole("list", { name: "pages" });
+      const first = cards.getByRole("listitem").first();
+      await first.waitFor();
+      expect(await cards.evaluate((ul) => getComputedStyle(ul).listStyleType)).toBe("none");
+      const title = (await first.getByRole("link").first().boundingBox())!;
+      const menu = (await first.getByRole("button").last().boundingBox())!;
+      expect(menu.x).toBeGreaterThan(title.x + title.width);
+      expect(Math.abs(menu.y - title.y)).toBeLessThan(16);
+      const box = (await page.locator(".oks-list-filter").boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      // The foot is the phone row: Previous, the page, Next.
+      await page.getByText(/^Page \d+ of \d+$/).waitFor();
+    } finally {
+      await page.close();
+      await db.run("delete from rate_limits");
+    }
   });
 
   test("trash: a published page leaves the site, can be restored as a draft, and can be deleted for good", async () => {
@@ -4619,7 +4667,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         ).toEqual([]);
       }
       await page.goto(site.base + "/admin/posts");
-      await page.getByRole("link", { name: "Hello world" }).click();
+      await page.getByRole("link", { name: "Hello world", exact: true }).click();
       await page.getByRole("heading", { name: "Edit: Hello world", level: 1 }).waitFor();
       // The move stays in the page (step 292), and Next.js sets the tab title a moment after the screen: it does arrive.
       await expect.poll(() => page.title()).toMatch(/^Edit/);
@@ -5542,7 +5590,7 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.getByRole("button", { name: "New category", exact: true }).click();
     await page.getByLabel(/^Name of the new category/).fill("Loaves");
     await page.getByRole("button", { name: "Add new category" }).click();
-    await page.getByRole("row").filter({ hasText: "Loaves" }).first().waitFor();
+    await page.locator("ul.oks-terms-list > li").filter({ hasText: "Loaves" }).first().waitFor();
     await page.goto(site.base + `/admin/posts/${id}`);
     await tick(page, "Loaves");
     const card = page.getByRole("region", { name: "Featured image" });
@@ -6950,6 +6998,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page
       .getByRole("row", { name: /Timed post/ })
       .locator(`time[title="${goesLive}"]`)
+      .first()
       .waitFor();
     await page
       .getByRole("row", { name: /Timed post/ })
@@ -7142,12 +7191,12 @@ describe.skipIf(!findBrowser())(
 
     test("3. the owner makes a category, and posts can be organised with it", async () => {
       await page.goto(`${site.base}/admin/categories`);
-      await page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Categories and tags", level: 1 }).waitFor();
       await interactive(page);
       await page.getByRole("button", { name: "New category", exact: true }).click();
       await page.getByLabel(/^Name of the new category/).fill("Recipes");
       await page.getByRole("button", { name: "Add new category" }).click();
-      await page.getByRole("row").filter({ hasText: "Recipes" }).first().waitFor();
+      await page.locator("ul.oks-terms-list > li").filter({ hasText: "Recipes" }).first().waitFor();
     });
 
     test("2. write a post with a picture, put it in the category with tags, and publish it", async () => {
@@ -7354,7 +7403,7 @@ describe.skipIf(!findBrowser())(
       expect(found).not.toContain("Secret recipe");
       // A page that gets a new address keeps the old one working.
       await page.goto(`${site.base}/admin/pages`);
-      await page.getByRole("link", { name: "Opening hours" }).click();
+      await page.getByRole("link", { name: "Opening hours", exact: true }).click();
       await page.getByRole("heading", { name: "Edit: Opening hours", level: 1 }).waitFor();
       await page.getByLabel("Web address").fill("hours");
       await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
@@ -7789,7 +7838,7 @@ describe.skipIf(!findBrowser())(
       // out of the structured data (SEO-29): it runs no code and reads back exactly.
       const hostile = "</script><script>window.pwned=1</script> Slow-fed starter";
       await page.goto(`${site.base}/admin/posts`);
-      await page.getByRole("link", { name: "Sourdough for beginners" }).click();
+      await page.getByRole("link", { name: "Sourdough for beginners", exact: true }).click();
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
@@ -7869,7 +7918,7 @@ describe.skipIf(!findBrowser())(
       // "Ask search engines not to list this page": it stays on the site and leaves the page tags, the sitemap, the search and
       // the feeds.
       await page.goto(`${site.base}/admin/posts`);
-      await page.getByRole("link", { name: "Sourdough for beginners" }).click();
+      await page.getByRole("link", { name: "Sourdough for beginners", exact: true }).click();
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
@@ -12841,8 +12890,8 @@ describe.skipIf(!findBrowser())(
       expect((await fetch(site.base + "/empty-imported")).status).toBe(404);
       // Both are in the list, and the import is in the log.
       await page.goto(site.base + "/admin/pages");
-      await page.getByRole("link", { name: "Imported hello" }).waitFor();
-      await page.getByRole("link", { name: "Empty imported" }).waitFor();
+      await page.getByRole("link", { name: "Imported hello", exact: true }).waitFor();
+      await page.getByRole("link", { name: "Empty imported", exact: true }).waitFor();
       const log = await db.run(
         `select "detail" from "audit_log" where "action" = 'content.import'`,
       );
@@ -12884,8 +12933,8 @@ describe.skipIf(!findBrowser())(
       expect(html).toContain("<strong>bold</strong>");
       expect(html).toContain("<ul><li>first item</li><li>second item</li></ul>");
       await page.goto(site.base + "/admin/pages");
-      await page.getByRole("link", { name: "From Markdown" }).waitFor();
-      await page.getByRole("link", { name: "Markdown picture page" }).waitFor();
+      await page.getByRole("link", { name: "From Markdown", exact: true }).waitFor();
+      await page.getByRole("link", { name: "Markdown picture page", exact: true }).waitFor();
     });
 
     test("the search in the admin (Ctrl+K): it goes to a screen, finds a page by its title and opens it, and says so when nothing matches", async () => {

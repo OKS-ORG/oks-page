@@ -1,0 +1,540 @@
+/* The Pages and Posts lists (step 305: pages-list.html, posts-list.html). Built on the list table of the frame (frame.css). */
+
+/* One white card holds the views, the tools, the table and its foot. */
+.oks-admin .oks-list-filter {
+  /* Never wider than the screen: the views scroll inside it on a phone. */
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 16px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+/* The views sit on top, the tools under them, then the list: the tabs' own box gives its parts to the card. */
+.oks-admin .oks-list-filter > .oksTabsRoot,
+.oks-admin .oks-list-filter .oks-list-find {
+  display: contents;
+}
+.oks-admin .oks-list-filter .oksTablist {
+  order: 1;
+  flex: 1 1 100%;
+  margin-inline: -20px;
+  padding-inline: 20px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-list-filter .oksTabsTab {
+  height: 52px;
+  padding-inline: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+/* The views sit together at the start (the board), the one in use dark, the others quiet. */
+.oks-admin .oks-list-filter .oksTabsTabWrapper {
+  flex: 0 0 auto;
+}
+.oks-admin .oks-list-filter .oksTabsTab[aria-selected="false"] {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-list-filter .oksTabsTab[aria-selected="true"] {
+  font-weight: 600;
+}
+/* The filter and sort buttons: a small icon, the words, a down arrow. */
+.oks-admin .oks-list-filter .oks-list-chooser {
+  gap: 8px;
+  padding-inline: 12px;
+  font-weight: 500;
+}
+.oks-admin .oks-list-icon,
+.oks-admin .oks-list-down {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--oks-color-fg-muted);
+}
+/* The count and the "10 per page" choice sit together at the start of the foot. */
+.oks-admin .oks-list-count-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-list-per {
+  width: auto;
+}
+.oks-admin .oks-list-per .oksSelectFieldControl {
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+  font-size: 13px;
+}
+.oks-tab-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-list-filter .oks-list-search {
+  order: 2;
+  flex: 0 1 300px;
+}
+.oks-admin .oks-list-filter .oks-list-choosers {
+  order: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-list-filter .oks-list-sort {
+  order: 4;
+  margin-inline-start: auto;
+}
+.oks-admin .oks-list-filter .oksTabsPanels {
+  order: 5;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.oks-admin .oks-list-filter .oks-list-chooser {
+  height: 40px;
+  font-size: 13px;
+}
+
+/* The bar over the list when rows are ticked. */
+.oks-admin .oks-list-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--oks-color-primary-soft);
+  border: 1px solid var(--oks-color-primary-100);
+  border-radius: 12px;
+}
+.oks-list-bulk > p {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--oks-color-primary-100);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-primary-700);
+}
+.oks-l-tick {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--oks-color-primary)
+    linear-gradient(var(--oks-color-surface), var(--oks-color-surface)) center / 8px 2px no-repeat;
+}
+.oks-admin .oks-list-bulk .oks-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-list-bulk .oksButton {
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-list-bulk .oks-l-clear {
+  margin-inline-start: auto;
+  background: transparent;
+  color: var(--oks-color-primary-700);
+  font-weight: 600;
+}
+
+/* Cells: the board's 13 px words (the title keeps its own 14 px). */
+.oks-admin .oks-list-filter .oksTableRow > td {
+  padding-block: 10px;
+  font-size: 13px;
+}
+.oks-admin .oks-list-filter .oksTableRow {
+  height: 61px;
+}
+.oks-l-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-l-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-l-mark[data-role] {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-list-thumb {
+  flex: none;
+  width: 48px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: linear-gradient(135deg, var(--oks-color-primary-100), var(--oks-color-primary-50));
+}
+.oks-l-svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-l-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-l-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-l-name .oks-list-title {
+  /* At least 24 px tall to press (WCAG 2.5.8). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-l-name .oks-list-title:hover {
+  color: var(--oks-color-primary);
+}
+.oks-l-name .oksChip {
+  flex: none;
+}
+/* Only these lists: Plugins shares the class and lets long names wrap. */
+.oks-admin .oks-list-filter .oks-list-path {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-l-status,
+.oks-l-category,
+.oks-l-date {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.oks-l-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.oks-l-small,
+.oks-l-category small,
+.oks-l-date small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-l-head-small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-l-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.oks-admin .oks-l-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.oks-l-muted {
+  color: var(--oks-color-fg-subtle);
+}
+.oks-l-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.oks-l-comments .oks-l-svg {
+  width: 14px;
+  height: 14px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-l-visits {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  width: 72px;
+}
+.oks-l-visits b {
+  font-size: 13px;
+  font-weight: 700;
+}
+/* oks-ui Progress, as the board's thin bar. */
+.oks-admin .oks-l-bar {
+  width: 100%;
+}
+.oks-admin .oks-l-bar .oksProgressTrack {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--oks-color-neutral-100);
+}
+.oks-admin .oks-l-bar .oksProgressIndicator {
+  border-radius: 2px;
+  background: var(--oks-color-primary);
+}
+.oks-row-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Edit and the site link show on the row under the pointer, or when a key has moved into the row. */
+.oks-admin .oks-list-filter .oks-l-hover {
+  opacity: 0;
+}
+.oks-admin .oks-list-filter .oksTableRow:hover .oks-l-hover,
+.oks-admin .oks-list-filter .oksTableRow:focus-within .oks-l-hover {
+  opacity: 1;
+}
+@media (hover: none) {
+  .oks-admin .oks-list-filter .oks-l-hover {
+    opacity: 1;
+  }
+}
+
+/* The three notes under the list. */
+.oks-l-tips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-l-tips > li {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border: 1px dashed var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-l-tips > li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--oks-color-fg-muted);
+}
+.oks-l-tips b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-l-tip-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+
+/* Phone: the rows are lines of one card, the notes one under another. */
+.oks-l-phone {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-l-phone-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .oks-l-tips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-list-filter {
+    padding: 0 16px 12px;
+  }
+  .oks-admin .oks-list-filter .oksTablist {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .oks-admin .oks-list-filter .oks-phone-chips {
+    display: flex;
+    gap: 8px;
+    margin: 12px -16px 0;
+    padding: 0 16px 12px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--oks-color-border);
+  }
+  .oks-admin .oks-list-filter .oks-phone-cards {
+    margin: 0 -16px;
+    padding: 0;
+  }
+  .oks-admin .oks-list-filter .oks-phone-card {
+    border: 0;
+    border-bottom: 1px solid var(--oks-color-border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Categories and tags (posts-categories.html) ---------- */
+.oks-terms {
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-terms-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-terms-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted);
+  text-decoration: none;
+}
+.oks-admin .oks-terms-tabs a[aria-current="page"] {
+  border-bottom-color: var(--oks-color-primary);
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-terms-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+.oks-admin .oks-terms-find {
+  max-width: 380px;
+}
+.oks-terms-box {
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-terms-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-terms-list > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-terms-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-terms-list > li[data-depth]:not([data-depth="0"]) .oks-terms-mark {
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-t-svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-terms-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-terms-words b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-terms-words span {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-terms-count {
+  flex: none;
+}
+.oks-terms-none {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-terms-box .oks-list-foot {
+  padding: 6px 8px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-terms-delete {
+  margin-inline-end: auto;
+}
+@media (max-width: 760px) {
+  .oks-terms-body {
+    padding: 12px 16px 16px;
+  }
+  .oks-admin .oks-terms-find {
+    max-width: none;
+  }
+}
+
+/* The categories' pager row: the board's 13 px words. */
+.oks-admin .oks-terms-box .oks-list-foot .oksButton,
+.oks-admin .oks-terms-box .oks-list-count {
+  font-size: 13px;
+}

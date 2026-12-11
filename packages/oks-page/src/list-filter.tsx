@@ -1,7 +1,9 @@
 "use client";
 // One filter of a list ("Category", "Author", "Date"): a button that opens its choices; a choice made is written on it.
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from "oks-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+const DOWN = "M6 9l6 6 6-6";
 
 export interface FilterChoice {
   value: string;
@@ -14,8 +16,17 @@ export function ListFilter({
   choices,
   value,
   onChange,
+  icon,
+  sayAll = false,
+  end = false,
 }: {
   label: string;
+  /** Drawn before the words (the board's small line icon). */
+  icon?: ReactNode;
+  /** Write the choice on the button even when it is the first one ("Sort: Last edited"). */
+  sayAll?: boolean;
+  /** The button sits at the end of the bar: the menu opens under it and grows towards the list. */
+  end?: boolean;
   /** The words of the choice that filters nothing ("All categories"). */
   all: string;
   choices: FilterChoice[];
@@ -29,10 +40,22 @@ export function ListFilter({
   const chosen = choices.find((c) => c.value === value);
   return (
     // The filters sit at the start of the list's bar, so the menu opens under the button and grows away from the side list.
-    <Dropdown placement="bottom-start" {...(host ? { portalContainer: host } : {})}>
+    <Dropdown
+      placement={end ? "bottom-end" : "bottom-start"}
+      {...(host ? { portalContainer: host } : {})}
+    >
       <DropdownTrigger>
-        <Button variant="bordered" className="oks-list-chooser">
-          {chosen ? `${label}: ${chosen.label}` : label}
+        <Button
+          variant="bordered"
+          className="oks-list-chooser"
+          startContent={icon}
+          endContent={
+            <svg viewBox="0 0 24 24" className="oks-list-down" focusable="false" aria-hidden="true">
+              <path d={DOWN} />
+            </svg>
+          }
+        >
+          {chosen ? `${label}: ${chosen.label}` : sayAll ? `${label}: ${all}` : label}
         </Button>
       </DropdownTrigger>
       <DropdownMenu

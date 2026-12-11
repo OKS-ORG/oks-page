@@ -1,11 +1,13 @@
 // A list screen's table (spec 07, section 6): 50 rows a page, sortable columns, selectable rows, scrolls inside its own box.
 // On a phone (board 7) the rows are cards: the screen can say what a card shows (`phoneCard`); without that, the first
 // column is the card's title and the other columns are lines under it, each with its name.
-import { Button, Card, CardBody, Pagination, Table, type TableColumn } from "oks-ui";
+import { Button, Card, CardBody, Pagination, SelectField, Table, type TableColumn } from "oks-ui";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useFrame } from "./frame-context.js";
 
 export const PAGE_SIZE = 50;
+/** The sizes offered under a list whose screen lets people pick (core, LIST_PAGE_SIZES). */
+export const PAGE_SIZES = [10, 25, 50];
 
 type Key = string | number;
 export type ListSort = { column: string; direction: "ascending" | "descending" };
@@ -32,7 +34,16 @@ export interface ListTableProps<Row extends Record<string, unknown>> {
    * Set it when the server finds the rows: `rows` is then one page, already in order, out of `total`, and the screen loads
    * another page or order itself (`onPageChange`, `onSortChange`).
    */
-  paged?: { total: number; page: number; onPageChange: (page: number) => void };
+  paged?: {
+    total: number;
+    page: number;
+    onPageChange: (page: number) => void;
+    /** Rows on a page (50 if not set); with `onPageSizeChange` the foot offers 10, 25 or 50. */
+    pageSize?: number;
+    onPageSizeChange?: (size: number) => void;
+  };
+  /** What the rows are, for the foot ("Showing 1–10 of 12 pages"). */
+  unit?: string;
   /** What each card shows on a phone. */
   phoneCard?: (row: Row) => PhoneCard;
 }
@@ -62,8 +73,10 @@ export function ListTable<Row extends Record<string, unknown>>({
   onSortChange,
   selectable = true,
   paged,
+  unit,
   phoneCard,
 }: ListTableProps<Row>) {
+  const size = paged?.pageSize ?? PAGE_SIZE;
   const phone = Boolean(useFrame()?.phone);
   const [ownPage, setOwnPage] = useState(1);
   const [ownSort, setOwnSort] = useState<ListSort | null>(null);
@@ -76,12 +89,12 @@ export function ListTable<Row extends Record<string, unknown>>({
     return [...rows].sort((a, b) => sign * compare(value(a), value(b)));
   }, [rows, columns, sort, paged]);
   const total = paged ? paged.total : sorted.length;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / size));
   // A search can leave fewer pages than the one being looked at.
   const current = Math.min(paged ? paged.page : ownPage, pages);
   const setPage = paged ? paged.onPageChange : setOwnPage;
-  const shown = paged ? rows : sorted.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const first = shown.length === 0 ? 0 : (current - 1) * PAGE_SIZE + 1;
+  const shown = paged ? rows : sorted.slice((current - 1) * size, current * size);
+  const first = shown.length === 0 ? 0 : (current - 1) * size + 1;
   const last = shown.length === 0 ? 0 : first + shown.length - 1;
   return (
     <div className="oks-list">
@@ -143,13 +156,27 @@ export function ListTable<Row extends Record<string, unknown>>({
       ) : (
         <div className="oks-list-foot">
           {/* Always on the screen, so a screen reader says the new count after a search, a filter, an order or a page. */}
-          <p className="oks-list-count" role="status">
-            Showing{" "}
-            <b>
-              {first}–{last}
-            </b>{" "}
-            of {total}
-          </p>
+          <div className="oks-list-count-row">
+            <p className="oks-list-count" role="status">
+              Showing{" "}
+              <b>
+                {first}–{last}
+              </b>{" "}
+              of {total}
+              {unit ? ` ${unit}` : ""}
+            </p>
+            {paged?.onPageSizeChange ? (
+              <SelectField
+                native
+                placeholderOption={null}
+                aria-label="Rows on a page"
+                className="oks-list-per"
+                value={String(size)}
+                onChange={(value) => paged.onPageSizeChange?.(Number(value))}
+                options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${n} per page` }))}
+              />
+            ) : null}
+          </div>
           {/* The approved board: arrows at both ends (greyed there), the page numbers between them once there are two. */}
           <div className="oks-list-pages">
             <Button
@@ -167,7 +194,7 @@ export function ListTable<Row extends Record<string, unknown>>({
                 aria-label={`${label} pages`}
                 // oks-ui counts the pages itself from the rows and the page size.
                 total={total}
-                pageSize={PAGE_SIZE}
+                pageSize={size}
                 page={current}
                 onChange={setPage}
                 hideNavigation

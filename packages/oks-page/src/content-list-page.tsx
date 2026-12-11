@@ -20,6 +20,7 @@ import { signedInMember } from "./admin-session";
 import { ContentList, type ListAddress } from "./content-list";
 import { libraryPictures } from "./data/entries";
 import { getRunner } from "./db";
+import { listExtras } from "./list-extras";
 import { monthOf, monthRange } from "./list-words";
 
 export interface ContentKind {
@@ -48,6 +49,7 @@ export function readListAddress(params: Params): ListAddress {
     sort: (ENTRY_SORT_COLUMNS as string[]).includes(sort) ? sort : "",
     dir: one(params.dir) === "asc" ? "asc" : "",
     page: Number.isInteger(page) && page > 1 ? String(page) : "",
+    per: ["10", "25"].includes(one(params.per)) ? one(params.per) : "",
   };
 }
 
@@ -80,9 +82,14 @@ export async function ContentListPage({
       ? { sort: { column: address.sort as EntrySortColumn, descending: address.dir !== "asc" } }
       : {}),
     page: Number(address.page) || 1,
+    ...(address.per ? { perPage: Number(address.per) } : {}),
   };
   const found = await findEntries(getRunner(), actor, member.siteId, kind.type, query);
   const trashed = await listTrash(getRunner(), actor, member.siteId, kind.type);
+  // The extra columns of the board (step 305): visits, menus, the home page and the blog, a post's first tag.
+  const { statsOn, extras } = await listExtras(getRunner(), member.siteId, found.entries, {
+    visits: actor.can("settings.manage"),
+  });
   const library = await libraryPictures(found.entries.map((e) => e.picture));
   const pictures = Object.fromEntries([...library].map(([id, picture]) => [id, picture.url]));
   const months = new Map(
@@ -120,6 +127,8 @@ export async function ContentListPage({
         canAdd={actor.can("content.create", kind.type)}
         timeZone={timeZone}
         pictures={pictures}
+        extras={extras}
+        statsOn={statsOn}
         waiting={waiting}
         canManageTerms={kind.type === "post" && actor.can("content.publish_any")}
       />

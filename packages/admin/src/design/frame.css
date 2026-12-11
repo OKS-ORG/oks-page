@@ -1562,3 +1562,32 @@ html:has(.oks-admin .oks-header) {
     background: var(--oks-color-border-strong, #d5d8de);
   }
 }
+
+/* A list's cards on a phone (ListTable): one under the other, words on the left, the row's menu at the top right. */
+.oks-admin .oks-phone-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Only a card the screen describes is a row; a plain card keeps its lines one under the other. */
+.oks-admin .oks-phone-card:not([data-plain]) .oksCardBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.oks-admin .oks-phone-card-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.oks-admin .oks-phone-card-meta {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-phone-card-end {
+  flex: none;
+  margin-inline-start: auto;
+}

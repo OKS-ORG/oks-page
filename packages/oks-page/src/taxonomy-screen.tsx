@@ -1,23 +1,32 @@
 "use client";
-// Categories or Tags (the list shape): the title and "New ...", the two lists as tabs of one card, a window to add one
-// and one to change or delete it.
-import { ListTable, Modal, ScreenHead } from "@oks-page/admin";
+// Categories and tags (step 305, posts-categories.html): one card with the two lists as tabs and their counts, a box to
+// find one, a line for each with its address and how many posts it holds, a window to add one and one to change or
+// delete it.
+import { Modal, ScreenHead } from "@oks-page/admin";
 import type { TaxonomyView, TermView } from "@oks-page/core";
-import { Alert, Button, EmptyState, SelectField, TextField } from "oks-ui";
+import { Alert, Button, Chip, EmptyState, SelectField, TextField } from "oks-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { adminReload } from "./admin-navigation";
 
 const DEFAULT_SLUG = "uncategorised";
 
-interface Row extends Record<string, unknown> {
-  id: string;
-  label: string;
-  slug: string;
-  description: string;
-  count: number;
-  term: TermView;
+/** How many lines one page of the list holds. */
+const PER_PAGE = 20;
+
+function TermIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="oks-t-svg" focusable="false" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
 }
+const FOLDER = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+const CHILD = "M6 4v8a3 3 0 0 0 3 3h9M15 11l4 4-4 4";
+const TAG = "M3 12V4h8l10 10-8 8zM7.5 7.5h.01";
+const PENCIL = "M4 20h4L19 9l-4-4L4 16zM14 6l4 4";
+const PLUS = "M12 5v14M5 12h14";
+const FIND = "M11 5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M16 16l4 4";
 
 /** The terms in tree order (a child right after its parent), each with how deep it sits. */
 function inTreeOrder(terms: TermView[]): { term: TermView; depth: number }[] {
@@ -88,7 +97,14 @@ function ParentSelect({
   );
 }
 
-export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
+export function TaxonomyScreen({
+  taxonomy,
+  counts,
+}: {
+  taxonomy: TaxonomyView;
+  /** How many categories and tags there are, for the tabs. */
+  counts: { category: number; tag: number };
+}) {
   const { key, hierarchical, terms } = taxonomy;
   const single = key === "category" ? "category" : "tag";
   const [name, setName] = useState("");
@@ -103,18 +119,21 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
   const [editParent, setEditParent] = useState("");
   const [deleting, setDeleting] = useState<TermView | null>(null);
   const [dialogProblem, setDialogProblem] = useState<string | null>(null);
+  const [find, setFind] = useState("");
+  const [page, setPage] = useState(1);
 
-  const rows: Row[] = useMemo(() => {
-    const ordered = hierarchical ? inTreeOrder(terms) : terms.map((term) => ({ term, depth: 0 }));
-    return ordered.map(({ term, depth }) => ({
-      id: term.id,
-      label: `${"– ".repeat(depth)}${term.name}`,
-      slug: term.slug,
-      description: term.description,
-      count: term.count,
-      term,
-    }));
-  }, [terms, hierarchical]);
+  const ordered = useMemo(
+    () => (hierarchical ? inTreeOrder(terms) : terms.map((term) => ({ term, depth: 0 }))),
+    [terms, hierarchical],
+  );
+  const words = find.trim().toLowerCase();
+  const shown = words
+    ? ordered.filter(({ term }) => term.name.toLowerCase().includes(words))
+    : ordered;
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const onPage = shown.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const nameOf = (id: string | null) => terms.find((t) => t.id === id)?.name ?? "";
 
   const reload = () => adminReload();
 
@@ -184,19 +203,25 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
   }
 
   const isDefault = (term: TermView) => key === "category" && term.slug === DEFAULT_SLUG;
+  /** The second line: where it sits, or its address on the site. */
+  const lineOf = (term: TermView, depth: number) =>
+    depth > 0 && term.parentId
+      ? `Under ${nameOf(term.parentId)}`
+      : isDefault(term)
+        ? "Posts with no category"
+        : key === "category"
+          ? `/category/${term.slug}`
+          : term.description || `#${term.slug}`;
 
   return (
     <>
       <ScreenHead
-        title={taxonomy.label}
-        subtitle={
-          hierarchical
-            ? "Categories group your posts by subject."
-            : "Tags are words that mark what a post is about."
-        }
+        title="Categories and tags"
+        subtitle="Categories group your posts by subject. Tags are words that mark what a post is about."
         actions={
           <Button
             color="primary"
+            startContent={<TermIcon d={PLUS} />}
             onPress={() => {
               setProblem(null);
               setAdding(true);
@@ -206,62 +231,94 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
           </Button>
         }
       />
-      <div className="oks-card-list">
-        <nav aria-label="Posts grouping" className="oks-link-tabs">
-          <a
-            href="/admin/categories"
-            {...(key === "category" ? { "aria-current": "page" as const } : {})}
-          >
-            Categories
-          </a>
-          <a href="/admin/tags" {...(key === "tag" ? { "aria-current": "page" as const } : {})}>
-            Tags
-          </a>
+      <section className="oks-terms" aria-label={taxonomy.label}>
+        <nav aria-label="Posts grouping" className="oks-terms-tabs">
+          {(
+            [
+              ["category", "/admin/categories", "Categories"],
+              ["tag", "/admin/tags", "Tags"],
+            ] as const
+          ).map(([k, href, label]) => (
+            <a key={k} href={href} {...(key === k ? { "aria-current": "page" as const } : {})}>
+              {label}
+              <Chip size="sm" variant="soft" color={key === k ? "primary" : "default"}>
+                {counts[k]}
+              </Chip>
+            </a>
+          ))}
         </nav>
-        {rows.length === 0 ? (
-          <EmptyState
-            title={`No ${taxonomy.label.toLowerCase()} yet.`}
-            description="Make the first one with the button above."
+        <div className="oks-terms-body">
+          <TextField
+            type="search"
+            className="oks-terms-find"
+            aria-label={`Find a ${single}`}
+            placeholder={`Find a ${single}`}
+            startIcon={<TermIcon d={FIND} />}
+            value={find}
+            onChange={(value) => {
+              setFind(value);
+              setPage(1);
+            }}
           />
-        ) : (
-          <ListTable
-            label={taxonomy.label}
-            rows={rows}
-            getRowKey={(row) => row.id}
-            selectable={false}
-            columns={[
-              { key: "label", header: "Name", sortable: true },
-              { key: "slug", header: "Address", sortable: true },
-              { key: "description", header: "Description" },
-              { key: "count", header: "Posts", sortable: true, render: (row) => `${row.count}` },
-              {
-                key: "actions",
-                header: "Actions",
-                render: (row) => (
-                  <span className="oks-row-actions">
-                    <Button size="sm" variant="ghost" onPress={() => openEdit(row.term)}>
-                      Edit
+          {ordered.length === 0 ? (
+            <EmptyState
+              title={`No ${taxonomy.label.toLowerCase()} yet.`}
+              description="Make the first one with the button above."
+            />
+          ) : (
+            <div className="oks-terms-box">
+              <ul className="oks-terms-list" aria-label={taxonomy.label}>
+                {onPage.map(({ term, depth }) => (
+                  <li key={term.id} data-depth={depth}>
+                    <span className="oks-terms-mark" aria-hidden="true">
+                      <TermIcon d={depth > 0 ? CHILD : key === "category" ? FOLDER : TAG} />
+                    </span>
+                    <span className="oks-terms-words">
+                      <b>{term.name}</b>
+                      <span>{lineOf(term, depth)}</span>
+                    </span>
+                    <Chip size="sm" variant="soft" className="oks-terms-count">
+                      {`${term.count} ${term.count === 1 ? "post" : "posts"}`}
+                    </Chip>
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      isIconOnly
+                      aria-label={`Edit ${term.name}`}
+                      onPress={() => openEdit(term)}
+                    >
+                      <TermIcon d={PENCIL} />
                     </Button>
-                    {isDefault(row.term) ? null : (
-                      <Button
-                        size="sm"
-                        variant="bordered"
-                        color="danger"
-                        onPress={() => {
-                          setDialogProblem(null);
-                          setDeleting(row.term);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    )}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        )}
-      </div>
+                  </li>
+                ))}
+              </ul>
+              {/* Always there (empty and hidden while something matches): a status that appears with its words is often not read. */}
+              <p role="status" className={shown.length === 0 ? "oks-terms-none" : "oks-sr-only"}>
+                {shown.length === 0 ? `No ${taxonomy.label.toLowerCase()} match that.` : ""}
+              </p>
+              <div className="oks-list-foot" data-phone="true">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={current <= 1}
+                  onPress={() => setPage(current - 1)}
+                >
+                  ‹ Previous
+                </Button>
+                <p className="oks-list-count">{`Page ${current} of ${pages}`}</p>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={current >= pages}
+                  onPress={() => setPage(current + 1)}
+                >
+                  Next ›
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
       <Modal isOpen={adding} onClose={() => setAdding(false)} title={`New ${single}`}>
         <form onSubmit={(event) => void add(event)} aria-label={`Add a ${single}`}>
           {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
@@ -286,6 +343,20 @@ export function TaxonomyScreen({ taxonomy }: { taxonomy: TaxonomyView }) {
         title={`Change ${single}`}
         actions={
           <>
+            {editing && !isDefault(editing) ? (
+              <Button
+                variant="bordered"
+                color="danger"
+                className="oks-terms-delete"
+                onPress={() => {
+                  setDialogProblem(null);
+                  setDeleting(editing);
+                  setEditing(null);
+                }}
+              >
+                Delete
+              </Button>
+            ) : null}
             <Button onPress={() => setEditing(null)}>Cancel</Button>
             <Button color="primary" onPress={() => void saveEdit()}>
               Save
