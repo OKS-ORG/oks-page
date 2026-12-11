@@ -552,6 +552,26 @@ html:has(.oks-admin .oks-header) {
   color: var(--oks-color-fg-muted);
   white-space: nowrap;
 }
+/* The approved boards: quiet links, darker blue on hover; on a phone "← Users". */
+.oks-admin .oks-trail a {
+  color: var(--oks-color-fg-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.oks-admin .oks-trail a:hover {
+  color: var(--oks-color-primary-text);
+}
+.oks-trail-back {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 /* ---------- Footer ---------- */
 .oks-footer {
@@ -1457,4 +1477,85 @@ html:has(.oks-admin .oks-header) {
 }
 .oks-account-menu .oksDropdownItemDivider {
   margin: 6px 4px;
+}
+
+/* ---------- Notes (toasts) ---------- */
+/* The approved design system: a soft fill in the note's colour, the icon and link in its text colour, the words in the
+   normal text colour, a thin border in the colour, 360 px wide. */
+/* 24 px from the corner (12 px on a phone); the column is as wide as a note. */
+.oks-admin .oksToastViewport {
+  padding: 24px;
+}
+.oks-admin .oksToastStack {
+  width: min(360px, calc(100vw - 24px));
+}
+@media (max-width: 760px) {
+  .oks-admin .oksToastViewport {
+    padding: 12px;
+  }
+}
+.oks-admin .oksToast {
+  --oks-toast-radius: var(--oks-radius-lg);
+  --oks-toast-fg: var(--oks-color-fg);
+  --oks-toast-padding-x: 14px;
+  --oks-toast-padding-y: 12px;
+  --oks-toast-message-font-size: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.oks-admin .oksToast.oks-note-success {
+  --oks-toast-bg: var(--oks-color-success-soft);
+  --oks-toast-icon-fg: var(--oks-color-success-text);
+  --oks-toast-border: color-mix(in srgb, var(--oks-color-success-text) 25%, transparent);
+}
+.oks-admin .oksToast.oks-note-info {
+  --oks-toast-bg: var(--oks-color-info-soft);
+  --oks-toast-icon-fg: var(--oks-color-info-text);
+  --oks-toast-border: color-mix(in srgb, var(--oks-color-info-text) 25%, transparent);
+}
+.oks-admin .oksToast.oks-note-warning {
+  --oks-toast-bg: var(--oks-color-warning-soft);
+  --oks-toast-icon-fg: var(--oks-color-warning-text);
+  --oks-toast-border: color-mix(in srgb, var(--oks-color-warning-text) 25%, transparent);
+}
+.oks-admin .oksToast.oks-note-danger {
+  --oks-toast-bg: var(--oks-color-danger-soft);
+  --oks-toast-icon-fg: var(--oks-color-danger-text);
+  --oks-toast-border: color-mix(in srgb, var(--oks-color-danger-text) 25%, transparent);
+}
+.oks-admin .oksToast .oksToastAction {
+  font-weight: 600;
+  color: var(--oks-toast-icon-fg);
+}
+
+/* ---------- Windows ---------- */
+/* The approved windows (themes-new-menu.html): 20 px corners and a soft deep shadow; on a phone a sheet from the bottom,
+   the full width, rounded at the top, with a small handle, at most 92% of the screen tall. */
+.oks-admin .oksModal {
+  --oks-modal-radius: 20px;
+  --oks-modal-bg: var(--oks-color-surface);
+  --oks-modal-shadow: 0 24px 64px rgb(17 19 24 / 0.22), 0 2px 6px rgb(17 19 24 / 0.08);
+}
+@media (max-width: 760px) {
+  .oks-admin .oksBackdrop:has(> .oksBackdropContent > .oksModal) {
+    align-items: flex-end;
+  }
+  .oks-admin .oksBackdropContent:has(> .oksModal) {
+    width: 100%;
+  }
+  .oks-admin .oksModal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+  }
+  .oks-admin .oksModal::before {
+    content: "";
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 4px;
+    background: var(--oks-color-border-strong, #d5d8de);
+  }
 }

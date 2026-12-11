@@ -319,7 +319,10 @@ export function ShellScreen({
   const phone = Boolean(frame?.phone);
   const brand = frame?.brand;
   // A trail only where there is a parent to go back to (a detail page).
-  const trail = breadcrumbs.some((b) => b.href) ? breadcrumbs : [];
+  // The approved boards: the trail names only the pages above this one, all links (the title below says where you are);
+  // on a phone only the nearest, with a back arrow ("← Users").
+  const parents = breadcrumbs.flatMap((b) => (b.href ? [{ label: b.label, href: b.href }] : []));
+  const trail = phone ? parents.slice(-1) : parents;
   const menuButton = useRef<HTMLButtonElement>(null);
   // A new screen closes the drawer: the menu in it was used to get here.
   const closeMenu = frame?.closeMenu;
@@ -413,7 +416,12 @@ export function ShellScreen({
           <div className="oks-trail">
             <Breadcrumbs separator="›">
               {trail.map((b) => (
-                <BreadcrumbItem key={b.label} {...(b.href ? { href: b.href } : {})}>
+                <BreadcrumbItem key={b.label} href={b.href} isCurrent={false}>
+                  {phone ? (
+                    <svg className="oks-trail-back" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M19 12H5M11 6l-6 6 6 6" />
+                    </svg>
+                  ) : null}
                   {b.label}
                 </BreadcrumbItem>
               ))}

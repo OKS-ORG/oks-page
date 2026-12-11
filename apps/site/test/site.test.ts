@@ -3490,6 +3490,57 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("FR-11 on a phone notes sit inside the screen, windows open as a sheet from the bottom, and the trail is one back link", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await signIn(page);
+    try {
+      // A note: soft green for something done, inside the screen with a 12 px edge.
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      await page.evaluate(() =>
+        sessionStorage.setItem("oks-admin-note", "3 pages moved to the trash."),
+      );
+      await page.reload();
+      const note = page.locator(".oksToast", { hasText: "3 pages moved to the trash." });
+      await note.waitFor();
+      expect(await note.getAttribute("class")).toContain("oks-note-success");
+      // The approved soft green, with a thin green border.
+      const colours = await note.evaluate((e) => {
+        const c = getComputedStyle(e);
+        return [
+          c.getPropertyValue("--oks-toast-bg").trim(),
+          c.getPropertyValue("--oks-color-success-soft").trim(),
+        ];
+      });
+      expect(colours[0]).toBe(colours[1]);
+      const box = (await note.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(12);
+      expect(box.x + box.width).toBeLessThanOrEqual(390 - 12 + 0.5);
+      // A window: the full width, against the bottom of the screen, rounded only at the top.
+      await page.goto(site.base + "/admin/users");
+      await hydrated(page);
+      await page.getByRole("button", { name: "Add a person" }).first().click();
+      const sheet = page.locator(".oksModal");
+      await sheet.waitFor();
+      await page.waitForTimeout(400);
+      const s = (await sheet.boundingBox())!;
+      expect(Math.round(s.width)).toBe(390);
+      expect(Math.round(s.y + s.height)).toBe(844);
+      expect(await sheet.evaluate((e) => getComputedStyle(e).borderBottomLeftRadius)).toBe("0px");
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      // The trail: only the page above, as "← Your account", a link; the title says where you are.
+      await page.goto(site.base + "/admin/account/profile");
+      await hydrated(page);
+      const trail = page.locator(".oks-trail");
+      await trail.getByRole("link", { name: "Your account" }).waitFor();
+      expect((await trail.innerText()).trim()).toBe("Your account");
+      expect(await trail.locator(".oks-trail-back").count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
