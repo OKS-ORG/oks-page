@@ -3367,6 +3367,70 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("FR-08 Lock now keeps the person signed in but answers nothing until the password unlocks it; the fifth wrong try signs out", async () => {
+    // Its own session: the shared owner session of the other tests must never be locked.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(site.base + "/admin/login");
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      await page.getByRole("button", { name: /account menu/ }).click();
+      await page.getByRole("menuitem", { name: "Lock now" }).click();
+      const card = page.getByRole("dialog");
+      await card.getByText("Locked. You are still signed in.").waitFor();
+      await card.getByText("Your unsaved changes are kept.").waitFor();
+      // The admin behind the card can be neither reached nor read aloud.
+      expect(await page.locator(".oks-shell[inert][data-locked]").count()).toBe(1);
+      // Locked on the server too: the admin's own APIs and Better Auth's refuse the session; who is signed in still answers.
+      expect((await page.request.get(site.base + "/api/admin/attention")).status()).toBe(401);
+      expect((await page.request.get(site.base + "/api/auth/list-sessions")).status()).toBe(403);
+      expect((await page.request.get(site.base + "/api/auth/get-session")).status()).toBe(200);
+      // Loaded again, the page shows only the lock card.
+      await page.reload();
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.getByText("Locked. You are still signed in.").waitFor();
+      expect(await page.locator(".oks-shell").count()).toBe(0);
+      await page.getByLabel(/^Password/).fill("not the password");
+      await page.getByRole("button", { name: "Unlock" }).click();
+      await page.getByText("That password is not right. 4 tries left.").waitFor();
+      await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByRole("button", { name: "Unlock" }).click();
+      // Back where the person was.
+      await page.waitForURL(site.base + "/admin/pages");
+      await page.getByRole("heading", { name: "Pages", level: 1 }).waitFor();
+      expect((await page.request.get(site.base + "/api/admin/attention")).status()).toBe(200);
+      // A lock from another address is refused.
+      expect(
+        (
+          await page.request.post(site.base + "/api/admin/lock", {
+            headers: { origin: "https://elsewhere.example" },
+          })
+        ).status(),
+      ).toBe(403);
+      // Five wrong passwords sign the session out.
+      const post = (path: string, data: object) =>
+        page.request.post(site.base + path, { headers: { origin: site.base }, data });
+      expect((await post("/api/admin/lock", {})).status()).toBe(200);
+      for (let i = 1; i <= 4; i++)
+        expect((await post("/api/admin/unlock", { password: "wrong" })).status()).toBe(400);
+      const last = await post("/api/admin/unlock", { password: "wrong" });
+      expect(last.status()).toBe(401);
+      expect(((await last.json()) as { error: { message: string } }).error.message).toContain(
+        "signed out",
+      );
+      const after = await page.request.get(site.base + "/api/auth/get-session");
+      expect(await after.json()).toBeNull();
+    } finally {
+      await page.close();
+      // This test's own sign-in is not counted against the tests after it (five tries per address in five minutes).
+      await db.run("delete from rate_limits");
+    }
+  });
+
   test("LIST-07 the Pages list follows the approved board, and ticked rows can be published, drafted or trashed together", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);

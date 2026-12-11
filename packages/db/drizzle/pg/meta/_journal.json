@@ -127,6 +127,13 @@
       "when": 1795577681158,
       "tag": "0017_tan_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796958915460,
+      "tag": "0018_powerful_night_nurse",
+      "breakpoints": true
     }
   ]
 }

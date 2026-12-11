@@ -9,6 +9,7 @@ import {
   type HeaderBell,
 } from "@oks-page/admin";
 import { usePathname, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { useMediaQuery, type CommandPaletteItem } from "oks-ui";
 import {
   createContext,
@@ -27,6 +28,7 @@ import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
 import { adminMove, useAdminMove } from "./admin-navigation";
 import type { NeedItem } from "./dashboard-needs";
+import { LockCard } from "./lock-screen";
 import { navIcon } from "./nav-icons";
 import { forgetAdminPage, noteAdminPage } from "./last-admin-page";
 
@@ -232,6 +234,19 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
   const hints = useMenuHints();
   const colorMode = useColorModeSwitch();
   const bell = useBell(hints.commentsWaiting, hints.updateWaiting);
+  const [locked, setLocked] = useState(false);
+  const lockNow = useCallback(() => {
+    void request("/api/admin/lock", { json: {} }).then((answer) => {
+      if (answer.ok) setLocked(true);
+    });
+  }, []);
+  // While locked, the admin behind the card can be neither reached nor read aloud; it keeps what was being written.
+  useEffect(() => {
+    const shell = document.querySelector(".oks-shell");
+    if (!shell) return;
+    shell.toggleAttribute("inert", locked);
+    shell.toggleAttribute("data-locked", locked);
+  }, [locked]);
   const move = useAdminMove();
   const place = placeOf(path);
   const shellNav = useMemo(
@@ -263,10 +278,11 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
         { key: "profile", label: "Your account", href: "/admin/account/profile" },
         { key: "appearance", label: "Appearance", href: "/admin/account/appearance" },
         { key: "view-site", label: "View site", href: "/" },
+        { key: "lock", label: "Lock now", onSelect: lockNow },
         { key: "sign-out", label: "Sign out", onSelect: () => void signOut() },
       ],
     }),
-    [user.name, user.email, user.photo, hints.roleLabel],
+    [user.name, user.email, user.photo, hints.roleLabel, lockNow],
   );
   const footer = useMemo(
     () => ({
@@ -314,6 +330,20 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       onNavigate={move}
     >
       <RailContext.Provider value={setRail}>{children}</RailContext.Provider>
+      {locked
+        ? createPortal(
+            <div className="oks-lock-cover">
+              <LockCard
+                siteName={hints.site?.name || brand.name || product}
+                person={user}
+                passkeys={hints.passkeys}
+                keeps
+                onUnlocked={() => setLocked(false)}
+              />
+            </div>,
+            document.querySelector(".oks-admin") ?? document.body,
+          )
+        : null}
     </ShellFrame>
   );
 }

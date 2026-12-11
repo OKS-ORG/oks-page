@@ -42,7 +42,10 @@ import {
 import { LOOK_COOKIE } from "./admin-look-cookie";
 import { AdminBrandProvider, NO_BRAND, type AdminBrandValue } from "./admin-brand-context";
 import { signedInMember } from "./admin-session";
+import { passkeyOptions } from "./passkey-options";
+import { siteBase } from "./site-base";
 import { getRunner, getSiteId } from "./db";
+import { photoOf } from "./person-photo";
 import { licencePublicKeys } from "./licence-keys";
 import { siteAppearance } from "./site-appearance";
 import { hasSiteAddress, saveSiteAddress } from "./site-address";
@@ -112,16 +115,6 @@ async function lookOnThisDevice(): Promise<Appearance> {
   return { ...readAppearance(raw, base), menuCollapsed: base.menuCollapsed };
 }
 
-/** The address of the person's photo (Your account > Profile), or null without one. */
-async function photoOf(siteId: string, userId: string): Promise<string | null> {
-  const runner = getRunner();
-  const rows = await runner.all(`select "image" from "users" where "id" = ?`, [userId]);
-  const id = rows[0]?.["image"];
-  if (typeof id !== "string" || id === "") return null;
-  const file = await logoOf(runner, siteId, id);
-  return file ? mediaContext().storage.publicUrl(file.key) : null;
-}
-
 /**
  * How the admin looks for whoever is signed in (their own choice over the site's default over the product's), and what the
  * menu shows beside its items: the comments waiting for those who may decide on them, an update waiting for those who manage the
@@ -149,6 +142,7 @@ async function loadPerson(): Promise<{
       ...NO_HINTS,
       roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
       site: general?.siteName ? { name: general.siteName, address: host } : null,
+      passkeys: passkeyOptions(await siteBase()) !== null,
     };
     // The menu for this person, drawn once around every screen (audit Q1); each screen still checks its own rule. Someone who
     // must still set up two-step sign-in gets it empty: only their own account is open to them.

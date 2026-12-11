@@ -105,6 +105,21 @@ export const RESET_TOKEN_SECONDS = 60 * 60;
 const CLIENT_HEADER = "x-oks-client-ip";
 
 /**
+ * What a locked session (Lock now) may still ask: who is signed in, signing out, and the ways in (a passkey unlocks the
+ * admin by signing in again). Everything else is refused until the person unlocks.
+ */
+export function openWhileLocked(path: string): boolean {
+  return (
+    path === "/get-session" ||
+    path === "/sign-out" ||
+    path.startsWith("/sign-in/") ||
+    path.startsWith("/two-factor/verify") ||
+    path === "/passkey/generate-authenticate-options" ||
+    path === "/passkey/verify-authentication"
+  );
+}
+
+/**
  * The parts of the Better Auth object that our code and tests use. Written out, because the library's own type
  * cannot be named from another package (it refers to files inside its dependencies).
  */
@@ -338,6 +353,22 @@ export function createAuth(options: CreateAuthOptions): OksAuth {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // A locked admin (Lock now) answers nothing with its session, except what unlocks it, signs in or signs out.
+        if (ctx.request && !openWhileLocked(ctx.path)) {
+          const session = await getSessionFromCtx(ctx).catch(() => null);
+          if (session) {
+            const row = (
+              await options.runner.all(`select "locked_at" from "auth_sessions" where "id" = ?`, [
+                session.session.id,
+              ])
+            )[0];
+            if (row && row["locked_at"] != null)
+              throw new APIError("FORBIDDEN", {
+                code: "LOCKED",
+                message: "The admin is locked. Unlock it first.",
+              });
+          }
+        }
         // A request from outside (it has an HTTP request) may not make an account unless the site allows it. The site's
         // own calls (setup, accepting an invitation) have no request and go on.
         if (ctx.path === "/sign-up/email" && ctx.request && !options.publicSignUp) {

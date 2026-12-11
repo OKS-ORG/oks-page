@@ -491,6 +491,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET } from ${from("api-attention")};\n`,
     },
     {
+      path: "app/api/admin/lock/route.ts",
+      content: `export { POST } from ${from("api-lock-route")};\n`,
+    },
+    {
+      path: "app/api/admin/unlock/route.ts",
+      content: `export { POST } from ${from("api-unlock-route")};\n`,
+    },
+    {
       path: "app/api/admin/starter-content/route.ts",
       content: `export { POST } from ${from("api-starter-content")};\n`,
     },

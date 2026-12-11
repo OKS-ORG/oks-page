@@ -16,12 +16,15 @@ export interface MenuHints {
   roleLabel: string;
   /** The site being looked after, shown above the menu: its name and the address it is opened at. */
   site: { name: string; address: string } | null;
+  /** The site can use passkeys (a real host name): the lock card offers "Unlock with a passkey". */
+  passkeys: boolean;
 }
 
 export const NO_HINTS: MenuHints = {
   commentsWaiting: 0,
   updateWaiting: false,
   pluginUpdates: 0,
+  passkeys: false,
   roleLabel: "",
   site: null,
 };

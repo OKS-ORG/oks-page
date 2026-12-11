@@ -72,6 +72,10 @@ export const authSessions = pgTable(
       precision: 3,
       mode: "date",
     }).notNull(),
+    // Lock now (step 303): set while the admin is locked; the session stays, but no screen or API answers it until the
+    // person unlocks. Wrong passwords are counted; too many sign the session out.
+    lockedAt: timestamp("locked_at", { withTimezone: true, precision: 3, mode: "date" }),
+    unlockFailures: integer("unlock_failures").notNull().default(0),
   },
   (t) => [
     check("ck_auth_sessions_id_ulid", sql`length(${t.id}) = 26`),

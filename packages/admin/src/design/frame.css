@@ -1105,3 +1105,171 @@ html:has(.oks-admin .oks-header) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* The lock card (approved 10 Dec 2026, admin-lock.html): over the blurred admin after Lock now, alone after a page load
+   while locked; the whole screen on a phone. */
+.oks-shell[data-locked] {
+  filter: blur(14px);
+  user-select: none;
+}
+.oks-lock-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--oks-color-canvas) 55%, transparent);
+}
+.oks-lock-cover[data-page] {
+  background: var(--oks-color-canvas);
+}
+.oks-lock-card {
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 32px 26px;
+  text-align: center;
+  background: var(--oks-color-surface);
+  border-radius: 24px;
+  box-shadow: 0 24px 64px rgb(17 19 24 / 0.18);
+}
+.oks-lock-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 22px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-fg-muted);
+}
+.oks-lock-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 12px;
+  background: var(--oks-color-primary);
+  color: var(--oks-color-on-primary);
+}
+.oks-lock-avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 24px;
+  font-weight: 600;
+  background: #fde7d2;
+  color: #9a4a10;
+}
+.oks-lock-card .oks-lock-name {
+  margin: 14px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--oks-color-fg);
+}
+.oks-lock-why {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 22px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-lock-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-lock-card > .oksAlert {
+  align-self: stretch;
+  margin-bottom: 14px;
+  text-align: start;
+}
+.oks-lock-form {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: start;
+}
+/* oks-ui gives a full-width button flex: 1, which squashes it in a column. */
+.oks-admin .oks-lock-card .oksButton[data-size] {
+  flex: none;
+  --oks-button-height: 46px;
+  --oks-button-radius: 12px;
+  font-size: 15px;
+}
+.oks-admin .oks-lock-card .oksButton[data-variant="bordered"] {
+  font-size: 14px;
+  font-weight: 500;
+}
+.oks-admin .oks-lock-form .oksTextField[data-size] {
+  --oks-text-field-height: 46px;
+}
+.oks-lock-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-lock-or {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-lock-or::before,
+.oks-lock-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--oks-color-border);
+}
+.oks-lock-card > .oksButton[data-variant="bordered"] {
+  align-self: stretch;
+}
+.oks-lock-kept {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-lock-card .oks-lock-out.oksButton[data-size] {
+  --oks-button-height: 32px;
+  text-decoration: none;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-primary-700);
+}
+@media (max-width: 760px) {
+  .oks-lock-cover {
+    padding: 0;
+    place-items: stretch;
+  }
+  .oks-lock-card {
+    width: 100%;
+    justify-content: center;
+    padding: 28px 24px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
