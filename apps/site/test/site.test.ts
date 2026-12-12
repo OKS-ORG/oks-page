@@ -17077,7 +17077,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await page.close();
   });
 
-  test("PR-04: visitors are counted without cookies and without keeping an address; do-not-track, robots, prefetches and signed-in people are not counted; the totals are in Tools > Statistics and on the dashboard; counting can be switched off", async () => {
+  test("PR-04: visitors are counted without cookies and without keeping an address; do-not-track, robots, prefetches and signed-in people are not counted; the totals are in Insights and on the dashboard; counting can be switched off", async () => {
     const slug = String(
       (
         await db.run(
@@ -17154,22 +17154,50 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     for (const secret of ["203.0.113", "Firefox", "iPhone", "secret", "story?id"])
       expect(kept).not.toContain(secret);
 
-    // The totals are in Tools > Statistics, and the screens pass the accessibility check.
+    // The totals are in Insights (insights.html and its tabs), and the screens pass the accessibility check.
     const page = await browser.newPage();
     await signInOwner(page);
     await page
       .getByRole("navigation", { name: "Main menu" })
       .getByRole("link", { name: "Insights", exact: true })
       .click();
-    await page.getByRole("heading", { name: "Statistics", level: 1 }).waitFor();
-    await page.getByRole("heading", { name: "Popular pages", level: 2 }).waitFor();
-    await page.getByRole("rowheader", { name: `/${slug}`, exact: true }).waitFor();
-    await page.getByRole("rowheader", { name: "Google", exact: true }).waitFor();
-    await page.getByRole("rowheader", { name: "news.example.org", exact: true }).waitFor();
-    await page.getByRole("rowheader", { name: "DE", exact: true }).waitFor();
-    await page.getByRole("link", { name: "Last 30 days" }).click();
-    await page.getByRole("heading", { name: "Totals, last 30 days" }).waitFor();
+    await page.getByRole("heading", { name: "Insights", level: 1 }).waitFor();
+    await page.getByText("No cookies, so no cookie banner").waitFor();
+    const sources = page.getByRole("list", { name: "Where visitors come from" });
+    await sources.getByText("Google", { exact: true }).waitFor();
+    await sources.getByText("news.example.org", { exact: true }).waitFor();
+    await page.getByText(/^Germany \d+%$/).waitFor();
+    await page.getByRole("list", { name: "Devices" }).getByText("Phone").waitFor();
     expect(await axeViolations(page)).toEqual([]);
+    // The range is in the address; changing it loads its numbers without reloading the page.
+    await page.evaluate(() => Object.assign(window, { oksStay: 1 }));
+    await page.getByRole("button", { name: "Last 30 days" }).click();
+    await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+    await page.getByRole("button", { name: "Last 7 days" }).waitFor();
+    expect(page.url()).toContain("days=7");
+    expect(await page.evaluate(() => (window as unknown as { oksStay?: number }).oksStay)).toBe(1);
+    // Pages and posts: each address with its views, found by its name or address.
+    await page.getByRole("tab", { name: "Pages and posts" }).click();
+    expect(page.url()).toContain("view=pages");
+    const table = page.getByRole("table", { name: "Pages and posts by views" });
+    await table.getByText(`/${slug}`, { exact: true }).waitFor();
+    await page.getByRole("searchbox", { name: "Search pages and posts" }).fill(slug);
+    await table.getByText(`/${slug}`, { exact: true }).waitFor();
+    await page
+      .getByRole("searchbox", { name: "Search pages and posts" })
+      .fill("no-such-page-at-all");
+    await expect.poll(() => table.getByText(`/${slug}`, { exact: true }).count()).toBe(0);
+    expect(await axeViolations(page)).toEqual([]);
+    // Search: the words typed in the site's own search box.
+    await page.getByRole("tab", { name: "Search" }).click();
+    await page.getByRole("heading", { name: "What people searched" }).waitFor();
+    await page.getByRole("list", { name: "From search engines" }).getByText("Google").waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("tab", { name: "Overview" }).click();
+    await page.getByRole("heading", { name: "Visitors per day" }).waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 800 });
     // The owner looking at their own site is not counted.
     const viewsNow = n(await totals(), "views:");
     await page.goto(url);

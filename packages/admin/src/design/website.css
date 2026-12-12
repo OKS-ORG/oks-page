@@ -3908,3 +3908,579 @@
     display: none;
   }
 }
+
+/* ----- Insights (insights.html, insights-pages.html, insights-search.html), step 316 ----- */
+.oks-admin .oks-insights,
+.oks-admin .oks-in-tab {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-in-svg {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-in-privacy {
+  display: flex;
+  margin-block-start: -12px;
+}
+.oks-admin .oks-in-privacy .oks-in-svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.oks-admin .oks-in-range .oks-in-svg:last-child {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.oks-admin .oks-in-tabs .oksTablist {
+  border-block-end: 1px solid var(--oks-color-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.oks-admin .oks-in-tabs .oksTabsTab {
+  height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.oks-admin .oks-in-tabs .oksTabsTab[aria-selected="false"] {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-tabs .oksTabsTab[aria-selected="true"] {
+  font-weight: 600;
+}
+.oks-admin .oks-insights .oksTabsPanels {
+  padding-block-start: 20px;
+}
+/* The card is the box: the charts bring no second one. */
+.oks-admin .oks-insights .oksChart {
+  --oks-chart-bg: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+.oks-admin .oks-in-list {
+  min-width: 0;
+  padding: 4px 20px 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+
+/* The cards */
+.oks-admin .oks-in-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-in-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-in-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.oks-admin .oks-in-sub {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-more.oksButton {
+  min-height: 0;
+  height: auto;
+  color: var(--oks-color-primary);
+  text-decoration: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oks-admin .oks-in-muted {
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-in-strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The four numbers, joined in one card */
+.oks-admin .oks-in-numbers {
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.oks-admin .oks-in-numbers ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-in-numbers li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 20px;
+  border-inline-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-in-numbers li:first-child {
+  border-inline-start: 0;
+}
+.oks-admin .oks-in-num-label {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-num {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.oks-admin .oks-in-num-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-change {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows of cards */
+.oks-admin .oks-in-row {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-in-row-chart {
+  grid-template-columns: minmax(0, 2.6fr) minmax(280px, 1fr);
+}
+.oks-admin .oks-in-row-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.oks-admin .oks-in-row-search {
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  align-items: start;
+}
+.oks-admin .oks-in-side {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* The chart */
+.oks-admin .oks-in-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-in-legend span::before {
+  content: "";
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 0;
+  margin-inline-end: 6px;
+  border-block-start: 2px solid var(--oks-chart-1);
+  vertical-align: 4px;
+}
+.oks-admin .oks-in-legend span[data-series="before"]::before {
+  border-block-start: 2px dashed var(--oks-color-default-400);
+}
+.oks-admin .oks-in-chart {
+  min-width: 0;
+}
+
+/* Today */
+.oks-admin .oks-in-today-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-in-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--oks-color-success-600);
+  box-shadow: 0 0 0 3px var(--oks-color-success-100);
+}
+.oks-admin .oks-in-today {
+  gap: 8px;
+}
+.oks-admin .oks-in-big {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.oks-admin .oks-in-lines {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-in-lines > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--oks-color-border);
+  font-size: 14px;
+}
+.oks-admin .oks-in-lines > li:last-child {
+  border-block-end: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-in-lines > li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-in-note,
+.oks-admin .oks-in-tip {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-primary-50, var(--oks-color-primary-100));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-admin .oks-in-note .oks-in-svg,
+.oks-admin .oks-in-tip .oks-in-svg {
+  margin-block-start: 2px;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-in-tip {
+  padding: 0;
+  background: none;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-tip .oks-in-svg {
+  color: var(--oks-color-warning-500);
+}
+
+/* Bars */
+.oks-admin .oks-in-bars {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-in-bars > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.oks-admin .oks-in-bars > li > b {
+  font-variant-numeric: tabular-nums;
+}
+.oks-admin .oks-in-bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-in-bar {
+  grid-column: 1 / -1;
+}
+.oks-admin .oks-in-countries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 4px 0 0;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--oks-color-border);
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-countries b {
+  color: var(--oks-color-fg);
+}
+
+/* Pages and posts */
+.oks-admin .oks-in-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.oks-admin .oks-in-pick,
+.oks-admin .oks-in-about {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-in-pick > span:last-child,
+.oks-admin .oks-in-about > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-in-pick b,
+.oks-admin .oks-in-about b {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.oks-admin .oks-in-pick-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-100);
+  color: var(--oks-color-primary-700, var(--oks-color-primary));
+}
+.oks-admin .oks-in-pick[data-kind="rising"] .oks-in-pick-mark {
+  background: var(--oks-color-success-100);
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-in-pick[data-kind="falling"] .oks-in-pick-mark {
+  background: var(--oks-color-warning-100);
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-in-pick-mark .oks-in-svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-in-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-in-find {
+  flex: 0 1 300px;
+  min-width: 200px;
+}
+.oks-admin .oks-in-kinds small {
+  margin-inline-start: 4px;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-in-bar-end {
+  display: flex;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+.oks-admin .oks-in-page {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.oks-admin .oks-in-page > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-in-page-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-in-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-trend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-in-spark {
+  inline-size: 110px;
+  flex: none;
+}
+.oks-admin .oks-in-trend-words {
+  min-inline-size: 56px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-trend-words[data-trend="up"],
+.oks-admin .oks-in-trend-words[data-trend="new"] {
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-in-trend-words[data-trend="down"] {
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-in-phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  margin-block-start: 6px;
+}
+.oks-admin .oks-in-phone-views {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-phone-views b {
+  font-size: 16px;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-in-foot {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-in-foot .oks-in-svg {
+  margin-block-start: 2px;
+}
+
+/* Search */
+.oks-admin .oks-in-table-card {
+  gap: 8px;
+  padding-block-end: 12px;
+}
+.oks-admin .oks-in-term {
+  font-weight: 600;
+}
+.oks-admin .oks-in-missing > li > span {
+  display: grid;
+  gap: 2px;
+}
+.oks-admin .oks-in-missing small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+
+/* Smaller screens */
+@media (max-width: 1279px) {
+  .oks-admin .oks-in-row-chart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-in-today .oks-in-lines {
+    columns: 2;
+    column-gap: 24px;
+  }
+  .oks-admin .oks-in-today .oks-in-lines > li {
+    break-inside: avoid;
+  }
+  .oks-admin .oks-in-row-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-in-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .oks-admin .oks-in-wide {
+    display: none;
+  }
+  .oks-admin .oks-in-spark {
+    inline-size: 80px;
+  }
+  .oks-admin .oks-in-num-note {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 1100px) {
+  .oks-admin .oks-in-row-three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oks-admin .oks-in-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-in-numbers ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oks-admin .oks-in-numbers li {
+    padding: 16px;
+  }
+  .oks-admin .oks-in-numbers li:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .oks-admin .oks-in-numbers li:nth-child(n + 3) {
+    border-block-start: 1px solid var(--oks-color-border);
+  }
+  .oks-admin .oks-in-num {
+    font-size: 22px;
+  }
+  .oks-admin .oks-in-row-three,
+  .oks-admin .oks-in-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-in-today .oks-in-lines {
+    columns: 1;
+  }
+  .oks-admin .oks-in-card {
+    padding: 18px;
+  }
+  .oks-admin .oks-in-card-head {
+    flex-wrap: wrap;
+  }
+  .oks-admin .oks-in-find {
+    flex: 1 1 100%;
+  }
+  .oks-admin .oks-in-bar-end {
+    margin-inline-start: 0;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .oks-admin .oks-in-spark {
+    inline-size: 90px;
+  }
+  /* The rows are cards of their own on a phone: no second box around them. */
+  .oks-admin .oks-in-list {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}

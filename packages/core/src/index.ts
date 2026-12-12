@@ -75,6 +75,7 @@ export * from "./legal-drafts.js";
 export * from "./statistics.js";
 export * from "./privacy-settings.js";
 export * from "./search-stats.js";
+export * from "./insights.js";
 export * from "./word-forms.js";
 export * from "./trash.js";
 export * from "./revisions.js";
