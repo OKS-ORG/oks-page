@@ -14,6 +14,7 @@ import {
 } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Button } from "oks-ui";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
@@ -23,8 +24,13 @@ import { SiteEditor, type PreviewPage, type SavedSection } from "./site-editor";
 
 export const metadata: Metadata = { title: "Site editor", robots: { index: false } };
 
-export default async function SiteEditorPage() {
+export default async function SiteEditorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ layout?: string }>;
+}) {
   await connection();
+  const { layout } = await searchParams;
   const runner = getRunner();
   if (!(await isSetupDone(runner))) redirect("/admin/setup");
   const member = await signedInMember();
@@ -81,14 +87,20 @@ export default async function SiteEditorPage() {
   return (
     <AdminFrame
       title="Site editor"
-      breadcrumbs={[{ label: "Design" }, { label: "Site editor" }]}
+      breadcrumbs={[
+        { label: "Themes", href: "/admin/themes" },
+        { label: "Customise", href: "/admin/themes/customise" },
+        { label: "Site editor" },
+      ]}
       rail={editing}
+      ownBar={editing}
     >
       {themeId && found && layouts?.ok && layouts.layouts.length > 0 ? (
         <SiteEditor
           themeId={themeId}
           themeName={found.version.name}
           initialLayouts={layouts.layouts}
+          {...(typeof layout === "string" ? { initialKey: layout } : {})}
           pages={pages}
           initialSaved={saved}
           initialTypes={themeId ? await typesWithoutLayout(runner, member.siteId, themeId) : []}
@@ -105,10 +117,20 @@ export default async function SiteEditorPage() {
             .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))}
         />
       ) : (
-        <p>
-          The site editor changes the layouts of the theme in use. Your site uses the built-in
-          design, or a theme without layouts. <a href="/admin/themes">Choose a theme</a>.
-        </p>
+        <div className="oks-se-none">
+          <p>
+            The site editor changes the layouts of the theme in use. Your site uses the built-in
+            design, or a theme without layouts.
+          </p>
+          <div className="oks-cz-links">
+            <Button variant="bordered" href="/admin/themes/customise">
+              Back to Customise
+            </Button>
+            <Button variant="ghost" href="/admin/themes">
+              Choose a theme
+            </Button>
+          </div>
+        </div>
       )}
     </AdminFrame>
   );

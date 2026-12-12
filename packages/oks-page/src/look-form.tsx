@@ -100,6 +100,14 @@ const fontLabel = (font: LibraryFont): string =>
   font.scripts.includes("devanagari") ? `${font.name} (also Hindi)` : font.name;
 const BUILT_IN_COLOR = "#2563eb";
 /** Colours to start from; any other one is picked in the colour box under them. */
+/** The layout each Customise row opens in the site editor. */
+const LAYOUT_OF: Record<string, string> = {
+  header: "parts/header",
+  footer: "parts/footer",
+  home: "templates/front-page",
+  blog: "templates/home",
+};
+
 const PHONE = "(max-width: 760px)";
 const isPhone = () => window.matchMedia(PHONE).matches;
 const onPhoneChange = (tell: () => void) => {
@@ -383,7 +391,10 @@ export function CustomiseScreen({
             {`The ${name.toLowerCase()} is a layout of ${themeName}. Change it block by block in the layout editor; your changes stay a draft until you publish them there.`}
           </p>
           <div>
-            <Button variant="bordered" href="/admin/settings/site-editor">
+            <Button
+              variant="bordered"
+              href={`/admin/settings/site-editor${LAYOUT_OF[key] ? `?layout=${LAYOUT_OF[key]}` : ""}`}
+            >
               Open the layout editor
             </Button>
           </div>

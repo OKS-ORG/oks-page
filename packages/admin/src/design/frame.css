@@ -19,6 +19,14 @@ body:has(.oks-admin) {
 .oks-admin *::after {
   box-sizing: border-box;
 }
+/* A visitors' page drawn inside the admin (the site editor's preview, a theme tried on the site): the admin paints
+   nothing around it, so the page looks as visitors see it. */
+.oks-admin:has(> .oks-site) {
+  min-height: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
 .oks-sr-only,
 .oks-visually-hidden {
   position: absolute;
@@ -101,7 +109,7 @@ body:has(.oks-admin) {
   flex-direction: column;
   padding: 0 0 12px;
 }
-.oks-site {
+.oks-site-pick {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -653,7 +661,7 @@ html:has(.oks-admin .oks-header) {
   gap: 8px;
   min-height: 100%;
 }
-.oks-drawer-menu .oks-site {
+.oks-drawer-menu .oks-site-pick {
   flex: none;
   padding: 4px 8px 12px;
 }
@@ -1029,7 +1037,7 @@ html:has(.oks-admin .oks-header) {
   align-items: center;
   min-height: 24px;
 }
-.oks-admin summary {
+.oks-admin summary:not(.oks-site *) {
   min-height: 24px;
   line-height: 24px;
   cursor: pointer;
@@ -1087,7 +1095,7 @@ html:has(.oks-admin .oks-header) {
 }
 
 /* A plain link in running or help text is a 24 px tall target too (WCAG 2.5.8), without changing the words around it. */
-:where(.oks-admin main) a:where(:not([class])) {
+:where(.oks-admin main:not(.oks-site *)) a:where(:not([class])) {
   display: inline-block;
   min-height: 24px;
   line-height: 24px;
@@ -1117,7 +1125,7 @@ html:has(.oks-admin .oks-header) {
 }
 
 /* An icon that does not say its size stays the size of the words around it (a screen's own styles may say more). */
-:where(.oks-admin main) svg:where(:not([width])) {
+:where(.oks-admin main:not(.oks-site *)) svg:where(:not([width])) {
   width: 1.25em;
   height: 1.25em;
 }

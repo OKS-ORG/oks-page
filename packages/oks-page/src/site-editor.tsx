@@ -13,7 +13,7 @@ import type {
   SavedSectionInfo,
   SectionPlace,
 } from "@oks-page/core";
-import { Alert, Button, Checkbox } from "oks-ui";
+import { Alert, Button, Checkbox, SegmentedControl } from "oks-ui";
 import type { Block } from "oks-ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -37,6 +37,7 @@ import {
   type LayoutBlock,
 } from "./layout-tree";
 import { request, requestOrThrow } from "./admin-request";
+import { EditorIcon } from "./editor-icons";
 import { uploadForEditor } from "./media-client";
 import { useWhen } from "./time-format";
 
@@ -62,6 +63,8 @@ interface Props {
   sectionGroups: { value: string; label: string }[];
   /** The content types that have no page layout yet. */
   initialTypes: ContentTypeChoice[];
+  /** The layout to open first (Customise's rows link to the header, the footer, the home page or the blog). */
+  initialKey?: string;
 }
 
 export interface ContentTypeChoice {
@@ -273,6 +276,7 @@ export function SiteEditor({
   initialSaved,
   sectionGroups,
   initialTypes,
+  initialKey,
 }: Props) {
   const when = useWhen(null);
   const [types, setTypes] = useState(initialTypes);
@@ -288,7 +292,8 @@ export function SiteEditor({
   );
   const [renaming, setRenaming] = useState<{ name: string; group: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [openKey, setOpenKey] = useState(initialLayouts[0]!.key);
+  const firstKey = initialLayouts.find((l) => l.key === initialKey)?.key ?? initialLayouts[0]!.key;
+  const [openKey, setOpenKey] = useState(firstKey);
   const [detail, setDetail] = useState<LayoutDetail | null>(null);
   const [versions, setVersions] = useState<LayoutVersion[]>([]);
   const [usage, setUsage] = useState<LayoutUsage | null>(null);
@@ -296,7 +301,7 @@ export function SiteEditor({
   const [undo, setUndo] = useState<LayoutBlock[][]>([]);
   const [redo, setRedo] = useState<LayoutBlock[][]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [page, setPage] = useState(defaultPage(initialLayouts[0]!.key, pages));
+  const [page, setPage] = useState(defaultPage(firstKey, pages));
   const [token, setToken] = useState(0);
   const [pending, setPending] = useState<LayoutBlock[] | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "error">("saved");
@@ -689,59 +694,55 @@ export function SiteEditor({
 
   return (
     <div className="oks-site-editor">
-      <style>{`
-.oks-site-editor-narrow{display:none}
-.oks-site-editor-grid{display:grid;grid-template-columns:15rem minmax(0,1fr) 19rem;gap:1rem;align-items:start}
-.oks-site-editor-compare iframe{inline-size:100%;block-size:calc(100vh - 16rem);min-block-size:28rem;border:1px solid currentColor;background:#fff}
-.oks-site-editor-holder{block-size:calc(100vh - 19rem);min-block-size:28rem;overflow:hidden;border:1px solid currentColor;background:#fff}
-.oks-site-editor-holder iframe{display:block;border:0;background:#fff;transform-origin:0 0}
-.oks-site-editor-sizes{display:flex;flex-wrap:wrap;gap:.75rem;border:0;padding:0;margin:0 0 .5rem}
-.oks-site-editor-compare{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-.oks-library-groups{display:flex;flex-wrap:wrap;gap:.25rem .75rem;border:0;padding:0;margin:0 0 1rem}
-.oks-library-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:1rem}
-.oks-library-list li{border:1px solid currentColor;padding:.5rem;display:flex;flex-direction:column;gap:.5rem}
-.oks-library-picture{inline-size:100%;block-size:12rem;overflow:hidden;background:#fff;pointer-events:none}
-.oks-library-picture iframe{border:0;transform-origin:0 0}
-.oks-outline-item,.oks-layout-item{display:block;inline-size:100%;text-align:start;min-block-size:28px;padding:.2rem .4rem;background:none;border:1px solid transparent;color:inherit;font:inherit;cursor:pointer}
-.oks-outline-item[aria-pressed="true"],.oks-layout-item[aria-current="true"]{border-color:currentColor;font-weight:600}
-@media (max-width:1100px){.oks-site-editor-grid{grid-template-columns:minmax(13rem,16rem) minmax(0,1fr)}.oks-site-editor-tools{grid-column:1 / -1}}
-@media (max-width:767px){.oks-site-editor-grid,.oks-site-editor-bar{display:none}.oks-site-editor-narrow{display:block}}
-`}</style>
-      <p className="oks-site-editor-narrow">
-        The site editor needs a wider screen (a tablet or a computer). On a phone you can still
-        choose a theme and change the look and the menus.
-      </p>
-      <div className="oks-editor-bar oks-site-editor-bar">
-        <div className="oks-editor-title">
-          <a className="oks-editor-back" href="/admin/settings/general">
-            ‹ Settings
-          </a>
-          <strong>{title}</strong>
-          <span className="oks-chip">{open.hasDraft ? "Not published" : "Published"}</span>
+      <header className="oks-editbar oks-cz-bar oks-se-bar">
+        <a
+          className="oks-editbar-back"
+          href="/admin/themes/customise"
+          aria-label="Back to Customise"
+        >
+          <EditorIcon name="back" />
+          <span aria-hidden="true">Customise</span>
+        </a>
+        <span className="oks-editbar-line" aria-hidden="true" />
+        <div className="oks-editbar-doc">
+          <h1>Site editor</h1>
+          <p className="oks-cz-sub">
+            {`${themeName} · ${title} · ${open.hasDraft ? "Not published" : "Published"}`}
+          </p>
         </div>
-        <div className="oks-editor-bar-end">
+        <div className="oks-cz-middle oks-se-middle">
           {comparing ? null : (
-            <fieldset className="oks-site-editor-sizes">
-              <legend className="oks-sr-only">Preview size</legend>
-              {PREVIEW_SIZES.map((p) => (
-                <label key={p.value}>
-                  <input
-                    type="radio"
-                    name="site-editor-size"
-                    value={p.value}
-                    checked={size === p.value}
-                    onChange={() => setSize(p.value)}
-                  />{" "}
-                  {`${p.label} (${p.width} px)`}
-                </label>
-              ))}
-            </fieldset>
+            <SegmentedControl
+              className="oks-editbar-sizes"
+              aria-label="Preview size"
+              options={PREVIEW_SIZES.map((p) => ({
+                value: p.value,
+                icon: <EditorIcon name={p.value} />,
+                label: <span className="oks-sr-only">{`${p.label} (${p.width} px)`}</span>,
+              }))}
+              value={size}
+              onChange={(value) => setSize(value as PreviewSize)}
+            />
           )}
-          <Button isDisabled={undo.length === 0} onPress={stepBack}>
-            Undo
+        </div>
+        <div className="oks-cz-end">
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="Undo"
+            isDisabled={undo.length === 0}
+            onPress={stepBack}
+          >
+            <EditorIcon name="undo" />
           </Button>
-          <Button isDisabled={redo.length === 0} onPress={stepForward}>
-            Redo
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="Redo"
+            isDisabled={redo.length === 0}
+            onPress={stepForward}
+          >
+            <EditorIcon name="redo" />
           </Button>
           <Button
             color="primary"
@@ -763,7 +764,11 @@ export function SiteEditor({
             {drafts > 0 ? `Publish changes (${drafts})` : "Nothing to publish"}
           </Button>
         </div>
-      </div>
+      </header>
+      <p className="oks-site-editor-narrow">
+        The site editor needs a wider screen (a tablet or a computer). On a phone you can still
+        choose a theme and change the look and the menus.
+      </p>
       <div className="oks-site-editor-grid">
         <div className="oks-site-editor-side">
           <nav aria-label="Layouts" className="oks-site-editor-layouts">
@@ -824,6 +829,7 @@ export function SiteEditor({
                 <div className="oks-row-actions">
                   <Button
                     color="primary"
+                    size="sm"
                     isDisabled={
                       pending !== null || (making.for === "pages" && making.name.trim() === "")
                     }
@@ -854,12 +860,15 @@ export function SiteEditor({
                   >
                     Make the layout
                   </Button>
-                  <Button onPress={() => setMaking(null)}>Cancel</Button>
+                  <Button variant="bordered" size="sm" onPress={() => setMaking(null)}>
+                    Cancel
+                  </Button>
                 </div>
               </fieldset>
             ) : (
               <p>
                 <Button
+                  variant="bordered"
                   onPress={() =>
                     setMaking({ for: "pages", name: "", from: layouts[0]?.key ?? "blank" })
                   }
@@ -954,6 +963,7 @@ export function SiteEditor({
           {detail?.state === "owner-outdated" ? (
             <div className="oks-row-actions">
               <Button
+                variant="bordered"
                 onPress={() =>
                   void run(async () => {
                     await post(
@@ -968,6 +978,7 @@ export function SiteEditor({
                 Keep mine
               </Button>
               <Button
+                variant="bordered"
                 onPress={() =>
                   void run(async () => {
                     await post(
@@ -981,7 +992,7 @@ export function SiteEditor({
               >
                 Use the new one
               </Button>
-              <Button onPress={() => setComparing((c) => !c)}>
+              <Button variant="bordered" onPress={() => setComparing((c) => !c)}>
                 {comparing ? "Stop comparing" : "Compare"}
               </Button>
             </div>
@@ -1008,9 +1019,7 @@ export function SiteEditor({
           {comparing ? (
             <div className="oks-site-editor-compare">
               <div>
-                <h2
-                  style={{ fontSize: "1rem" }}
-                >{`The theme's new layout (version ${detail?.themeVersion ?? ""})`}</h2>
+                <h2>{`The theme's new layout (version ${detail?.themeVersion ?? ""})`}</h2>
                 <iframe title="The theme's new layout" src={previewUrl("theme")} />
               </div>
               <div>
@@ -1047,9 +1056,14 @@ export function SiteEditor({
                 </p>
               ) : null}
               <div className="oks-row-actions">
-                <Button onPress={() => change(moveBlock(blocks, chosen.id, -1))}>Move up</Button>
-                <Button onPress={() => change(moveBlock(blocks, chosen.id, 1))}>Move down</Button>
+                <Button variant="bordered" onPress={() => change(moveBlock(blocks, chosen.id, -1))}>
+                  Move up
+                </Button>
+                <Button variant="bordered" onPress={() => change(moveBlock(blocks, chosen.id, 1))}>
+                  Move down
+                </Button>
                 <Button
+                  variant="bordered"
                   onPress={() => {
                     const copied = duplicateBlock(blocks, chosen.id);
                     change(copied.blocks);
@@ -1070,18 +1084,23 @@ export function SiteEditor({
               </div>
               {isContentBlock(chosen) ? (
                 <p>
-                  <Button onPress={() => setEditingText(chosen)}>Edit the text</Button>
+                  <Button variant="bordered" onPress={() => setEditingText(chosen)}>
+                    Edit the text
+                  </Button>
                 </p>
               ) : null}
               {chosen.type === LINKED ? (
                 <div className="oks-row-actions">
                   <Button
+                    variant="bordered"
                     isDisabled={pending !== null || !saved.some((s) => s.id === chosen.props["id"])}
                     onPress={() => setOpenKey(`${SECTION_KEY}${String(chosen.props["id"])}`)}
                   >
                     Edit the linked section
                   </Button>
-                  <Button onPress={() => void detach(chosen)}>Detach</Button>
+                  <Button variant="bordered" onPress={() => void detach(chosen)}>
+                    Detach
+                  </Button>
                 </div>
               ) : saving2 ? (
                 <fieldset className="oks-se-group">
@@ -1129,12 +1148,17 @@ export function SiteEditor({
                     >
                       Save the section
                     </Button>
-                    <Button onPress={() => setSaving2(null)}>Cancel</Button>
+                    <Button variant="bordered" onPress={() => setSaving2(null)}>
+                      Cancel
+                    </Button>
                   </div>
                 </fieldset>
               ) : (
                 <p>
-                  <Button onPress={() => setSaving2({ name: "", group: "other", link: false })}>
+                  <Button
+                    variant="bordered"
+                    onPress={() => setSaving2({ name: "", group: "other", link: false })}
+                  >
                     Save as a section
                   </Button>
                 </p>
@@ -1289,11 +1313,15 @@ export function SiteEditor({
                   </optgroup>
                 ) : null}
               </select>{" "}
-              <Button onPress={addBlock}>Add</Button>
+              <Button variant="bordered" onPress={addBlock}>
+                Add
+              </Button>
             </p>
             {sections.length > 0 || saved.length > 0 ? (
               <p>
-                <Button onPress={() => setLibrary(true)}>Add a ready-made section</Button>
+                <Button variant="bordered" onPress={() => setLibrary(true)}>
+                  Add a ready-made section
+                </Button>
               </p>
             ) : null}
           </section>
@@ -1361,7 +1389,9 @@ export function SiteEditor({
                     >
                       Save the name
                     </Button>
-                    <Button onPress={() => setRenaming(null)}>Cancel</Button>
+                    <Button variant="bordered" onPress={() => setRenaming(null)}>
+                      Cancel
+                    </Button>
                   </div>
                 </fieldset>
               ) : deleting ? (
@@ -1424,12 +1454,15 @@ export function SiteEditor({
                         ? "Keep it on these pages as copies, then delete"
                         : "Yes, delete it"}
                     </Button>
-                    <Button onPress={() => setDeleting(false)}>Keep it</Button>
+                    <Button variant="bordered" onPress={() => setDeleting(false)}>
+                      Keep it
+                    </Button>
                   </div>
                 </div>
               ) : (
                 <div className="oks-row-actions">
                   <Button
+                    variant="bordered"
                     onPress={() => setRenaming({ name: savedOpen.name, group: savedOpen.group })}
                   >
                     Rename
@@ -1447,6 +1480,7 @@ export function SiteEditor({
             <div className="oks-row-actions">
               {open.hasDraft ? (
                 <Button
+                  variant="bordered"
                   onPress={() =>
                     void run(async () => {
                       await requestOrThrow(
@@ -1464,6 +1498,7 @@ export function SiteEditor({
               ) : null}
               {!isSection && open.key.startsWith("templates/") ? (
                 <Button
+                  variant="bordered"
                   onPress={() =>
                     setMaking({ for: "pages", name: `Copy of ${title}`, from: open.key })
                   }
@@ -1495,10 +1530,14 @@ export function SiteEditor({
                     >
                       Yes, use the theme's layout
                     </Button>
-                    <Button onPress={() => setResetting(false)}>Keep my changes</Button>
+                    <Button variant="bordered" onPress={() => setResetting(false)}>
+                      Keep my changes
+                    </Button>
                   </>
                 ) : (
-                  <Button onPress={() => setResetting(true)}>Reset to the theme's layout</Button>
+                  <Button variant="bordered" onPress={() => setResetting(true)}>
+                    Reset to the theme's layout
+                  </Button>
                 )
               ) : null}
             </div>
@@ -1550,7 +1589,9 @@ export function SiteEditor({
                       ? "Move these pages to their usual layout, then delete"
                       : "Yes, delete it"}
                   </Button>
-                  <Button onPress={() => setRemoving(false)}>Keep it</Button>
+                  <Button variant="bordered" onPress={() => setRemoving(false)}>
+                    Keep it
+                  </Button>
                 </div>
               </div>
             ) : null}
@@ -1565,6 +1606,7 @@ export function SiteEditor({
                       {when(new Date(v.publishedAt).toISOString())}
                       {v.publishedBy ? ` by ${v.publishedBy}` : ""}{" "}
                       <Button
+                        variant="bordered"
                         size="sm"
                         onPress={() =>
                           void run(async () => {
@@ -1644,6 +1686,7 @@ export function SiteEditor({
                 </div>
                 <p>
                   <Button
+                    variant="bordered"
                     onPress={() => void placeSaved(s.id, "copy")}
                     aria-label={`Copy ${s.name}`}
                   >
@@ -1653,6 +1696,7 @@ export function SiteEditor({
                 </p>
                 <p>
                   <Button
+                    variant="bordered"
                     onPress={() => void placeSaved(s.id, "linked")}
                     aria-label={`Linked ${s.name}`}
                   >
@@ -1683,7 +1727,11 @@ export function SiteEditor({
                     }}
                   />
                 </div>
-                <Button onPress={() => addSection(s.name)} aria-label={`Add ${s.title}`}>
+                <Button
+                  variant="bordered"
+                  onPress={() => addSection(s.name)}
+                  aria-label={`Add ${s.title}`}
+                >
                   Add
                 </Button>
               </li>

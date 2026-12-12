@@ -1482,7 +1482,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/admin");
     // The site's card stands above the menu.
-    await page.locator(".oks-site", { hasText: "Anna's Garden" }).waitFor();
+    await page.locator(".oks-site-pick", { hasText: "Anna's Garden" }).waitFor();
     // View site opens the site in a tab of its own, and the admin stays where it was (founder, 7 Dec 2026).
     const viewSite = page.getByRole("link", { name: "View site (opens in a new tab)" });
     expect(await viewSite.getAttribute("href")).toBe("/");
@@ -3001,7 +3001,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.locator('a[href="/admin/pages"]').first().click();
     await page.waitForURL(site.base + "/admin/pages");
     await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
-    await page.locator(".oks-site", { hasText: "Anna's Garden, renamed" }).waitFor();
+    await page.locator(".oks-site-pick", { hasText: "Anna's Garden, renamed" }).waitFor();
     expect(await page.evaluate(() => "stayed" in window)).toBe(true);
     // What Next.js itself sends while someone works on a site (its development tools) is not a save: no extra fetch.
     await page.evaluate(() =>
@@ -14285,7 +14285,7 @@ describe.skipIf(!findBrowser())(
         .getByRole("button", { name: 'Group "welcome" (hidden on phone)' })
         .waitFor();
       await page.getByText("Draft kept").waitFor();
-      await page.getByLabel("Phone (390 px)").check();
+      await page.getByRole("radio", { name: "Phone (390 px)" }).check();
       await expect
         .poll(() =>
           preview
@@ -14298,7 +14298,7 @@ describe.skipIf(!findBrowser())(
           .locator('iframe[title="Preview of your site with your changes"]')
           .evaluate((el) => (el as HTMLIFrameElement).contentWindow!.innerWidth),
       ).toBe(390);
-      await page.getByLabel("Desktop (1280 px)").check();
+      await page.getByRole("radio", { name: "Desktop (1280 px)" }).check();
       await expect
         .poll(() =>
           preview

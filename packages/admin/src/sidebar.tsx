@@ -69,7 +69,7 @@ export interface SidebarSite {
 
 export function SiteCard({ site, collapsed }: { site: SidebarSite; collapsed: boolean }) {
   return (
-    <a className="oks-site" href={site.href} title={collapsed ? site.name : undefined}>
+    <a className="oks-site-pick" href={site.href} title={collapsed ? site.name : undefined}>
       <span className="oks-site-mark" aria-hidden="true">
         {site.name.trim().slice(0, 1).toUpperCase() || "?"}
       </span>
