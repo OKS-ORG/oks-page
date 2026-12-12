@@ -1806,3 +1806,493 @@
     margin-inline-start: auto;
   }
 }
+
+/* ----- Plugins (plugins.html, plugins-add.html) */
+.oks-admin .oks-pl {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-pl .oks-status-line:empty {
+  display: none;
+}
+.oks-admin .oks-pl-tab-count {
+  margin-inline-start: 8px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.oks-admin .oks-pl-attention {
+  display: flex;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--oks-color-warning-200, var(--oks-color-border));
+  border-radius: 16px;
+  background: var(--oks-color-warning-50, var(--oks-color-surface));
+  font-size: 14px;
+}
+.oks-admin .oks-pl-attention > .oks-ed-icon {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-pl-attention ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.oks-admin .oks-pl-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-pl-body[data-panel="open"] {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.oks-admin .oks-pl-card,
+.oks-admin .oks-pl-side,
+.oks-admin .oks-pl-offer,
+.oks-admin .oks-pl-add-top {
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pl-card {
+  overflow: hidden;
+}
+.oks-admin .oks-pl-card > .oksEmptyState,
+.oks-admin .oks-pl-none {
+  margin: 0;
+  padding: 24px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  border-block-end: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pl-tools > :first-child {
+  flex: 1 1 240px;
+}
+.oks-admin .oks-pl-filter-word {
+  display: inline-flex;
+  align-items: baseline;
+}
+.oks-admin .oks-pl-filter .oks-pl-tab-count {
+  margin-inline-start: 6px;
+}
+.oks-admin .oks-pl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-admin .oks-pl-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-inline-start: 3px solid transparent;
+}
+.oks-admin .oks-pl-row + .oks-pl-row {
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pl-row.is-shown {
+  border-inline-start-color: var(--oks-color-primary);
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-pl-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 18px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-pl-tile[data-tone="1"] {
+  background: var(--oks-color-warning-100, #fef3c7);
+  color: var(--oks-color-warning-700, #b45309);
+}
+.oks-admin .oks-pl-tile[data-tone="2"] {
+  background: var(--oks-color-success-100, #dcfce7);
+  color: var(--oks-color-success-700, #15803d);
+}
+.oks-admin .oks-pl-tile[data-tone="3"] {
+  background: var(--oks-color-danger-100, #fee2e2);
+  color: var(--oks-color-danger-700, #b91c1c);
+}
+.oks-admin .oks-pl-tile[data-tone="4"] {
+  background: var(--oks-color-neutral-100);
+  color: var(--oks-color-neutral-700);
+}
+.oks-admin .oks-pl-tile[data-tone="5"] {
+  background: var(--oks-color-primary-100, #dbeafe);
+  color: var(--oks-color-primary-800, #1e40af);
+}
+.oks-admin .oks-pl-row.is-off .oks-pl-tile {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.oks-admin .oks-pl-text {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pl-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-pl-name {
+  padding: 0;
+  min-block-size: 0;
+  block-size: auto;
+  color: var(--oks-color-fg);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.oks-admin .oks-pl-name:hover {
+  text-decoration: underline;
+}
+.oks-admin .oks-pl-row.is-off .oks-pl-name {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pl-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+}
+.oks-admin .oks-pl-by {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-pl-row-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-pl-row-end .oks-ed-icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+/* The panel */
+.oks-admin .oks-pl-side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+}
+.oks-admin .oks-pl-side-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-pl-side-head > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pl-side-head h2 {
+  margin: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-pl-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-pl-status[data-on] {
+  background: var(--oks-color-success-soft);
+}
+.oks-admin .oks-pl-status > div {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.oks-admin .oks-pl-status[data-on] strong {
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-pl-side-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.oks-admin .oks-pl-side-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.oks-admin .oks-pl-can {
+  padding: 14px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-pl-can h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.oks-admin .oks-pl-can ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.oks-admin .oks-pl-can li {
+  display: flex;
+  gap: 8px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pl-can li[data-yes] {
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-pl-can li .oks-ed-icon {
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+  margin-block-start: 2px;
+}
+.oks-admin .oks-pl-can li[data-yes] .oks-ed-icon {
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-pl-facts {
+  margin: 0;
+  display: grid;
+}
+.oks-admin .oks-pl-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-block-start: 1px solid var(--oks-color-border);
+  font-size: 13px;
+}
+.oks-admin .oks-pl-facts dt {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pl-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Add new */
+.oks-admin .oks-pl-add {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-pl-add-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+}
+.oks-admin .oks-pl-npm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  flex: 1 1 520px;
+}
+.oks-admin .oks-pl-npm > :first-child {
+  flex: 2 1 220px;
+}
+.oks-admin .oks-pl-npm > :nth-child(2) {
+  flex: 1 1 160px;
+}
+.oks-admin .oks-pl-add-title {
+  margin: 0;
+  font-size: 17px;
+}
+.oks-admin .oks-pl-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.oks-admin .oks-pl-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+.oks-admin .oks-pl-offer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-pl-offer h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.oks-admin .oks-pl-offer p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+.oks-admin .oks-pl-offer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-admin .oks-pl-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-pl-installed .oks-ed-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-pl-safe {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.oks-admin .oks-pl-safe > .oks-ed-icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: 2px;
+  color: var(--oks-color-success-600);
+}
+
+/* The settings window: the window's title already names the plugin. */
+.oks-admin .oks-pl-settings form > h3:first-child {
+  display: none;
+}
+
+/* The approval window */
+.oks-admin .oks-pl-approve {
+  display: grid;
+  gap: 16px;
+}
+.oks-admin .oks-pl-asks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.oks-admin .oks-pl-asks legend {
+  margin-block-end: 8px;
+  font-size: 14px;
+}
+.oks-admin .oks-pl-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-pl-ask > :first-child {
+  flex: 1 1 220px;
+}
+.oks-admin .oks-pl-ask code {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-pl-approve .oks-pl-safe {
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-pl-approve .oks-pl-safe > .oks-ed-icon {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-pl-approve-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-admin .oks-pl-approve-foot > div {
+  display: flex;
+  gap: 12px;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 1279px) {
+  .oks-admin .oks-pl-body[data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-pl-side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 38;
+    inline-size: min(380px, 100vw);
+    overflow-y: auto;
+    border-radius: 0;
+    box-shadow: -8px 0 24px rgb(15 23 42 / 0.12);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-pl-row {
+    align-items: flex-start;
+    padding: 16px;
+    gap: 12px;
+  }
+  .oks-admin .oks-pl-state,
+  .oks-admin .oks-pl-more,
+  .oks-admin .oks-pl-by {
+    display: none;
+  }
+  .oks-admin .oks-pl-side .oks-pl-by {
+    display: inline;
+  }
+  .oks-admin .oks-pl-tools .oks-pl-filter {
+    inline-size: 100%;
+  }
+  .oks-admin .oks-pl-filter .oksSegmentedOption {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .oks-admin .oks-themes-tabs .oksTabsTabWrapper {
+    flex: 1 1 0;
+  }
+  .oks-admin .oks-themes-tabs .oksTabsTab {
+    inline-size: 100%;
+    justify-content: center;
+  }
+  .oks-admin .oks-pl-upload,
+  .oks-admin .oks-pl-upload > button {
+    inline-size: 100%;
+  }
+}

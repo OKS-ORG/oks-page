@@ -18,7 +18,7 @@
   "packages/oks-page/src/look-preview.tsx": 1,
   "packages/oks-page/src/plugin-page-screen.tsx": 2,
   "packages/oks-page/src/plugin-settings-form.tsx": 6,
-  "packages/oks-page/src/plugins-screen.tsx": 8,
+  "packages/oks-page/src/plugins-screen.tsx": 1,
   "packages/oks-page/src/privacy-request-form.tsx": 3,
   "packages/oks-page/src/privacy-requests-screen.tsx": 4,
   "packages/oks-page/src/relation-field.tsx": 1,

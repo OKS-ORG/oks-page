@@ -1,4 +1,4 @@
-// Tools > Plugins, for a signed-in member who may manage plugins.
+// Plugins (the approved board plugins.html), for a signed-in member who may manage plugins.
 import { isSetupDone } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -34,11 +34,12 @@ export default async function PluginsPage() {
     limitsNote = "The plugin sandbox could not start on this computer, so plugins are not running.";
   }
   return (
-    <AdminFrame title="Plugins" breadcrumbs={[{ label: "Tools" }, { label: "Plugins" }]} ownHead>
+    <AdminFrame title="Plugins" breadcrumbs={[{ label: "Website" }, { label: "Plugins" }]} ownHead>
       <PluginsScreen
         initial={await listPlugins(getRunner(), member.siteId, status)}
         limitsNote={limitsNote}
         notices={notices}
+        product={process.env["OKS_PRODUCT"] || "the system"}
       />
     </AdminFrame>
   );

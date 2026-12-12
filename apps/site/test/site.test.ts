@@ -10760,10 +10760,10 @@ describe.skipIf(!findBrowser())(
 
         // On the Plugins screen it is listed, and there is nothing to add.
         await page.goto(site.base + "/admin/tools/plugins");
-        await page.getByRole("row", { name: /Forms/ }).waitFor();
-        await page.getByRole("button", { name: "Add plugin", exact: true }).click();
-        await page.getByLabel("Plugin file").waitFor();
-        expect(await page.getByRole("button", { name: "Add Forms" }).count()).toBe(0);
+        await page.locator(".oks-pl-row", { hasText: "Forms" }).waitFor();
+        await page.getByRole("tab", { name: /Add new/ }).click();
+        await page.getByLabel("Plugin file").waitFor({ state: "attached" });
+        expect(await page.getByRole("button", { name: "Install Forms" }).count()).toBe(0);
 
         // The owner can switch it off (the form goes from the page) and remove it.
         await call(page, "PATCH", "/api/admin/plugins", { id: "forms", enabled: false });
@@ -10772,16 +10772,18 @@ describe.skipIf(!findBrowser())(
         );
         expect((await call(page, "DELETE", "/api/admin/plugins?id=forms")).status).toBe(200);
 
-        // Then "Add Forms" brings it back, through the same approval screen as any plugin.
+        // Then Add new › Install Forms brings it back, through the same approval screen as any plugin.
         await page.goto(site.base + "/admin/tools/plugins");
-        await page.getByRole("button", { name: "Add plugin", exact: true }).click();
-        await page.getByRole("button", { name: "Add Forms" }).click();
+        await page.getByRole("tab", { name: /Add new/ }).click();
+        await page.getByRole("button", { name: "Install Forms" }).click();
         await page.getByRole("heading", { name: "Add Forms", exact: true }).waitFor();
         await page.getByLabel(/Add its own web addresses to your site/).waitFor();
         await page.getByRole("button", { name: /and install$/ }).click();
         await page.getByText("Forms is added and switched on.").waitFor();
-        await page.getByRole("row", { name: /Forms/ }).waitFor();
-        expect(await page.getByRole("button", { name: "Add Forms" }).count()).toBe(0);
+        await page.locator(".oks-pl-row", { hasText: "Forms" }).waitFor();
+        await page.getByRole("tab", { name: /Add new/ }).click();
+        await page.getByText("Installed", { exact: true }).waitFor();
+        expect(await page.getByRole("button", { name: "Install Forms" }).count()).toBe(0);
         expect(await fetch(site.base + "/hello-forms").then((r) => r.text())).toContain("oks-form");
       } finally {
         // The later plugin tests start from a site with no plugins.
@@ -10812,7 +10814,7 @@ describe.skipIf(!findBrowser())(
         });
       const upload = async (text: string) => {
         if ((await page.getByRole("dialog").count()) === 0)
-          await page.getByRole("button", { name: "Add plugin", exact: true }).click();
+          await page.getByRole("tab", { name: /Add new/ }).click();
         await page.getByLabel("Plugin file").setInputFiles({
           name: "hello.oksplugin",
           mimeType: "application/json",
@@ -10834,17 +10836,20 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("heading", { name: "Add Hello plugin", exact: true }).waitFor();
       await page.getByText(/Version 1\.0\.0, by Ada/).waitFor();
       await page.getByLabel(/Read your published posts and pages/).waitFor();
-      await page.getByLabel(/Change posts and pages when they are saved/).uncheck();
+      await page.getByLabel(/Change posts and pages when they are saved/).uncheck({ force: true });
       await page.getByRole("button", { name: /and install$/ }).click();
       await page.getByText("Hello plugin is added and switched on.").waitFor();
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      const row = page.getByRole("row", { name: /Hello plugin/ });
+      const row = page.locator(".oks-pl-row", { hasText: "Hello plugin" });
       await row.waitFor();
       await expect.poll(() => row.innerText()).toContain("Limited");
-      expect(await row.innerText()).toContain("1 of 2 approved");
-      expect(await row.innerText()).toContain(
-        "Missing: change posts and pages when they are saved",
+      // The new plugin's panel is open: what was approved, and what was left off.
+      const side = page.locator(".oks-pl-side");
+      await expect.poll(() => side.innerText()).toContain("1 of 2 approved");
+      expect(await side.innerText()).toContain(
+        "Change posts and pages when they are saved (not approved)",
       );
+      await page.getByText("Hello plugin is missing a permission").waitFor();
 
       // The server kept only the approved permission.
       const listed = (await (
@@ -10868,19 +10873,20 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("dialog").waitFor({ state: "detached" });
 
-      // Off and on again.
-      await row.getByRole("switch").click();
+      // Off and on again, from the list of installed plugins.
+      await page.getByRole("tab", { name: /Installed/ }).click();
+      await row.getByRole("switch").click({ force: true });
       await page.getByText("Hello plugin is off.").waitFor();
-      await expect.poll(() => row.innerText()).toContain("Not running");
-      expect(await row.getByRole("switch").getAttribute("aria-checked")).toBe("false");
-      await row.getByRole("switch").click();
+      await expect.poll(() => row.innerText()).toContain("Off");
+      expect(await row.getByRole("switch").isChecked()).toBe(false);
+      await row.getByRole("switch").click({ force: true });
       await page.getByText("Hello plugin is on.").waitFor();
 
-      // Removing asks first, then takes the plugin away.
+      // Deleting asks first, then takes the plugin away.
       await page.getByRole("button", { name: "Details of Hello plugin" }).click();
       await page.getByText("Change posts and pages when they are saved (not approved)").waitFor();
-      await page.getByRole("button", { name: "Remove", exact: true }).click();
-      await page.getByRole("button", { name: "Yes, remove" }).click();
+      await side.getByRole("button", { name: "Delete plugin" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete plugin" }).click();
       await page.getByText("No plugins are installed.").waitFor();
     });
 
@@ -10894,7 +10900,7 @@ describe.skipIf(!findBrowser())(
       });
       expect(anonymous.status).toBe(401);
       await page.goto(site.base + "/admin/tools/plugins");
-      await page.getByRole("button", { name: "Add plugin", exact: true }).click();
+      await page.getByRole("tab", { name: /Add new/ }).click();
       const name = page.getByLabel("npm package name");
       const look = page.getByRole("button", { name: "Look up on npm" });
       await name.waitFor();
@@ -10920,11 +10926,11 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: /and install$/ }).click();
       await page.getByText("NPM Hello is added and switched on.").waitFor();
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      const row = page.getByRole("row", { name: /NPM Hello/ });
+      const row = page.locator(".oks-pl-row", { hasText: "NPM Hello" });
       await row.waitFor();
       await page.getByRole("button", { name: "Details of NPM Hello" }).click();
-      await page.getByRole("button", { name: "Remove", exact: true }).click();
-      await page.getByRole("button", { name: "Yes, remove" }).click();
+      await page.locator(".oks-pl-side").getByRole("button", { name: "Delete plugin" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete plugin" }).click();
       await page.getByText("No plugins are installed.").waitFor();
     });
 
@@ -11930,7 +11936,10 @@ describe.skipIf(!findBrowser())(
           last: { ok: true },
         });
         await page.goto(site.base + "/admin/tools/plugins");
-        await page.getByText(/Runs by itself: keep, every day; last .* \(worked\)/).waitFor();
+        await page.getByRole("button", { name: "Details of Forms" }).click();
+        const side = page.locator(".oks-pl-side");
+        await side.getByRole("heading", { name: "Runs by itself" }).waitFor();
+        await side.getByText(/keep, every day; last .* \(worked\)/).waitFor();
 
         // Switched off, nothing more is queued or run; removed, its timed runs go with it.
         await call(page, "PATCH", "/api/admin/plugins", { id: "forms", enabled: false });
@@ -12494,9 +12503,12 @@ describe.skipIf(!findBrowser())(
       const secret = "sk-test-1234567890abcdef";
 
       await page.goto(site.base + "/admin/tools/plugins");
-      const row = page.getByRole("row", { name: /Settled/ });
+      const row = page.locator(".oks-pl-row", { hasText: "Settled" });
       await row.getByRole("button", { name: "Details of Settled" }).click();
-      await page.locator("main").getByRole("button", { name: "Settings", exact: true }).click();
+      await page
+        .locator(".oks-pl-side")
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
       await page.getByRole("heading", { name: "Settings of Settled" }).waitFor();
       await page.getByLabel("Greeting").fill("Hi");
       await page.getByLabel("Limit").fill("3");
