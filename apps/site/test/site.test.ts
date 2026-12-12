@@ -11831,6 +11831,159 @@ describe.skipIf(!findBrowser())(
       }
     }, 90_000);
 
+    test("INBOX-02: form replies show in the Inbox with every field, are searched, marked done, put in spam and deleted", async () => {
+      const page = await signedIn(owner);
+      // Forms from the product itself, added the way an owner adds it (a new site may already have it).
+      await call(page, "DELETE", "/api/admin/plugins?id=forms");
+      const bundled = await call(page, "POST", "/api/admin/plugins", { action: "bundled" });
+      expect(bundled.status, JSON.stringify(bundled.json)).toBe(200);
+      const installed = await call(page, "POST", "/api/admin/plugins", {
+        action: "install",
+        file: bundled.json!["file"],
+        approved: ["admin:pages", "email:send", "files:private", "routes:public"],
+      });
+      expect(installed.status, JSON.stringify(installed.json)).toBe(200);
+      const made = await call(page, "POST", "/api/admin/entries", { type: "page", title: "Order" });
+      const id = String(made.json!["id"]);
+      try {
+        const saved = await call(page, "PUT", `/api/admin/entries/${id}`, {
+          title: "Order",
+          slugPart: "order-a-cake",
+          status: "published",
+          blocks: [
+            b("paragraph", {}, [], words("Order your cake below.")),
+            {
+              id: "fm1",
+              type: "forms-form",
+              props: {
+                title: "Order a cake",
+                fields: "Name*; Email*:email; Phone:phone; Message*:long",
+              },
+              content: null,
+              children: [],
+            },
+          ],
+          revision: 1,
+        });
+        expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+        const shown = await fetch(site.base + "/order-a-cake").then((r) => r.text());
+        const hidden = (name: string) =>
+          new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(shown)?.[1] ?? "";
+        await new Promise((r) => setTimeout(r, 3500));
+        const send = (fields: Record<string, string>, n: number) =>
+          fetch(`${site.base}/api/oks/plugins/forms/send`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/x-www-form-urlencoded",
+              "x-forwarded-for": `203.0.113.${n + 60}`,
+            },
+            body: new URLSearchParams({
+              _form: hidden("_form"),
+              _t: hidden("_t"),
+              _hp: "",
+              ...fields,
+            }).toString(),
+          });
+        expect(
+          (
+            await send(
+              {
+                name: "Marta Silva",
+                email: "marta@example.com",
+                phone: "+351 912 345 678",
+                message: "Chocolate cake for 12",
+              },
+              1,
+            )
+          ).status,
+        ).toBe(200);
+        expect(
+          (
+            await send(
+              {
+                name: "Daniel Costa",
+                email: "daniel@example.com",
+                phone: "",
+                message: "Breakfast for 30",
+              },
+              2,
+            )
+          ).status,
+        ).toBe(200);
+
+        // Nobody signed in may read them, and a change from another address is refused.
+        expect((await fetch(site.base + "/api/admin/inbox/replies")).status).toBe(401);
+        const refused = await page.context().request.patch(site.base + "/api/admin/inbox/replies", {
+          headers: { origin: "https://elsewhere.example" },
+          data: { key: "x", action: "done" },
+        });
+        expect(refused.status()).toBe(403);
+
+        // The Inbox counts them on its tab, and lists them with the form's name.
+        await page.goto(site.base + "/admin/inbox?tab=replies");
+        const replies = page.getByRole("list", { name: "Form replies" }).getByRole("listitem");
+        await expect.poll(() => replies.count()).toBe(2);
+        await page.getByRole("tab", { name: /Form replies\s*2/ }).waitFor();
+        expect(await replies.first().innerText()).toContain("Daniel Costa");
+        expect(await replies.first().innerText()).toContain("Order a cake");
+        expect(await axeViolations(page)).toEqual([]);
+
+        // The chosen one shows every field; Reply by email writes to the visitor.
+        await page.getByRole("button", { name: /Marta Silva/ }).click();
+        const one = page.getByRole("region", { name: "The chosen reply" });
+        await one.getByRole("heading", { name: "Marta Silva" }).waitFor();
+        await one.getByText("Chocolate cake for 12").waitFor();
+        expect(
+          await one.getByRole("link", { name: "marta@example.com" }).getAttribute("href"),
+        ).toBe("mailto:marta@example.com");
+        expect(await one.getByRole("link", { name: "+351 912 345 678" }).getAttribute("href")).toBe(
+          "tel:+351912345678",
+        );
+        expect(
+          await one.getByRole("link", { name: "Reply by email" }).getAttribute("href"),
+        ).toMatch(/^mailto:marta@example\.com\?subject=/);
+
+        // Search narrows the list.
+        await page.getByLabel("Search replies").fill("breakfast");
+        await expect.poll(() => replies.count()).toBe(1);
+        await page.getByLabel("Search replies").fill("");
+        await expect.poll(() => replies.count()).toBe(2);
+
+        // Marked done, it moves to Done; the tab counts one.
+        await page.getByRole("button", { name: /Marta Silva/ }).click();
+        await one.getByRole("button", { name: "Mark done" }).click();
+        await page.getByText("Marked as done.").waitFor();
+        await expect.poll(() => replies.count()).toBe(1);
+        await page.getByRole("tab", { name: /Form replies\s*1/ }).waitFor();
+        await page.getByRole("radio", { name: "Done 1" }).click();
+        await page.getByRole("button", { name: /Marta Silva/ }).waitFor();
+
+        // Ticked, it goes to spam; deleting asks first and takes it away.
+        await page.getByRole("checkbox", { name: "Select all" }).check({ force: true });
+        await page.getByRole("button", { name: "Spam selected" }).click();
+        await page.getByText("Moved to spam.").waitFor();
+        await page.getByRole("radio", { name: "Spam 1" }).click();
+        await one.getByRole("button", { name: "Delete", exact: true }).click();
+        await page
+          .getByRole("alertdialog", { name: "Delete this reply?" })
+          .getByRole("button", { name: "Delete" })
+          .click();
+        await page.getByText("Deleted, with its files.").waitFor();
+        await page.getByText("No replies here.").waitFor();
+        const left = (await call(page, "GET", "/api/admin/inbox/replies?status=new")).json!;
+        expect((left["replies"] as { values: { value: string }[] }[]).length).toBe(1);
+        expect(left["counts"]).toEqual({ new: 1, read: 0, spam: 0 });
+
+        // Switched off, the tab says where Forms is.
+        await call(page, "PATCH", "/api/admin/plugins", { id: "forms", enabled: false });
+        await page.goto(site.base + "/admin/inbox?tab=replies");
+        await page.getByText("The Forms plugin is not on.").waitFor();
+      } finally {
+        await call(page, "DELETE", "/api/admin/plugins?id=forms");
+        await call(page, "DELETE", `/api/admin/entries/${id}`);
+      }
+    }, 90_000);
+
     test("PG-13: a plugin's job runs on the site's own timer when it is due, shows on the Plugins screen, and goes with the plugin", async () => {
       const page = await signedIn(owner);
       const dir = new URL("../../forms-plugin/", import.meta.url);
@@ -12993,20 +13146,30 @@ describe.skipIf(!findBrowser())(
           expect(waits.status).toBe(200);
         }
         await page.goto(site.base + "/admin/inbox");
+        // Search narrows the list; one post can be chosen.
+        await page.getByLabel("Search comments").fill("Dev");
+        await expect.poll(() => item.count()).toBe(1);
+        await page.getByLabel("Search comments").fill("");
+        await expect.poll(() => item.count()).toBe(3);
+        await page.getByLabel("Which post").selectOption({ label: "Comment target" });
+        await expect.poll(() => item.count()).toBe(3);
         await page.getByRole("button", { name: /A question from Cleo/ }).click();
-        await one.getByRole("button", { name: "Approve and reply" }).click();
+        expect(await one.getByRole("link", { name: "View on site" }).getAttribute("href")).toMatch(
+          /^\/.+/,
+        );
         await one.getByLabel("Your reply").fill("Yes, on Saturday.");
-        await one.getByRole("button", { name: "Approve and send" }).click();
+        await one.getByRole("button", { name: "Approve and reply" }).click();
         await page.getByText("The comment is approved and your reply shows under it.").waitFor();
         expect(await says("Yes, on Saturday.")).toBe(true);
-        await page.getByRole("tab", { name: "Waiting 2" }).waitFor();
+        await page.getByRole("radio", { name: "Waiting 2" }).waitFor();
         await page.getByRole("checkbox", { name: "Select all" }).check({ force: true });
         await page.getByRole("button", { name: "Spam selected" }).click();
         await page.getByText("2 comments marked as spam.").waitFor();
         // Deleting for good asks first.
-        await page.getByRole("tab", { name: "Spam 2" }).click();
-        await one.getByRole("button", { name: "Trash", exact: true }).click();
-        await page.getByRole("tab", { name: "Trash 1" }).click();
+        await page.getByRole("radio", { name: "Spam 2" }).click();
+        await one.getByRole("button", { name: "Delete", exact: true }).click();
+        await page.getByText("Moved to the bin.").waitFor();
+        await page.getByRole("radio", { name: "Bin 1" }).click();
         await one.getByRole("button", { name: "Delete for good" }).click();
         const sure = page.getByRole("alertdialog", { name: "Delete for good?" });
         await sure.getByRole("button", { name: "Delete for good" }).click();

@@ -62,7 +62,7 @@ const parse = (value: unknown): Record<string, unknown> => {
   return v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
 };
 
-interface Found {
+export interface Found {
   extensionId: string;
   pluginName: string;
   page: AdminPageInfo;
@@ -70,7 +70,7 @@ interface Found {
 }
 
 /** The page, when the plugin is installed, switched on, was given `admin:pages`, and declares the page. */
-async function findPage(
+export async function findPage(
   runner: SqlRunner,
   siteId: string,
   plugin: string,
@@ -183,14 +183,14 @@ export function show(value: unknown, format: "text" | "datetime" | "files"): str
   return "";
 }
 
-interface Item {
+export interface Item {
   key: string;
   value: unknown;
   updatedAt: number;
 }
 
 /** Reads up to `most` items that match, from `after` on, scanning at most `scanMost` stored items. */
-async function readItems(
+export async function readItems(
   runner: SqlRunner,
   found: Found,
   filter: { field: string; value: string } | null,

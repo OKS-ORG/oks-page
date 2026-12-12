@@ -2296,3 +2296,489 @@
     inline-size: 100%;
   }
 }
+
+/* ----- Inbox (inbox-comments.html, inbox-forms.html) */
+.oks-admin .oks-ib {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-ib .oks-status-line:empty {
+  display: none;
+}
+.oks-admin .oks-ib-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 20px;
+  block-size: 18px;
+  margin-inline-start: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--oks-color-primary);
+  color: var(--oks-color-primary-foreground, #fff);
+  font-size: 11px;
+  font-weight: 700;
+}
+.oks-admin .oks-ib-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-ib-off h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.oks-admin .oks-ib-off p {
+  margin: 2px 0 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+}
+.oks-admin .oks-ib-body {
+  display: grid;
+  grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-ib-list,
+.oks-admin .oks-ib-one {
+  min-inline-size: 0;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  overflow: hidden;
+}
+.oks-admin .oks-ib-list > .oksEmptyState {
+  padding: 32px 24px;
+}
+.oks-admin .oks-ib-noforms {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-block-end: 24px;
+}
+.oks-admin .oks-ib-noforms > .oksButton,
+.oks-admin .oks-ib-noforms > a {
+  margin-inline: 24px;
+}
+.oks-admin .oks-ib-tools {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.oks-admin .oks-ib-views {
+  inline-size: 100%;
+}
+.oks-admin .oks-ib-views .oksSegmentedOption {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.oks-admin .oks-ib-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.oks-admin .oks-ib-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.oks-admin .oks-ib-find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 160px);
+  gap: 8px;
+}
+.oks-admin .oks-ib-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 4px 16px;
+  border-block: 1px solid var(--oks-color-border);
+  font-size: 13px;
+}
+.oks-admin .oks-ib-bulk[data-on] {
+  background: var(--oks-color-primary-soft);
+}
+.oks-admin .oks-ib-bulk[data-on] .oksCheckboxItemLabel {
+  color: var(--oks-color-primary);
+  font-weight: 600;
+}
+.oks-admin .oks-ib-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.oks-admin .oks-ib-shown {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-ib-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-admin .oks-ib-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-inline-start: 3px solid transparent;
+}
+.oks-admin .oks-ib-row + .oks-ib-row {
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-ib-row[data-current] {
+  border-inline-start-color: var(--oks-color-primary);
+  background: var(--oks-color-primary-soft);
+}
+.oks-admin .oks-ib-row > .oksCheckbox {
+  flex: none;
+  margin-block-start: 10px;
+}
+.oks-admin .oks-ib-face {
+  flex: none;
+}
+.oks-admin .oks-ib-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  flex: 1 1 0;
+  inline-size: 100%;
+  color: var(--oks-color-fg);
+  justify-items: start;
+  gap: 3px;
+  min-inline-size: 0;
+  block-size: auto;
+  min-block-size: 0;
+  padding: 0;
+  background: transparent;
+  text-align: start;
+  white-space: normal;
+  font-weight: 400;
+}
+.oks-admin .oks-ib-pick > .oksButtonLabel {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+}
+.oks-admin .oks-ib-pick:hover {
+  background: transparent;
+}
+.oks-admin .oks-ib-pick-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  inline-size: 100%;
+  font-size: 14px;
+}
+.oks-admin .oks-ib-when {
+  margin-inline-start: auto;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-on {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-on b {
+  color: var(--oks-color-fg);
+  font-weight: 600;
+}
+.oks-admin .oks-ib-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oks-color-warning-50, #fffbeb);
+  color: var(--oks-color-warning-700, #b45309);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-ib-form .oks-ed-icon {
+  inline-size: 13px;
+  block-size: 13px;
+}
+.oks-admin .oks-ib-start {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-admin .oks-ib-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-block-start: 1px solid var(--oks-color-border);
+  font-size: 13px;
+}
+.oks-admin .oks-ib-foot {
+  margin: 0;
+  padding: 12px 16px;
+  border-block-start: 1px solid var(--oks-color-border);
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-foot a {
+  color: var(--oks-color-primary);
+  font-weight: 600;
+}
+
+/* The chosen one */
+.oks-admin .oks-ib-step {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 10px 16px;
+  border-block-end: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-ib-back {
+  margin: 8px 16px 0;
+  justify-self: start;
+}
+.oks-admin .oks-ib-one-body {
+  display: grid;
+  gap: 20px;
+  padding: 24px 28px;
+}
+.oks-admin .oks-ib-about {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-ib-about > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+.oks-admin .oks-ib-about small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-about a,
+.oks-admin .oks-ib-about b {
+  color: var(--oks-color-fg);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-ib-about-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  background: var(--oks-color-surface);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-ib-about[data-form] .oks-ib-about-icon {
+  color: var(--oks-color-warning-700, #b45309);
+}
+.oks-admin .oks-ib-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-ib-who-name {
+  flex: 1;
+  min-inline-size: 0;
+}
+.oks-admin .oks-ib-who h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.oks-admin .oks-ib-sent {
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-ib-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-ib-why {
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-ib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.oks-admin .oks-ib-actions .oks-ib-end {
+  margin-inline-start: auto;
+}
+.oks-admin .oks-ib-reply {
+  display: grid;
+  gap: 12px;
+  padding: 20px 28px 24px;
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-ib-reply-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.oks-admin .oks-ib-reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-admin .oks-ib-note {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-note .oks-ed-icon {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block-start: 1px;
+}
+.oks-admin .oks-ib-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-admin .oks-ib-fields > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--oks-color-border);
+  min-inline-size: 0;
+}
+.oks-admin .oks-ib-fields > div:nth-child(odd):not([data-wide]) {
+  border-inline-end: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-ib-fields > div[data-wide] {
+  grid-column: 1 / -1;
+}
+.oks-admin .oks-ib-fields > div:last-child {
+  border-block-end: 0;
+}
+.oks-admin .oks-ib-fields dt {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-ib-fields dd {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-ib-fields a {
+  color: var(--oks-color-primary);
+  text-decoration: none;
+}
+.oks-admin .oks-ib-fields a:hover {
+  text-decoration: underline;
+}
+.oks-admin .oks-ib-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-ib-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 8px;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+}
+.oks-admin .oks-ib-file .oks-ed-icon {
+  inline-size: 15px;
+  block-size: 15px;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-ib-file small {
+  color: var(--oks-color-fg-muted);
+}
+
+@media (max-width: 1279px) {
+  /* The chosen item is narrow beside the list: one field a line, so no value breaks into a stack. */
+  .oks-admin .oks-ib-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-ib-fields > div:nth-child(odd):not([data-wide]) {
+    border-inline-end: 0;
+  }
+}
+@media (max-width: 1100px) {
+  .oks-admin .oks-ib-body {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  }
+  .oks-admin .oks-ib-one-body,
+  .oks-admin .oks-ib-reply {
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 900px) {
+  .oks-admin .oks-ib-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-ib-find {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-ib-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-ib-fields > div:nth-child(odd):not([data-wide]) {
+    border-inline-end: 0;
+  }
+  .oks-admin .oks-ib-one-body,
+  .oks-admin .oks-ib-reply {
+    padding: 16px;
+  }
+  .oks-admin .oks-ib-actions > * {
+    flex: 1 1 auto;
+  }
+  .oks-admin .oks-ib-actions .oks-ib-end {
+    margin-inline-start: 0;
+  }
+  .oks-admin .oks-ib-step {
+    display: none;
+  }
+}

@@ -261,6 +261,8 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/health/route.ts": 'export { GET, HEAD } from "oks-page/api-monitor-health";\n',
   "app/api/admin/licences/route.ts": 'export { GET, POST, DELETE } from "oks-page/api-licences";\n',
   "app/api/admin/menus/route.ts": 'export { GET, POST } from "oks-page/api-menus";\n',
+  "app/api/admin/inbox/replies/route.ts":
+    'export { GET, PATCH } from "oks-page/api-inbox-replies";\n',
   "app/api/admin/menus/[place]/route.ts":
     'export { GET, PUT, PATCH, DELETE } from "oks-page/api-menu";\n',
   "app/api/admin/taxonomies/[key]/route.ts": 'export { GET, POST } from "oks-page/api-taxonomy";\n',

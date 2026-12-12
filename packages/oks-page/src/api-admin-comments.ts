@@ -1,4 +1,4 @@
-// /api/admin/comments: GET the comments with one status (and whether comments are on); PUT { enabled, hold } to turn
+// /api/admin/comments: GET the comments with one status (&q= words, &entry= one post; and whether comments are on); PUT { enabled, hold } to turn
 // them on or off and to choose when they appear (people who manage the settings); PATCH { id, action } to approve, mark as
 // spam, trash, restore or delete one, and { id, action: "reply", content } to reply to one. Only people who may moderate.
 import {
@@ -29,13 +29,16 @@ export async function GET(request: Request) {
     member.siteId,
     status,
     Number.isFinite(page) ? page : 1,
+    { q: asked.get("q") ?? "", entryId: asked.get("entry") ?? "" },
   );
   if (!listed.ok) return reply(listed, STATUS[listed.code]);
   return NextResponse.json({
     ...(await commentSettings(getRunner(), member.siteId)),
     comments: listed.comments,
     counts: listed.counts,
+    found: listed.found,
     page: listed.page,
+    entries: listed.entries,
   });
 }
 

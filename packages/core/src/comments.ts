@@ -313,20 +313,38 @@ export interface ListedComment {
 /** The comments a page of the moderation screen holds. */
 export const COMMENT_PAGE_SIZE = 50;
 
-/** One page of the comments with one status, newest first, for the moderation screen; a page past the end gives the last. */
+/** What the Inbox narrows the list to: words in the name or the text, and one post. */
+export interface CommentFind {
+  q?: string;
+  entryId?: string;
+}
+
+/** A post that has comments, for the Inbox's "All posts" choice. */
+export interface CommentedEntry {
+  id: string;
+  title: string;
+}
+
+/** One page of the comments with one status, newest first, for the moderation screen; a page past the end gives the last.
+ *  The counts are of all the comments; `find` narrows only the list (and `found`, how many match). */
 export async function listComments(
   runner: SqlRunner,
   actor: Actor,
   siteId: string,
   status: string,
   page = 1,
+  find: CommentFind = {},
 ): Promise<
   | {
       ok: true;
       comments: ListedComment[];
       counts: Record<CommentStatus, number>;
+      /** How many comments with this status match `find`. */
+      found: number;
       /** The page given, from 1. */
       page: number;
+      /** The posts that have comments, newest comment first (at most 200). */
+      entries: CommentedEntry[];
     }
   | Fail
 > {
@@ -338,19 +356,52 @@ export async function listComments(
     [siteId],
   ))
     counts[String(r["status"]) as CommentStatus] = Number(r["n"]);
-  const pages = Math.max(1, Math.ceil(counts[wanted as CommentStatus] / COMMENT_PAGE_SIZE));
+  // Narrowed: words (as typed, any case; % and _ are only themselves) and one post.
+  const words = typeof find.q === "string" ? find.q.trim().toLowerCase().slice(0, 100) : "";
+  const entryId = typeof find.entryId === "string" && find.entryId.length <= 64 ? find.entryId : "";
+  let narrow = "";
+  const narrowArgs: string[] = [];
+  if (words) {
+    const like = `%${words.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    narrow += ` and (lower(c."author_name") like ? escape '\\' or lower(c."content") like ? escape '\\')`;
+    narrowArgs.push(like, like);
+  }
+  if (entryId) {
+    narrow += ` and c."entry_id" = ?`;
+    narrowArgs.push(entryId);
+  }
+  const found = narrow
+    ? Number(
+        (
+          await runner.all(
+            `select count(*) as n from "comments" c where c."site_id" = ? and c."status" = ?${narrow}`,
+            [siteId, wanted, ...narrowArgs],
+          )
+        )[0]?.["n"] ?? 0,
+      )
+    : counts[wanted as CommentStatus];
+  const pages = Math.max(1, Math.ceil(found / COMMENT_PAGE_SIZE));
   const shown = Math.min(Math.max(Math.trunc(page) || 1, 1), pages);
   const rows = await runner.all(
     `select c."id", c."author_name", c."author_user_id", c."content", c."created_at", c."status", c."entry_id", e."title", e."slug", e."author_id" as "post_author", p."author_name" as "parent_name"
        from "comments" c join "entries" e on e."id" = c."entry_id" left join "comments" p on p."id" = c."parent_id"
-      where c."site_id" = ? and c."status" = ? order by c."created_at" desc, c."id"
+      where c."site_id" = ? and c."status" = ?${narrow} order by c."created_at" desc, c."id"
       limit ${COMMENT_PAGE_SIZE} offset ${(shown - 1) * COMMENT_PAGE_SIZE}`,
-    [siteId, wanted],
+    [siteId, wanted, ...narrowArgs],
   );
+  const entries = (
+    await runner.all(
+      `select e."id", e."title", max(c."created_at") as "last" from "comments" c join "entries" e on e."id" = c."entry_id"
+        where c."site_id" = ? group by e."id", e."title" order by "last" desc limit 200`,
+      [siteId],
+    )
+  ).map((r) => ({ id: String(r["id"]), title: String(r["title"]) }));
   return {
     ok: true,
     counts,
+    found,
     page: shown,
+    entries,
     comments: rows.map((r) => ({
       id: String(r["id"]),
       name: String(r["author_name"]),

@@ -46,6 +46,12 @@ export const EDITOR_ICONS = {
   hidden:
     "M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2",
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
+  up: "M6 15l6-6 6 6",
+  comment: "M4 5h16v11H9l-5 4z",
+  form: "M4 4h16v16H4zM8 9h8M8 13h8M8 17h4",
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  download: "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5l5-5M12 4v12",
+  block: "M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0M5.7 5.7l12.6 12.6",
 } as const;
 
 export type EditorIconName = keyof typeof EDITOR_ICONS;

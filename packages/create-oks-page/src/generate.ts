@@ -863,6 +863,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET, POST } from ${from("api-menus")};\n`,
     },
     {
+      path: "app/api/admin/inbox/replies/route.ts",
+      content: `export { GET, PATCH } from ${from("api-inbox-replies")};\n`,
+    },
+    {
       path: "app/api/admin/menus/[place]/route.ts",
       content: `export { GET, PUT, PATCH, DELETE } from ${from("api-menu")};\n`,
     },
