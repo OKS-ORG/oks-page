@@ -2260,40 +2260,48 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
-  test("menus: add a page, a category and a link, nest and move them, save, see them after a reload; an old version is refused; signed-out is refused", async () => {
+  test("menus: tick pages and a category, add a link in a new tab, change, move and drag items, Undo a removal; every change saves itself; an old version is refused; a new menu takes a place and is deleted; signed-out is refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
     await page.goto(site.base + "/admin/menus");
-    await page.getByRole("heading", { name: "Menus", level: 1 }).waitFor();
-    await page.getByRole("heading", { name: "Header menu", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Themes", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Main menu", level: 2 }).waitFor();
     await page.getByText("This menu is empty.").waitFor();
 
-    // A page, a link and a category (the starter site has these pages and the Uncategorised category).
-    // Each item is waited for before the next one is filled in, because the form clears itself after an add.
-    const items = (n: number) =>
-      expect.poll(() => page.getByLabel("Label", { exact: true }).count()).toBe(n);
-    await page.getByLabel("Page or post").selectOption({ label: "Page: About" });
-    await page.getByRole("button", { name: "Add to menu" }).click();
-    await items(1);
-    await page.getByLabel("Add", { exact: true }).selectOption("url");
+    type Saved = { label: string; kind: string; newTab?: boolean; children: { label: string }[] };
+    const saved = async (key = "primary") =>
+      JSON.parse(
+        String(
+          (await db.run("select items from menus where key = ?", [key]))[0]?.["items"] ?? "[]",
+        ),
+      ) as Saved[];
+    const labels = async () => (await saved()).map((i) => i.label);
+
+    // Tick a page, then a category; add a link that opens in a new tab. Each one saves itself.
+    await page.getByRole("checkbox", { name: /^About/ }).check({ force: true });
+    await page.getByRole("button", { name: "Add 1 page" }).click();
+    await expect.poll(labels).toEqual(["About"]);
+    await page.getByRole("radio", { name: "Categories" }).check();
+    await page.getByRole("checkbox", { name: /^Uncategorised/ }).check({ force: true });
+    await page.getByRole("button", { name: "Add 1 item" }).click();
+    await page.getByRole("radio", { name: "Link" }).check();
     await page.getByLabel("Label of the link").fill("Our shop");
     await page.getByLabel("Address of the link").fill("https://shop.example.com");
-    await page.getByRole("button", { name: "Add to menu" }).click();
-    await items(2);
-    await page.getByLabel("Add", { exact: true }).selectOption("term");
-    await page.getByLabel("Category or tag").selectOption({ label: "Category: Uncategorised" });
-    await page.getByRole("button", { name: "Add to menu" }).click();
-    await items(3);
+    await page.getByRole("switch", { name: "Opens in a new tab" }).check({ force: true });
+    await page.getByRole("button", { name: "Add link" }).click();
+    await expect.poll(labels).toEqual(["About", "Uncategorised", "Our shop"]);
+    expect((await saved())[2]!.newTab).toBe(true);
+    await page.getByText("Opens in a new tab", { exact: true }).first().waitFor();
 
     // A bad address is refused in words.
-    await page.getByLabel("Add", { exact: true }).selectOption("url");
     await page.getByLabel("Label of the link").fill("Bad");
     await page.getByLabel("Address of the link").fill("javascript:alert(1)");
-    await page.getByRole("button", { name: "Add to menu" }).click();
+    await page.getByRole("button", { name: "Add link" }).click();
     await page.getByText("The address must start with /").waitFor();
 
-    // Move the category to the top, and rename the page's item. The first item cannot move up or become a sub-item.
-    await page.getByRole("button", { name: "Move up: Uncategorised" }).click();
+    // The pencil opens an item: move the category to the top (then it cannot go higher or under another), rename
+    // the page's item.
+    await page.getByRole("button", { name: "Change: Uncategorised" }).click();
     await page.getByRole("button", { name: "Move up: Uncategorised" }).click();
     expect(await page.getByRole("button", { name: "Move up: Uncategorised" }).isDisabled()).toBe(
       true,
@@ -2301,46 +2309,83 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(
       await page.getByRole("button", { name: "Make a sub-item: Uncategorised" }).isDisabled(),
     ).toBe(true);
-    await page.getByLabel("Label", { exact: true }).nth(1).fill("About us");
-    await page.getByRole("button", { name: "Save menu" }).click();
-    await page.getByText("Menu saved.").waitFor();
+    await page.getByRole("button", { name: "Change: About" }).click();
+    await page.getByLabel("Label", { exact: true }).fill("About us");
+    await expect.poll(labels).toEqual(["Uncategorised", "About us", "Our shop"]);
+    await page.getByRole("button", { name: "Change: Our shop" }).click();
+    await page.getByRole("button", { name: "Make a sub-item: Our shop" }).click();
+    await expect
+      .poll(async () => (await saved())[1]?.children.map((c) => c.label))
+      .toEqual(["Our shop"]);
+    await page.getByRole("button", { name: "Done" }).click();
 
-    const saved = async () =>
-      JSON.parse(
-        String((await db.run("select items from menus where key = 'primary'"))[0]!["items"]),
-      ) as { label: string; kind: string; children: { label: string }[] }[];
-    let tree = await saved();
-    expect(tree.map((i) => i.label)).toEqual(["Uncategorised", "About us", "Our shop"]);
+    // Remove with the cross, and Undo: the page shows as just removed in Add to the menu meanwhile.
+    await page.getByRole("button", { name: "Remove: About us" }).click();
+    await page.getByText("“About us” removed from the menu.").waitFor();
+    await page.getByRole("radio", { name: "Pages" }).check();
+    await page.getByText("Just removed").waitFor();
+    await expect.poll(labels).toEqual(["Uncategorised"]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(labels).toEqual(["Uncategorised", "About us"]);
+
+    // Drag the category below "About us" (by its handle, onto the lower half of the row).
+    const target = page.locator(".oks-mn-row", { hasText: "About us" });
+    const box = (await target.boundingBox())!;
+    await page
+      .locator(".oks-mn-row", { hasText: "Uncategorised" })
+      .locator(".oks-mn-grip")
+      .dragTo(target, { targetPosition: { x: 30, y: box.height - 6 } });
+    await expect.poll(labels).toEqual(["About us", "Uncategorised"]);
+    await page.locator(".oks-mn-state", { hasText: /^Saved$/ }).waitFor();
 
     // After a reload the same menu is there, and the footer menu is separate and empty.
     await page.reload();
-    await page.getByLabel("Label", { exact: true }).first().waitFor();
-    expect(await page.getByLabel("Label", { exact: true }).count()).toBe(3);
-    await page.getByRole("link", { name: "Footer menu" }).click();
+    await page.getByRole("heading", { name: "Main menu", level: 2 }).waitFor();
+    expect(await page.locator(".oks-mn-row").count()).toBe(3);
+    await page.getByRole("link", { name: /^Footer menu/ }).click();
     await page.getByRole("heading", { name: "Footer menu", level: 2 }).waitFor();
     await page.getByText("This menu is empty.").waitFor();
-    await page.getByRole("link", { name: "Header menu" }).click();
-    await page.getByLabel("Label", { exact: true }).first().waitFor();
+    await page.getByRole("link", { name: /^Main menu/ }).click();
+    await page.locator(".oks-mn-row").first().waitFor();
 
-    // Indent "Our shop" under "About us", then move it back out; save the nested form.
-    await page.getByRole("button", { name: "Make a sub-item: Our shop" }).click();
-    await page.getByRole("button", { name: "Save menu" }).click();
-    await page.getByText("Menu saved.").waitFor();
-    tree = await saved();
-    expect(tree[1]!.children.map((c) => c.label)).toEqual(["Our shop"]);
-
-    // Someone else saves in between: this save is refused with a plain message and a Reload button.
+    // Someone else saves in between: this change is refused with a plain message and a Reload button.
     await db.run("update menus set updated_at = updated_at + 5000 where key = 'primary'");
+    await page.getByRole("button", { name: "Change: Our shop" }).click();
     await page.getByRole("button", { name: "Move out: Our shop" }).click();
-    await page.getByRole("button", { name: "Save menu" }).click();
     await page.getByText("Someone saved this menu while you were editing.").waitFor();
     await page.getByRole("button", { name: "Reload the menu" }).waitFor();
-    tree = await saved();
-    expect(tree[1]!.children.map((c) => c.label)).toEqual(["Our shop"]); // unchanged
+    expect((await saved())[0]!.children.map((c) => c.label)).toEqual(["Our shop"]); // unchanged
+
+    // A new menu, a copy of the Main menu, put at the top: visitors see it; the Main menu stays, off the website.
+    await page.reload();
+    await page.locator(".oks-mn-row").first().waitFor();
+    await page.getByRole("button", { name: "New menu" }).click();
+    await page.getByLabel("Menu name").fill("Holiday menu");
+    await page.getByRole("radio", { name: /^Top of every page/ }).check({ force: true });
+    await page.getByRole("radio", { name: /^A copy of Main menu/ }).check({ force: true });
+    await page.getByRole("button", { name: "Create menu" }).click();
+    await page.getByRole("heading", { name: "Holiday menu", level: 2 }).waitFor();
+    await page.getByText(/^Shows at the top of every page in/).waitFor();
+    expect(await page.locator(".oks-mn-row").count()).toBe(3);
+    await page.getByRole("link", { name: /^Main menu/ }).click();
+    await page.getByRole("heading", { name: "Main menu", level: 2 }).waitFor();
+    await page.getByText("Not on the website yet").waitFor();
+    // Put the Main menu back at the top, then delete the Holiday menu.
+    await page.getByRole("button", { name: "Change the name and place" }).click();
+    await page.getByRole("radio", { name: /^Top of every page/ }).check({ force: true });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText(/^Shows at the top of every page in/).waitFor();
+    await page.getByRole("link", { name: /^Holiday menu/ }).click();
+    await page.getByRole("heading", { name: "Holiday menu", level: 2 }).waitFor();
+    await page.getByText("Not on the website yet").waitFor();
+    await page.getByRole("button", { name: "Delete this menu" }).click();
+    await page.getByRole("button", { name: "Delete menu" }).click();
+    await page.getByRole("heading", { name: "Main menu", level: 2 }).waitFor();
+    expect(await page.getByRole("link", { name: /^Holiday menu/ }).count()).toBe(0);
 
     // Accessibility on a wide and a narrow screen.
     await page.reload();
-    await page.getByLabel("Label", { exact: true }).first().waitFor();
+    await page.locator(".oks-mn-row").first().waitFor();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await noMotion(page);
@@ -2359,13 +2404,20 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
     await page.close();
 
-    for (const method of ["GET", "PUT"] as const) {
-      const response = await fetch(site.base + "/api/admin/menus/primary", {
+    for (const [method, path] of [
+      ["GET", "/api/admin/menus/primary"],
+      ["PUT", "/api/admin/menus/primary"],
+      ["PATCH", "/api/admin/menus/primary"],
+      ["DELETE", "/api/admin/menus/primary"],
+      ["GET", "/api/admin/menus"],
+      ["POST", "/api/admin/menus"],
+    ] as const) {
+      const response = await fetch(site.base + path, {
         method,
-        headers: { "content-type": "application/json" },
-        ...(method === "PUT" ? { body: "{}" } : {}),
+        headers: { "content-type": "application/json", origin: site.base },
+        ...(method === "GET" || method === "DELETE" ? {} : { body: "{}" }),
       });
-      expect(response.status, method).toBe(401);
+      expect(response.status, `${method} ${path}`).toBe(401);
     }
     const visitor = await browser.newPage();
     await visitor.goto(site.base + "/admin/menus");
@@ -7505,24 +7557,34 @@ describe.skipIf(!findBrowser())(
 
     test("4. build the main menu: a page, a category and a link; and a footer menu", async () => {
       await page.goto(`${site.base}/admin/menus`);
-      await page.getByRole("heading", { name: "Header menu", level: 2 }).waitFor();
-      await page.getByLabel("Page or post").selectOption({ label: "Page: Opening hours" });
-      await page.getByRole("button", { name: "Add to menu" }).click();
-      await page.getByLabel("Add", { exact: true }).selectOption("term");
-      await page.getByLabel("Category or tag").selectOption({ label: "Category: Recipes" });
-      await page.getByRole("button", { name: "Add to menu" }).click();
-      await page.getByLabel("Add", { exact: true }).selectOption("url");
+      await page
+        .getByRole("heading", { name: "Main menu", level: 2 })
+        .waitFor()
+        .catch(async (error: unknown) => {
+          console.log(
+            "MENUS PAGE:",
+            page.url(),
+            (await page.locator("main").innerText()).slice(0, 800),
+          );
+          throw error;
+        });
+      await page.getByRole("checkbox", { name: /^Opening hours/ }).check({ force: true });
+      await page.getByRole("button", { name: "Add 1 page" }).click();
+      await page.getByRole("radio", { name: "Categories" }).check();
+      await page.getByRole("checkbox", { name: /^Recipes/ }).check({ force: true });
+      await page.getByRole("button", { name: "Add 1 item" }).click();
+      await page.getByRole("radio", { name: "Link" }).check();
       await page.getByLabel("Label of the link").fill("Order online");
       await page.getByLabel("Address of the link").fill("https://orders.example.com");
-      await page.getByRole("button", { name: "Add to menu" }).click();
-      await page.getByRole("button", { name: "Save menu" }).click();
-      await page.getByText("Menu saved.").waitFor();
-      await page.getByRole("link", { name: "Footer menu" }).click();
+      await page.getByRole("button", { name: "Add link" }).click();
+      await expect.poll(() => page.locator(".oks-mn-row").count()).toBe(3);
+      await page.locator(".oks-mn-state", { hasText: /^Saved$/ }).waitFor();
+      await page.getByRole("link", { name: /^Footer menu/ }).click();
       await page.getByRole("heading", { name: "Footer menu", level: 2 }).waitFor();
-      await page.getByLabel("Page or post").selectOption({ label: "Page: Contact" });
-      await page.getByRole("button", { name: "Add to menu" }).click();
-      await page.getByRole("button", { name: "Save menu" }).click();
-      await page.getByText("Menu saved.").waitFor();
+      await page.getByRole("checkbox", { name: /^Contact/ }).check({ force: true });
+      await page.getByRole("button", { name: "Add 1 page" }).click();
+      await expect.poll(() => page.locator(".oks-mn-row").count()).toBe(1);
+      await page.locator(".oks-mn-state", { hasText: /^Saved$/ }).waitFor();
 
       for (const path of [
         "/",

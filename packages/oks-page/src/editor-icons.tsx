@@ -34,6 +34,18 @@ export const EDITOR_ICONS = {
     "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
   close: "M18 6L6 18M6 6l12 12",
   type: "M4 20h3M14 20h7M6.9 15h6.9M10.2 6.3L16 20M5 20l6-16h2l7 16",
+  grip: "M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01",
+  pencil: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
+  pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  page: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  home: "M4 11l8-7 8 7M6 9.5V20h12V9.5",
+  external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
+  top: "M4 4h16v16H4zM4 9h16",
+  bottom: "M4 4h16v16H4zM4 15h16",
+  hidden:
+    "M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
 } as const;
 
 export type EditorIconName = keyof typeof EDITOR_ICONS;

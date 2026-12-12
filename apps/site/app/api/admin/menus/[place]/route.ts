@@ -1,1 +1,1 @@
-export { GET, PUT } from "oks-page/api-menu";
+export { GET, PUT, PATCH, DELETE } from "oks-page/api-menu";

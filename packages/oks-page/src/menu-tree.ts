@@ -107,3 +107,51 @@ export const addItem = (items: MenuItem[], item: MenuItem): MenuItem[] => [
 export function countItems(items: MenuItem[]): number {
   return items.reduce((n, i) => n + 1 + countItems(i.children), 0);
 }
+
+/** Changes some fields of one item (its label, address, or whether it opens in a new tab). */
+export const patchItem = (
+  items: MenuItem[],
+  id: string,
+  patch: Partial<Pick<MenuItem, "label" | "url" | "newTab">>,
+): MenuItem[] =>
+  change(items, id, ({ list, index }) => {
+    const item = list[index]!;
+    Object.assign(item, patch);
+    if (item.newTab === false) delete item.newTab;
+  });
+
+export type DropSpot = "before" | "after" | "inside";
+
+/**
+ * Moves an item (with the items under it) before or after another one, or to the end of the items under it. Nothing
+ * changes when that would put an item inside itself or make the tree deeper than three levels.
+ */
+export function moveTo(items: MenuItem[], id: string, target: string, where: DropSpot): MenuItem[] {
+  if (id === target) return items;
+  const moving = findItem(items, id);
+  if (!moving || findItem(moving.children, target)) return items;
+  const next = structuredClone(items);
+  const from = locate(next, id)!;
+  const [item] = from.list.splice(from.index, 1);
+  const spot = locate(next, target);
+  if (!spot) return items;
+  const depth = where === "inside" ? spot.depth + 1 : spot.depth;
+  if (depth + height(item!) - 1 > MAX_DEPTH) return items;
+  if (where === "inside") spot.list[spot.index]!.children.push(item!);
+  else spot.list.splice(where === "before" ? spot.index : spot.index + 1, 0, item!);
+  return next;
+}
+
+/** The ids of the pages, posts, categories and tags a menu points at, at any level. */
+export function pointedAt(items: MenuItem[]): Set<string> {
+  const out = new Set<string>();
+  const walk = (list: MenuItem[]) => {
+    for (const item of list) {
+      if (item.kind === "entry" && item.entryId) out.add(item.entryId);
+      if (item.kind === "term" && item.termId) out.add(item.termId);
+      walk(item.children);
+    }
+  };
+  walk(items);
+  return out;
+}

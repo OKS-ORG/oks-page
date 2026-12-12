@@ -260,7 +260,9 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/csp-report/route.ts": 'export { POST } from "oks-page/api-csp-report";\n',
   "app/api/health/route.ts": 'export { GET, HEAD } from "oks-page/api-monitor-health";\n',
   "app/api/admin/licences/route.ts": 'export { GET, POST, DELETE } from "oks-page/api-licences";\n',
-  "app/api/admin/menus/[place]/route.ts": 'export { GET, PUT } from "oks-page/api-menu";\n',
+  "app/api/admin/menus/route.ts": 'export { GET, POST } from "oks-page/api-menus";\n',
+  "app/api/admin/menus/[place]/route.ts":
+    'export { GET, PUT, PATCH, DELETE } from "oks-page/api-menu";\n',
   "app/api/admin/taxonomies/[key]/route.ts": 'export { GET, POST } from "oks-page/api-taxonomy";\n',
   "app/api/admin/terms/[id]/route.ts": 'export { PATCH, DELETE } from "oks-page/api-term";\n',
   "app/uploads/[...key]/route.ts": 'export { GET } from "oks-page/api-uploads";\n',

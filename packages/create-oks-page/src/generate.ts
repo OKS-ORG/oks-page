@@ -859,8 +859,12 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET, POST, DELETE } from ${from("api-licences")};\n`,
     },
     {
+      path: "app/api/admin/menus/route.ts",
+      content: `export { GET, POST } from ${from("api-menus")};\n`,
+    },
+    {
       path: "app/api/admin/menus/[place]/route.ts",
-      content: `export { GET, PUT } from ${from("api-menu")};\n`,
+      content: `export { GET, PUT, PATCH, DELETE } from ${from("api-menu")};\n`,
     },
     {
       path: "app/api/admin/taxonomies/[key]/route.ts",

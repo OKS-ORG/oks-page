@@ -3,11 +3,15 @@ import { openers, type TestDb } from "@oks-page/db/testing";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Actor } from "./content.js";
 import {
+  createMenu,
+  deleteMenu,
+  listMenus,
   loadMenu,
   loadMenuChoices,
   loadPublicMenu,
   MENU_LIMITS,
   saveMenu,
+  updateMenu,
   type MenuItem,
   type PublicMenuItem,
 } from "./menus.js";
@@ -69,7 +73,8 @@ for (const { kind, open, skip } of openers) {
     test("a menu that was never saved is empty and has version 0", async () => {
       expect(await loadMenu(db.runner, siteId, "primary")).toEqual({
         place: "primary",
-        label: "Header menu",
+        label: "Main menu",
+        shows: "primary",
         items: [],
         updatedAt: 0,
       });
@@ -108,6 +113,113 @@ for (const { kind, open, skip } of openers) {
       // A second "first save" of a menu that now exists is a conflict too.
       expect(await save([url("a", "Mine")], 0)).toMatchObject({ ok: false, code: "conflict" });
       expect((await loadMenu(db.runner, siteId, "primary")).items[0]!.label).toBe("Theirs");
+    });
+
+    test("named menus: one made in a place takes it (the other stays, off the website); copy, rename, move, delete", async () => {
+      const first = await save([url("a", "Shop", "https://shop.example.com")]);
+      if (!first.ok) throw new Error(first.message);
+      // Sites made before named menus: the stored "Header menu" is read as the Main menu.
+      await db.run("update menus set label = 'Header menu' where key = 'primary'");
+      const list = async () =>
+        (await listMenus(db.runner, siteId)).map((m) => [m.label, m.count, m.shows]);
+      expect(await list()).toEqual([
+        ["Main menu", 1, "primary"],
+        ["Footer menu", 0, "footer"],
+      ]);
+
+      // Refused: not allowed, no name, a name in use, a place that does not exist, a copy of a menu that is gone.
+      const make = (input: Parameters<typeof createMenu>[3], who = editor) =>
+        createMenu(db.runner, who, siteId, input);
+      expect(await make({ name: "X", place: null }, author)).toMatchObject({ code: "forbidden" });
+      expect(await make({ name: "  ", place: null })).toMatchObject({
+        code: "invalid",
+        message: "Give the menu a name.",
+      });
+      expect(await make({ name: "main MENU", place: null })).toMatchObject({ code: "invalid" });
+      expect(await make({ name: "X", place: "sidebar" })).toMatchObject({ code: "invalid" });
+      expect(await make({ name: "X", place: null, copyOf: "nothing" })).toMatchObject({
+        code: "not_found",
+      });
+
+      // A copy of the Main menu, put at the top: visitors now see it there; the Main menu is kept, off the website.
+      const made = await make({ name: "Holiday menu", place: "primary", copyOf: "primary" });
+      if (!made.ok) throw new Error(made.message);
+      expect(await list()).toEqual([
+        ["Main menu", 1, null],
+        ["Footer menu", 0, "footer"],
+        ["Holiday menu", 1, "primary"],
+      ]);
+      const holiday = await loadMenu(db.runner, siteId, made.key);
+      const saved = await save(
+        [url("h", "Christmas", "/christmas")],
+        holiday.updatedAt,
+        editor,
+        made.key,
+      );
+      expect(saved.ok).toBe(true);
+      expect((await loadPublicMenu(db.runner, siteId, "primary")).map((i) => i.label)).toEqual([
+        "Christmas",
+      ]);
+      expect((await loadMenu(db.runner, siteId, "primary")).items[0]!.label).toBe("Shop");
+
+      // Rename it, and put the Main menu back at the top: the Holiday menu is off the website.
+      expect(
+        await updateMenu(db.runner, editor, siteId, made.key, { name: "Footer menu" }),
+      ).toMatchObject({ code: "invalid" });
+      expect(
+        (await updateMenu(db.runner, editor, siteId, made.key, { name: "Winter menu" })).ok,
+      ).toBe(true);
+      expect(
+        (await updateMenu(db.runner, editor, siteId, "primary", { place: "primary" })).ok,
+      ).toBe(true);
+      expect(await list()).toEqual([
+        ["Main menu", 1, "primary"],
+        ["Footer menu", 0, "footer"],
+        ["Winter menu", 1, null],
+      ]);
+      expect((await loadPublicMenu(db.runner, siteId, "primary")).map((i) => i.label)).toEqual([
+        "Shop",
+      ]);
+      // A menu may also move to another place; it leaves the one it was in.
+      await updateMenu(db.runner, editor, siteId, made.key, { place: "footer" });
+      await updateMenu(db.runner, editor, siteId, made.key, { place: "primary" });
+      expect(await list()).toEqual([
+        ["Main menu", 1, null],
+        ["Footer menu", 0, null],
+        ["Winter menu", 1, "primary"],
+      ]);
+      expect(await loadPublicMenu(db.runner, siteId, "footer")).toEqual([]);
+
+      // Deleting: the built-in Footer menu goes for good, its place stays empty, and nothing can be saved to it.
+      expect((await deleteMenu(db.runner, author, siteId, "footer")).ok).toBe(false);
+      expect((await deleteMenu(db.runner, editor, siteId, "footer")).ok).toBe(true);
+      expect(await list()).toEqual([
+        ["Main menu", 1, null],
+        ["Winter menu", 1, "primary"],
+      ]);
+      expect(await save([url("a", "One")], 0, editor, "footer")).toMatchObject({
+        code: "not_found",
+      });
+      expect((await deleteMenu(db.runner, editor, siteId, made.key)).ok).toBe(true);
+      expect(await list()).toEqual([["Main menu", 1, null]]);
+      expect(await loadPublicMenu(db.runner, siteId, "primary")).toEqual([]);
+      expect(await deleteMenu(db.runner, editor, siteId, made.key)).toMatchObject({
+        code: "not_found",
+      });
+    });
+
+    test("a link may open in a new tab, and visitors' menu says so; other items never keep the mark", async () => {
+      const saved = await save([
+        { ...url("a", "Shop", "https://shop.example.com"), newTab: true },
+        { ...url("b", "Mugs", "/mugs"), newTab: false },
+      ]);
+      expect(saved.ok).toBe(true);
+      const items = (await loadMenu(db.runner, siteId, "primary")).items;
+      expect(items[0]!.newTab).toBe(true);
+      expect(items[1]).not.toHaveProperty("newTab");
+      const shown = await loadPublicMenu(db.runner, siteId, "primary");
+      expect(shown[0]!.newTab).toBe(true);
+      expect(shown[1]).not.toHaveProperty("newTab");
     });
 
     test("only people who manage menus may save, and only the two places exist", async () => {

@@ -1,13 +1,25 @@
-// The site's navigation menus (spec 01, `menus`). A menu is a tree of items kept as JSON in the `menus` table. Two
-// places exist until themes bring their own: the header menu ("primary") and the footer menu ("footer"). An item points
-// at a page or post, at a category or tag, or at an address. Pages and terms are looked up when the menu is shown, so
-// changing a page's address does not break the menu.
+// The site's navigation menus (spec 01, `menus`). A menu is a tree of items kept as JSON in the `menus` table, with a
+// name only the owner sees. Two places exist on every page: the top ("primary") and the bottom ("footer"). Which menu
+// shows in which place is a site setting ("menus"); by default the Main menu (key "primary") is at the top and the
+// Footer menu (key "footer") at the bottom, so sites made before named menus keep working. A menu may be in no place
+// ("not on the website yet"). An item points at a page or post, at a category or tag, or at an address. Pages and terms
+// are looked up when the menu is shown, so changing a page's address does not break the menu.
 import { newId, type SqlRunner } from "@oks-page/db";
 import type { Actor } from "./content.js";
 
 export const MENU_PLACES = [
-  { key: "primary", label: "Header menu" },
-  { key: "footer", label: "Footer menu" },
+  {
+    key: "primary",
+    label: "Main menu",
+    where: "Top of every page",
+    shows: "at the top of every page",
+  },
+  {
+    key: "footer",
+    label: "Footer menu",
+    where: "Bottom of every page",
+    shows: "at the bottom of every page",
+  },
 ] as const;
 
 export type MenuPlace = (typeof MENU_PLACES)[number]["key"];
@@ -23,12 +35,18 @@ export interface MenuItem {
   termId?: string;
   /** For kind "url": an address on this site ("/contact") or a full one ("https://example.com"). */
   url?: string;
+  /** For kind "url": the link opens in a new tab. Only kept when true. */
+  newTab?: boolean;
   children: MenuItem[];
 }
 
 export interface MenuView {
+  /** The menu's key ("primary", "footer" or one the owner made). Named `place` from when menus were places. */
   place: string;
+  /** The menu's name; only people in the admin see it. */
   label: string;
+  /** The place it shows in ("primary" or "footer"), or null when it is not on the website. */
+  shows: string | null;
   items: MenuItem[];
   /** Milliseconds; 0 when the menu was never saved. The save must send it back (the version check). */
   updatedAt: number;
@@ -60,7 +78,122 @@ const parseItems = (raw: unknown): MenuItem[] => {
   return Array.isArray(value) ? (value as MenuItem[]) : [];
 };
 
+const BUILT_IN = new Set<string>(MENU_PLACES.map((p) => p.key));
 const placeLabel = (key: string) => MENU_PLACES.find((p) => p.key === key)?.label ?? key;
+/** The stored name, with the old default name of the top menu read as its new one. */
+const nameOf = (key: string, stored: unknown): string => {
+  const name = typeof stored === "string" && stored.trim() ? stored : placeLabel(key);
+  return key === "primary" && name === "Header menu" ? "Main menu" : name;
+};
+
+// ----- which menu shows where
+
+const SETTING = "menus";
+
+interface MenuSetting {
+  /** Place → menu key, or null for an empty place. A place left out shows the built-in menu of the same key. */
+  places: Record<string, string | null>;
+  /** Built-in menus ("primary", "footer") the owner deleted. */
+  gone: string[];
+}
+
+async function readMenuSetting(runner: SqlRunner, siteId: string): Promise<MenuSetting> {
+  const rows = await runner.all(
+    `select "value" from "settings" where "site_id" = ? and "key" = ?`,
+    [siteId, SETTING],
+  );
+  let raw: unknown = rows[0]?.["value"];
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = null;
+    }
+  }
+  const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const places: Record<string, string | null> = {};
+  const given = value["places"];
+  if (given && typeof given === "object")
+    for (const p of MENU_PLACES) {
+      const v = (given as Record<string, unknown>)[p.key];
+      if (v === null || typeof v === "string") places[p.key] = v;
+    }
+  const gone = Array.isArray(value["gone"])
+    ? value["gone"].filter((k): k is string => typeof k === "string" && BUILT_IN.has(k))
+    : [];
+  return { places, gone };
+}
+
+async function writeMenuSetting(runner: SqlRunner, siteId: string, setting: MenuSetting) {
+  await runner.all(
+    `insert into "settings" ("site_id", "key", "value", "revision", "updated_at") values (?, ?, ?, 1, ?)
+     on conflict ("site_id", "key") do update set "value" = excluded."value", "revision" = "settings"."revision" + 1, "updated_at" = excluded."updated_at"`,
+    [siteId, SETTING, JSON.stringify(setting), new Date()],
+  );
+}
+
+/** The key of the menu in a place, or null when the place is empty. */
+const menuAt = (setting: MenuSetting, place: string): string | null =>
+  Object.hasOwn(setting.places, place)
+    ? (setting.places[place] ?? null)
+    : setting.gone.includes(place)
+      ? null
+      : place;
+
+const showsOf = (setting: MenuSetting, key: string): string | null =>
+  MENU_PLACES.find((p) => menuAt(setting, p.key) === key)?.key ?? null;
+
+async function menuExists(
+  runner: SqlRunner,
+  siteId: string,
+  setting: MenuSetting,
+  key: string,
+): Promise<boolean> {
+  if (BUILT_IN.has(key)) return !setting.gone.includes(key);
+  const rows = await runner.all(
+    `select 1 as found from "menus" where "site_id" = ? and "key" = ?`,
+    [siteId, key],
+  );
+  return rows.length > 0;
+}
+
+const countAll = (items: MenuItem[]): number =>
+  items.reduce((n, i) => n + 1 + countAll(i.children ?? []), 0);
+
+export interface MenuSummary {
+  key: string;
+  label: string;
+  /** How many items, sub-items included. */
+  count: number;
+  shows: string | null;
+}
+
+/** Every menu of the site: the built-in two first (unless deleted), then the owner's in the order they were made. */
+export async function listMenus(runner: SqlRunner, siteId: string): Promise<MenuSummary[]> {
+  const setting = await readMenuSetting(runner, siteId);
+  const rows = await runner.all(
+    `select "key", "label", "items" from "menus" where "site_id" = ? order by "id"`,
+    [siteId],
+  );
+  const byKey = new Map(rows.map((r) => [String(r["key"]), r]));
+  const out: MenuSummary[] = [];
+  const add = (key: string, row: Record<string, unknown> | undefined) =>
+    out.push({
+      key,
+      label: nameOf(key, row?.["label"]),
+      count: row ? countAll(parseItems(row["items"])) : 0,
+      shows: showsOf(setting, key),
+    });
+  for (const p of MENU_PLACES) if (!setting.gone.includes(p.key)) add(p.key, byKey.get(p.key));
+  for (const [key, row] of byKey) if (!BUILT_IN.has(key)) add(key, row);
+  return out;
+}
+
+/** The menus that are on the website, loaded (for "which menus link to this page"). */
+export async function loadShownMenus(runner: SqlRunner, siteId: string): Promise<MenuView[]> {
+  const shown = (await listMenus(runner, siteId)).filter((m) => m.shows !== null);
+  return Promise.all(shown.map((m) => loadMenu(runner, siteId, m.key)));
+}
 
 /** A menu as saved, or an empty one that was never saved. */
 export async function loadMenu(
@@ -69,13 +202,14 @@ export async function loadMenu(
   place: string,
 ): Promise<MenuView> {
   const rows = await runner.all(
-    `select "items", "updated_at" from "menus" where "site_id" = ? and "key" = ?`,
+    `select "label", "items", "updated_at" from "menus" where "site_id" = ? and "key" = ?`,
     [siteId, place],
   );
   const row = rows[0];
   return {
     place,
-    label: placeLabel(place),
+    label: nameOf(place, row?.["label"]),
+    shows: showsOf(await readMenuSetting(runner, siteId), place),
     items: row ? parseItems(row["items"]) : [],
     updatedAt: row ? time(row["updated_at"]) : 0,
   };
@@ -137,6 +271,7 @@ async function checkItems(
         if (!ADDRESS.test(url) || url.length > MENU_LIMITS.url)
           return `“${label}” needs an address that starts with /, https://, http://, mailto: or tel:.`;
         item.url = url;
+        if (r["newTab"] === true) item.newTab = true;
       } else return "The menu was not understood.";
       const below = await walk(children, depth + 1);
       if (typeof below === "string") return below;
@@ -161,7 +296,8 @@ export async function saveMenu(
   input: { items: unknown; updatedAt: unknown },
 ): Promise<MenuResult<{ updatedAt: number; items: MenuItem[] }>> {
   if (!actor.can("menus.manage")) return fail("forbidden", "You may not change the menus.");
-  if (!MENU_PLACES.some((p) => p.key === place)) return fail("not_found", "There is no such menu.");
+  if (!(await menuExists(runner, siteId, await readMenuSetting(runner, siteId), place)))
+    return fail("not_found", "There is no such menu.");
   const expected = Number(input.updatedAt);
   if (!Number.isFinite(expected) || expected < 0)
     return fail("invalid", "The menu was not understood.");
@@ -189,6 +325,124 @@ export async function saveMenu(
     if (changed.length === 0) return stale;
   }
   return { ok: true, updatedAt: now.getTime(), items: checked.items };
+}
+
+export const MENU_NAME_MAX = 60;
+export const MENUS_MAX = 20;
+
+async function checkName(
+  runner: SqlRunner,
+  siteId: string,
+  raw: unknown,
+  self: string | null,
+): Promise<string | { error: string }> {
+  const name = typeof raw === "string" ? raw.trim() : "";
+  if (!name) return { error: "Give the menu a name." };
+  if (name.length > MENU_NAME_MAX)
+    return { error: `A menu name may have at most ${MENU_NAME_MAX} characters.` };
+  const taken = (await listMenus(runner, siteId)).some(
+    (m) => m.key !== self && m.label.toLowerCase() === name.toLowerCase(),
+  );
+  return taken ? { error: `There is already a menu called “${name}”.` } : name;
+}
+
+const isPlace = (v: unknown): v is string => MENU_PLACES.some((p) => p.key === v);
+
+/** Puts a menu in a place (taking the place from the menu that was there) or, with null, takes it off the website. */
+function placeMenu(setting: MenuSetting, key: string, place: string | null) {
+  for (const p of MENU_PLACES)
+    if (menuAt(setting, p.key) === key && p.key !== place) setting.places[p.key] = null;
+  if (place) setting.places[place] = key;
+}
+
+/**
+ * Makes a menu with a name, in a place or in none, empty or as a copy of another menu's items. A place that is taken
+ * is swapped: the menu that was there stays, with all its items, off the website.
+ */
+export async function createMenu(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  input: { name: unknown; place: unknown; copyOf?: unknown },
+): Promise<MenuResult<{ key: string }>> {
+  if (!actor.can("menus.manage")) return fail("forbidden", "You may not change the menus.");
+  const name = await checkName(runner, siteId, input.name, null);
+  if (typeof name !== "string") return fail("invalid", name.error);
+  if (input.place !== null && !isPlace(input.place))
+    return fail("invalid", "Choose where the menu shows.");
+  if ((await listMenus(runner, siteId)).length >= MENUS_MAX)
+    return fail("invalid", `A site may have at most ${MENUS_MAX} menus.`);
+  const setting = await readMenuSetting(runner, siteId);
+  let items: MenuItem[] = [];
+  if (input.copyOf !== undefined && input.copyOf !== null && input.copyOf !== "") {
+    const from = typeof input.copyOf === "string" ? input.copyOf : "";
+    if (!(await menuExists(runner, siteId, setting, from)))
+      return fail("not_found", "The menu to copy is gone.");
+    items = (await loadMenu(runner, siteId, from)).items;
+  }
+  const key = `m${newId().slice(-12).toLowerCase()}`;
+  await runner.all(
+    `insert into "menus" ("id", "site_id", "key", "label", "items", "updated_at") values (?, ?, ?, ?, ?, ?)`,
+    [newId(), siteId, key, name, JSON.stringify(items), new Date()],
+  );
+  if (input.place !== null) {
+    placeMenu(setting, key, input.place);
+    await writeMenuSetting(runner, siteId, setting);
+  }
+  return { ok: true, key };
+}
+
+/** Renames a menu and/or moves it to a place (null: off the website). Answers with the menu's version. */
+export async function updateMenu(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  key: string,
+  input: { name?: unknown; place?: unknown },
+): Promise<MenuResult<{ updatedAt: number }>> {
+  if (!actor.can("menus.manage")) return fail("forbidden", "You may not change the menus.");
+  const setting = await readMenuSetting(runner, siteId);
+  if (!(await menuExists(runner, siteId, setting, key)))
+    return fail("not_found", "There is no such menu.");
+  if (input.place !== undefined && input.place !== null && !isPlace(input.place))
+    return fail("invalid", "Choose where the menu shows.");
+  if (input.name !== undefined) {
+    const name = await checkName(runner, siteId, input.name, key);
+    if (typeof name !== "string") return fail("invalid", name.error);
+    const changed = await runner.all(
+      `update "menus" set "label" = ? where "site_id" = ? and "key" = ? returning "id"`,
+      [name, siteId, key],
+    );
+    if (changed.length === 0)
+      await runner.all(
+        `insert into "menus" ("id", "site_id", "key", "label", "items", "updated_at") values (?, ?, ?, ?, ?, ?)
+         on conflict ("site_id", "key") do nothing`,
+        [newId(), siteId, key, name, "[]", new Date()],
+      );
+  }
+  if (input.place !== undefined) {
+    placeMenu(setting, key, input.place as string | null);
+    await writeMenuSetting(runner, siteId, setting);
+  }
+  return { ok: true, updatedAt: (await loadMenu(runner, siteId, key)).updatedAt };
+}
+
+/** Deletes a menu and its items. The pages it linked to stay; its place, if it had one, is left empty. */
+export async function deleteMenu(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  key: string,
+): Promise<MenuResult<object>> {
+  if (!actor.can("menus.manage")) return fail("forbidden", "You may not change the menus.");
+  const setting = await readMenuSetting(runner, siteId);
+  if (!(await menuExists(runner, siteId, setting, key)))
+    return fail("not_found", "There is no such menu.");
+  await runner.all(`delete from "menus" where "site_id" = ? and "key" = ?`, [siteId, key]);
+  placeMenu(setting, key, null);
+  if (BUILT_IN.has(key)) setting.gone.push(key);
+  await writeMenuSetting(runner, siteId, setting);
+  return { ok: true };
 }
 
 export interface MenuChoices {
@@ -230,6 +484,8 @@ export interface PublicMenuItem {
   id: string;
   label: string;
   href: string;
+  /** Opens in a new tab (links the owner marked so). */
+  newTab?: boolean;
   children: PublicMenuItem[];
 }
 
@@ -243,7 +499,9 @@ export async function loadPublicMenu(
   siteId: string,
   place: string,
 ): Promise<PublicMenuItem[]> {
-  const items = (await loadMenu(runner, siteId, place)).items;
+  const key = menuAt(await readMenuSetting(runner, siteId), place);
+  if (key === null) return [];
+  const items = (await loadMenu(runner, siteId, key)).items;
   const entryIds: string[] = [];
   const termIds: string[] = [];
   const collect = (list: MenuItem[]) => {
@@ -284,7 +542,13 @@ export async function loadPublicMenu(
     for (const item of list) {
       const href = hrefOf(item);
       if (href === null) continue;
-      out.push({ id: item.id, label: item.label, href, children: draw(item.children ?? []) });
+      out.push({
+        id: item.id,
+        label: item.label,
+        href,
+        ...(item.kind === "url" && item.newTab ? { newTab: true } : {}),
+        children: draw(item.children ?? []),
+      });
     }
     return out;
   };

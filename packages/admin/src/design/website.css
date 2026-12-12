@@ -1262,3 +1262,547 @@
     line-height: 1.5;
   }
 }
+
+/* ----- Themes › Menus (themes-menus.html, themes-new-menu.html) */
+.oks-admin .oks-mn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 4px 0 20px;
+}
+.oks-admin .oks-mn-chip {
+  gap: 8px;
+  background: var(--oks-color-surface);
+  font-weight: 600;
+}
+.oks-admin .oks-mn-chip.is-current {
+  background: var(--oks-color-primary-soft);
+}
+.oks-admin .oks-mn-chip-count {
+  margin-inline-start: 6px;
+  color: var(--oks-color-fg-muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.oks-admin .oks-mn-new {
+  border-style: dashed;
+  font-weight: 500;
+}
+.oks-admin .oks-mn-chip .oks-ed-icon,
+.oks-admin .oks-mn-new .oks-ed-icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-mn-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+  gap: 24px;
+  align-items: start;
+}
+.oks-admin .oks-mn-card {
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  padding: 24px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-card h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.oks-admin .oks-mn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-end: 16px;
+}
+.oks-admin .oks-mn-where {
+  margin: 4px 0 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+}
+.oks-admin .oks-mn-where .oks-ed-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-end: 6px;
+  vertical-align: -3px;
+}
+.oks-admin .oks-mn-head-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.oks-admin .oks-mn-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 18px;
+  margin-block-end: 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+  font-family: Georgia, "Times New Roman", serif;
+}
+.oks-admin .oks-mn-strip-site {
+  font-weight: 700;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.oks-admin .oks-mn-strip-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 22px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.oks-admin .oks-mn-strip-links > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.oks-admin .oks-mn-strip .oks-ed-icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.oks-admin .oks-mn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.oks-admin .oks-mn-list .oks-mn-list {
+  margin-block-start: 10px;
+  padding-inline-start: 40px;
+}
+.oks-admin .oks-mn-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 58px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-mn-row:hover,
+.oks-admin .oks-mn-row.is-editing {
+  border-color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-mn-row.is-drop-before {
+  box-shadow: 0 -3px 0 var(--oks-color-primary);
+}
+.oks-admin .oks-mn-row.is-drop-after {
+  box-shadow: 0 3px 0 var(--oks-color-primary);
+}
+.oks-admin .oks-mn-row.is-drop-inside {
+  box-shadow: 40px 3px 0 var(--oks-color-primary);
+}
+.oks-admin .oks-mn-grip {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 32px;
+  color: var(--oks-color-fg-subtle);
+  cursor: grab;
+}
+.oks-admin .oks-mn-grip .oks-ed-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  stroke-width: 3;
+}
+.oks-admin .oks-mn-text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 0 1 auto;
+}
+.oks-admin .oks-mn-text strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-mn-aim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-aim > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-mn-aim .oks-ed-icon {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+}
+.oks-admin .oks-mn-newtab {
+  flex: none;
+}
+.oks-admin .oks-mn-actions {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  gap: 4px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-mn-actions .oks-ed-icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-mn-remove:hover {
+  color: var(--oks-color-danger);
+  background: var(--oks-color-danger-soft);
+}
+.oks-admin .oks-mn-tip {
+  display: grid;
+  gap: 2px;
+}
+.oks-admin .oks-mn-edit {
+  display: grid;
+  gap: 14px;
+  margin-block-start: 8px;
+  padding: 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-mn-edit-moves,
+.oks-admin .oks-mn-edit-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-mn-edit-end {
+  justify-content: space-between;
+}
+.oks-admin .oks-mn-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-mn-hint .oks-ed-icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-mn-undo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-start: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--oks-color-neutral-950);
+  color: #fff;
+  font-size: 14px;
+}
+.oks-admin .oks-mn-undo p {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--oks-color-neutral-300);
+}
+.oks-admin .oks-mn-undo strong {
+  color: #fff;
+}
+.oks-admin .oks-mn-undo > .oks-ed-icon {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--oks-color-success-400);
+}
+.oks-admin .oks-mn-undo button {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.oks-admin .oks-mn-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: 20px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-mn-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-mn-state.is-saved {
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-mn-state.is-problem {
+  color: var(--oks-color-danger);
+}
+.oks-admin .oks-mn-state .oks-ed-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-mn-main > .oksAlert,
+.oks-admin .oks-mn-main > [role="alert"] {
+  margin-block-end: 16px;
+}
+
+/* Add to the menu */
+.oks-admin .oks-mn-add {
+  display: grid;
+  gap: 14px;
+}
+.oks-admin .oks-mn-add h2 {
+  font-size: 17px;
+}
+.oks-admin .oks-mn-kinds {
+  inline-size: 100%;
+}
+.oks-admin .oks-mn-kinds > * {
+  flex: 1 1 0;
+}
+.oks-admin .oks-mn-group,
+.oks-admin .oks-mn-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-mn-group-row {
+  justify-content: space-between;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-mn-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-mn-group-row .oks-mn-count {
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-mn-more .oks-ed-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  transition: transform 0.15s;
+}
+.oks-admin .oks-mn-more.is-open .oks-ed-icon {
+  transform: rotate(180deg);
+}
+.oks-admin .oks-mn-picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-admin .oks-mn-picks > li {
+  padding: 10px 12px;
+}
+.oks-admin .oks-mn-picks > li + li {
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-mn-picks.is-in {
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-mn-picks .oksCheckbox,
+.oks-admin .oks-mn-picks .oksCheckboxControl,
+.oks-admin .oks-mn-picks .oksCheckboxItems,
+.oks-admin .oks-mn-picks .oksCheckboxItem {
+  inline-size: 100%;
+}
+.oks-admin .oks-mn-picks .oksCheckboxItemLabel {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-pick {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-pick-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-mn-picks.is-in .oks-mn-pick-title {
+  color: var(--oks-color-fg-muted);
+  font-weight: 400;
+}
+.oks-admin .oks-mn-pick-address {
+  flex: none;
+  max-inline-size: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--oks-color-fg-subtle);
+  font-size: 13px;
+}
+.oks-admin .oks-mn-just {
+  flex: none;
+  color: var(--oks-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-mn-none {
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+}
+.oks-admin .oks-mn-link {
+  display: grid;
+  gap: 14px;
+}
+.oks-admin .oks-mn-note {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-admin .oks-mn-note .oks-ed-icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+  color: var(--oks-color-primary);
+}
+
+/* New menu, Name and place, Delete */
+.oks-admin .oks-mn-window {
+  display: grid;
+  gap: 20px;
+}
+.oks-admin .oks-mn-window p {
+  margin: 0;
+}
+.oks-admin .oks-mn-window-intro {
+  margin-block-start: -12px;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+}
+.oks-admin .oks-mn-places .oksRadioGroupFieldItems,
+.oks-admin .oks-mn-starts .oksRadioGroupFieldItems {
+  display: grid;
+  gap: 10px;
+}
+.oks-admin .oks-mn-starts .oksRadioGroupFieldItems {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.oks-admin .oks-mn-places .oksRadioGroupFieldItemLabel,
+.oks-admin .oks-mn-starts .oksRadioGroupFieldItemLabel {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-places label:has(input[type="radio"]),
+.oks-admin .oks-mn-starts label:has(input[type="radio"]) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.oks-admin .oks-mn-places label:has(input:checked),
+.oks-admin .oks-mn-starts label:has(input:checked) {
+  border-color: var(--oks-color-primary);
+  background: var(--oks-color-primary-soft);
+  box-shadow: 0 0 0 1px var(--oks-color-primary);
+}
+.oks-admin .oks-mn-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mn-place > .oks-ed-icon {
+  flex: none;
+  box-sizing: content-box;
+  inline-size: 18px;
+  block-size: 18px;
+  padding: 9px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 10px;
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-mn-place > span {
+  display: grid;
+  gap: 2px;
+}
+.oks-admin .oks-mn-place small {
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-mn-window-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .oks-admin .oks-mn-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-mn-card {
+    padding: 20px 16px;
+  }
+  .oks-admin .oks-mn-chips {
+    gap: 10px;
+  }
+  .oks-admin .oks-mn-strip,
+  .oks-admin .oks-mn-preview {
+    display: none;
+  }
+  .oks-admin .oks-mn-remove {
+    display: none;
+  }
+  .oks-admin .oks-mn-newtab {
+    display: none;
+  }
+  .oks-admin .oks-mn-list .oks-mn-list {
+    padding-inline-start: 24px;
+  }
+  .oks-admin .oks-mn-hint {
+    display: none;
+  }
+  .oks-admin .oks-mn-undo {
+    flex-wrap: wrap;
+  }
+  .oks-admin .oks-mn-undo p {
+    flex-basis: 100%;
+  }
+  .oks-admin .oks-mn-undo button {
+    margin-inline-start: auto;
+  }
+}

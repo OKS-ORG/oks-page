@@ -2,9 +2,8 @@
 // page is in, which page is the home page or the blog, and a post's first tag. Read beside the list's own query, for the rows
 // of the page shown only.
 import {
-  loadMenu,
+  loadShownMenus,
   loadReadingSettings,
-  MENU_PLACES,
   statisticsEnabled,
   type MenuItem,
 } from "@oks-page/core";
@@ -36,9 +35,8 @@ export async function listExtras(
   const statsOn = options.visits && (await statisticsEnabled(runner, siteId));
   if (entries.length === 0) return { statsOn, extras };
 
-  for (const place of MENU_PLACES) {
-    const menu = await loadMenu(runner, siteId, place.key);
-    const name = place.label.replace(/ menu$/, "");
+  for (const menu of await loadShownMenus(runner, siteId)) {
+    const name = menu.label.replace(/ menu$/i, "");
     const walk = (items: MenuItem[]) => {
       for (const item of items) {
         const extra = item.kind === "entry" && item.entryId ? extras[item.entryId] : undefined;

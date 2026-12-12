@@ -6,9 +6,8 @@ import {
   listContentTypes,
   loadForEdit,
   loadGeneralSettings,
-  loadMenu,
+  loadShownMenus,
   loadScreenSizes,
-  MENU_PLACES,
   type MenuItem,
   loadWritingSettings,
 } from "@oks-page/core";
@@ -66,10 +65,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
   const linksHere = (items: MenuItem[]): boolean =>
     items.some((i) => (i.kind === "entry" && i.entryId === entry.id) || linksHere(i.children));
   const menus: string[] = [];
-  for (const place of MENU_PLACES) {
-    const menu = await loadMenu(getRunner(), member.siteId, place.key);
+  for (const menu of await loadShownMenus(getRunner(), member.siteId))
     if (linksHere(menu.items)) menus.push(menu.label);
-  }
   const canPublish =
     actor.can("content.publish_any", entry.type) ||
     (actor.can("content.publish_own", entry.type) && entry.authorId === actor.userId);

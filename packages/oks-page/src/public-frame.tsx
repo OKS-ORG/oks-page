@@ -21,7 +21,11 @@ export function MenuList({ items }: { items: PublicMenuItem[] }) {
     <ul>
       {items.map((item) => (
         <li key={item.id}>
-          <a href={item.href} style={LINK}>
+          <a
+            href={item.href}
+            style={LINK}
+            {...(item.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
             {item.label}
           </a>
           {item.children.length > 0 ? <MenuList items={item.children} /> : null}

@@ -1,5 +1,6 @@
-// /api/admin/menus/[place]: GET a menu with what can be put in it, PUT to save it ("primary" or "footer").
-import { loadMenu, loadMenuChoices, saveMenu } from "@oks-page/core";
+// /api/admin/menus/[place]: one menu by its key ("primary", "footer" or one the owner made). GET it with what can be
+// put in it, PUT to save its items, PATCH to rename it or change where it shows, DELETE to delete it.
+import { deleteMenu, loadMenu, loadMenuChoices, saveMenu, updateMenu } from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
@@ -41,4 +42,37 @@ export async function PUT(request: Request, context: Context) {
   if (!result.ok) return reply(result, STATUS[result.code]);
   refreshMenus();
   return NextResponse.json({ ok: true, updatedAt: result.updatedAt });
+}
+
+export async function PATCH(request: Request, context: Context) {
+  if (!isSameOrigin(request))
+    return reply({ code: "forbidden", message: "This request came from another address." }, 403);
+  const member = await signedInMember();
+  if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
+  const { place } = await context.params;
+  let input: Record<string, unknown>;
+  try {
+    input = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return reply({ code: "invalid", message: "The request was not understood." }, 400);
+  }
+  const result = await updateMenu(getRunner(), await actorOf(member), member.siteId, place, {
+    ...(Object.hasOwn(input, "name") ? { name: input["name"] } : {}),
+    ...(Object.hasOwn(input, "place") ? { place: input["place"] } : {}),
+  });
+  if (!result.ok) return reply(result, STATUS[result.code]);
+  refreshMenus();
+  return NextResponse.json({ ok: true, updatedAt: result.updatedAt });
+}
+
+export async function DELETE(request: Request, context: Context) {
+  if (!isSameOrigin(request))
+    return reply({ code: "forbidden", message: "This request came from another address." }, 403);
+  const member = await signedInMember();
+  if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
+  const { place } = await context.params;
+  const result = await deleteMenu(getRunner(), await actorOf(member), member.siteId, place);
+  if (!result.ok) return reply(result, STATUS[result.code]);
+  refreshMenus();
+  return NextResponse.json({ ok: true });
 }
