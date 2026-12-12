@@ -72,7 +72,7 @@ export default async function UsersPage({
         {...frame}
         title={query.role ? name : "Roles"}
         breadcrumbs={[
-          { label: "People", href: "/admin/users" },
+          { label: "Users", href: "/admin/users" },
           ...(query.role
             ? [{ label: "Roles", href: "/admin/users?view=roles" }, { label: name }]
             : [{ label: "Roles" }]),
@@ -88,7 +88,12 @@ export default async function UsersPage({
             copied={views.some((r) => r.key === query.from) ? String(query.from) : ""}
           />
         ) : (
-          <RolesScreen rights={ROLE_RIGHTS} roles={views} types={types} />
+          <RolesScreen
+            rights={ROLE_RIGHTS}
+            roles={views}
+            types={types}
+            people={members.map((m) => ({ userId: m.userId, name: m.name, roleKey: m.roleKey }))}
+          />
         )}
       </AdminFrame>
     );

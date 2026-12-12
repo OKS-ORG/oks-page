@@ -3370,3 +3370,541 @@
     flex: 1 1 0;
   }
 }
+
+/* ----- Roles (users-roles.html) and New role (users-new-role.html), step 315 ----- */
+.oks-admin .oks-rl,
+.oks-admin .oks-rf {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+/* The role cards: four a row on a computer, two on a tablet, one on a phone. */
+.oks-admin .oks-rl-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-rl-cards > li {
+  display: grid;
+  min-width: 0;
+}
+.oks-admin .oks-rl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 160px;
+  padding: 18px 18px 20px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-rl-card:hover {
+  border-color: var(--oks-color-border-strong, var(--oks-color-border));
+}
+.oks-admin .oks-rl-card[data-chosen] {
+  border-color: var(--oks-color-primary);
+  box-shadow: 0 0 0 1px var(--oks-color-primary);
+}
+.oks-admin .oks-rl-card:has(.oks-rl-press:focus-visible) {
+  outline: 2px solid var(--oks-color-focus);
+  outline-offset: 2px;
+}
+.oks-admin .oks-rl-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-rl-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-100);
+  color: var(--oks-color-primary-700, var(--oks-color-primary));
+}
+.oks-admin .oks-rl-mark[data-tone="warning"] {
+  background: var(--oks-color-warning-100);
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-rl-mark[data-tone="success"] {
+  background: var(--oks-color-success-100);
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-rl-mark[data-tone="info"] {
+  background: var(--oks-color-info-100, var(--oks-color-primary-100));
+  color: var(--oks-color-info-700, var(--oks-color-primary-700));
+}
+.oks-admin .oks-rl-mark[data-tone="secondary"] {
+  background: var(--oks-color-secondary-100, var(--oks-color-primary-100));
+  color: var(--oks-color-secondary-700, var(--oks-color-primary-700));
+}
+.oks-admin .oks-rl-mark[data-tone="default"] {
+  background: var(--oks-color-neutral-100);
+  color: var(--oks-color-neutral-700);
+}
+.oks-admin .oks-rl-mark .oks-l-svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-rl-who {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-rl-who h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+/* The name is the card's one control; it stretches over the whole card. */
+.oks-admin .oks-rl-press,
+.oks-admin .oks-rl-press.oksButton {
+  position: static;
+  display: inline;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--oks-color-fg);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.oks-admin .oks-rl-press::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.oks-admin .oks-rl-press:focus-visible {
+  outline: none;
+}
+.oks-admin .oks-rl-count {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rl-top > .oksChip {
+  flex: none;
+}
+.oks-admin .oks-rl-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-rl-faces {
+  display: flex;
+  align-items: center;
+  margin-block-start: auto;
+}
+.oks-admin .oks-rl-faces > * + * {
+  margin-inline-start: -6px;
+}
+.oks-admin .oks-rl-faces .oksAvatar {
+  box-shadow: 0 0 0 2px var(--oks-color-surface);
+}
+.oks-admin .oks-rl-more {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 32px;
+  block-size: 32px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--oks-color-neutral-100);
+  box-shadow: 0 0 0 2px var(--oks-color-surface);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oks-color-fg-muted);
+}
+/* The card that makes a new role: dashed, the plus in the middle. */
+.oks-admin .oks-rl-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 160px;
+  padding: 18px;
+  border: 1px dashed var(--oks-color-border-strong, var(--oks-color-border));
+  border-radius: 16px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+}
+.oks-admin .oks-rl-new:hover {
+  border-color: var(--oks-color-primary);
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-rl-new b {
+  font-size: 15px;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-rl-new-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 38px;
+  block-size: 38px;
+  margin-block-end: 6px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+/* What each role can do. */
+.oks-admin .oks-rl-table-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+}
+.oks-admin .oks-rl-table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.oks-admin .oks-rl-table-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.oks-admin .oks-rl-table-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rl-scroll {
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow-x: auto;
+}
+.oks-admin .oks-rl-scroll table {
+  inline-size: 100%;
+}
+.oks-admin .oks-rl-scroll th {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-rl-scroll td,
+.oks-admin .oks-rl-scroll th {
+  padding: 11px 16px;
+}
+.oks-admin .oks-rl-scroll th.oks-rl-on {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-rl-scroll .oks-rl-on {
+  background: color-mix(in srgb, var(--oks-color-primary-soft) 60%, transparent);
+}
+.oks-admin .oks-rl-right {
+  font-size: 14px;
+  color: var(--oks-color-fg);
+  white-space: nowrap;
+}
+/* A group's row: small capitals across the grey band. */
+.oks-admin .oks-rl-scroll tr:has(.oks-rl-group) > td {
+  padding-block: 8px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-rl-group {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-rl-cell {
+  display: inline-grid;
+  place-items: center;
+}
+.oks-admin .oks-rl-cell .oks-l-svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-rl-cell[data-has="yes"] {
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-rl-cell[data-has="no"] {
+  color: var(--oks-color-border-strong, var(--oks-color-fg-subtle));
+}
+.oks-admin .oks-rl-part {
+  white-space: nowrap;
+}
+.oks-admin .oks-rl-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rl-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-rl-showing {
+  max-inline-size: 260px;
+}
+
+/* New role: the form, and beside it the role as it will be. */
+.oks-admin .oks-rf-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-rf-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-rf-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+}
+.oks-admin .oks-rf-card h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.oks-admin .oks-rf-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.oks-admin .oks-rf-start {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.oks-admin .oks-rf-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-rf-starts {
+  inline-size: 100%;
+}
+.oks-admin .oks-rf-starts > * {
+  flex: 1 1 0;
+}
+.oks-admin .oks-rf-help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-can-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-rf-group {
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oks-admin .oks-rf-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 16px;
+  background: var(--oks-color-canvas);
+  border-bottom: 1px solid var(--oks-color-border);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-group-head h3 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-rf-for {
+  flex: none;
+  inline-size: auto;
+}
+.oks-admin .oks-rf-row {
+  padding: 14px 16px;
+}
+.oks-admin .oks-rf-row + .oks-rf-row {
+  border-top: 1px solid var(--oks-color-border);
+}
+/* Each right: its words on the left, the switch at the end of the line. */
+.oks-admin .oks-rf-row .oksSwitchField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label control" "words control";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 2px;
+  inline-size: 100%;
+}
+.oks-admin .oks-rf-row .oksSwitchFieldRow {
+  display: contents;
+}
+.oks-admin .oks-rf-row .oksSwitchFieldLabel {
+  grid-area: label;
+}
+.oks-admin .oks-rf-row .oksSwitchFieldControl {
+  grid-area: control;
+}
+.oks-admin .oks-rf-row .oksSwitchFieldDescription {
+  grid-area: words;
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.oks-admin .oks-rf-side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-rf-side-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-rf-side h3 {
+  margin: 4px 0 -6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.oks-admin .oks-rf-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-rf-list .oks-l-svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-rf-list[data-has="yes"] .oks-l-svg {
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-rf-list[data-has="no"] {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-note {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--oks-color-canvas);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-rf-note .oks-l-svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+}
+.oks-admin .oks-rf-note a {
+  color: var(--oks-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-admin .oks-rf-delete {
+  justify-self: start;
+}
+@media (max-width: 1279px) {
+  .oks-admin .oks-rl-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Every role keeps its column: closer cells, and a long role name may take two lines. */
+  .oks-admin .oks-rl-scroll td,
+  .oks-admin .oks-rl-scroll th {
+    padding: 10px 8px;
+  }
+  .oks-admin .oks-rl-scroll td:first-child,
+  .oks-admin .oks-rl-scroll th:first-child {
+    padding-inline-start: 16px;
+  }
+  .oks-admin .oks-rl-scroll th {
+    font-size: 12px;
+    white-space: normal;
+  }
+  .oks-admin .oks-rf-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .oks-admin .oks-rl-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oks-admin .oks-rf-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-rl-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-rl-new {
+    flex-direction: row;
+    min-height: 76px;
+    gap: 12px;
+  }
+  .oks-admin .oks-rl-new-mark {
+    margin: 0;
+  }
+  .oks-admin .oks-rl-new > span:last-child {
+    display: none;
+  }
+  .oks-admin .oks-rl-table-card,
+  .oks-admin .oks-rf-card {
+    padding: 18px;
+  }
+  .oks-admin .oks-rl-right {
+    white-space: normal;
+  }
+  .oks-admin .oks-rf-group-head {
+    flex-wrap: wrap;
+  }
+  .oks-admin .oks-rf-for {
+    flex: 1 1 100%;
+  }
+  /* The phone's head: Create role across the width; Cancel is the trail above the title. */
+  .oks-admin .oks-rf .oks-rf-cancel {
+    display: none;
+  }
+}

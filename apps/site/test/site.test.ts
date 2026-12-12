@@ -8435,15 +8435,45 @@ describe.skipIf(!findBrowser())(
       // someone has it.
       await page.goto(`${site.base}/admin/users?view=roles`);
       await page.getByRole("table", { name: "What each role may do" }).waitFor();
-      await axeOf(page, "roles");
-      await page.getByRole("link", { name: "Copy the role Author" }).click();
+      // A card for each role with who has it; pressing a built-in one marks its column.
+      await page.getByRole("article", { name: "Administrator" }).getByText("1 person").waitFor();
+      await page.getByRole("button", { name: "Author", exact: true }).click();
+      await expect
+        .poll(() =>
+          page.getByRole("button", { name: "Author", exact: true }).getAttribute("aria-pressed"),
+        )
+        .toBe("true");
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await axeOf(page, `roles ${width}px`);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.getByRole("link", { name: "New role" }).first().click();
       await page.getByRole("heading", { name: "New role", level: 1 }).waitFor();
-      await page.getByLabel(/^Name of the role/).fill("Post writer");
-      await page.getByLabel("These rights are for").selectOption({ label: "Posts only" });
-      await axeOf(page, "new role");
-      await page.getByRole("button", { name: "Make the role" }).click();
+      await page.getByLabel(/^Role name/).fill("Post writer");
+      // Start from Author: its three rights are on; one more is turned on by hand.
+      await page.getByRole("radio", { name: "Author" }).check({ force: true });
+      await page.getByText("3 of 11 on").waitFor();
+      await page.getByRole("switch", { name: /^Review comments/ }).check({ force: true });
+      await page.getByText("Author's rights, plus 1 you turned on.").waitFor();
+      await page.getByLabel("For", { exact: true }).selectOption({ label: "Posts only" });
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await axeOf(page, `new role ${width}px`);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.getByRole("button", { name: "Create role" }).click();
       await page.getByRole("link", { name: "Change the role Post writer" }).waitFor();
-      await page.getByText("yours · 0").waitFor();
+      await page.getByRole("article", { name: "Post writer" }).getByText("No one yet").waitFor();
+      expect(
+        (
+          await db.run(
+            "select c.capability as c, c.scope_type_key as s from role_capabilities c join roles r on r.id = c.role_id where r.label = 'Post writer' and c.capability in ('content.create', 'comments.moderate')",
+          )
+        )
+          .map((r) => `${String(r["c"])}:${String(r["s"])}`)
+          .sort(),
+      ).toEqual(["comments.moderate:", "content.create:post"]);
       await page.getByRole("link", { name: "Change the role Post writer" }).click();
       await page.getByRole("button", { name: "Delete this role" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
