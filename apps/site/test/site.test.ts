@@ -77,6 +77,19 @@ async function tick(page: import("playwright-core").Page, label: string, on = tr
 
 /** Opens a closed section of the editors' right panel ("Search and sharing"), unless it is open already. */
 async function openSection(page: import("playwright-core").Page, name: string): Promise<void> {
+  // The panel's cards above fill in as they load and change height; a press while they do can land on the wrong spot.
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(".oks-edit-side")
+          .getByText(/^Loading(…|\.\.\.)$/)
+          .count(),
+      {
+        timeout: 20_000,
+      },
+    )
+    .toBe(0);
   // The writing editor keeps the accessibility check in its own Check tab (the board's).
   if (name === "Accessibility check") {
     const tab = page.getByRole("tab", { name: "Check", exact: true });
@@ -1641,8 +1654,15 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       await panel.waitFor({ state: "detached" });
       // On a phone the arrows move a card.
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Edit dashboard" }).click();
-      await page.getByRole("button", { name: "Move Website health up" }).click();
+      // The dashboard redraws for the phone width; a press during that redraw can be lost (GitHub run 48923640452 on
+      // Node 22), so Edit dashboard is pressed again until the arrows are there.
+      const moveUp = page.getByRole("button", { name: "Move Website health up" });
+      for (let tries = 0; tries < 5 && !(await moveUp.isVisible()); tries++) {
+        const edit = page.getByRole("button", { name: "Edit dashboard" });
+        if (await edit.isVisible()) await edit.click();
+        await moveUp.waitFor({ timeout: 5000 }).catch(() => undefined);
+      }
+      await moveUp.click();
       await expect.poll(async () => (await order()).at(-2)).toBe("Website health");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       // Reset to default: every card back in its place, nothing kept.
