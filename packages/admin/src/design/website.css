@@ -446,3 +446,464 @@
     justify-content: center;
   }
 }
+
+/* Themes › Customise (step 310): themes-customise.html, approved 10 December 2026. The editors' bar on top; the choices
+   on the left; the real site on the right, on the grey canvas. */
+.oks-admin .oks-cz {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-cz-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-cz-middle {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+.oks-admin .oks-cz-showing {
+  max-width: 260px;
+  font-weight: 500;
+}
+.oks-admin .oks-cz-showing .oksButtonLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-cz-showing-word {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-cz-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.oks-admin .oks-cz-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 6px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-cz-state .oks-ed-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-cz-state[data-dirty="true"] .oks-ed-icon {
+  color: var(--oks-color-warning-700);
+}
+
+/* The choices and the site side by side, the height of the window under the bar. */
+.oks-admin .oks-cz-body-wrap {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.oks-admin .oks-cz-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 0;
+  background: var(--oks-color-surface);
+  border-inline-end: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-cz-intro {
+  margin: 0 -10px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-cz-intro p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-cz-intro .oks-cz-kicker {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-cz-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px;
+}
+.oks-admin .oks-cz-presets > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The sections: an open one is a light card; a closed one is a row with its square icon. */
+.oks-admin .oks-cz-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  --oks-accordion-pad-x: 10px;
+  --oks-accordion-pad-y: 10px;
+}
+.oks-admin .oks-cz-sections .oksAccordionItem {
+  border: 1px solid transparent;
+  border-radius: 14px;
+}
+.oks-admin .oks-cz-sections .oksAccordionItem[data-expanded="true"] {
+  background: color-mix(in srgb, var(--oks-color-canvas) 60%, var(--oks-color-surface));
+  border-color: var(--oks-color-border);
+}
+.oks-admin .oks-cz-sections .oksAccordionTrigger {
+  padding-block: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-cz-sections .oksAccordionHeading {
+  margin: 0;
+}
+/* The short note of a row ("Logo, menu, button") sits on the right, before the arrow. */
+.oks-admin .oks-cz-sections .oksAccordionHeadingText {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-cz-sections .oksAccordionHeadingText > * + * {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+/* The arrow points down on a closed row and up on an open one, as on the board. */
+.oks-admin .oks-cz-sections .oksAccordionIndicator {
+  transform: rotate(90deg);
+}
+.oks-admin .oks-cz-sections .oksAccordionItem[data-expanded="true"] .oksAccordionIndicator {
+  transform: rotate(-90deg);
+}
+.oks-admin .oks-cz-tile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oksAccordionItem[data-expanded="true"] .oks-cz-tile {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-cz-tile svg {
+  width: 17px;
+  height: 17px;
+}
+.oks-admin .oks-cz-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+.oks-admin .oks-cz-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oks-admin .oks-cz-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-cz-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-cz-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Main colour: round swatches, then the colour box with its name. */
+.oks-admin .oks-cz-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-cz-swatch.oksButton {
+  position: relative;
+  overflow: hidden;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  color: #fff;
+  border: 0;
+}
+.oks-admin .oks-cz-swatch.oksButton[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--oks-color-surface),
+    0 0 0 4px currentColor;
+  outline: 2px solid var(--oks-color-fg);
+  outline-offset: 2px;
+}
+/* The fill and the tick share one cell of the button's icon box. */
+.oks-admin .oks-cz-swatch .oksButtonIconOnly {
+  display: grid;
+  place-items: center;
+}
+.oks-admin .oks-cz-swatch .oksButtonIconOnly > * {
+  grid-area: 1 / 1;
+}
+.oks-admin .oks-cz-swatch .oks-cz-swatch-fill {
+  width: 32px;
+  height: 32px;
+}
+.oks-admin .oks-cz-swatch .oks-ed-icon {
+  width: 16px;
+  height: 16px;
+  color: #fff;
+}
+.oks-admin .oks-cz-colour {
+  position: relative;
+}
+.oks-admin .oks-cz-colour .oksTextFieldLabel,
+.oks-admin .oks-cz-colour label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.oks-admin .oks-cz-colour-name {
+  position: absolute;
+  inset-inline-end: 12px;
+  bottom: 11px;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  pointer-events: none;
+}
+.oks-admin .oks-cz-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-cz-check .oks-ed-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-cz-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* A font: "Aa" in it, its name and a few words; the browser's list lies over the box. */
+.oks-admin .oks-cz-font {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px 8px 8px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-cz-font:focus-within {
+  border-color: var(--oks-color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--oks-color-focus) 25%, transparent);
+}
+.oks-admin .oks-cz-font-aa {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--oks-color-canvas);
+  fill: var(--oks-color-fg);
+}
+.oks-admin .oks-cz-font-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.oks-admin .oks-cz-font-name b {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-cz-font-name small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-cz-font > .oks-ed-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-cz-font > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.oks-admin .oks-cz-licences summary {
+  min-height: 24px;
+  line-height: 24px;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  cursor: pointer;
+}
+.oks-admin .oks-cz-licences ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+  font-size: 12px;
+}
+.oks-admin .oks-cz-logo {
+  max-width: 180px;
+  max-height: 72px;
+  object-fit: contain;
+}
+.oks-admin .oks-cz-foot {
+  position: sticky;
+  bottom: 0;
+  margin: auto -10px 0;
+  padding: 10px 12px;
+  background: var(--oks-color-surface);
+  border-top: 1px solid var(--oks-color-border);
+}
+
+/* The site on the grey canvas: a white page with round corners, as large as the room allows. */
+.oks-admin .oks-cz .oks-custom-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px 24px;
+}
+.oks-admin .oks-cz .oks-custom-frame {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+/* The page itself is the white card; around it, the grey canvas. */
+.oks-admin .oks-cz .oks-custom-frame > iframe {
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
+}
+
+@media (max-width: 1279px) {
+  .oks-admin .oks-cz-showing-word,
+  .oks-admin .oks-cz-sub {
+    display: none;
+  }
+  /* Narrower: the status keeps its mark; its words are still read out. */
+  .oks-admin .oks-cz-state-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .oks-admin .oks-cz-body-wrap {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  .oks-admin .oks-cz-middle .oks-editbar-sizes,
+  .oks-admin .oks-cz-end > .oksButton[aria-label="Undo"],
+  .oks-admin .oks-cz-end > .oksButton[aria-label="Redo"],
+  .oks-admin .oks-cz-preview {
+    display: none;
+  }
+}
+/* A phone: the page on top, the choices under it; the bar keeps the way back, the title and Publish. */
+@media (max-width: 760px) {
+  .oks-admin .oks-cz-middle,
+  .oks-admin .oks-cz-discard,
+  .oks-admin .oks-editbar-back > span {
+    display: none;
+  }
+  .oks-admin .oks-cz-bar {
+    padding: 0 12px;
+  }
+  .oks-admin .oks-cz-bar .oks-editbar-doc {
+    flex: 1;
+  }
+  .oks-admin .oks-cz {
+    height: auto;
+    min-height: 100vh;
+  }
+  .oks-admin .oks-cz-body-wrap {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .oks-admin .oks-cz .oks-custom-preview {
+    padding: 14px;
+  }
+  .oks-admin .oks-cz .oks-custom-frame {
+    flex: none;
+    height: 420px;
+  }
+  .oks-admin .oks-cz-panel {
+    overflow: visible;
+    border-inline-end: 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -4px 16px rgb(15 23 42 / 0.06);
+  }
+  .oks-admin .oks-cz-intro {
+    display: none;
+  }
+  .oks-admin .oks-cz-foot {
+    position: static;
+  }
+  .oks-admin .oks-cz-state .oks-ed-icon {
+    display: none;
+  }
+}
+
+.oks-admin .oks-cz-file {
+  min-block-size: 36px;
+}

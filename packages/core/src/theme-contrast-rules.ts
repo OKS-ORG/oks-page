@@ -81,7 +81,7 @@ export function contrastWarnings(
         mode,
         part,
         ratio,
-        message: `In ${mode} mode ${PART_NAMES[part]} is hard to read (contrast ${ratio.toFixed(1)} to 1; it needs ${NEEDED_CONTRAST} to 1).`,
+        message: `In ${mode} mode ${PART_NAMES[part]} ${part === "link" ? "are" : "is"} hard to read (contrast ${ratio.toFixed(1)} to 1; it needs ${NEEDED_CONTRAST} to 1).`,
       });
     }
   }

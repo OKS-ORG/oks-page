@@ -11,10 +11,21 @@ const WIDTHS = [
   { key: "tablet", label: "Tablet", pixels: 768 },
   { key: "phone", label: "Phone", pixels: 390 },
 ] as const;
-type Width = (typeof WIDTHS)[number]["key"];
+export type PreviewWidth = (typeof WIDTHS)[number]["key"];
 
-export function LookPreview({ styles, version }: { styles: ThemeStyles; version: number }) {
-  const [width, setWidth] = useState<Width>("desktop");
+export function LookPreview({
+  styles,
+  version,
+  width,
+  path = "/",
+}: {
+  styles: ThemeStyles;
+  version: number;
+  /** How wide the page is drawn (the Customise bar chooses it). */
+  width: PreviewWidth;
+  /** The page shown ("Showing: Home"). */
+  path?: string;
+}) {
   const [box, setBox] = useState({ width: 0, height: 0 });
   const frame = useRef<HTMLIFrameElement>(null);
   const holder = useRef<HTMLDivElement>(null);
@@ -60,30 +71,12 @@ export function LookPreview({ styles, version }: { styles: ThemeStyles; version:
 
   return (
     <section aria-label="Preview" className="oks-custom-preview">
-      <div className="oks-custom-bar">
-        <p>
-          Preview with your real content. Colours and fonts show here before you save; a new logo
-          shows after you save.
-        </p>
-        <div role="group" aria-label="Preview width" className="oks-custom-widths">
-          {WIDTHS.map((w) => (
-            <button
-              key={w.key}
-              type="button"
-              aria-pressed={width === w.key}
-              onClick={() => setWidth(w.key)}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
-      </div>
       <div ref={holder} className="oks-custom-frame">
         <iframe
-          key={version}
+          key={`${version} ${path}`}
           ref={frame}
-          src="/"
-          title="Preview of your home page"
+          src={path}
+          title={path === "/" ? "Preview of your home page" : `Preview of ${path}`}
           onLoad={draw}
           style={{
             inlineSize: pixels,

@@ -233,6 +233,8 @@ export const SITE_FILES: Record<string, string> = {
   "app/admin/settings/themes/page.tsx":
     'export { default, metadata } from "oks-page/settings-themes-page";\n',
   "app/admin/themes/page.tsx": 'export { default, metadata } from "oks-page/themes-page";\n',
+  "app/admin/themes/customise/page.tsx":
+    'export { default, metadata } from "oks-page/themes-customise-page";\n',
   "app/admin/themes/[id]/preview/page.tsx":
     'export { default, metadata } from "oks-page/theme-preview-page";\n',
   "app/admin/themes/[id]/preview/frame/page.tsx":

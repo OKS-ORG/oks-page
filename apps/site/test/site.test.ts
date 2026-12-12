@@ -7648,7 +7648,7 @@ describe.skipIf(!findBrowser())(
     test("5. set the logo, the main color and the fonts, and the whole public site shows them", async () => {
       // The Look page (under Design in the menu) is accessible at a wide and a narrow width.
       await page.goto(`${site.base}/admin/settings/look`);
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await noMotion(page);
@@ -7693,24 +7693,26 @@ describe.skipIf(!findBrowser())(
             ),
         )
         .toBe(true);
-      await page.getByText("Not live until you save.").waitFor();
+      await page.getByText("Not published yet").waitFor();
       expect((await get("/")).body).not.toContain("Source Serif 4");
       const frame = page.locator('iframe[title="Preview of your home page"]');
-      await page.getByRole("button", { name: "Phone", exact: true }).click();
+      await page.getByRole("radio", { name: "Phone", exact: true }).check();
       await expect.poll(() => frame.evaluate((e) => (e as HTMLElement).clientWidth)).toBe(390);
-      await page.getByRole("button", { name: "Desktop", exact: true }).click();
+      await page.getByRole("radio", { name: "Desktop", exact: true }).check();
       await expect.poll(() => frame.evaluate((e) => (e as HTMLElement).clientWidth)).toBe(1280);
       // Discard puts the saved choices back, in the fields and in the preview.
       await page.getByRole("button", { name: "Discard" }).click();
-      await page.getByText("This is what visitors see now.").waitFor();
+      await page.getByText("Visitors see this now").waitFor();
       await expect.poll(drafted).toEqual(asSaved);
-      // Nothing unsaved: the save bar at the foot shows no buttons.
+      // Nothing unsaved: the bar shows no Discard.
       expect(await page.getByRole("button", { name: "Discard" }).count()).toBe(0);
 
       // The owner picks a color and fonts, and uploads a logo in the picker's window.
       await page.getByLabel("Pick the color of links and buttons").fill("#2a6f4f");
       await page.getByLabel("Font for text").selectOption("system-serif");
       await page.getByLabel("Font for headings").selectOption("system-mono");
+      // The logo is in its own folded section.
+      await page.getByRole("button", { name: "Logo", exact: true }).click();
       await page.getByRole("button", { name: "Choose a logo" }).click();
       await page
         .getByRole("dialog")
@@ -7727,7 +7729,7 @@ describe.skipIf(!findBrowser())(
       await page
         .getByLabel("CSS for the public pages")
         .fill("/* wider letters */ h1 { letter-spacing: 0.2em }");
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
 
       // The next visit to any public page: the logo links home, and the colors and fonts are written.
@@ -7800,10 +7802,11 @@ describe.skipIf(!findBrowser())(
       expect(await page.getByLabel("CSS for the public pages").inputValue()).toBe(
         "h1 { letter-spacing: 0.2em }",
       );
+      await page.getByText("For developers: your own CSS").click();
       await page
         .getByLabel("CSS for the public pages")
         .fill("h1 { color: red }\n@import url(https://evil.example/x.css);");
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await page.getByText("Line 2:").waitFor();
       expect((await get("/")).body).not.toContain("evil.example");
       expect((await get("/")).body).toContain("letter-spacing");
@@ -7826,7 +7829,7 @@ describe.skipIf(!findBrowser())(
           (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
         ),
       ).toEqual([]);
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect.poll(async () => (await get("/")).body).toContain("/fonts/inter-latin-400.");
       const withFonts = (await get("/")).body;
       const faces = [...withFonts.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]!);
@@ -7854,13 +7857,15 @@ describe.skipIf(!findBrowser())(
         expect((await fetch(site.base + bad)).status).toBe(404);
 
       // Dark mode: the owner chooses the mode and may give visitors a switch; the page is drawn dark before it is shown.
-      await tickBox(page.getByLabel("Like the visitor's device (light or dark)"), true);
+      await page.getByRole("button", { name: "Automatic", exact: true }).click();
       await tickBox(
         page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
         true,
       );
-      // Both are what a new site starts with, so there is nothing to save: the save bar shows no button.
-      expect(await page.getByRole("button", { name: "Save changes" }).count()).toBe(0);
+      // Both are what a new site starts with, so there is nothing to publish: Publish is greyed out.
+      expect(await page.getByRole("button", { name: "Publish", exact: true }).isDisabled()).toBe(
+        true,
+      );
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="system"');
       const night = await (await browser.newContext({ colorScheme: "dark" })).newPage();
       await night.goto(site.base + "/");
@@ -7904,25 +7909,26 @@ describe.skipIf(!findBrowser())(
       expect(await themeOf(day)).toBe("dark");
       await day.context().close();
       // Always dark, no switch: a light device sees dark, and there is no button.
-      await tickBox(page.getByLabel("Always dark"), true);
+      await page.getByRole("button", { name: "Dark", exact: true }).click();
       await tickBox(
         page.getByLabel("Show visitors a switch to choose light or dark for themselves"),
         false,
       );
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect.poll(async () => (await get("/")).body).toContain('data-mode="dark"');
       const always = await (await browser.newContext({ colorScheme: "light" })).newPage();
       await always.goto(site.base + "/");
       expect(await themeOf(always)).toBe("dark");
       expect(await always.getByRole("button", { name: "Dark mode" }).count()).toBe(0);
       await always.context().close();
-      await tickBox(page.getByLabel("Always light"), true);
+      await page.getByRole("button", { name: "Light", exact: true }).click();
 
+      await page.getByRole("button", { name: "Logo", exact: true }).click();
       await page.getByRole("button", { name: "Remove the logo" }).click();
       await page.getByRole("button", { name: "Use the built-in color" }).click();
       await page.getByLabel("Font for text").selectOption("system-sans");
       await page.getByLabel("Font for headings").selectOption("system-sans");
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
       const plain = (await get("/")).body;
       expect(plain).not.toContain("--oks-color-primary-700");
@@ -9150,7 +9156,7 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Start from a look of Story").waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await page.getByRole("button", { name: "Warm" }).click();
-      await page.getByText(/The look "Warm" is filled in below/).waitFor();
+      await page.getByText(/The look "Warm" is filled in/).waitFor();
       await expect
         .poll(() => page.getByLabel("Pick the color of links and buttons").inputValue())
         .toBe("#b45309");
@@ -9619,7 +9625,9 @@ describe.skipIf(!findBrowser())(
       font.writeUInt16BE(5, 12);
       font.writeUInt32BE(77, 20);
       await page.goto(site.base + "/admin/settings/look");
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
+      await hydrated(page);
+      await page.getByRole("button", { name: "Add your own font" }).click();
       await page.getByText("You have not added a font of your own yet.").waitFor();
 
       // Not a font: refused in plain words, nothing kept.
@@ -9649,12 +9657,14 @@ describe.skipIf(!findBrowser())(
       await tickBox(page.getByLabel("I have the right to use this font on my site"), true);
       await page.getByRole("button", { name: "Add the font" }).click();
       await page
-        .getByText("Garden Sans is added. Choose it in the lists above, then save.")
+        .getByText("Garden Sans is added. Choose it in the font lists, then publish.")
         .waitFor();
       await page.getByRole("button", { name: "Remove Garden Sans" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
       expect(await axeViolations(page)).toEqual([]);
       await page.getByLabel("Font for text").selectOption({ label: "Garden Sans (Regular)" });
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
 
       // The public page carries the rule and the variable; the file is served from the site, safely and cached.
@@ -9687,8 +9697,9 @@ describe.skipIf(!findBrowser())(
       // Choose another font, then it can be removed; the file is gone.
       await page.reload();
       await page.getByLabel("Font for text").selectOption("system-serif");
-      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await page.getByText("Saved. Your site shows the new look now.").waitFor();
+      await page.getByRole("button", { name: "Your own fonts (1)" }).click();
       await page.getByRole("button", { name: "Remove Garden Sans" }).click();
       await page.getByText("Garden Sans is removed.").waitFor();
       expect((await fetch(site.base + `/fonts/${key}.woff2`)).status).toBe(404);
@@ -13460,7 +13471,7 @@ describe.skipIf(!findBrowser())(
     test("contrast warning: a theme whose text color is weak in dark mode is flagged on the Look screen, only for the modes a visitor can reach", async () => {
       const page = await signedIn(owner);
       await page.goto(site.base + "/admin/settings/look");
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
       expect(await page.getByText("Hard to read").count()).toBe(0);
 
       await page.goto(site.base + "/admin/themes");
@@ -13485,7 +13496,7 @@ describe.skipIf(!findBrowser())(
 
       // A new site follows the device, so dark can be reached: the warning is there, in plain words, and saving still works.
       await page.goto(site.base + "/admin/settings/look");
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
       const warning = page.getByText(
         /In dark mode the text is hard to read \(contrast \d\.\d to 1/,
       );
@@ -13496,11 +13507,11 @@ describe.skipIf(!findBrowser())(
       }
       await page.setViewportSize({ width: 1280, height: 900 });
       // Always light: dark cannot be reached, so the warning goes. Always dark: it comes back.
-      await tickBox(page.getByLabel("Always light"), true);
+      await page.getByRole("button", { name: "Light", exact: true }).click();
       await warning.waitFor({ state: "detached" });
-      await tickBox(page.getByLabel("Always dark"), true);
+      await page.getByRole("button", { name: "Dark", exact: true }).click();
       await warning.waitFor();
-      await tickBox(page.getByLabel("Like the visitor's device (light or dark)"), true);
+      await page.getByRole("button", { name: "Automatic", exact: true }).click();
 
       // Back to the built-in design and remove Dusk: the warning is gone.
       await page.goto(site.base + "/admin/themes");
@@ -13510,7 +13521,7 @@ describe.skipIf(!findBrowser())(
       await deleteTheme(page, "Dusk");
       await page.getByText("Dusk is removed.").waitFor();
       await page.goto(site.base + "/admin/settings/look");
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
       expect(await page.getByText("Hard to read").count()).toBe(0);
     });
 
@@ -13547,7 +13558,7 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Your site uses Sun now.").waitFor();
 
       await page.goto(site.base + "/admin/settings/look");
-      await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /^Customise/, level: 1 }).waitFor();
       const weakButton = page
         .getByText(/the text on the main-color button is hard to read/)
         .first();

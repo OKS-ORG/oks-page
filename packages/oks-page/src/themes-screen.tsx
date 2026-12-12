@@ -369,7 +369,7 @@ export function ThemesScreen({
               ) : null}
               <div className="oks-theme-now-actions">
                 <Button
-                  href="/admin/settings/look"
+                  href="/admin/themes/customise"
                   color="primary"
                   startContent={<EditorIcon name="brush" />}
                 >

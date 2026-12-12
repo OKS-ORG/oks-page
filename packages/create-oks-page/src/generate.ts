@@ -786,6 +786,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default, metadata } from ${from("themes-page")};\n`,
     },
     {
+      path: "app/admin/themes/customise/page.tsx",
+      content: `export { default, metadata } from ${from("themes-customise-page")};\n`,
+    },
+    {
       path: "app/admin/themes/[id]/preview/page.tsx",
       content: `export { default, metadata } from ${from("theme-preview-page")};\n`,
     },
