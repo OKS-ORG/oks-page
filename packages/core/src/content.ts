@@ -407,6 +407,8 @@ export interface EntryForEdit {
   status: string;
   /** When a scheduled entry goes live (ISO time), or null. */
   scheduledAt: string | null;
+  /** When it first went live (ISO time), or null. */
+  publishedAt: string | null;
   revision: number;
   /** When it was last saved (ISO time). */
   updatedAt: string;
@@ -485,6 +487,7 @@ export async function loadForEdit(
       prefix,
       status: String(row["status"]),
       scheduledAt: row["scheduled_at"] == null ? null : toDate(row["scheduled_at"]).toISOString(),
+      publishedAt: row["published_at"] == null ? null : toDate(row["published_at"]).toISOString(),
       revision: Number(row["revision"]),
       updatedAt: toDate(row["updated_at"]).toISOString(),
       blocks,

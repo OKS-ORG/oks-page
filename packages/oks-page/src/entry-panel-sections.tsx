@@ -1,6 +1,7 @@
 "use client";
 // The sections of the editors' right panel, as their boards draw them: categories, tags, excerpt, featured image,
 // search engines and template. None has a save button: the top bar saves them (see entry-extras).
+import { EditorIcon } from "./editor-icons";
 import { Alert, Button, Checkbox, Chip, SelectField, TextAreaField, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
 import { inTreeOrder, tagsToSave, type EntryExtras } from "./entry-extras";
@@ -128,7 +129,7 @@ export function ExcerptSection({ extras }: { extras: EntryExtras }) {
   );
 }
 
-function FeaturedImage({ extras }: { extras: EntryExtras }) {
+function FeaturedImage({ extras, cover = false }: { extras: EntryExtras; cover?: boolean }) {
   const { card, setCard, problems } = extras;
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ url: string; alt: string } | null>(null);
@@ -144,6 +145,58 @@ function FeaturedImage({ extras }: { extras: EntryExtras }) {
       current = false;
     };
   }, [picture]);
+  const picker = (
+    <MediaPicker
+      isOpen={open}
+      onClose={() => setOpen(false)}
+      onPick={(item) => {
+        setOpen(false);
+        setCard({ picture: item.id });
+      }}
+      title="Choose the featured image"
+      pickLabel="Use this picture"
+    />
+  );
+  if (cover) {
+    if (!card) return null;
+    return picture ? (
+      <div className="oks-cover">
+        {shown ? <img src={shown.url} alt={shown.alt} /> : null}
+        <div className="oks-cover-tools">
+          <Button
+            size="sm"
+            aria-label="Replace the featured image"
+            startContent={<EditorIcon name="replace" />}
+            onPress={() => setOpen(true)}
+          >
+            Replace
+          </Button>
+          <Button
+            size="sm"
+            isIconOnly
+            aria-label="Remove the featured image"
+            onPress={() => setCard({ picture: "" })}
+          >
+            <EditorIcon name="trash" />
+          </Button>
+        </div>
+        {picker}
+      </div>
+    ) : (
+      <div className="oks-cover-add">
+        <Button
+          size="sm"
+          variant="ghost"
+          startContent={<EditorIcon name="photo" />}
+          aria-label="Choose a featured image"
+          onPress={() => setOpen(true)}
+        >
+          Add a cover picture
+        </Button>
+        {picker}
+      </div>
+    );
+  }
   if (!card) return <Waiting problem={problems.seo} what="featured image" />;
   return (
     <div className="oks-side-image" data-empty={picture ? undefined : "true"}>
@@ -181,6 +234,11 @@ function FeaturedImage({ extras }: { extras: EntryExtras }) {
 }
 
 /** Open on a page, as its board draws it; closed on a post, whose board does not draw it. */
+/** The page's featured image on the paper of the writing editor, as its board draws it. */
+export function CoverImage({ extras }: { extras: EntryExtras }) {
+  return <FeaturedImage extras={extras} cover />;
+}
+
 export function FeaturedImageSection({ extras, closed }: { extras: EntryExtras; closed: boolean }) {
   const body = <FeaturedImage extras={extras} />;
   return closed ? (
@@ -212,7 +270,7 @@ export function TemplateSection({ extras, closed }: { extras: EntryExtras; close
   return closed ? (
     <ClosedSection title="Template">{body}</ClosedSection>
   ) : (
-    <PanelSection title="Template">{body}</PanelSection>
+    <PanelSection title="Page layout">{body}</PanelSection>
   );
 }
 
@@ -228,7 +286,15 @@ const lengthHint = (description: string): string => {
 export function SearchEnginesSection({ extras }: { extras: EntryExtras }) {
   const { search, setSearch, problems } = extras;
   return (
-    <ClosedSection title="Search engines">
+    <ClosedSection
+      title="Search and sharing"
+      after={
+        <p className="oks-side-info">
+          <EditorIcon name="info" />
+          <span>Uses your site's sharing settings and an automatic picture.</span>
+        </p>
+      }
+    >
       {search ? (
         <>
           <TextAreaField

@@ -75,8 +75,15 @@ async function tick(page: import("playwright-core").Page, label: string, on = tr
     .toBe(on);
 }
 
-/** Opens a closed section of the editors' right panel ("Search engines"), unless it is open already. */
+/** Opens a closed section of the editors' right panel ("Search and sharing"), unless it is open already. */
 async function openSection(page: import("playwright-core").Page, name: string): Promise<void> {
+  // The writing editor keeps the accessibility check in its own Check tab (the board's).
+  if (name === "Accessibility check") {
+    const tab = page.getByRole("tab", { name: "Check", exact: true });
+    await page.getByRole("region", { name, exact: true }).or(tab).first().waitFor();
+    if ((await tab.count()) > 0 && (await tab.getAttribute("aria-selected")) !== "true")
+      await tab.click();
+  }
   const trigger = page
     .getByRole("region", { name, exact: true })
     .getByRole("button", { name: new RegExp(`^${name}`) });
@@ -4372,7 +4379,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     // Back to a draft takes the time away.
     await page.getByRole("link", { name: "Plan ahead" }).click();
     await page.getByRole("heading", { name: "Edit: Plan ahead", level: 1 }).waitFor();
-    await page.getByRole("button", { name: "Switch to draft" }).click();
+    // Switch to draft is behind the arrow beside Update (the board's).
+    await page.getByRole("button", { name: "More ways to save" }).click();
+    await page.getByRole("menuitem", { name: "Switch to draft" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Switch to draft" }).click();
     await expect.poll(() => status(page).textContent()).toBe("Saved.");
     expect(
@@ -4506,7 +4515,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const page = await browser.newPage();
     await signIn(page);
     await page.goto(site.base + `/admin/pages/${id}`);
-    await page.getByText("Cara has this page open too").waitFor();
+    await page.getByText("Cara is also editing").waitFor();
     // Anna can still change and save it.
     await page.locator("[contenteditable=true]").first().click();
     await page.keyboard.type("Anna was here");
@@ -4556,8 +4565,18 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await addPageNamed(page, `Check ${width}`);
       await page.locator("[contenteditable=true]").first().click();
       await page.keyboard.type("text");
-      await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
+      if (width < 761) {
+        // On a phone, Save draft is behind the arrow beside Publish.
+        await page.getByRole("button", { name: "More ways to save" }).click();
+        await page.getByRole("menuitem", { name: "Save draft" }).click();
+      } else await page.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
       await expect.poll(() => versions(page).textContent()).toContain("1 saved version.");
+      // On a phone the page's settings, with Move to trash, open as a sheet from the writing tools.
+      if (width < 761)
+        await page
+          .getByRole("navigation", { name: "Writing tools" })
+          .getByRole("button", { name: "Settings for this page" })
+          .click();
       await page.getByRole("button", { name: "Move to trash" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
       await page.waitForURL("**/admin/pages");
@@ -4582,6 +4601,11 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
           await page.goto(site.base + "/admin/pages");
           await page.getByRole("link", { name: `Check ${width}` }).click();
           await page.getByRole("heading", { name: `Edit: Check ${width}`, level: 1 }).waitFor();
+          if (width < 761)
+            await page
+              .getByRole("navigation", { name: "Writing tools" })
+              .getByRole("button", { name: "Settings for this page" })
+              .click();
           await openCopies(page);
           await copies(page).first().getByRole("button", { name: "Compare" }).click();
           await page.getByRole("region", { name: "Compare with this copy" }).waitFor();
@@ -5818,7 +5842,14 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       });
       const pageId = ((await created.json()) as { id: string }).id;
       await page.goto(site.base + `/admin/pages/${pageId}`);
-      await page.getByRole("button", { name: "Insert image from the library" }).click();
+      // On a phone the text toolbar is tucked away; the picture button of the writing tools opens the same window.
+      await (
+        width < 761
+          ? page
+              .getByRole("navigation", { name: "Writing tools" })
+              .getByRole("button", { name: "Add a picture" })
+          : page.getByRole("button", { name: "Insert image from the library" })
+      ).click();
       await page.getByRole("dialog").waitFor();
       await page.getByRole("dialog").getByRole("option").first().waitFor();
       expect(await violations(page), `picker ${width}px`).toEqual([]);
@@ -7928,7 +7959,7 @@ describe.skipIf(!findBrowser())(
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
-      await openSection(page, "Search engines");
+      await openSection(page, "Search and sharing");
       await page
         .getByText("Empty: a description is made from the first words of the page.")
         .waitFor();
@@ -8008,7 +8039,7 @@ describe.skipIf(!findBrowser())(
       await page
         .getByRole("heading", { name: "Edit: Sourdough for beginners", level: 1 })
         .waitFor();
-      await openSection(page, "Search engines");
+      await openSection(page, "Search and sharing");
       await expect
         .poll(async () => {
           if (
@@ -10070,7 +10101,7 @@ describe.skipIf(!findBrowser())(
       await context.close();
     });
 
-    test("PB-80: a new page opens in the layout editor unless the writing editor is chosen; a new post opens in the writing editor", async () => {
+    test("PB-80: a new page opens in the writing editor unless the layout editor is chosen; a new post opens in the writing editor", async () => {
       const page = await signedIn(owner);
       const add = async (kind: "pages" | "posts", title: string, start?: string) => {
         await page.goto(`${site.base}/admin/${kind}`);
@@ -10083,10 +10114,10 @@ describe.skipIf(!findBrowser())(
       };
       const layout = page.getByRole("region", { name: "Blocks on this page" });
       await add("pages", "Default editor page");
-      await layout.waitFor();
-      await add("pages", "Writing editor page", "writing");
       await page.locator("[contenteditable=true]").first().waitFor();
       expect(await layout.count()).toBe(0);
+      await add("pages", "Layout editor page", "layout");
+      await layout.waitFor();
       await add("posts", "Default editor post");
       await page.locator("[contenteditable=true]").first().waitFor();
       expect(await layout.count()).toBe(0);
@@ -10841,6 +10872,7 @@ describe.skipIf(!findBrowser())(
 
       const made = await call(page, "POST", "/api/admin/entries", {
         type: "page",
+        editor: "layout",
         title: "Plugin page",
       });
       const id = String(made.json!["id"]);
@@ -11768,6 +11800,7 @@ describe.skipIf(!findBrowser())(
       expect(installed.status, JSON.stringify(installed.json)).toBe(200);
       const made = await call(page, "POST", "/api/admin/entries", {
         type: "page",
+        editor: "layout",
         title: "Builder",
       });
       const id = String(made.json!["id"]);
@@ -11854,6 +11887,7 @@ describe.skipIf(!findBrowser())(
       expect(installed.status, JSON.stringify(installed.json)).toBe(200);
       const made = await call(page, "POST", "/api/admin/entries", {
         type: "page",
+        editor: "layout",
         title: "Offers",
       });
       const id = String(made.json!["id"]);
@@ -14462,7 +14496,7 @@ describe.skipIf(!findBrowser())(
         (await db.run("select id from entries where slug = 'about'"))[0]!["id"],
       );
       await page.goto(site.base + `/admin/pages/${aboutId}`);
-      const box = page.getByRole("region", { name: "Template" });
+      const box = page.getByRole("region", { name: "Page layout" });
       await box.getByLabel("How this page is laid out").selectOption({ label: "Landing page" });
       await saveEditor(page, "layout");
       expect(await axeViolations(page)).toEqual([]);
@@ -14506,10 +14540,10 @@ describe.skipIf(!findBrowser())(
       expect(await nav.getByRole("button", { name: /^Landing page/ }).count()).toBe(0);
       // With nothing to choose, the page's Layout box is gone.
       await page.goto(site.base + `/admin/pages/${aboutId}`);
-      await openSection(page, "Search engines");
+      await openSection(page, "Search and sharing");
       await page.getByLabel("Description for search results and link previews").waitFor();
       await page.waitForLoadState("networkidle");
-      expect(await page.getByRole("region", { name: "Template" }).count()).toBe(0);
+      expect(await page.getByRole("region", { name: "Page layout" }).count()).toBe(0);
 
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
@@ -15961,6 +15995,7 @@ describe.skipIf(!findBrowser())(
       const editor = `${site.base}/admin/posts/${String(made.json!["id"])}`;
       const checkPanel = () => page.getByText("Accessibility check", { exact: true }).count();
       await page.goto(editor);
+      await page.getByRole("tab", { name: "Check", exact: true }).click();
       await page.getByText("Accessibility check", { exact: true }).waitFor();
       await page.goto(site.base + "/admin/settings/writing");
       await interactive(page);
@@ -17507,7 +17542,7 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
 
     // Hide from site search, in the SEO box of the page.
     await page.goto(site.base + `/admin/pages/${String(about["id"])}`);
-    await openSection(page, "Search engines");
+    await openSection(page, "Search and sharing");
     await tick(page, "Hide from site search");
     await saveEditor(page, "seo");
     expect(await search("q=" + encodeURIComponent(title))).not.toContain('href="/about"');

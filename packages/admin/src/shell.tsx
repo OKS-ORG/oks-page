@@ -412,7 +412,7 @@ export function ShellScreen({
       )}
       {tabs ? <TabStrip {...tabs} /> : null}
       <main id="main" tabIndex={-1}>
-        {trail.length > 0 ? (
+        {trail.length > 0 && !ownBar ? (
           <div className="oks-trail">
             <Breadcrumbs separator="›">
               {trail.map((b) => (

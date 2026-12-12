@@ -7,9 +7,9 @@ import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
 import { Alert, Button, Tab, Tabs, TextField } from "oks-ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Block } from "oks-ui";
+import type { EditorTools } from "@oks-page/admin/entry-editor";
 import {
   AutosaveStatus,
-  EditingNotice,
   UnsavedCopyBanner,
   useAutosave,
   useEditingNotice,
@@ -25,13 +25,15 @@ import { useEntryExtras } from "./entry-extras";
 import { EntryFields } from "./entry-fields";
 import {
   CategoriesSection,
+  CoverImage,
   ExcerptSection,
   FeaturedImageSection,
   SearchEnginesSection,
   TagsSection,
   TemplateSection,
 } from "./entry-panel-sections";
-import { ClosedSection } from "./panel-section";
+import { ClosedSection, PanelSection } from "./panel-section";
+import { EditorIcon } from "./editor-icons";
 import { EntryStatusPanel } from "./entry-status-panel";
 import { alignBlock, BlockSettings } from "./entry-block-settings";
 import { EditorBar, type PaperSize } from "./editor-bar";
@@ -99,7 +101,50 @@ export interface EntryEditScreenProps {
   fieldValues?: Record<string, unknown>;
   /** The site's time zone, or null when it is automatic (each person's own browser). */
   timeZone?: string | null;
+  /** When it first went live (ISO time), or null. */
+  publishedAt?: string | null;
+  /** The menus that link to this page ("Header menu"), for the panel's read-only Menus line. */
+  menus?: string[];
 }
+
+/** How many words the blocks hold (the footer of the writing editor). */
+function wordsIn(blocks: unknown): number {
+  let count = 0;
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      const node = value as {
+        type?: unknown;
+        text?: unknown;
+        content?: unknown;
+        children?: unknown;
+      };
+      if (node.type === "text" && typeof node.text === "string")
+        count += node.text.split(/\s+/).filter(Boolean).length;
+      walk(node.content);
+      walk(node.children);
+    }
+  };
+  walk(blocks);
+  return count;
+}
+
+const BLOCK_WORDS: Record<string, string> = {
+  paragraph: "Paragraph",
+  heading: "Heading",
+  bulletListItem: "List",
+  numberedListItem: "Numbered list",
+  checkListItem: "Checklist",
+  quote: "Quote",
+  image: "Picture",
+  video: "Video",
+  file: "File",
+  table: "Table",
+  codeBlock: "Code",
+  callout: "Note",
+  divider: "Divider",
+};
+const blockWord = (type: string): string => BLOCK_WORDS[type] ?? "Block";
 
 interface SaveReply {
   revision?: number;
@@ -349,11 +394,20 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   // The panel's tab, and the block the writer is in (the "Selected block" tab).
   const [sideTab, setSideTab] = useState("entry");
   const [chosen, setChosen] = useState<Block | null>(null);
+  // The settings panel beside the writing (its switch in the top bar), and on a phone the sheet it opens in.
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [sheet, setSheet] = useState(false);
+  // On a phone the text tools stay hidden until "Text style" is pressed (the board's phone bar).
+  const [formatting, setFormatting] = useState(false);
+  // The writing editor's tools (undo, redo, add a block, pick a picture), handed over when it draws.
+  const tools = useRef<EditorTools | null>(null);
   // The first tab is named after what is edited: "Post", "Page", or the singular of a content type's list.
   const kindName = props.listLabel.replace(/ies$/, "y").replace(/s$/, "");
   // Autosave: a counter that goes up with every change, and the latest content to send.
   const [changes, setChanges] = useState(0);
   const blocksNow = useRef(props.blocks);
+  // The footer's word count, kept with each change of the writing.
+  const [words, setWords] = useState(() => wordsIn(props.blocks));
   // The editor's way to replace its content, kept for the buttons outside it (the accessibility check).
   const replaceBlocksNow = useRef<((blocks: Block[]) => void) | null>(null);
   const typed = useRef({ title, slugPart });
@@ -471,8 +525,39 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     return send(blocksNow.current, false);
   };
 
-  // The settings of the page beside the writing, in the board's order; in the layout editor they sit under the settings
-  // of the block.
+  // The Check tab (the layout editor keeps it in its panel): the accessibility check, when Settings › Writing has it on.
+  const checks = props.checkAccessibility ? (
+    <EntryAccessibility
+      blocks={blocksNow.current}
+      onMarkDecorative={(blockId) =>
+        replaceBlocksNow.current?.(
+          markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
+        )
+      }
+    />
+  ) : (
+    <p className="oks-side-quiet-note">
+      The accessibility check is off. It can be turned on in Settings › Writing.
+    </p>
+  );
+  // Ctrl+S (⌘S) saves what is on the screen and keeps its status: it never publishes a draft or takes a page off the site.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "s" || !(event.ctrlKey || event.metaKey) || event.altKey)
+        return;
+      event.preventDefault();
+      if (!saving) void act({ label: "Save", target: saved });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const layout = props.editor === "layout";
+  const isPage = props.showTerms !== true;
+  const menus = props.menus ?? [];
+  // The settings of the page, in the board's order (page-editor.html): Publishing, Address, Menus, Search and sharing,
+  // Page layout; then, closed, what the board does not draw (the founder's choice of 30 November 2026). In the layout
+  // editor they sit under the settings of the block.
   const panel = (
     <>
       <EntryStatusPanel
@@ -484,65 +569,67 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         publishAt={scheduledAt}
         onPublishAt={setScheduledAt}
         timeZone={props.timeZone ?? null}
+        publishedAt={props.publishedAt ?? null}
       />
-      {props.showTerms ? <FeaturedImageSection extras={extras} closed={false} /> : null}
-      <section className="oks-side-card">
-        <h2>Web address</h2>
+      {/* The writing editor shows a page's picture on the paper, as the board draws it. */}
+      {props.showTerms || layout ? <FeaturedImageSection extras={extras} closed={false} /> : null}
+      <PanelSection title="Address">
         <TextField
           className="oks-side-unlabelled oks-side-address"
           name="slug"
           label="Web address"
-          // The start slot holds the type's part of the address, as the board draws it (/blog/).
-          startIcon={<span>{`/${props.prefix}`}</span>}
+          // The site and the type's part of the address go before it, as the board draws it.
+          prefix={`${props.siteHost}/${props.prefix}`}
           required
           value={slugPart}
           onChange={setSlugPart}
         />
-      </section>
+      </PanelSection>
       {props.showTerms ? (
         <>
           <CategoriesSection extras={extras} />
           <TagsSection extras={extras} />
         </>
       ) : (
-        <>
-          <TemplateSection extras={extras} closed={false} />
-          <FeaturedImageSection extras={extras} closed={false} />
-        </>
+        <PanelSection title="Menus">
+          {/* Read only: menus are changed in Menus (founder, 9 Dec 2026). */}
+          <a className="oks-side-menus" href="/admin/menus">
+            <EditorIcon name="menu" />
+            <span className="oks-side-menus-words">
+              <strong>{menus.length > 0 ? `In ${menus.join(" and ")}` : "Not in any menu"}</strong>
+              <small>
+                {menus.length > 0
+                  ? "Change where it shows in Menus."
+                  : "Visitors reach it through links and search."}
+              </small>
+            </span>
+            <span className="oks-side-go">
+              Open Menus
+              <EditorIcon name="right" />
+            </span>
+          </a>
+        </PanelSection>
       )}
-      {props.prefix !== "" ? <ExcerptSection extras={extras} /> : null}
       <SearchEnginesSection extras={extras} />
+      {isPage ? <TemplateSection extras={extras} closed={false} /> : null}
+      {props.prefix !== "" ? <ExcerptSection extras={extras} /> : null}
       <EntryRevisions
         id={props.id}
         revision={revisionNo}
         timeZone={props.timeZone ?? null}
         me={props.me}
       />
-      {/* What the boards do not draw follows, closed (the founder's choice). */}
       {props.showTerms ? <TemplateSection extras={extras} closed /> : null}
       <EntryFields defs={defs} values={values} onChange={setValues} />
-      {props.checkAccessibility ? (
-        <EntryAccessibility
-          blocks={blocksNow.current}
-          onMarkDecorative={(blockId) =>
-            replaceBlocksNow.current?.(
-              markDecorative(blocksNow.current as { id: string }[], blockId) as Block[],
-            )
-          }
-        />
-      ) : null}
+      {layout && props.checkAccessibility ? checks : null}
       <EntryPreview id={props.id} />
       <ClosedSection title="Editor">
         <p>
-          {props.editor === "layout"
+          {layout
             ? "Designed in the layout editor."
             : "Simple page: written in the writing editor."}
         </p>
-        <EditorSwitch
-          id={props.id}
-          to={props.editor === "layout" ? "writing" : "layout"}
-          save={saveAsIs}
-        />
+        <EditorSwitch id={props.id} to={layout ? "writing" : "layout"} save={saveAsIs} />
       </ClosedSection>
       <div className="oks-side-foot">
         <AutosaveStatus savedAt={keptAt} timeZone={props.timeZone ?? null} />
@@ -554,50 +641,68 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       </div>
     </>
   );
-  // The writing editor's panel has two tabs, as the board draws them: the page or post, and the block being written.
-  const side =
-    props.editor === "layout" ? (
-      <aside className="oks-edit-side" aria-label="Settings for this page">
-        {panel}
-      </aside>
-    ) : (
-      <aside className="oks-edit-side" aria-label="Settings for this page">
-        <Tabs
-          aria-label="Settings"
-          className="oks-side-tabs"
-          variant="underlined"
-          color="primary"
-          keyboardActivation="manual"
-          shouldSelectOnPressUp
-          selectedKey={sideTab}
-          onSelectionChange={(key) => setSideTab(String(key))}
+  // The writing editor's panel has the board's three tabs: the page, the block being written, and the checks.
+  const side = layout ? (
+    <aside className="oks-edit-side" aria-label="Settings for this page">
+      {panel}
+    </aside>
+  ) : (
+    <aside
+      className="oks-edit-side"
+      aria-label="Settings for this page"
+      {...(sheet ? { "data-sheet": "open" } : {})}
+    >
+      <div className="oks-side-sheet-head">
+        <span className="oks-side-grip" aria-hidden="true" />
+        <Button
+          isIconOnly
+          variant="ghost"
+          size="sm"
+          aria-label="Close settings"
+          onPress={() => setSheet(false)}
         >
-          <Tab key="entry" title={kindName}>
-            {sideTab === "entry" ? <div className="oks-side-panel">{panel}</div> : null}
-          </Tab>
-          <Tab key="block" title="Selected block">
-            {sideTab === "block" ? (
-              <div className="oks-side-panel">
-                <BlockSettings
-                  block={chosen}
-                  onAlign={(id, align) => {
-                    const next = alignBlock(blocksNow.current, id, align);
-                    replaceBlocksNow.current?.(next);
-                    blocksNow.current = next;
-                    setChanges((n) => n + 1);
-                    setChosen((block) =>
-                      block && block.id === id
-                        ? { ...block, props: { ...block.props, align } }
-                        : block,
-                    );
-                  }}
-                />
-              </div>
-            ) : null}
-          </Tab>
-        </Tabs>
-      </aside>
-    );
+          <EditorIcon name="close" />
+        </Button>
+      </div>
+      <Tabs
+        aria-label="Settings"
+        className="oks-side-tabs"
+        variant="underlined"
+        color="primary"
+        keyboardActivation="manual"
+        shouldSelectOnPressUp
+        selectedKey={sideTab}
+        onSelectionChange={(key) => setSideTab(String(key))}
+      >
+        <Tab key="entry" title={kindName}>
+          {sideTab === "entry" ? <div className="oks-side-panel">{panel}</div> : null}
+        </Tab>
+        <Tab key="block" title="Block">
+          {sideTab === "block" ? (
+            <div className="oks-side-panel">
+              <BlockSettings
+                block={chosen}
+                onAlign={(id, align) => {
+                  const next = alignBlock(blocksNow.current, id, align);
+                  replaceBlocksNow.current?.(next);
+                  blocksNow.current = next;
+                  setChanges((n) => n + 1);
+                  setChosen((block) =>
+                    block && block.id === id
+                      ? { ...block, props: { ...block.props, align } }
+                      : block,
+                  );
+                }}
+              />
+            </div>
+          ) : null}
+        </Tab>
+        <Tab key="check" title="Check">
+          {sideTab === "check" ? <div className="oks-side-panel">{checks}</div> : null}
+        </Tab>
+      </Tabs>
+    </aside>
+  );
 
   const titleField = (
     <TextField
@@ -611,7 +716,12 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   );
 
   return (
-    <div className="oks-editor">
+    <div
+      className="oks-editor"
+      data-editor={layout ? "layout" : "writing"}
+      data-panel={panelOpen ? "open" : "closed"}
+      {...(formatting ? { "data-format": "open" } : {})}
+    >
       <EditorBar
         back={{ href: props.listHref, label: props.listLabel }}
         previewHref={`/preview/${props.id}`}
@@ -621,51 +731,62 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         timeZone={props.timeZone ?? undefined}
         buttons={buttons}
         saving={saving}
-        {...(props.editor === "layout" ? {} : { size: paperSize, onSize: setPaperSize })}
+        other={otherEditor}
+        panelOpen={panelOpen}
+        onPanel={() => setPanelOpen((open) => !open)}
+        {...(layout
+          ? {}
+          : {
+              size: paperSize,
+              onSize: setPaperSize,
+              onUndo: () => tools.current?.undo(),
+              onRedo: () => tools.current?.redo(),
+            })}
         onAction={(action) => (action.confirm ? setLeaving(action) : void act(action))}
       />
-      <EditingNotice name={otherEditor} />
-      {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      {check ? (
-        <div role="alert" aria-label="Before this goes live">
-          <strong>Before this goes live</strong>
-          <ul>
-            {check.problems.map((p) => (
-              <li key={p.rule + p.message}>{p.message}</li>
-            ))}
-          </ul>
-          {check.canPublishAnyway ? (
-            <p>
-              <Button
-                color="danger"
-                onPress={() =>
-                  void send(blocksNow.current, true).then(
-                    () => setNote("Published anyway. This was written to the log."),
-                    () => undefined,
-                  )
-                }
-              >
-                Publish anyway
-              </Button>{" "}
-              <small>Only administrators can. It is written to the log.</small>
-            </p>
-          ) : (
-            <p>
-              <small>Fix these, or keep it as a draft. An administrator can publish anyway.</small>
-            </p>
-          )}
+      {problem || check || note ? (
+        <div className="oks-edit-notes">
+          {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
+          {check ? (
+            <div role="alert" aria-label="Before this goes live" className="oks-edit-check">
+              <strong>Before this goes live</strong>
+              <ul>
+                {check.problems.map((p) => (
+                  <li key={p.rule + p.message}>{p.message}</li>
+                ))}
+              </ul>
+              {check.canPublishAnyway ? (
+                <p>
+                  <Button
+                    color="danger"
+                    onPress={() =>
+                      void send(blocksNow.current, true).then(
+                        () => setNote("Published anyway. This was written to the log."),
+                        () => undefined,
+                      )
+                    }
+                  >
+                    Publish anyway
+                  </Button>{" "}
+                  <small>Only administrators can. It is written to the log.</small>
+                </p>
+              ) : (
+                <p>
+                  <small>
+                    Fix these, or keep it as a draft. An administrator can publish anyway.
+                  </small>
+                </p>
+              )}
+            </div>
+          ) : null}
+          {note ? <p role="status">{note}</p> : null}
         </div>
       ) : null}
-      {note ? <p role="status">{note}</p> : null}
-      <div className="oks-edit" data-editor={props.editor === "layout" ? "layout" : "writing"}>
+      <div className="oks-edit" data-editor={layout ? "layout" : "writing"}>
         <div className="oks-edit-main">
-          <div
-            className={props.editor === "layout" ? "oks-layout-wrap" : "oks-paper"}
-            data-size={paperSize}
-          >
-            {/* In the writing editor the title sits under the floating toolbar, as the board has it. */}
-            {props.editor === "layout" ? titleField : null}
-            {props.editor === "layout" ? (
+          <div className={layout ? "oks-layout-wrap" : "oks-paper"} data-size={paperSize}>
+            {layout ? titleField : null}
+            {layout ? (
               <LayoutEditor
                 label="Content"
                 side={side}
@@ -685,81 +806,160 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                   saveNow.current = save;
                 }}
                 toolbar={
-                  <>
-                    <UnsavedCopyBanner
-                      copy={unsaved}
-                      timeZone={props.timeZone ?? null}
-                      onBringBack={(copy) => {
-                        setTitle(copy.title);
-                        replaceBlocksNow.current?.(copy.blocks);
-                        blocksNow.current = copy.blocks;
-                        forgetUnsaved();
-                      }}
-                      onThrowAway={() => {
-                        forgetUnsaved();
-                        void request(`/api/admin/entries/${props.id}/autosave`, {
-                          method: "DELETE",
-                        });
-                      }}
-                    />
-                  </>
+                  <UnsavedCopyBanner
+                    copy={unsaved}
+                    timeZone={props.timeZone ?? null}
+                    onBringBack={(copy) => {
+                      setTitle(copy.title);
+                      replaceBlocksNow.current?.(copy.blocks);
+                      blocksNow.current = copy.blocks;
+                      forgetUnsaved();
+                    }}
+                    onThrowAway={() => {
+                      forgetUnsaved();
+                      void request(`/api/admin/entries/${props.id}/autosave`, {
+                        method: "DELETE",
+                      });
+                    }}
+                  />
                 }
               />
             ) : (
-              <>
-                <EntryEditor
-                  label="Content"
-                  initialBlocks={props.blocks}
-                  onImageUpload={uploadForEditor}
-                  onFileUpload={uploadForEditor}
-                  onVideoUpload={uploadForEditor}
-                  onBlocksChange={(next) => {
-                    blocksNow.current = next;
-                    setChanges((n) => n + 1);
-                  }}
-                  savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
-                  picturePicker={(isOpen, close, insert) => (
-                    <LibraryPicture isOpen={isOpen} onClose={close} insertImage={insert} />
-                  )}
-                  toolbar={({ insertBlocks, replaceBlocks }) => {
-                    replaceBlocksNow.current = replaceBlocks;
-                    return (
-                      <>
-                        <InsertSection
-                          sections={props.savedSections ?? []}
-                          insertBlocks={insertBlocks}
-                        />
-                        <UnsavedCopyBanner
-                          copy={unsaved}
-                          timeZone={props.timeZone ?? null}
-                          onBringBack={(copy) => {
-                            setTitle(copy.title);
-                            replaceBlocks(copy.blocks);
-                            forgetUnsaved();
-                          }}
-                          onThrowAway={() => {
-                            forgetUnsaved();
-                            void request(`/api/admin/entries/${props.id}/autosave`, {
-                              method: "DELETE",
-                            });
-                          }}
-                        />
-                      </>
-                    );
-                  }}
-                  onSave={(blocks) => send(blocks, false)}
-                  registerSave={(save) => {
-                    saveNow.current = save;
-                  }}
-                  onSelectedBlock={setChosen}
-                  head={titleField}
-                />
-              </>
+              <EntryEditor
+                label="Content"
+                initialBlocks={props.blocks}
+                onImageUpload={uploadForEditor}
+                onFileUpload={uploadForEditor}
+                onVideoUpload={uploadForEditor}
+                onBlocksChange={(next) => {
+                  blocksNow.current = next;
+                  setWords(wordsIn(next));
+                  setChanges((n) => n + 1);
+                }}
+                savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
+                picturePicker={(isOpen, close, insert) => (
+                  <LibraryPicture isOpen={isOpen} onClose={close} insertImage={insert} />
+                )}
+                toolbar={(editorTools) => {
+                  tools.current = editorTools;
+                  replaceBlocksNow.current = editorTools.replaceBlocks;
+                  return (
+                    <>
+                      <InsertSection
+                        sections={props.savedSections ?? []}
+                        insertBlocks={editorTools.insertBlocks}
+                      />
+                      <UnsavedCopyBanner
+                        copy={unsaved}
+                        timeZone={props.timeZone ?? null}
+                        onBringBack={(copy) => {
+                          setTitle(copy.title);
+                          editorTools.replaceBlocks(copy.blocks);
+                          forgetUnsaved();
+                        }}
+                        onThrowAway={() => {
+                          forgetUnsaved();
+                          void request(`/api/admin/entries/${props.id}/autosave`, {
+                            method: "DELETE",
+                          });
+                        }}
+                      />
+                    </>
+                  );
+                }}
+                onSave={(blocks) => send(blocks, false)}
+                registerSave={(save) => {
+                  saveNow.current = save;
+                }}
+                onSelectedBlock={setChosen}
+                head={
+                  <>
+                    {isPage ? <CoverImage extras={extras} /> : null}
+                    {titleField}
+                  </>
+                }
+              />
             )}
           </div>
         </div>
-        {props.editor === "layout" ? null : side}
+        {layout ? null : side}
       </div>
+      {layout ? null : (
+        <>
+          <footer className="oks-edit-stat">
+            <span>
+              <b>{words}</b> {words === 1 ? "word" : "words"}
+            </span>
+            <span>
+              <b>{`${Math.max(1, Math.round(words / 200))} min`}</b> read
+            </span>
+            {chosen ? <span>{blockWord(chosen.type)}</span> : null}
+            <span className="oks-edit-keys">
+              <span>
+                <kbd>/</kbd> insert
+              </span>
+              <span>
+                <kbd>Ctrl</kbd> <kbd>S</kbd> save
+              </span>
+              <span>
+                <kbd>Ctrl</kbd> <kbd>K</kbd> search
+              </span>
+            </span>
+          </footer>
+          {/* On a phone: the tools a writer needs, at the bottom (the founder's "Writing and quick edits", 9 Dec). */}
+          <nav className="oks-edit-mbar" aria-label="Writing tools">
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Add a paragraph"
+              onPress={() => tools.current?.addBlock(chosen?.id)}
+            >
+              <EditorIcon name="plus" />
+            </Button>
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Text style"
+              aria-pressed={formatting}
+              onPress={() => setFormatting((open) => !open)}
+            >
+              <EditorIcon name="type" />
+            </Button>
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Add a picture"
+              onPress={() => tools.current?.pickPicture()}
+            >
+              <EditorIcon name="photo" />
+            </Button>
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Settings for this page"
+              onPress={() => setSheet(true)}
+            >
+              <EditorIcon name="settings" />
+            </Button>
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Preview"
+              href={`/preview/${props.id}`}
+              target="_blank"
+            >
+              <EditorIcon name="eye" />
+            </Button>
+          </nav>
+          {sheet ? (
+            <Button
+              className="oks-side-backdrop"
+              aria-label="Close settings"
+              onPress={() => setSheet(false)}
+            />
+          ) : null}
+        </>
+      )}
       <Modal
         isOpen={leaving !== null}
         onClose={() => setLeaving(null)}

@@ -111,6 +111,12 @@ export interface EditorTools {
   insertBlocks: (blocks: Block[]) => void;
   /** Puts other content into the editor (for example an unsaved copy the writer chose to bring back). */
   replaceBlocks: (blocks: Block[]) => void;
+  undo: () => void;
+  redo: () => void;
+  /** Adds a paragraph after a block (or at the end) and puts the caret in it (the phone's + button). */
+  addBlock: (afterId?: string) => void;
+  /** Opens the library's window for a picture, which goes at the end (the phone's picture button). */
+  pickPicture: () => void;
 }
 
 type Status =
@@ -163,6 +169,14 @@ export function EntryEditor({
   };
   registerSave?.(save);
   const tools: EditorTools = {
+    undo: () => editor.current?.undo(),
+    redo: () => editor.current?.redo(),
+    addBlock: (afterId) => editor.current?.insertBlock("paragraph", afterId),
+    pickPicture: () => {
+      if (!picturePicker) return;
+      pictureAfter.current = null;
+      setPicking(true);
+    },
     replaceBlocks: (next) => {
       editor.current?.setBlocks(next);
       setBlocks(next);

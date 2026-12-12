@@ -30,12 +30,15 @@ export function ClosedSection({
   title,
   startsOpen = false,
   note,
+  after,
   children,
 }: {
   title: string;
   startsOpen?: boolean;
   /** Shown after the name, also while closed ("2 to look at"). */
   note?: string;
+  /** Shown under the heading whether open or closed (a short note). */
+  after?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -45,6 +48,7 @@ export function ClosedSection({
           <div className="oks-side-body">{children}</div>
         </AccordionItem>
       </Accordion>
+      {after}
     </section>
   );
 }

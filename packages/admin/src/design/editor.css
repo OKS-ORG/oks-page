@@ -1,0 +1,913 @@
+/* ---------- The page and post editors (page-editor.html, post-editor.html; approved 9-10 Dec 2026) ----------
+   A bar of its own across the top (the side menu and header step aside), the writing on white paper in the grey canvas,
+   the settings panel on the right, a strip of counts at the bottom. On a phone: the bar, the paper, a row of tools at
+   the bottom, and the settings in a sheet. */
+.oks-admin {
+  --oks-paper-font: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+.oks-admin .oks-shell-body[data-bar="own"] > main {
+  padding: 0;
+  max-width: none;
+  min-height: 100vh;
+}
+.oks-admin .oks-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-ed-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* The bar */
+.oks-admin .oks-editbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--oks-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 20px;
+  background: var(--oks-color-surface);
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-editbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+  color: var(--oks-color-fg);
+  font: var(--oks-type-label);
+  font-size: 14px;
+  text-decoration: none;
+}
+.oks-admin .oks-editbar-back:hover {
+  background: var(--oks-color-surface-hover);
+}
+.oks-admin .oks-editbar-line {
+  width: 1px;
+  height: 24px;
+  background: var(--oks-color-border);
+  flex: none;
+}
+.oks-admin .oks-editbar-doc {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.oks-admin .oks-editbar-doc h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-editbar-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-editbar-dot,
+.oks-admin .oks-side-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--oks-color-warning-500);
+  flex: none;
+}
+.oks-admin [data-status="published"] > .oks-editbar-dot,
+.oks-admin .oks-side-dot[data-status="published"] {
+  background: var(--oks-color-success-600);
+}
+.oks-admin [data-status="scheduled"] > .oks-editbar-dot,
+.oks-admin [data-status="pending"] > .oks-editbar-dot,
+.oks-admin [data-status="private"] > .oks-editbar-dot,
+.oks-admin .oks-side-dot[data-status="scheduled"],
+.oks-admin .oks-side-dot[data-status="pending"],
+.oks-admin .oks-side-dot[data-status="private"] {
+  background: var(--oks-color-primary);
+}
+.oks-admin .oks-editbar-history {
+  display: flex;
+  gap: 2px;
+}
+.oks-admin .oks-editbar .oksButton[data-variant="ghost"] {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-editbar-grow {
+  flex: 1;
+}
+.oks-admin .oks-editbar-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-editbar-who small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-editbar .oksButton {
+  flex: none;
+  white-space: nowrap;
+}
+.oks-admin .oks-editbar-split {
+  flex: none;
+}
+.oks-admin .oks-editbar-arrow {
+  border-inline-start: 1px solid rgb(255 255 255 / 30%);
+}
+
+/* The writing area and the panel */
+.oks-admin .oks-edit-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+.oks-admin .oks-edit-check {
+  padding: 16px;
+  border: 1px solid var(--oks-color-danger-200);
+  border-radius: 12px;
+  background: var(--oks-color-danger-50);
+}
+.oks-admin .oks-edit-check ul {
+  margin: 8px 0;
+}
+.oks-admin .oks-edit[data-editor="writing"] {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
+}
+.oks-admin .oks-editor[data-panel="closed"] .oks-edit[data-editor="writing"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.oks-admin .oks-editor[data-panel="closed"] .oks-edit-side {
+  display: none;
+}
+.oks-admin .oks-edit[data-editor="writing"] .oks-edit-main {
+  padding: 36px 48px 80px;
+  min-width: 0;
+}
+.oks-admin .oks-paper {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px 64px 56px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  min-height: 70vh;
+}
+.oks-admin .oks-paper[data-size="tablet"] {
+  max-width: 600px;
+  padding-inline: 40px;
+}
+.oks-admin .oks-paper[data-size="phone"] {
+  max-width: 390px;
+  padding: 24px 20px 32px;
+}
+
+/* The cover picture and the title on the paper */
+.oks-admin .oks-cover {
+  position: relative;
+  height: 220px;
+  margin-bottom: 28px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.oks-admin .oks-cover-tools {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+.oks-admin .oks-cover-tools .oksButton {
+  background: rgb(255 255 255 / 92%);
+  color: var(--oks-color-neutral-700);
+  border-color: transparent;
+}
+.oks-admin .oks-cover-add {
+  margin: -8px 0 12px -12px;
+}
+.oks-admin .oks-cover-add .oksButton {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-title-field label,
+.oks-admin .oks-title-field .oksTextFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.oks-admin .oks-title-field .oksTextFieldWrapper,
+.oks-admin .oks-title-field [data-slot="input-wrapper"] {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+}
+.oks-admin .oks-paper .oks-title-field input {
+  font-family: var(--oks-paper-font);
+  font-size: 40px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--oks-color-fg);
+  height: auto;
+  padding: 0;
+}
+.oks-admin .oks-paper .oks-title-field {
+  margin-bottom: 14px;
+}
+
+/* The writing itself: the board's serif, sizes and spacing */
+.oks-admin .oks-paper .oksTextEditor,
+.oks-admin .oks-paper [contenteditable="true"] {
+  font-family: var(--oks-paper-font);
+  font-size: 18px;
+  line-height: 1.7;
+  color: var(--oks-color-neutral-700);
+}
+.oks-admin .oks-paper [contenteditable="true"] h1,
+.oks-admin .oks-paper [contenteditable="true"] h2,
+.oks-admin .oks-paper [contenteditable="true"] h3 {
+  font-family: var(--oks-paper-font);
+  color: var(--oks-color-fg);
+  line-height: 1.25;
+}
+.oks-admin .oks-paper [contenteditable="true"] h2 {
+  font-size: 26px;
+}
+.oks-admin .oks-paper [contenteditable="true"] h3 {
+  font-size: 21px;
+}
+
+/* oks-ui's text editor on the paper: no frame of its own, its toolbar a floating bar at the top, the blocks in line with
+   the title and their handles in the margin. */
+.oks-admin .oks-paper .text-editor-label,
+.oks-admin .oks-side-unlabelled .oksTextFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.oks-admin .oks-paper .text-editor {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+/* Undo and redo are in the top bar (the board's), so the toolbar's own pair and its line before them go. */
+.oks-admin .oks-paper .text-editor-toolbar [aria-label="Undo"],
+.oks-admin .oks-paper .text-editor-toolbar [aria-label="Redo"],
+.oks-admin .oks-paper .text-editor-toolbar .toolbar-separator:has(+ [aria-label="Undo"]) {
+  display: none;
+}
+.oks-admin .oks-paper .text-editor-toolbar .toolbar-btn,
+.oks-admin .oks-paper .text-editor-toolbar .oks-tool.oksButton {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}
+.oks-admin .oks-paper .text-editor-toolbar .toolbar-block-select {
+  width: 100px;
+}
+.oks-admin .oks-paper .text-editor-toolbar .oks-tool-add.oksButton {
+  padding: 0 10px;
+}
+/* A block's own tools float at its end instead of taking a column from the words. */
+.oks-admin .oks-paper .block-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  background: var(--oks-color-surface);
+  border-radius: 8px;
+}
+.oks-admin .oks-paper .text-editor-toolbar {
+  position: sticky;
+  top: 76px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: visible;
+  margin: -24px -16px 24px;
+  padding: 4px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  box-shadow: var(--oks-shadow-md);
+}
+.oks-admin .oks-paper .oks-title-field .oksTextFieldControl {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  height: auto;
+  min-height: 0;
+}
+.oks-admin .oks-paper .oks-title-field .oksTextFieldInputSlot,
+.oks-admin .oks-paper .oks-title-field input {
+  padding: 0;
+}
+.oks-admin .oks-paper .text-editor-blocks {
+  padding: 0;
+}
+.oks-admin .oks-paper .text-editor-blocks,
+.oks-admin .oks-paper .text-editor-row,
+.oks-admin .oks-paper .text-editor-block-content,
+.oks-admin .oks-paper .text-editor-block-content [contenteditable="true"] {
+  max-width: none;
+}
+.oks-admin .oks-paper .text-editor-row {
+  position: relative;
+  padding: 0;
+  margin: 0 0 18px;
+}
+.oks-admin .oks-paper .text-editor-block-content {
+  padding: 0;
+}
+.oks-admin .oks-paper .block-drag-handle {
+  position: absolute;
+  left: -36px;
+  top: 4px;
+}
+.oks-admin .oks-paper .block-paragraph {
+  margin: 0;
+}
+.oks-admin .oks-paper .block-heading {
+  margin: 12px 0 -6px;
+  font-weight: 700;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-paper .block-heading.heading-level-1 {
+  font-size: 32px;
+}
+.oks-admin .oks-paper .block-heading.heading-level-2 {
+  font-size: 26px;
+}
+.oks-admin .oks-paper .block-heading.heading-level-3 {
+  font-size: 21px;
+}
+
+/* The tools in the toolbar (editor-tools.tsx) and the Add a block window (the board's insert menu) */
+.oks-admin .oks-tool-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.oks-admin .oks-tools,
+.oks-admin .oks-tool-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.oks-admin .oks-tool.oksButton {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-tool-add.oksButton {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  gap: 6px;
+}
+.oks-admin .oks-tools-start {
+  position: relative;
+}
+.oks-admin .oks-add-panel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: var(--oks-z-dropdown);
+  width: 340px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 8px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 14px;
+  box-shadow: var(--oks-shadow-lg);
+  font-family: var(--oks-font-sans);
+}
+.oks-admin .oks-add-search {
+  margin-bottom: 4px;
+}
+.oks-admin .oks-add-search .oksTextFieldLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.oks-admin .oks-add-group {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oks-color-fg-subtle);
+}
+.oks-admin .oks-add-grid {
+  display: grid;
+  gap: 2px;
+}
+.oks-admin .oks-add-item.oksButton {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  justify-items: start;
+  align-items: center;
+  height: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: start;
+  white-space: normal;
+}
+.oks-admin .oks-add-item .oksButtonStartContent {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 9px;
+  background: var(--oks-color-surface);
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-add-item .oksButtonLabel {
+  display: contents;
+}
+.oks-admin .oks-add-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-add-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-add-none {
+  margin: 8px 10px;
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-tool-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-tool-hint:empty {
+  display: none;
+}
+
+/* Who can see it: two boxes, the chosen one outlined (the board's Public and Private) */
+.oks-admin .oks-side-who.oksSegmentedControl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+}
+.oks-admin .oks-side-who .oksSegmentedThumb {
+  display: none;
+}
+.oks-admin .oks-side-who .oksSegmentedOption {
+  justify-content: flex-start;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--oks-color-border-input);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+  font-size: 13px;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-side-who .oksSegmentedOption[aria-checked="true"] {
+  border-color: var(--oks-color-primary);
+  box-shadow: 0 0 0 3px var(--oks-color-primary-soft);
+  font-weight: 600;
+}
+.oks-admin .oks-side-who .oksSegmentedOptionIcon {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-who [aria-checked="true"] .oksSegmentedOptionIcon {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-side-who .oks-ed-icon {
+  width: 18px;
+  height: 18px;
+}
+.oks-admin .oks-side-tabs .oksTabsTab {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.oks-admin .oks-side-address .oksTextFieldControl {
+  height: 40px;
+}
+
+/* The panel */
+.oks-admin .oks-edit-side {
+  background: var(--oks-color-surface);
+  border-inline-start: 1px solid var(--oks-color-border);
+  min-width: 0;
+  overflow: auto;
+}
+.oks-admin .oks-edit[data-editor="writing"] .oks-edit-side {
+  position: sticky;
+  top: 64px;
+  height: calc(100vh - 64px - 40px);
+}
+.oks-admin .oks-side-sheet-head {
+  display: none;
+}
+.oks-admin .oks-side-tabs [role="tablist"] {
+  padding: 12px 16px 0;
+  border-bottom: 1px solid var(--oks-color-border);
+  gap: 4px;
+}
+.oks-admin .oks-side-card {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-side-card h2,
+.oks-admin .oks-side-head h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oks-admin .oks-side-closed {
+  padding: 4px 8px;
+}
+.oks-admin .oks-side-closed .oksAccordionTrigger {
+  --oks-accordion-pad-x: 12px;
+  --oks-accordion-pad-y: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-side-info {
+  display: flex;
+  gap: 10px;
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-info .oks-ed-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-facts {
+  margin: 0;
+}
+.oks-admin .oks-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.oks-admin .oks-facts dt {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-facts dd {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.oks-admin .oks-side-label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-value {
+  margin: 0;
+  font-size: 13px;
+}
+.oks-admin .oks-side-quiet-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-menus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+}
+.oks-admin .oks-side-menus:hover {
+  background: var(--oks-color-surface-hover);
+}
+.oks-admin .oks-side-menus > .oks-ed-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-menus-words {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-side-menus-words strong {
+  display: block;
+  font-size: 13px;
+}
+.oks-admin .oks-side-menus-words small {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oks-color-primary-text);
+  white-space: nowrap;
+}
+.oks-admin .oks-side-go .oks-ed-icon {
+  width: 14px;
+  height: 14px;
+}
+.oks-admin .oks-side-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 24px;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-foot p {
+  margin: 0;
+}
+
+/* The strip at the bottom */
+.oks-admin .oks-edit-stat {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--oks-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 40px;
+  padding: 0 20px;
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+  background: var(--oks-color-surface);
+  border-top: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-edit-stat b {
+  color: var(--oks-color-fg);
+  font-weight: 600;
+}
+.oks-admin .oks-edit-keys {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 14px;
+}
+.oks-admin .oks-edit-stat kbd {
+  font: 500 11px var(--oks-font-sans);
+  padding: 1px 5px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 5px;
+  background: var(--oks-color-surface);
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-edit-mbar,
+.oks-admin .oks-side-backdrop {
+  display: none;
+}
+
+/* Narrower screens: the panel takes less room, then the extra words of the bar go */
+@media (max-width: 1279px) {
+  .oks-admin .oks-edit[data-editor="writing"] {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .oks-admin .oks-edit[data-editor="writing"] .oks-edit-main {
+    padding: 36px 24px 80px;
+  }
+  /* Still read out: only the face stays on the screen. */
+  .oks-admin .oks-editbar-who small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 761px) {
+  .oks-admin .oks-editbar-save[data-solo] .oks-editbar-arrow {
+    display: none;
+  }
+  .oks-admin .oks-editbar-save[data-solo] .oksButton {
+    border-radius: var(--oks-radius-lg);
+  }
+}
+@media (max-width: 1023px) {
+  .oks-admin .oks-paper {
+    padding: 40px 40px 48px;
+  }
+  .oks-admin .oks-editbar-sizes,
+  .oks-admin .oks-editbar-history,
+  .oks-admin .oks-editbar-line {
+    display: none;
+  }
+}
+
+/* A phone: the bar keeps the way back, the title and the main button; the panel opens as a sheet */
+@media (max-width: 760px) {
+  .oks-admin .oks-editbar {
+    z-index: 36;
+    height: 60px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .oks-admin .oks-editbar-back > span,
+  .oks-admin .oks-editbar-more,
+  .oks-admin .oks-editbar-panel {
+    display: none;
+  }
+  .oks-admin .oks-editbar-who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .oks-admin .oks-editbar-doc h1 {
+    font-size: 13px;
+  }
+  .oks-admin .oks-edit[data-editor="writing"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-edit[data-editor="writing"] .oks-edit-main {
+    padding: 12px 12px 88px;
+  }
+  .oks-admin .oks-paper,
+  .oks-admin .oks-paper[data-size] {
+    max-width: none;
+    padding: 20px 18px 30px;
+    border-radius: 14px;
+  }
+  .oks-admin .oks-cover {
+    height: 150px;
+  }
+  /* The board's phone: no handles in the margin, and the text tools only after "Text style". */
+  .oks-admin .oks-paper .block-drag-handle {
+    display: none;
+  }
+  .oks-admin .oks-editor:not([data-format="open"]) .oks-paper .text-editor-toolbar {
+    display: none;
+  }
+  .oks-admin .oks-paper .text-editor-toolbar {
+    top: 68px;
+    margin: -8px -8px 16px;
+  }
+  .oks-admin .oks-paper .text-editor-row:not(:focus-within) .block-controls {
+    display: none;
+  }
+  .oks-admin .oks-paper .text-editor-row {
+    padding-inline: 0;
+  }
+  .oks-admin .oks-paper .oks-title-field input {
+    font-size: 28px;
+  }
+  .oks-admin .oks-paper .oksTextEditor,
+  .oks-admin .oks-paper [contenteditable="true"] {
+    font-size: 17px;
+  }
+  .oks-admin .oks-edit-stat {
+    display: none;
+  }
+  .oks-admin .oks-edit[data-editor="writing"] .oks-edit-side,
+  .oks-admin .oks-editor[data-panel="closed"] .oks-edit[data-editor="writing"] .oks-edit-side {
+    display: none;
+  }
+  .oks-admin .oks-edit[data-editor="writing"] .oks-edit-side[data-sheet="open"] {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    top: auto;
+    /* oks-ui draws its windows at layer 40, not at --oks-z-modal (request 45), so the sheet, its backdrop, the bar and
+       the writing tools stay under 40: a window the sheet opens (Move to trash asks first) comes out on top. */
+    z-index: 38;
+    height: auto;
+    max-height: 75vh;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow: var(--oks-shadow-lg);
+  }
+  .oks-admin .oks-side-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 12px 6px;
+    background: var(--oks-color-surface);
+  }
+  .oks-admin .oks-side-sheet-head .oksButton {
+    position: absolute;
+    right: 8px;
+    top: 4px;
+  }
+  .oks-admin .oks-side-grip {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--oks-color-neutral-300);
+  }
+  .oks-admin .oks-side-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 37;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: var(--oks-color-scrim);
+  }
+  .oks-admin .oks-edit-mbar {
+    display: flex;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 36;
+    height: 52px;
+    align-items: center;
+    justify-content: space-around;
+    background: var(--oks-color-surface);
+    border: 1px solid var(--oks-color-border);
+    border-radius: 16px;
+    box-shadow: var(--oks-shadow-md);
+  }
+  .oks-admin .oks-edit-mbar .oks-ed-icon {
+    width: 22px;
+    height: 22px;
+  }
+}

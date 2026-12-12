@@ -6,7 +6,10 @@ import {
   listContentTypes,
   loadForEdit,
   loadGeneralSettings,
+  loadMenu,
   loadScreenSizes,
+  MENU_PLACES,
+  type MenuItem,
   loadWritingSettings,
 } from "@oks-page/core";
 import type { Metadata } from "next";
@@ -55,6 +58,14 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
   const segment = entry.type === "post" ? "posts" : custom ? `content/${entry.type}` : "pages";
   const listLabel =
     entry.type === "post" ? "Posts" : custom ? (typeInfo?.label ?? entry.type) : "Pages";
+  // The menus that link to this page, for the panel's read-only Menus line (menus are changed in Menus).
+  const linksHere = (items: MenuItem[]): boolean =>
+    items.some((i) => (i.kind === "entry" && i.entryId === entry.id) || linksHere(i.children));
+  const menus: string[] = [];
+  for (const place of MENU_PLACES) {
+    const menu = await loadMenu(getRunner(), member.siteId, place.key);
+    if (linksHere(menu.items)) menus.push(menu.label);
+  }
   const canPublish =
     actor.can("content.publish_any", entry.type) ||
     (actor.can("content.publish_own", entry.type) && entry.authorId === actor.userId);
@@ -72,6 +83,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         prefix={entry.prefix}
         status={entry.status}
         scheduledAt={entry.scheduledAt}
+        publishedAt={entry.publishedAt}
+        menus={menus}
         revision={entry.revision}
         updatedAt={entry.updatedAt}
         listLabel={listLabel}

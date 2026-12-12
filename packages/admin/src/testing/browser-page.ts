@@ -47,6 +47,7 @@ import "${join(src, "design", "frame.css")}";
 import "${join(src, "design", "dashboard.css")}";
 import "${join(src, "design", "lists.css")}";
 import "${join(src, "design", "media.css")}";
+import "${join(src, "design", "editor.css")}";
 import { Shell } from "${join(src, "shell.tsx")}";
 import { ListTable } from "${join(src, "list-table.tsx")}";
 import { EntryEditor } from "${join(src, "entry-editor.tsx")}";

@@ -320,7 +320,7 @@ export function ContentList({
   const router = useRouter();
   const [, startLoading] = useTransition();
   const [title, setTitle] = useState("");
-  const [editor, setEditor] = useState("layout");
+  const [editor, setEditor] = useState("writing");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<TrashedEntry | null>(null);
@@ -1277,8 +1277,8 @@ export function ContentList({
               value={editor}
               onChange={(value) => setEditor(String(value))}
               options={[
-                { value: "layout", label: "Layout editor (sections, columns, buttons)" },
                 { value: "writing", label: "Writing editor (words and pictures)" },
+                { value: "layout", label: "Layout editor (sections, columns, buttons)" },
               ]}
             />
           ) : null}

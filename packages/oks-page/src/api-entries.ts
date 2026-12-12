@@ -43,9 +43,9 @@ export async function POST(request: Request) {
   const result = await createDraft(getRunner(), await actorOf(member), member.siteId, {
     type: String(input.type ?? ""),
     title: String(input.title ?? ""),
-    // A new page opens in the layout editor unless the writing editor is asked for; a post in the writing editor
-    // (spec 06, 13.1, PB-80).
-    editor: input.editor === "writing" || input.type !== "page" ? "writing" : "layout",
+    // Everything opens in the writing editor (the approved page-editor board, 12 Dec 2026); a page opens in the layout
+    // editor only when it is asked for (PB-80).
+    editor: input.editor === "layout" && input.type === "page" ? "layout" : "writing",
   });
   if (!result.ok) return reply(result, STATUS_OF[result.code]);
   return NextResponse.json({ id: result.id, slug: result.slug, revision: result.revision });

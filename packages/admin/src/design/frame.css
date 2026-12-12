@@ -1022,15 +1022,6 @@ html:has(.oks-admin .oks-header) {
 }
 
 /* ---------- Until each screen is rebuilt (BUILD-PLAN phases 3 to 8) ---------- */
-/* The writing editor's preview sizes: as on a tablet or a phone. */
-.oks-paper[data-size="tablet"] {
-  max-width: 768px;
-  margin-inline: auto;
-}
-.oks-paper[data-size="phone"] {
-  max-width: 390px;
-  margin-inline: auto;
-}
 /* Links on their own line are at least 24 px tall to press (WCAG 2.5.8). */
 .oks-list-title,
 .oks-dcard-link {
