@@ -3,8 +3,11 @@ import {
   emailWorks,
   isSetupDone,
   listInvitations,
-  listMemberEntries,
   listContentTypes,
+  loadEmailSettings,
+  loadProfile,
+  memberActivity,
+  memberSignIn,
   listMembers,
   listRoles,
   listRoleViews,
@@ -23,7 +26,7 @@ import { RoleForm } from "./role-form";
 import { RolesScreen } from "./roles-screen";
 import { UsersScreen } from "./users-screen";
 
-export const metadata: Metadata = { title: "People", robots: { index: false } };
+export const metadata: Metadata = { title: "Users", robots: { index: false } };
 
 export default async function UsersPage({
   searchParams,
@@ -90,32 +93,48 @@ export default async function UsersPage({
       </AdminFrame>
     );
   }
-  if (person)
+  const mailing = await emailWorks(runner, member.siteId);
+  if (person) {
+    const [profile, activity, signIn] = await Promise.all([
+      loadProfile(runner, member.siteId, person.userId),
+      memberActivity(runner, member.siteId, person.userId),
+      memberSignIn(runner, member.siteId, person.userId),
+    ]);
     return (
       <AdminFrame
         {...frame}
         title={person.name}
-        breadcrumbs={[{ label: "People", href: "/admin/users" }, { label: person.name }]}
+        breadcrumbs={[{ label: "Users", href: "/admin/users" }, { label: person.name }]}
       >
         <PersonScreen
           key={person.userId}
           you={person.userId === member.user.id}
           person={person}
           roles={roles}
-          entries={await listMemberEntries(runner, member.siteId, person.userId)}
+          profile={{ photo: profile?.photo ?? "", bio: profile?.bio ?? "" }}
+          activity={activity}
+          signIn={signIn}
+          heirs={members
+            .filter((m) => m.userId !== person.userId && m.writes && m.blockedAt === null)
+            .map((m) => ({ userId: m.userId, name: m.name }))}
+          emailWorks={mailing}
           timeZone={general.timeZone}
         />
       </AdminFrame>
     );
+  }
+  // The address the site's emails come from, for the line under "Send the invitation by email".
+  const mail = mailing ? await loadEmailSettings(runner, actor, member.siteId) : null;
   return (
-    <AdminFrame {...frame} title="People" breadcrumbs={[{ label: "People" }]}>
+    <AdminFrame {...frame} title="Users" breadcrumbs={[{ label: "Users" }]}>
       <UsersScreen
         you={member.user.id}
         members={members}
         roles={roles}
         invitations={invitations}
         timeZone={general.timeZone}
-        emailWorks={await emailWorks(getRunner(), member.siteId)}
+        emailWorks={mailing}
+        emailFrom={mail?.ok && mail.settings ? mail.settings.fromAddress : ""}
       />
     </AdminFrame>
   );

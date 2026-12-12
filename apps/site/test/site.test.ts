@@ -8312,18 +8312,26 @@ describe.skipIf(!findBrowser())(
 
       // The owner opens Users, sees themselves, and makes an invitation for Eli as an editor.
       await page.goto(`${site.base}/admin/users`);
-      await page.getByRole("heading", { name: "People", level: 1 }).waitFor();
-      await page.getByRole("cell", { name: /^Mira \(you\)/ }).waitFor();
+      await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
+      await page.getByRole("row", { name: /Mira\s*You/ }).waitFor();
       await page.getByRole("button", { name: "Add a person" }).click();
-      await page.getByLabel(/^Name/).fill("Eli");
-      await page.getByLabel("Email").fill("eli@example.com");
-      expect(await page.getByLabel("Role", { exact: true }).inputValue()).toBe("editor");
-      await page.getByRole("button", { name: "Make an invitation link" }).click();
+      const adding = page.getByRole("dialog", { name: "Add a person" });
+      await adding.getByLabel(/^Name/).fill("Eli");
+      await adding.getByLabel("Email").fill("eli@example.com");
+      expect(await adding.getByRole("radio", { name: /^Editor/ }).isChecked()).toBe(true);
+      await adding.getByRole("button", { name: "Make the invitation link" }).click();
       const link = await page.locator("#invite-link").inputValue();
       expect(link).toMatch(new RegExp(`^${site.base}/admin/invite/[A-Za-z0-9_-]{30,}$`));
-      await page.getByText("It stops working on").waitFor();
-      await page.keyboard.press("Escape");
-      await page.getByRole("cell", { name: "eli@example.com" }).waitFor();
+      await adding.getByText("Invitation ready for Eli").waitFor();
+      await adding.getByText(/^Works once, until/).waitFor();
+      await adding.getByRole("button", { name: "Done" }).click();
+      await page
+        .getByRole("row", { name: /eli@example\.com/ })
+        .getByText("Invited")
+        .waitFor();
+      await page.getByRole("tab", { name: "Invited 1" }).click();
+      expect(await page.getByRole("row", { name: /@example\.com/ }).count()).toBe(1);
+      await page.getByRole("tab", { name: /^All/ }).click();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 800 });
         await axeOf(page, `users ${width}px`);
@@ -8398,13 +8406,17 @@ describe.skipIf(!findBrowser())(
       await page.reload();
       const row = page.getByRole("row", { name: /Eli Stone/ });
       await row.waitFor();
-      // The row opens the person's own page, where the role is chosen.
+      // The row opens the person's own page, where the role is chosen: it saves at once, with Undo.
       await row.getByRole("link", { name: "Eli Stone", exact: true }).click();
       await page.getByRole("heading", { name: "Eli Stone", level: 1 }).waitFor();
-      await page.getByText("Eli's notes", { exact: true }).waitFor();
-      await axeOf(page, "a person's page");
-      await page.getByLabel("Role of Eli Stone").selectOption("author");
-      await page.getByText("Eli Stone is now: Author.").waitFor();
+      await page.getByRole("link", { name: "Eli's notes" }).waitFor();
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await axeOf(page, `a person's page ${width}px`);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.getByRole("radio", { name: /^Author/ }).check({ force: true });
+      await page.getByText("Role saved").waitFor();
       await expect
         .poll(
           async () =>
@@ -8499,16 +8511,96 @@ describe.skipIf(!findBrowser())(
       await dead.close();
       expect((await call(page, "DELETE", `/api/admin/invitations/${zedId}`)).status).toBe(404);
 
-      // Removing Eli ends their access at once, and keeps what they wrote.
+      // Blocking Eli signs them out everywhere and refuses every new sign-in; unblocking lets them in again.
+      const eliId = String(
+        (await db.run("select id from users where email = 'eli@example.com'"))[0]!["id"],
+      );
+      const signInEli = () =>
+        eli.context().request.post(site.base + "/api/auth/sign-in/email", {
+          headers: { origin: site.base },
+          data: { email: "eli@example.com", password: "eli-has-a-long-password" },
+          failOnStatusCode: false,
+        });
+      expect(
+        (await call(eli, "PATCH", `/api/admin/users/${miraId}`, { blocked: true })).status,
+      ).toBe(403);
+      expect(
+        (await call(page, "PATCH", `/api/admin/users/${miraId}`, { blocked: true })).status,
+      ).toBe(409);
       await page.getByRole("link", { name: "Eli Stone", exact: true }).click();
-      await page.getByRole("button", { name: "Remove Eli Stone" }).click();
+      await page.getByRole("heading", { name: "Eli Stone", level: 1 }).waitFor();
+      await page.getByRole("button", { name: "Block", exact: true }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Block", exact: true })
+        .click();
+      await page.getByText("Eli is blocked and signed out everywhere.").waitFor();
+      await eli.goto(`${site.base}/admin`);
+      await eli.waitForURL("**/admin/login");
+      const refused = await signInEli();
+      expect(refused.status()).toBe(403);
+      expect(await refused.text()).toContain("blocked");
+      await page.getByRole("button", { name: "Unblock", exact: true }).click();
+      await page.getByText("Eli is unblocked and can sign in again.").waitFor();
+      expect((await signInEli()).status()).toBe(200);
+      await eli.goto(`${site.base}/admin`);
+      await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+
+      // Sign out everywhere ends every session; Eli can sign in again.
+      await page.reload();
+      await page.getByRole("button", { name: "Sign out everywhere" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Sign out everywhere" })
+        .click();
+      await page.getByText("Eli is signed out on every device.").waitFor();
+      expect(
+        Number(
+          (await db.run("select count(*) as n from auth_sessions where user_id = ?", [eliId]))[0]![
+            "n"
+          ],
+        ),
+      ).toBe(0);
+      await eli.goto(`${site.base}/admin`);
+      await eli.waitForURL("**/admin/login");
+      expect((await signInEli()).status()).toBe(200);
+
+      // The profile: an address someone else has is refused; the name and the bio are saved.
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByRole("button", { name: "Save profile" }).click();
+      await page.getByText("Another account already uses this address.").waitFor();
+      await page.getByLabel("Email").fill("eli@example.com");
+      await page.getByLabel("About Eli").fill("Bakes on Saturdays.");
+      await page.getByRole("button", { name: "Save profile" }).click();
+      await page.getByText("The profile is saved.").waitFor();
+      expect(
+        String(
+          (await db.run("select value from settings where key = ?", [`profile:${eliId}`]))[0]![
+            "value"
+          ],
+        ),
+      ).toContain("Bakes on Saturdays.");
+
+      // Removing Eli ends their access at once; their post goes to Mira.
+      await page.getByRole("button", { name: "Remove…" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByLabel(/^Who gets Eli's/)
+        .selectOption({ label: "Mira" });
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: "Remove", exact: true })
         .click();
       await page.waitForURL(`${site.base}/admin/users`);
-      await page.getByRole("heading", { name: "People", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Users", level: 1 }).waitFor();
       await page.getByRole("row", { name: /Eli Stone/ }).waitFor({ state: "detached" });
+      expect(
+        String(
+          (await db.run("select author_id from entries where title = 'Eli''s notes'"))[0]![
+            "author_id"
+          ],
+        ),
+      ).toBe(miraId);
       await eli.goto(`${site.base}/admin`);
       await eli.waitForURL("**/admin/login");
       expect(
@@ -15209,16 +15301,40 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await form.getByLabel("Send the invitation by email").waitFor();
     expect(await form.getByLabel("Send the invitation by email").isChecked()).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
-    await form.getByRole("button", { name: "Invite and send the email" }).click();
     await page
-      .getByText("It is on its way to ben@example.com by email.", { exact: false })
-      .waitFor();
+      .getByRole("dialog", { name: "Add a person" })
+      .getByRole("button", { name: "Send invitation" })
+      .click();
+    await page.getByText("Invitation sent to Ben").waitFor();
+    await page.getByText("Or share the link yourself").waitFor();
     const invitation = await mailTo("ben@example.com", 1);
     expect(invitation).toContain("Subject: You are invited to Anna's Garden");
     const inviteLink = linkIn(invitation, "/admin/invite/");
     const ben = await browser.newPage();
     await ben.goto(inviteLink.replace(/^https?:\/\/[^/]+/, site.base));
     await expect.poll(() => ben.getByLabel("Email").inputValue()).toBe("ben@example.com");
+    // Ben joins; then an administrator sends him a link to choose a new password, from his page.
+    await ben.getByLabel(/^Choose a password/).fill("ben-has-a-long-password");
+    await ben.getByRole("button", { name: "Create my account" }).click();
+    await ben.waitForURL((url) => !url.pathname.startsWith("/admin/invite"));
+    await page.goto(site.base + "/admin/users");
+    await page.getByRole("link", { name: "Ben", exact: true }).click();
+    await page.getByRole("heading", { name: "Ben", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Send password reset email" }).click();
+    await page
+      .getByText("A link to choose a new password is on its way to ben@example.com.")
+      .waitFor();
+    await expect
+      .poll(
+        () =>
+          received.filter(
+            (m) =>
+              m.to.includes("ben@example.com") &&
+              m.data.replace(/=\r?\n/g, "").includes("/admin/reset-password?token"),
+          ).length,
+        { timeout: 15_000 },
+      )
+      .toBe(1);
 
     // A forgotten password: the link on the sign-in page, the same answer for any address, the email, the new password.
     await visitor.goto(site.base + "/admin/login");

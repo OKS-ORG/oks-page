@@ -34,7 +34,7 @@ export async function signedInMember(
   const siteId = await getSiteId();
   const member = await getRunner().all(
     `select (select "locked_at" from "auth_sessions" where "id" = ?) as locked_at
-       from "site_members" where "site_id" = ? and "user_id" = ? limit 1`,
+       from "site_members" where "site_id" = ? and "user_id" = ? and "blocked_at" is null limit 1`,
     [sessionId, siteId, session.user.id],
   );
   if (member.length === 0) return null;

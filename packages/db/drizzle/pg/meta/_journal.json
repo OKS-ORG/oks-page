@@ -134,6 +134,13 @@
       "when": 1796958915460,
       "tag": "0018_powerful_night_nurse",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797092664946,
+      "tag": "0019_sturdy_nighthawk",
+      "breakpoints": true
     }
   ]
 }

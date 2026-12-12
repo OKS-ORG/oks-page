@@ -46,6 +46,8 @@ export interface Member {
   usesAdmin: boolean;
   /** Their role lets them write. */
   writes: boolean;
+  /** When they were blocked (they cannot sign in), or null. */
+  blockedAt: number | null;
 }
 
 export interface RoleChoice {
@@ -56,7 +58,7 @@ export interface RoleChoice {
 /** Everyone who belongs to the site, with their role, in the order they joined. */
 export async function listMembers(runner: SqlRunner, siteId: string): Promise<Member[]> {
   const rows = await runner.all(
-    `select u."id", u."name", u."email", u."two_factor_enabled", m."created_at", r."key" as "role_key", r."label" as "role_label",
+    `select u."id", u."name", u."email", u."two_factor_enabled", m."created_at", m."blocked_at", r."key" as "role_key", r."label" as "role_label",
             (select max(d."last_seen_at") from "known_devices" d where d."user_id" = u."id") as "seen",
             (select count(*) from "entries" e where e."site_id" = m."site_id" and e."author_id" = u."id" and e."status" <> 'trash') as "written",
             (select count(*) from "role_capabilities" c where c."role_id" = r."id" and c."capability" <> 'content.read_members') as "admin_rights",
@@ -77,6 +79,7 @@ export async function listMembers(runner: SqlRunner, siteId: string): Promise<Me
     entries: Number(r["written"]),
     usesAdmin: Number(r["admin_rights"]) > 0,
     writes: Number(r["write_rights"]) > 0,
+    blockedAt: r["blocked_at"] == null ? null : toMs(r["blocked_at"]),
   }));
 }
 
@@ -131,10 +134,11 @@ async function roleId(runner: SqlRunner, siteId: string, key: string): Promise<s
   return rows[0] ? String(rows[0]["id"]) : null;
 }
 
+/** The administrators who can sign in (a blocked one cannot look after the site). */
 async function administrators(runner: SqlRunner, siteId: string): Promise<string[]> {
   const rows = await runner.all(
     `select m."user_id" from "site_members" m join "roles" r on r."id" = m."role_id"
-      where m."site_id" = ? and r."key" = ?`,
+      where m."site_id" = ? and r."key" = ? and m."blocked_at" is null`,
     [siteId, ADMINISTRATOR],
   );
   return rows.map((r) => String(r["user_id"]));
@@ -169,7 +173,7 @@ export async function changeMemberRole(
       return fail("forbidden", "That role has rights you do not have yourself.", "role");
   if (current === ADMINISTRATOR && newRoleKey !== ADMINISTRATOR) {
     const admins = await administrators(runner, siteId);
-    if (admins.length <= 1)
+    if (admins.filter((a) => a !== userId).length === 0)
       return fail(
         "conflict",
         "This is the last administrator. Make someone else an administrator first.",
@@ -183,15 +187,17 @@ export async function changeMemberRole(
 }
 
 /**
- * Takes a person out of the site. They can no longer sign in to the admin of this site; their account and everything they
- * wrote stay. The last administrator, and yourself, cannot be removed.
+ * Takes a person out of the site. They can no longer sign in to the admin of this site; their account stays. What they wrote
+ * stays on the site: theirs, or given to `giveTo` (another member who may write). The last administrator, and yourself,
+ * cannot be removed.
  */
 export async function removeMember(
   runner: SqlRunner,
   actor: Actor,
   siteId: string,
   userId: string,
-): Promise<UserResult<Record<never, never>>> {
+  giveTo = "",
+): Promise<UserResult<{ given: number }>> {
   if (!actor.can(MAY)) return fail("forbidden", "You may not remove people.");
   if (userId === actor.userId)
     return fail("conflict", "You cannot remove yourself. Ask another administrator.");
@@ -199,13 +205,35 @@ export async function removeMember(
   if (current === null) return fail("not_found", "This person is not a member of the site.");
   if (!(await mayHandleRole(runner, actor, siteId, current)))
     return fail("forbidden", "This person has rights you do not have yourself.");
-  if (current === ADMINISTRATOR && (await administrators(runner, siteId)).length <= 1)
+  if (
+    current === ADMINISTRATOR &&
+    (await administrators(runner, siteId)).filter((a) => a !== userId).length === 0
+  )
     return fail("conflict", "This is the last administrator. It cannot be removed.");
+  if (giveTo !== "") {
+    if (giveTo === userId)
+      return fail("invalid", "Choose someone else to get the pages and posts.", "giveTo");
+    const heir = (await listMembers(runner, siteId)).find((m) => m.userId === giveTo);
+    if (!heir || !heir.writes)
+      return fail("invalid", "Choose a person of the site who may write.", "giveTo");
+  }
+  let given = 0;
+  if (giveTo !== "") {
+    const count = await runner.all(
+      `select count(*) as "n" from "entries" where "site_id" = ? and "author_id" = ?`,
+      [siteId, userId],
+    );
+    given = Number(count[0]?.["n"] ?? 0);
+    await runner.all(
+      `update "entries" set "author_id" = ? where "site_id" = ? and "author_id" = ?`,
+      [giveTo, siteId, userId],
+    );
+  }
   await runner.all(`delete from "site_members" where "site_id" = ? and "user_id" = ?`, [
     siteId,
     userId,
   ]);
-  return { ok: true };
+  return { ok: true, given };
 }
 
 // ---- the invitations ---------------------------------------------------------------------------------------------

@@ -27,3 +27,33 @@ export function lastSignedIn(
   const words = ago(at, now, timeZone);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** One short line per role for the role cards (users-add.html, user-person.html); a role of the site's own has its own. */
+const ROLE_SHORT: Record<string, string> = {
+  administrator: "Everything, including settings, plugins and people.",
+  editor: "All pages, posts, media and comments. No settings or people.",
+  author: "Writes and publishes their own posts. Uploads media.",
+  contributor: "Writes their own posts. Someone else publishes them.",
+  client: "Edits all content and media. Cannot change the design.",
+  subscriber: "Signs in on the website only. Never opens this admin.",
+};
+
+export const roleShort = (key: string): string =>
+  ROLE_SHORT[key] ?? "A role of your own. See what it can do in Roles.";
+
+/** The colour of a role's label in the lists (the board: Owner orange, Editor green, Author blue, Member grey). */
+export function roleColour(
+  key: string,
+): "warning" | "success" | "primary" | "secondary" | "info" | "default" {
+  if (key === "administrator") return "warning";
+  if (key === "editor") return "success";
+  if (key === "author") return "primary";
+  if (key === "contributor" || key === "client") return "info";
+  if (key === "subscriber") return "default";
+  return "secondary";
+}
+
+/** Each person keeps one soft colour, from their name (the board: Omkar orange, Priya green). */
+const PERSON_COLOURS = ["warning", "success", "info", "secondary", "primary"] as const;
+export const personColour = (name: string) =>
+  PERSON_COLOURS[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % PERSON_COLOURS.length]!;

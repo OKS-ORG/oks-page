@@ -243,6 +243,8 @@ export const siteMembers = pgTable(
       precision: 3,
       mode: "date",
     }).notNull(),
+    // Blocked (Users › a person › Block): no sign-in at all until unblocked; nothing they made is deleted.
+    blockedAt: timestamp("blocked_at", { withTimezone: true, precision: 3, mode: "date" }),
   },
   (t) => [
     check("ck_site_members_site_id_ulid", sql`length(${t.siteId}) = 26`),

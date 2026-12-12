@@ -351,6 +351,24 @@ export function createAuth(options: CreateAuthOptions): OksAuth {
           ]
         : []),
     ],
+    // A person blocked on the site (Users › a person › Block) gets no session, whichever way they sign in.
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session: { userId: string }) => {
+            const blocked = await options.runner.all(
+              `select 1 as "b" from "site_members" where "user_id" = ? and "blocked_at" is not null limit 1`,
+              [session.userId],
+            );
+            if (blocked.length > 0)
+              throw new APIError("FORBIDDEN", {
+                code: "BLOCKED",
+                message: "This account is blocked on this site. Ask an administrator of the site.",
+              });
+          },
+        },
+      },
+    },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         // A locked admin (Lock now) answers nothing with its session, except what unlocks it, signs in or signs out.

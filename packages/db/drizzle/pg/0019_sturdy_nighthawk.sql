@@ -1,0 +1,1 @@
+ALTER TABLE "site_members" ADD COLUMN "blocked_at" timestamp (3) with time zone;

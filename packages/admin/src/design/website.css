@@ -2782,3 +2782,591 @@
     display: none;
   }
 }
+
+/* ----- Users (users-list.html, users-add.html, users-add-sent.html, user-person.html) */
+.oks-admin .oks-users {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-users .oks-status-line:empty,
+.oks-admin .oks-person .oks-status-line:empty {
+  display: none;
+}
+.oks-admin .oks-u-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-u-person[data-phone] {
+  align-items: flex-start;
+}
+.oks-admin .oks-u-words,
+.oks-admin .oks-u-phone-words {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-u-phone-words {
+  gap: 6px;
+  justify-items: start;
+}
+.oks-admin .oks-u-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-u-name .oks-list-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-u-words .oks-list-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-u-face {
+  flex: none;
+}
+.oks-admin .oks-u-name .oks-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+}
+.oks-admin .oks-u-name a.oks-list-title:hover {
+  color: var(--oks-color-primary);
+}
+/* Links in the words of these screens: blue and bold, not underlined (the boards). */
+.oks-admin .oks-person a:not(.oksButton),
+.oks-admin .oks-users .oks-l-tips a,
+.oks-admin .oks-u-see-roles a {
+  color: var(--oks-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-admin .oks-person a:not(.oksButton):hover,
+.oks-admin .oks-users .oks-l-tips a:hover,
+.oks-admin .oks-u-see-roles a:hover {
+  text-decoration: underline;
+}
+
+/* The role cards (Add a person, the person page): two a row, the chosen one blue. */
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldItems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldItem {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+  cursor: pointer;
+}
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldItem:has(input:checked) {
+  border-color: var(--oks-color-primary);
+  background: var(--oks-color-primary-soft);
+  box-shadow: 0 0 0 1px var(--oks-color-primary);
+}
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldItem:has(input:focus-visible) {
+  outline: 2px solid var(--oks-color-focus);
+  outline-offset: 2px;
+}
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldCircle {
+  flex: none;
+  margin-block-start: 2px;
+}
+.oks-admin .oks-u-roles-pick .oksRadioGroupFieldItemLabel {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+/* In Add a person the round mark sits at the end of the card (users-add.html). */
+.oks-admin .oks-u-add .oks-u-roles-pick .oksRadioGroupFieldItem {
+  flex-direction: row-reverse;
+}
+/* On the person page the card's heading names the choice. */
+.oks-admin .oks-pp-card .oks-u-roles-pick .oksRadioGroupFieldLabel {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-u-role {
+  display: grid;
+  gap: 2px;
+  text-align: start;
+}
+.oks-admin .oks-u-role b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-u-role small {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-u-see-roles {
+  margin: -4px 0 0;
+  font-size: 13px;
+}
+
+/* Add a person */
+.oks-admin .oks-u-add-form {
+  display: grid;
+  gap: 18px;
+}
+.oks-admin .oks-u-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.oks-admin .oks-u-switch {
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-u-days .oksSelectField,
+.oks-admin .oks-u-days > * {
+  max-inline-size: 260px;
+}
+.oks-admin .oks-u-sent {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.oks-admin .oks-u-sent-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 999px;
+  background: var(
+    --oks-color-success-soft,
+    color-mix(in srgb, var(--oks-color-success) 14%, transparent)
+  );
+  color: var(--oks-color-success);
+}
+.oks-admin .oks-u-sent-mark .oks-l-svg {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.oks-admin .oks-u-sent h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+}
+.oks-admin .oks-u-sent-line {
+  margin: 0 0 12px;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+}
+.oks-admin .oks-u-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  inline-size: 100%;
+  text-align: start;
+}
+.oks-admin .oks-u-copied {
+  min-block-size: 1em;
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-success);
+}
+.oks-admin .oks-u-copied:empty {
+  display: none;
+}
+.oks-admin .oks-u-facts {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+  font-size: 14px;
+}
+.oks-admin .oks-u-facts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-u-facts .oks-l-svg {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--oks-color-fg-muted);
+}
+
+/* The person page */
+.oks-admin .oks-person {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-pp-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: start;
+  gap: 20px;
+  padding: 24px;
+}
+.oks-admin .oks-pp-face {
+  inline-size: 64px;
+  block-size: 64px;
+  font-size: 22px;
+}
+.oks-admin .oks-pp-who {
+  flex: 1 1 200px;
+  min-inline-size: 0;
+  display: grid;
+  gap: 8px;
+}
+.oks-admin .oks-pp-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-pp-title h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.oks-admin .oks-pp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-facts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-pp-facts .oks-l-svg,
+.oks-admin .oks-pp-role-foot .oks-l-svg,
+.oks-admin .oks-pp-lock .oks-l-svg,
+.oks-admin .oks-pp-on .oks-l-svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-pp-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.oks-admin .oks-pp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-pp-main,
+.oks-admin .oks-pp-side {
+  display: grid;
+  gap: 20px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pp-card {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.oks-admin .oks-pp-card h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.oks-admin .oks-pp-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.oks-admin .oks-pp-card-head p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-card-head > a,
+.oks-admin .oks-pp-card > a {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oks-admin .oks-pp-role-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.oks-admin .oks-pp-role-foot p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.oks-admin .oks-pp-saved {
+  color: var(--oks-color-success);
+}
+.oks-admin .oks-pp-profile {
+  display: grid;
+  gap: 16px;
+}
+.oks-admin .oks-pp-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-pp-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pp-danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pp-danger > div {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  font-size: 14px;
+}
+.oks-admin .oks-pp-danger span {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-danger > .oksButton {
+  flex: none;
+}
+.oks-admin .oks-pp-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+}
+.oks-admin .oks-pp-counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 14px 16px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pp-counts > div + div {
+  border-inline-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pp-counts dt {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-counts dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.oks-admin .oks-pp-activity {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-pp-activity li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+.oks-admin .oks-pp-activity li + li {
+  border-block-start: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-pp-activity li > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-pp-activity-what {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-pp-activity-what a {
+  text-decoration: none;
+}
+.oks-admin .oks-pp-activity time {
+  font-size: 12.5px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-activity-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 8px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-activity-mark .oks-l-svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.oks-admin .oks-pp-rows {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.oks-admin .oks-pp-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.oks-admin .oks-pp-rows dt {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pp-rows dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+}
+.oks-admin .oks-pp-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--oks-color-success);
+}
+.oks-admin .oks-pp-off {
+  color: var(--oks-color-warning);
+}
+.oks-admin .oks-pp-security-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.oks-admin .oks-pp-lock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--oks-color-canvas);
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+
+/* Below 1280 px the name needs the room: Joined and Posts stay on the person page, and the search gets narrower so Sort keeps its line. */
+@media (max-width: 1279px) {
+  .oks-admin .oks-users .oks-u-wide {
+    display: none;
+  }
+  .oks-admin .oks-users .oks-list-filter .oks-list-search {
+    flex: 1 1 200px;
+  }
+  .oks-admin .oks-pp-body {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  }
+  .oks-admin .oks-pp-card .oks-u-roles-pick .oksRadioGroupFieldItems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Tablets: Last active goes too (it is on the person page), so the name keeps its line. */
+@media (max-width: 1023px) {
+  .oks-admin .oks-users .oks-u-narrow {
+    display: none;
+  }
+  .oks-admin .oks-users .oks-u-person {
+    min-inline-size: 180px;
+  }
+}
+/* The phone's Filters button follows the search, under the views. */
+.oks-admin .oks-list-filter .oks-u-filters {
+  order: 2;
+}
+@media (max-width: 1100px) {
+  /* One column: the cards in the board's order, Remove access always last. */
+  .oks-admin .oks-pp-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .oks-admin .oks-pp-main,
+  .oks-admin .oks-pp-side {
+    display: contents;
+  }
+  .oks-admin .oks-pp-last {
+    order: 9;
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-u-roles {
+    display: none;
+  }
+  .oks-admin .oks-u-roles-pick .oksRadioGroupFieldItems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-u-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-users .oks-list-filter .oks-list-search {
+    flex: 1 1 180px;
+  }
+  .oks-admin .oks-pp-face {
+    inline-size: 56px;
+    block-size: 56px;
+  }
+  .oks-admin .oks-pp-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 20px;
+  }
+  .oks-admin .oks-pp-actions {
+    inline-size: 100%;
+  }
+  .oks-admin .oks-pp-actions > .oksButton:first-child {
+    flex: 1 1 auto;
+  }
+  .oks-admin .oks-pp-facts {
+    flex-direction: column;
+  }
+  .oks-admin .oks-pp-card {
+    padding: 20px;
+  }
+  .oks-admin .oks-pp-danger {
+    align-items: flex-start;
+  }
+  .oks-admin .oks-pp-form-foot > .oksButton {
+    flex: 1 1 0;
+  }
+}

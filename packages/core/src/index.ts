@@ -46,6 +46,7 @@ export * from "./accent.js";
 export * from "./appearance.js";
 export * from "./dashboard-layout.js";
 export * from "./profile.js";
+export * from "./people.js";
 export * from "./looks.js";
 export * from "./publish-check.js";
 export * from "./owner-fonts.js";

@@ -179,6 +179,8 @@ export const siteMembers = sqliteTable(
       .notNull()
       .references(() => roles.id, { onDelete: "restrict" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    // Blocked (Users › a person › Block): no sign-in at all until unblocked; nothing they made is deleted.
+    blockedAt: integer("blocked_at", { mode: "timestamp_ms" }),
   },
   (t) => [
     check("ck_site_members_site_id_ulid", sql`length(${t.siteId}) = 26`),
