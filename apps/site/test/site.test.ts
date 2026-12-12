@@ -102,6 +102,36 @@ async function openSection(page: import("playwright-core").Page, name: string): 
     .getByRole("button", { name: new RegExp(`^${name}`) });
   await trigger.waitFor();
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  // A post's Search and sharing shows the search result first; its own settings come with "Customise for this post".
+  if (name === "Search and sharing") {
+    const own = page.getByRole("button", { name: "Customise for this post" });
+    await own
+      .or(page.getByLabel("Description for search results and link previews"))
+      .first()
+      .waitFor();
+    if (await own.isVisible()) await own.click();
+  }
+}
+
+/** A chosen category of a post, as a chip in Categories and tags. */
+function categoryChosen(page: import("playwright-core").Page, name: string) {
+  return page.getByRole("list", { name: "Chosen categories" }).getByText(name, { exact: true });
+}
+
+/** Chooses (or, with false, takes away) a post's category from the "+ Category" menu. */
+async function chooseCategory(
+  page: import("playwright-core").Page,
+  name: string,
+  on = true,
+): Promise<void> {
+  await page.getByRole("button", { name: "Choose categories" }).click();
+  // The menu is named by its button; a ticked item's mark is hidden from its name.
+  const menu = page.getByRole("menu", { name: "Choose categories" });
+  const item = menu.getByRole("menuitemcheckbox", { name, exact: true });
+  await item.waitFor();
+  if (((await item.getAttribute("aria-checked")) === "true") !== on) await item.click();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
 }
 
 /**
@@ -2049,39 +2079,37 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         )
       ).map((r) => String(r["slug"]));
     await page.goto(site.base + `/admin/posts/${postId}`);
-    await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
     // An earlier test may have left the post in Uncategorised: start from no choice.
-    await page.getByLabel("Travel").waitFor();
-    if (await page.getByLabel("Uncategorised").isChecked())
-      await tick(page, "Uncategorised", false);
-    await tick(page, "Travel");
+    await chooseCategory(page, "Uncategorised", false);
+    await chooseCategory(page, "Travel");
     await page.getByLabel("Add a tag").fill("Garden, Fresh Air");
     await saveEditor(page, "terms");
     expect(await slugsOfPost()).toEqual(["travel", "garden", "fresh-air"]);
 
     // The choice is there after a reload.
     await page.reload();
-    await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
-    await page.getByLabel("Travel").waitFor();
-    expect(await page.getByLabel("Travel").isChecked()).toBe(true);
+    await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
+    await categoryChosen(page, "Travel").waitFor();
     const chosenTags = page.getByRole("list", { name: "Chosen tags" });
     await chosenTags.getByText("Garden", { exact: true }).waitFor();
     await chosenTags.getByText("Fresh Air", { exact: true }).waitFor();
 
     // No category chosen: the post gets Uncategorised, and the box shows it.
-    await tick(page, "Travel", false);
+    await chooseCategory(page, "Travel", false);
     await page.getByRole("button", { name: "Remove the tag Garden" }).click();
     await page.getByRole("button", { name: "Remove the tag Fresh Air" }).click();
     await saveEditor(page, "terms");
-    await expect.poll(() => page.getByLabel("Uncategorised").isChecked()).toBe(true);
+    await expect.poll(() => categoryChosen(page, "Uncategorised").count()).toBe(1);
     expect(await slugsOfPost()).toEqual(["uncategorised"]);
-    expect(await page.getByLabel("Uncategorised").isChecked()).toBe(true);
 
     // A page has no box.
     const aboutId = String((await db.run("select id from entries where slug = 'about'"))[0]!["id"]);
     await page.goto(site.base + `/admin/pages/${aboutId}`);
     await page.getByRole("heading", { name: "Edit: About", level: 1 }).waitFor();
-    expect(await page.getByRole("heading", { name: "Categories", level: 2 }).count()).toBe(0);
+    expect(await page.getByRole("heading", { name: "Categories and tags", level: 2 }).count()).toBe(
+      0,
+    );
     const refused = await page.evaluate(async (id) => {
       const response = await fetch(`/api/admin/entries/${id}/terms`, {
         method: "PUT",
@@ -2781,6 +2809,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   const copies = (page: Page) => page.getByRole("list", { name: "Saved versions" }).locator("li");
   const versions = (page: Page) => page.locator(".oks-revisions-line");
   const openCopies = async (page: Page) => {
+    await openSection(page, "Revisions");
     await page
       .getByRole("region", { name: "Revisions" })
       .getByRole("button", { name: "Compare" })
@@ -4495,7 +4524,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(await copies_()).toBe(1);
     const entry = (await db.run("select plain_text, revision from entries where id = ?", [id]))[0]!;
     expect(String(entry["plain_text"] ?? "")).not.toContain("nobody saved");
-    await page.getByText("Every time you save, a copy is kept here.").waitFor(); // it is not an earlier copy
+    // Revisions is a closed section: opened, it says nothing was saved (the autosave is not an earlier copy).
+    await openSection(page, "Revisions");
+    await page.getByText("Every time you save, a copy is kept here.").waitFor();
 
     // Leave without saving; the next visit offers the copy back.
     page.on("dialog", (dialog) => void dialog.accept());
@@ -5634,8 +5665,9 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await page.getByRole("button", { name: "Add new category" }).click();
     await page.locator("ul.oks-terms-list > li").filter({ hasText: "Loaves" }).first().waitFor();
     await page.goto(site.base + `/admin/posts/${id}`);
-    await tick(page, "Loaves");
-    const card = page.getByRole("region", { name: "Featured image" });
+    await chooseCategory(page, "Loaves");
+    // The writing editor shows the cover picture on the paper, as the post board draws it.
+    const card = page.locator(".oks-paper");
     await card.getByRole("button", { name: "Choose a featured image" }).click();
     await page.getByRole("option", { name: /^Featured-loaf\.png/ }).click();
     await page.getByRole("button", { name: "Use this picture" }).click();
@@ -7355,8 +7387,8 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await expect.poll(() => page.locator(".oks-entry-editor img").count()).toBeGreaterThan(0);
       // Organise it: the category and two tags.
-      await page.getByRole("heading", { name: "Categories", level: 2 }).waitFor();
-      await tick(page, "Recipes");
+      await page.getByRole("heading", { name: "Categories and tags", level: 2 }).waitFor();
+      await chooseCategory(page, "Recipes");
       await page.getByLabel("Add a tag").fill("bread, baking");
       await publishNow();
 
@@ -13131,6 +13163,7 @@ describe.skipIf(!findBrowser())(
         .toBe(1);
       await search.fill("zzzz nothing");
       await page
+        .getByRole("dialog")
         .getByText(/No results|Nothing/i)
         .first()
         .waitFor();

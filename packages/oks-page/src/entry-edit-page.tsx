@@ -45,7 +45,11 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
     redirect("/admin");
   }
   const { entry } = loaded;
-  const { timeZone } = await loadGeneralSettings(getRunner(), member.siteId);
+  const { timeZone, siteName } = await loadGeneralSettings(getRunner(), member.siteId);
+  const authorRows = await getRunner().all(`select "name" from "users" where "id" = ?`, [
+    entry.authorId,
+  ]);
+  const author = authorRows[0] ? String(authorRows[0]["name"] ?? "") : "";
   const savedSections = await insertableSections(getRunner(), member.siteId);
   const screens = await loadScreenSizes(getRunner(), member.siteId);
   const pluginBlocks = (await pluginBlockTypes(getRunner(), member.siteId)).map(
@@ -89,6 +93,8 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         updatedAt={entry.updatedAt}
         listLabel={listLabel}
         siteHost={siteHost()}
+        siteName={siteName}
+        author={author || null}
         checkAccessibility={
           (await loadWritingSettings(getRunner(), member.siteId)).checkAccessibility
         }

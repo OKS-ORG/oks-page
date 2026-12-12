@@ -5,7 +5,7 @@ import { Modal } from "@oks-page/admin";
 import { useCallback, useEffect, useState } from "react";
 import { request } from "./admin-request";
 import { ago } from "./dashboard-words";
-import { PanelSection } from "./panel-section";
+import { ClosedSection } from "./panel-section";
 import { useInBrowser, useWhen } from "./time-format";
 import { adminReload } from "./admin-navigation";
 
@@ -80,15 +80,10 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
 
   const last = copies?.[0];
   return (
-    <PanelSection
+    // Closed, as the boards do not draw it (the founder's rule of 30 November 2026); its name says how many there are.
+    <ClosedSection
       title="Revisions"
-      action={
-        copies && copies.length > 0 ? (
-          <Button variant="link" onPress={() => setListing(true)}>
-            Compare
-          </Button>
-        ) : null
-      }
+      {...(copies && copies.length > 0 ? { note: `${copies.length} saved` } : {})}
     >
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       {copies === null ? (
@@ -96,11 +91,16 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
       ) : !last ? (
         <p>Every time you save, a copy is kept here. Nothing has been saved yet.</p>
       ) : (
-        <p className="oks-revisions-line">
-          {`${copies.length} saved ${copies.length === 1 ? "version" : "versions"}. The last one is by ${
-            last.authorName && last.authorName === me ? "you" : last.authorName || "someone"
-          }${inBrowser ? `, ${ago(Date.parse(last.createdAt), Date.now(), timeZone ?? undefined)}` : ""}.`}
-        </p>
+        <>
+          <p className="oks-revisions-line">
+            {`${copies.length} saved ${copies.length === 1 ? "version" : "versions"}. The last one is by ${
+              last.authorName && last.authorName === me ? "you" : last.authorName || "someone"
+            }${inBrowser ? `, ${ago(Date.parse(last.createdAt), Date.now(), timeZone ?? undefined)}` : ""}.`}
+          </p>
+          <Button variant="bordered" size="sm" onPress={() => setListing(true)}>
+            Compare
+          </Button>
+        </>
       )}
       <Modal
         isOpen={listing}
@@ -183,6 +183,6 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
           address and the status stay as they are, and you can restore a later copy to undo this.
         </p>
       </Modal>
-    </PanelSection>
+    </ClosedSection>
   );
 }

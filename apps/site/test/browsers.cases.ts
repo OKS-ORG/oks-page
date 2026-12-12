@@ -169,13 +169,22 @@ describe.skipIf(!anyEngine)("the main journeys in Firefox and WebKit (XB-01 to X
     test("XB-01 a visitor: the public pages show, with no script error and nothing refused by the security policy", async (ctx) => {
       if (!browser) return ctx.skip();
       const { page, problems } = await open();
+      // Each page asks the site whether it needs a consent notice; leaving before the answer makes WebKit report the
+      // cut request as an error. "networkidle" alone can come before the question is asked on a slow machine (GitHub
+      // run 48938577117), so the test waits for the answer itself.
+      const consentAnswered = () =>
+        page
+          .waitForResponse((r) => r.url().includes("/api/privacy/consent"), { timeout: 20_000 })
+          .catch(() => undefined);
+      let answered = consentAnswered();
       await page.goto(site.base + "/");
       await page.getByRole("heading", { level: 1 }).first().waitFor();
-      // The page asks the site whether it needs a consent notice; leaving before the answer makes WebKit report the
-      // cut request as an error, so the test lets the page finish first.
+      await answered;
       await page.waitForLoadState("networkidle");
+      answered = consentAnswered();
       await page.goto(site.base + "/about");
       await page.getByRole("heading", { name: "About", level: 1 }).waitFor();
+      await answered;
       await page.waitForLoadState("networkidle");
       expect(problems).toEqual([]);
       await page.close();

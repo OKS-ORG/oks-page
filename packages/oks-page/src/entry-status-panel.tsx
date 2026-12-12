@@ -2,11 +2,19 @@
 // The Publishing section of the editors' right panel (page-editor.html): the status, the day it went live, who can see
 // it (Public or Private, the founder's choice of 30 November 2026) and, for a draft, when it goes live. The choices take
 // effect with the buttons of the top bar.
-import { Button, SegmentedControl, TextField } from "oks-ui";
+import { Avatar, Button, SegmentedControl, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
 import { EditorIcon } from "./editor-icons";
 import { statusWord, type EntryStatus, type Visibility } from "./editor-words";
 import { useInBrowser } from "./time-format";
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
 
 export function EntryStatusPanel({
   saved,
@@ -18,6 +26,7 @@ export function EntryStatusPanel({
   onPublishAt,
   timeZone,
   publishedAt,
+  author,
 }: {
   saved: EntryStatus;
   canPublish: boolean;
@@ -30,6 +39,8 @@ export function EntryStatusPanel({
   timeZone: string | null;
   /** When it first went live (ISO time), or null. */
   publishedAt: string | null;
+  /** Who wrote it, shown after Who can see it as the post board draws it. */
+  author?: string | null;
 }) {
   const [timed, setChoosing] = useState(saved === "scheduled");
   // After a save the box shows only for a page that is scheduled.
@@ -129,6 +140,17 @@ export function EntryStatusPanel({
       ) : null}
       {!canPublish && !liveEdit ? (
         <p className="oks-side-quiet-note">An editor looks at it and publishes it.</p>
+      ) : null}
+      {author ? (
+        <dl className="oks-facts oks-facts-after">
+          <div>
+            <dt>Author</dt>
+            <dd className="oks-side-author">
+              <Avatar size="sm" name={author} fallback={initials(author)} color="primary" />
+              {author}
+            </dd>
+          </div>
+        </dl>
       ) : null}
     </section>
   );

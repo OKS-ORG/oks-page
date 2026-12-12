@@ -4,7 +4,7 @@ import { Modal } from "@oks-page/admin";
 import type { FieldDef, InsertableSection } from "@oks-page/core";
 import dynamic from "next/dynamic";
 import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
-import { Alert, Button, Tab, Tabs, TextField } from "oks-ui";
+import { Alert, Button, Tab, Tabs, TextAreaField, TextField } from "oks-ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Block } from "oks-ui";
 import type { EditorTools } from "@oks-page/admin/entry-editor";
@@ -24,17 +24,19 @@ import { EntryPreview } from "./entry-preview";
 import { useEntryExtras } from "./entry-extras";
 import { EntryFields } from "./entry-fields";
 import {
-  CategoriesSection,
+  CategoriesAndTagsSection,
+  CategoryKicker,
   CoverImage,
   ExcerptSection,
   FeaturedImageSection,
   SearchEnginesSection,
-  TagsSection,
+  SummaryOnPaper,
   TemplateSection,
 } from "./entry-panel-sections";
 import { ClosedSection, PanelSection } from "./panel-section";
 import { EditorIcon } from "./editor-icons";
 import { EntryStatusPanel } from "./entry-status-panel";
+import { BeforePublish, picturesWithoutWords } from "./entry-before-publish";
 import { alignBlock, BlockSettings } from "./entry-block-settings";
 import { EditorBar, type PaperSize } from "./editor-bar";
 
@@ -75,6 +77,10 @@ export interface EntryEditScreenProps {
   checkAccessibility: boolean;
   /** The site's host ("mysite.com"), shown before the address. */
   siteHost: string;
+  /** The site's name, for the search result in Search and sharing. */
+  siteName?: string;
+  /** Who wrote it (posts show it under Publishing). */
+  author?: string | null;
   /** The name of the person looking. */
   me: string;
   blocks: Block[];
@@ -408,6 +414,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const blocksNow = useRef(props.blocks);
   // The footer's word count, kept with each change of the writing.
   const [words, setWords] = useState(() => wordsIn(props.blocks));
+  // The writing as last changed, for the Before you publish list.
+  const [blocksShown, setBlocksShown] = useState<unknown>(props.blocks);
   // The editor's way to replace its content, kept for the buttons outside it (the accessibility check).
   const replaceBlocksNow = useRef<((blocks: Block[]) => void) | null>(null);
   const typed = useRef({ title, slugPart });
@@ -570,9 +578,10 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         onPublishAt={setScheduledAt}
         timeZone={props.timeZone ?? null}
         publishedAt={props.publishedAt ?? null}
+        author={props.showTerms ? (props.author ?? null) : null}
       />
-      {/* The writing editor shows a page's picture on the paper, as the board draws it. */}
-      {props.showTerms || layout ? <FeaturedImageSection extras={extras} closed={false} /> : null}
+      {/* The writing editor shows the picture on the paper, as the boards draw it. */}
+      {layout ? <FeaturedImageSection extras={extras} closed={false} /> : null}
       <PanelSection title="Address">
         <TextField
           className="oks-side-unlabelled oks-side-address"
@@ -586,10 +595,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         />
       </PanelSection>
       {props.showTerms ? (
-        <>
-          <CategoriesSection extras={extras} />
-          <TagsSection extras={extras} />
-        </>
+        <CategoriesAndTagsSection extras={extras} />
       ) : (
         <PanelSection title="Menus">
           {/* Read only: menus are changed in Menus (founder, 9 Dec 2026). */}
@@ -610,9 +616,34 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
           </a>
         </PanelSection>
       )}
-      <SearchEnginesSection extras={extras} />
+      <SearchEnginesSection
+        extras={extras}
+        {...(props.showTerms
+          ? {
+              preview: {
+                crumbs: [props.siteHost, ...props.prefix.split("/"), slugPart],
+                title,
+                siteName: props.siteName ?? "",
+              },
+            }
+          : {})}
+      />
+      {props.showTerms && !layout ? (
+        <BeforePublish
+          hasTitle={title.trim() !== ""}
+          hasSummary={(extras.card?.excerpt ?? "").trim() !== ""}
+          hasCover={(extras.card?.picture ?? "") !== ""}
+          missingWords={picturesWithoutWords(blocksShown)}
+          minutes={Math.max(1, Math.round(words / 200))}
+          onFix={() => {
+            setSideTab("check");
+            setSheet(true);
+          }}
+        />
+      ) : null}
       {isPage ? <TemplateSection extras={extras} closed={false} /> : null}
-      {props.prefix !== "" ? <ExcerptSection extras={extras} /> : null}
+      {/* The writing editor has the summary on the paper, under the title. */}
+      {props.prefix !== "" && layout ? <ExcerptSection extras={extras} /> : null}
       <EntryRevisions
         id={props.id}
         revision={revisionNo}
@@ -704,7 +735,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     </aside>
   );
 
-  const titleField = (
+  // On the paper the title wraps onto more lines (a long title on a phone), and Enter does not break it.
+  const titleField = layout ? (
     <TextField
       className="oks-title-field"
       name="title"
@@ -712,6 +744,19 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       required
       value={title}
       onChange={setTitle}
+    />
+  ) : (
+    <TextAreaField
+      className="oks-title-field"
+      name="title"
+      label="Title"
+      required
+      rows={1}
+      value={title}
+      onChange={setTitle}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
     />
   );
 
@@ -834,6 +879,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                 onBlocksChange={(next) => {
                   blocksNow.current = next;
                   setWords(wordsIn(next));
+                  setBlocksShown(next);
                   setChanges((n) => n + 1);
                 }}
                 savedSections={(props.savedSections ?? []).map(({ id, name }) => ({ id, name }))}
@@ -874,8 +920,10 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                 onSelectedBlock={setChosen}
                 head={
                   <>
-                    {isPage ? <CoverImage extras={extras} /> : null}
+                    <CoverImage extras={extras} />
+                    {props.showTerms ? <CategoryKicker extras={extras} /> : null}
                     {titleField}
+                    {props.prefix !== "" ? <SummaryOnPaper extras={extras} /> : null}
                   </>
                 }
               />

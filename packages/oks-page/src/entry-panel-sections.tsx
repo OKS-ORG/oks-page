@@ -2,7 +2,19 @@
 // The sections of the editors' right panel, as their boards draw them: categories, tags, excerpt, featured image,
 // search engines and template. None has a save button: the top bar saves them (see entry-extras).
 import { EditorIcon } from "./editor-icons";
-import { Alert, Button, Checkbox, Chip, SelectField, TextAreaField, TextField } from "oks-ui";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Chip,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "oks-ui";
 import { useEffect, useState } from "react";
 import { inTreeOrder, tagsToSave, type EntryExtras } from "./entry-extras";
 import { loadFile } from "./media-client";
@@ -19,11 +31,20 @@ const Waiting = ({ problem, what }: { problem: string | undefined; what: string 
     <p role="status">Loading…</p>
   );
 
-export function CategoriesSection({ extras }: { extras: EntryExtras }) {
+/** The post board's "Categories and tags": the chosen categories and tags as chips, each with a way to add one. */
+export function CategoriesAndTagsSection({ extras }: { extras: EntryExtras }) {
   const { terms, categories, setTerms, problems } = extras;
+  const [host] = useState<Element | null>(() =>
+    typeof document === "undefined" ? null : document.querySelector(".oks-admin"),
+  );
+  const add = () => terms && setTerms({ tags: tagsToSave(terms), draft: "" });
+  const ordered = inTreeOrder(categories);
+  const chosen = terms
+    ? ordered.filter(({ category }) => terms.categoryIds.includes(category.id))
+    : [];
   return (
     <PanelSection
-      title="Categories"
+      title="Categories and tags"
       action={
         <a className="oks-side-link" href="/admin/categories">
           Manage
@@ -31,39 +52,68 @@ export function CategoriesSection({ extras }: { extras: EntryExtras }) {
       }
     >
       {terms ? (
-        <div className="oks-side-ticks">
-          {inTreeOrder(categories).map(({ category, depth }) => (
-            <div key={category.id} data-depth={Math.min(depth, 3)}>
-              <Checkbox
-                label={category.name}
-                checked={terms.categoryIds.includes(category.id)}
-                onChange={(on) =>
+        <>
+          <div className="oks-side-chips">
+            {chosen.length > 0 ? (
+              <ul className="oks-side-tags" aria-label="Chosen categories">
+                {chosen.map(({ category }) => (
+                  <li key={category.id}>
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      color="primary"
+                      onClose={() =>
+                        setTerms({
+                          categoryIds: terms.categoryIds.filter((c) => c !== category.id),
+                        })
+                      }
+                      labels={{ close: `Remove the category ${category.name}` }}
+                    >
+                      {category.name}
+                    </Chip>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Dropdown placement="bottom-start" {...(host ? { portalContainer: host } : {})}>
+              <DropdownTrigger>
+                <Button
+                  size="sm"
+                  variant="bordered"
+                  className="oks-side-chip-add"
+                  aria-label="Choose categories"
+                  startContent={<EditorIcon name="plus" />}
+                >
+                  Category
+                </Button>
+              </DropdownTrigger>
+              <DropdownMenu
+                aria-label="Categories"
+                selectionMode="multiple"
+                closeOnSelect={false}
+                selectedKeys={terms.categoryIds}
+                onSelectionChange={(keys) =>
                   setTerms({
-                    categoryIds: on
-                      ? [...terms.categoryIds, category.id]
-                      : terms.categoryIds.filter((c) => c !== category.id),
+                    categoryIds:
+                      keys === "all"
+                        ? ordered.map(({ category }) => category.id)
+                        : ordered.map(({ category }) => category.id).filter((id) => keys.has(id)),
                   })
                 }
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Waiting problem={problems.terms} what="categories" />
-      )}
-    </PanelSection>
-  );
-}
-
-export function TagsSection({ extras }: { extras: EntryExtras }) {
-  const { terms, setTerms, problems } = extras;
-  const add = () => terms && setTerms({ tags: tagsToSave(terms), draft: "" });
-  return (
-    <PanelSection title="Tags">
-      {terms ? (
-        <>
-          {/* The tags and the box to add one are drawn as one field, as the board does. */}
-          <div className="oks-side-tagbox">
+              >
+                {ordered.map(({ category, depth }) => (
+                  <DropdownItem key={category.id} textValue={category.name}>
+                    <span className="oks-side-cat" data-depth={Math.min(depth, 3)}>
+                      {category.name}
+                    </span>
+                  </DropdownItem>
+                ))}
+              </DropdownMenu>
+            </Dropdown>
+          </div>
+          <h3 className="oks-side-label">Tags</h3>
+          {/* The tags and the box to add one are drawn as one row of chips, as the board does. */}
+          <div className="oks-side-chips oks-side-tagbox">
             {terms.tags.length > 0 ? (
               <ul className="oks-side-tags" aria-label="Chosen tags">
                 {terms.tags.map((tag) => (
@@ -71,6 +121,7 @@ export function TagsSection({ extras }: { extras: EntryExtras }) {
                     <Chip
                       size="sm"
                       variant="soft"
+                      color="primary"
                       onClose={() => setTerms({ tags: terms.tags.filter((t) => t !== tag) })}
                       labels={{ close: `Remove the tag ${tag}` }}
                     >
@@ -81,10 +132,10 @@ export function TagsSection({ extras }: { extras: EntryExtras }) {
               </ul>
             ) : null}
             <TextField
-              className="oks-side-unlabelled"
+              className="oks-side-unlabelled oks-side-chip-field"
               name="tags"
               label="Add a tag"
-              placeholder="Add a tag"
+              placeholder="+ Tag"
               value={terms.draft}
               onChange={(draft) =>
                 // A comma ends a tag.
@@ -101,9 +152,37 @@ export function TagsSection({ extras }: { extras: EntryExtras }) {
           </div>
         </>
       ) : (
-        <Waiting problem={problems.terms} what="tags" />
+        <Waiting problem={problems.terms} what="categories and tags" />
       )}
     </PanelSection>
+  );
+}
+
+/** The first chosen category, small over the title, as the post board draws it. */
+export function CategoryKicker({ extras }: { extras: EntryExtras }) {
+  const { terms, categories } = extras;
+  if (!terms) return null;
+  const first = inTreeOrder(categories).find(({ category }) =>
+    terms.categoryIds.includes(category.id),
+  );
+  return first ? <p className="oks-paper-kicker">{first.category.name}</p> : null;
+}
+
+/** The short summary on the paper, under the title, in the larger grey type of the post board. */
+export function SummaryOnPaper({ extras }: { extras: EntryExtras }) {
+  const { card, setCard } = extras;
+  if (!card) return null;
+  return (
+    <TextAreaField
+      className="oks-lede"
+      name="excerpt"
+      label="Short summary"
+      placeholder="Add a short summary. It shows in lists and search results."
+      rows={2}
+      maxLength={EXCERPT_MAX}
+      value={card.excerpt}
+      onChange={(excerpt) => setCard({ excerpt })}
+    />
   );
 }
 
@@ -283,18 +362,83 @@ const lengthHint = (description: string): string => {
     : `${length} characters. Search results may cut it after about 160.`;
 };
 
-export function SearchEnginesSection({ extras }: { extras: EntryExtras }) {
-  const { search, setSearch, problems } = extras;
+/** How a search result for the post looks: the address in parts, the title with the site's name, the words. */
+export interface SearchPreview {
+  crumbs: string[];
+  title: string;
+  siteName: string;
+}
+
+export function SearchEnginesSection({
+  extras,
+  preview,
+}: {
+  extras: EntryExtras;
+  /** The post board draws the section open, with the search result first. */
+  preview?: SearchPreview;
+}) {
+  const { search, card, problems } = extras;
+  const [customising, setCustomising] = useState(false);
+  const note = (customise: boolean) => (
+    <p className="oks-side-info">
+      <EditorIcon name="info" />
+      <span>
+        Uses your site's sharing settings and an automatic picture.
+        {customise ? (
+          <>
+            {" "}
+            <Button
+              variant="link"
+              className="oks-side-info-go"
+              onPress={() => setCustomising(true)}
+            >
+              Customise for this post
+            </Button>
+          </>
+        ) : null}
+      </span>
+    </p>
+  );
+  if (preview) {
+    const own = search
+      ? customising || search.description !== "" || search.noindex || search.hideFromSearch
+      : false;
+    const words = (search?.description || card?.excerpt || "").trim();
+    return (
+      <ClosedSection title="Search and sharing" startsOpen>
+        <div className="oks-serp" aria-label="How it may look in search results" role="group">
+          <span className="oks-serp-crumbs">{preview.crumbs.filter(Boolean).join(" › ")}</span>
+          <span className="oks-serp-title">
+            {[preview.title.trim() || "Untitled", preview.siteName].filter(Boolean).join(" · ")}
+          </span>
+          {words ? <span className="oks-serp-words">{words}</span> : null}
+        </div>
+        {search ? (
+          <>
+            {note(!own)}
+            {own ? <SearchFields extras={extras} /> : null}
+          </>
+        ) : (
+          <Waiting problem={problems.seo} what="search engine settings" />
+        )}
+      </ClosedSection>
+    );
+  }
   return (
-    <ClosedSection
-      title="Search and sharing"
-      after={
-        <p className="oks-side-info">
-          <EditorIcon name="info" />
-          <span>Uses your site's sharing settings and an automatic picture.</span>
-        </p>
-      }
-    >
+    <ClosedSection title="Search and sharing" after={note(false)}>
+      {search ? (
+        <SearchFields extras={extras} />
+      ) : (
+        <Waiting problem={problems.seo} what="search engine settings" />
+      )}
+    </ClosedSection>
+  );
+}
+
+function SearchFields({ extras }: { extras: EntryExtras }) {
+  const { search, setSearch } = extras;
+  return (
+    <>
       {search ? (
         <>
           <TextAreaField
@@ -321,9 +465,7 @@ export function SearchEnginesSection({ extras }: { extras: EntryExtras }) {
           />
           <p>Visitors searching your site do not find this page. Search engines still can.</p>
         </>
-      ) : (
-        <Waiting problem={problems.seo} what="search engine settings" />
-      )}
-    </ClosedSection>
+      ) : null}
+    </>
   );
 }

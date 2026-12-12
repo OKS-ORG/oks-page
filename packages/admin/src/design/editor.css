@@ -230,7 +230,7 @@
   padding: 0;
   min-height: 0;
 }
-.oks-admin .oks-paper .oks-title-field input {
+.oks-admin .oks-paper .oks-title-field :is(input, textarea) {
   font-family: var(--oks-paper-font);
   font-size: 40px;
   line-height: 1.15;
@@ -242,6 +242,27 @@
 }
 .oks-admin .oks-paper .oks-title-field {
   margin-bottom: 14px;
+}
+.oks-admin .oks-paper .oks-title-field textarea {
+  display: block;
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  min-height: 0;
+}
+.oks-admin .oks-paper .oks-title-field textarea:focus {
+  outline: none;
+}
+.oks-admin .oks-paper .oks-title-field :is(.oksTextAreaControl, [class*="Control"]) {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
 }
 
 /* The writing itself: the board's serif, sizes and spacing */
@@ -738,6 +759,195 @@
   display: none;
 }
 
+/* The post board (post-editor.html): the category over the title and the summary under it */
+.oks-admin .oks-paper .oks-paper-kicker {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-paper .oks-lede {
+  margin: 4px 0 24px;
+}
+.oks-admin .oks-paper .oks-lede .oksTextFieldLabel,
+.oks-admin .oks-paper .oks-lede label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.oks-admin .oks-paper .oks-lede textarea {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  field-sizing: content;
+  min-height: 0;
+  font-family: var(--oks-paper-font);
+  font-size: 20px;
+  line-height: 1.55;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-paper .oks-lede :is(.oksTextAreaControl, .oksTextFieldControl, [class*="Control"]) {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+.oks-admin .oks-paper .oks-lede textarea:focus {
+  outline: none;
+}
+
+/* Author under Publishing */
+.oks-admin .oks-facts-after {
+  margin-top: 16px;
+}
+.oks-admin .oks-side-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-side-author .oksAvatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+/* Categories and tags as chips, each row ending with a dashed way to add one */
+.oks-admin .oks-side-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-side-chips .oks-side-tags {
+  display: contents;
+}
+.oks-admin .oks-side-chips .oks-side-tags li {
+  list-style: none;
+}
+.oks-admin .oks-side-chip-add.oksButton {
+  height: 28px;
+  padding: 0 10px;
+  border-style: dashed;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-chip-add .oks-ed-icon {
+  width: 14px;
+  height: 14px;
+}
+.oks-admin .oks-side-chip-field {
+  width: 88px;
+}
+.oks-admin .oks-side-chip-field .oksTextFieldControl {
+  min-height: 28px;
+  height: 28px;
+  border-style: dashed;
+  border-radius: 999px;
+}
+.oks-admin .oks-side-chip-field input {
+  font-size: 13px;
+  padding: 0 10px;
+}
+.oks-admin .oks-side-chip-field input::placeholder {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-side-chips + .oks-side-label {
+  margin-top: 20px;
+}
+.oks-admin .oks-side-cat[data-depth="1"] {
+  padding-left: 14px;
+}
+.oks-admin .oks-side-cat[data-depth="2"],
+.oks-admin .oks-side-cat[data-depth="3"] {
+  padding-left: 28px;
+}
+
+/* Search and sharing: how the post may look in search results */
+.oks-admin .oks-serp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.oks-admin .oks-serp-crumbs {
+  font-size: 12px;
+  color: var(--oks-color-success-600);
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-serp-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-serp-words {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.oks-admin .oks-side-info-go.oksButton {
+  display: inline;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--oks-color-primary);
+}
+
+/* Before you publish */
+.oks-admin .oks-side-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-side-checks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.oks-admin .oks-side-checks li > span {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-side-checks .oks-ed-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--oks-color-success-600);
+}
+.oks-admin .oks-side-checks li[data-ok="false"] .oks-ed-icon {
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-side-checks .oks-side-go.oksButton {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 /* Narrower screens: the panel takes less room, then the extra words of the bar go */
 @media (max-width: 1279px) {
   .oks-admin .oks-edit[data-editor="writing"] {
@@ -831,7 +1041,7 @@
   .oks-admin .oks-paper .text-editor-row {
     padding-inline: 0;
   }
-  .oks-admin .oks-paper .oks-title-field input {
+  .oks-admin .oks-paper .oks-title-field :is(input, textarea) {
     font-size: 28px;
   }
   .oks-admin .oks-paper .oksTextEditor,
