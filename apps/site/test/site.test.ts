@@ -183,10 +183,38 @@ async function tickBox(box: Locator, on: boolean): Promise<void> {
   expect(await box.isChecked()).toBe(on);
 }
 
-/** Opens the dialog of Settings > Themes that takes a theme file, unless it is open (it stays open after a refused file). */
+/** Opens the window of Themes that takes a theme file, unless it is open (it stays open after a refused file). */
 async function openInstall(page: TestPage): Promise<void> {
   if ((await page.getByRole("dialog").count()) === 0)
-    await page.getByRole("button", { name: "Install from a file" }).click();
+    await page.getByRole("button", { name: "Upload a theme" }).click();
+}
+
+/** Opens the panel of a theme in "Other themes" (its card), unless it is open. */
+async function openTheme(page: TestPage, name: string): Promise<Locator> {
+  const side = page.getByRole("complementary", { name, exact: true });
+  if ((await side.count()) === 0) await page.getByRole("button", { name, exact: true }).click();
+  await side.waitFor();
+  return side;
+}
+
+/** Presses Use this theme in a theme's panel; the list of what the switch keeps opens next. */
+async function useTheme(page: TestPage, name: string): Promise<void> {
+  await (await openTheme(page, name)).getByRole("button", { name: "Use this theme" }).click();
+}
+
+/** Deletes an installed theme from its panel, and confirms. */
+async function deleteTheme(page: TestPage, name: string): Promise<void> {
+  await (await openTheme(page, name)).getByRole("button", { name: "Delete theme" }).click();
+  await page.getByRole("button", { name: `Yes, delete ${name}` }).click();
+}
+
+/** Presses an item of a theme's "…" menu (the theme in use has one too). */
+async function themeMenu(page: TestPage, name: string, item: string): Promise<void> {
+  await page
+    .getByRole("button", { name: `More for ${name}` })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: item }).click();
 }
 
 /** Waits until the scripts of an admin page have taken it over (a click before that can be lost, or land where something moves to). */
@@ -8839,7 +8867,7 @@ describe.skipIf(!findBrowser())(
       const page = await signedIn(owner);
       await page.goto(site.base + "/admin/themes");
       await page.getByRole("heading", { name: "Themes", level: 1 }).waitFor();
-      await page.getByText("No themes are installed yet.").waitFor();
+      await page.getByText("none installed yet").waitFor();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await axeViolations(page), `at ${width} px`).toEqual([]);
@@ -8860,7 +8888,7 @@ describe.skipIf(!findBrowser())(
       const report = page.getByRole("region", { name: "Report for evil.tgz" });
       await report.getByRole("heading", { name: "Refused" }).waitFor();
       expect(await report.textContent()).toContain("evil.js");
-      await page.getByText("No themes are installed yet.").waitFor();
+      await page.getByText("none installed yet").waitFor();
 
       // A good package is installed but not in use: the public pages do not change.
       await openInstall(page);
@@ -8879,7 +8907,7 @@ describe.skipIf(!findBrowser())(
       expect(await axeViolations(page)).toEqual([]);
 
       // Use it: every public page loads the theme's CSS file, served from the site with its fingerprint in the name.
-      await page.getByRole("button", { name: "Use Maple" }).click();
+      await useTheme(page, "Maple");
       await page.getByRole("heading", { name: "Before you switch" }).waitFor();
       await page.getByRole("heading", { name: "Kept", exact: true }).waitFor();
       await page.getByRole("heading", { name: "Stays with the built-in design" }).waitFor();
@@ -8888,7 +8916,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Not now" }).click();
       await page.getByRole("heading", { name: "Before you switch" }).waitFor({ state: "detached" });
       expect(await themeLink()).toBeNull();
-      await page.getByRole("button", { name: "Use Maple" }).click();
+      await useTheme(page, "Maple");
       await page.getByRole("heading", { name: "Before you switch" }).waitFor();
       await page.getByRole("button", { name: "Yes, switch to Maple" }).click();
       await page.getByText("Your site uses Maple now.").waitFor();
@@ -8942,23 +8970,24 @@ describe.skipIf(!findBrowser())(
       await visitor.goto(site.base + "/");
       expect(await visitor.evaluate(() => getComputedStyle(document.body).wordSpacing)).toBe("5px");
 
-      await page.getByRole("button", { name: "Go back to version 1.0.0" }).click();
+      await themeMenu(page, "Maple", "Go back to version 1.0.0");
       await page.getByText("Maple is back to version 1.0.0.").waitFor();
       expect(await themeLink()).toBe(first);
-      await page.getByRole("button", { name: "Go back to version 1.1.0" }).waitFor();
+      await page.getByRole("button", { name: "More for Maple" }).click();
+      await page.getByRole("menuitem", { name: "Go back to version 1.1.0" }).waitFor();
+      await page.keyboard.press("Escape");
 
       // The built-in design again, then Maple is removed (in two steps).
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
       expect(await themeLink()).toBeNull();
       await visitor.goto(site.base + "/");
       expect(await visitor.evaluate(() => getComputedStyle(document.body).wordSpacing)).toBe("0px");
       await visitor.close();
-      await page.getByRole("button", { name: "Remove Maple" }).click();
-      await page.getByRole("button", { name: "Yes, remove Maple" }).click();
+      await deleteTheme(page, "Maple");
       await page.getByText("Maple is removed.").waitFor();
-      await page.getByText("No themes are installed yet.").waitFor();
+      await page.getByText("none installed yet").waitFor();
       expect((await fetch(site.base + first!)).status).toBe(404);
 
       // An editor may not see or change themes; a signed-out request is refused.
@@ -9005,12 +9034,16 @@ describe.skipIf(!findBrowser())(
         buffer: maple("1.0.0", "4px"),
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
-      await page.getByRole("button", { name: "Use Maple" }).waitFor();
+      await page.getByRole("button", { name: "Maple", exact: true }).waitFor();
       const before = await (await fetch(site.base + "/" + made.slug)).text();
       expect(before).not.toContain("/uploads/themes/");
 
       // The link on the theme opens the preview; nothing is in use afterwards.
-      await page.getByRole("link", { name: "Try Maple with my content" }).click();
+      await (
+        await openTheme(page, "Maple")
+      )
+        .getByRole("link", { name: "Try it on my site" })
+        .click();
       await page.waitForURL(/\/admin\/themes\/[0-9A-Za-z]+\/preview$/);
       await page.getByText(/Your site does not change: Maple is not in use\./).waitFor();
       expect(await axeViolations(page)).toEqual([]);
@@ -9055,8 +9088,7 @@ describe.skipIf(!findBrowser())(
 
       // Remove the theme again so the other tests start as before.
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Remove Maple" }).click();
-      await page.getByRole("button", { name: "Yes, remove Maple" }).click();
+      await deleteTheme(page, "Maple");
       await page.getByText("Maple is removed.").waitFor();
     });
 
@@ -9094,12 +9126,12 @@ describe.skipIf(!findBrowser())(
         buffer: story,
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
-      await page.getByRole("button", { name: "Use Story" }).waitFor();
+      await openTheme(page, "Story");
       await page.getByText("Looks to start from: Warm, Calm.").waitFor();
       await page.getByText("1 sample page you can add as drafts.").waitFor();
 
       // Using it without the tick adds nothing; the tick adds one draft.
-      await page.getByRole("button", { name: "Use Story" }).click();
+      await useTheme(page, "Story");
       const tick = page.getByLabel("Add the 1 sample page as drafts");
       await tick.waitFor();
       expect(await tick.isChecked()).toBe(false);
@@ -9128,11 +9160,10 @@ describe.skipIf(!findBrowser())(
 
       // Put the site back as it was.
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
-      await page.getByRole("button", { name: "Remove Story" }).click();
-      await page.getByRole("button", { name: "Yes, remove Story" }).click();
+      await deleteTheme(page, "Story");
       await page.getByText("Story is removed.").waitFor();
     });
 
@@ -9445,7 +9476,7 @@ describe.skipIf(!findBrowser())(
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
       await page.getByText("Plain 1.0.0 is installed. It is not in use yet.").waitFor();
-      await page.getByRole("button", { name: "Use Plain" }).click();
+      await useTheme(page, "Plain");
       await page.getByRole("button", { name: "Yes, switch to Plain" }).click();
       await page.getByText("Your site uses Plain now.").waitFor();
       const themeId = (
@@ -9572,11 +9603,10 @@ describe.skipIf(!findBrowser())(
 
       // Back to the built-in design, and remove the theme.
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
-      await page.getByRole("button", { name: "Remove Plain" }).click();
-      await page.getByRole("button", { name: "Yes, remove Plain" }).click();
+      await deleteTheme(page, "Plain");
       await page.getByText("Plain is removed.").waitFor();
     });
 
@@ -13449,7 +13479,7 @@ describe.skipIf(!findBrowser())(
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
       await page.getByText("Dusk 1.0.0 is installed. It is not in use yet.").waitFor();
-      await page.getByRole("button", { name: "Use Dusk" }).click();
+      await useTheme(page, "Dusk");
       await page.getByRole("button", { name: "Yes, switch to Dusk" }).click();
       await page.getByText("Your site uses Dusk now.").waitFor();
 
@@ -13474,11 +13504,10 @@ describe.skipIf(!findBrowser())(
 
       // Back to the built-in design and remove Dusk: the warning is gone.
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
-      await page.getByRole("button", { name: "Remove Dusk" }).click();
-      await page.getByRole("button", { name: "Yes, remove Dusk" }).click();
+      await deleteTheme(page, "Dusk");
       await page.getByText("Dusk is removed.").waitFor();
       await page.goto(site.base + "/admin/settings/look");
       await page.getByRole("heading", { name: "Look of the site", level: 1 }).waitFor();
@@ -13512,8 +13541,8 @@ describe.skipIf(!findBrowser())(
         }),
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
-      await page.getByRole("button", { name: "Use Sun" }).waitFor();
-      await page.getByRole("button", { name: "Use Sun" }).click();
+      await page.getByRole("button", { name: "Sun", exact: true }).waitFor();
+      await useTheme(page, "Sun");
       await page.getByRole("button", { name: "Yes, switch to Sun" }).click();
       await page.getByText("Your site uses Sun now.").waitFor();
 
@@ -13533,11 +13562,10 @@ describe.skipIf(!findBrowser())(
       await weakButton.waitFor();
       // Put the site back as it was.
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
-      await page.getByRole("button", { name: "Remove Sun" }).click();
-      await page.getByRole("button", { name: "Yes, remove Sun" }).click();
+      await deleteTheme(page, "Sun");
       await page.getByText("Sun is removed.").waitFor();
       expect(
         (await call(page, "PUT", "/api/admin/settings/theme", { mainColor: saved })).status,
@@ -13562,12 +13590,11 @@ describe.skipIf(!findBrowser())(
           buffer: pack(key, rtl),
         });
         await page.getByRole("button", { name: "Upload and check" }).click();
-        await page.getByRole("button", { name: `Use ${key.toUpperCase()}` }).waitFor();
+        await page.getByRole("button", { name: key.toUpperCase(), exact: true }).waitFor();
       }
-      // A left-to-right site: no notice.
-      const card = (name: string) =>
-        page.locator("li", { has: page.getByRole("heading", { name: new RegExp(name) }) });
-      expect(await card("RTLA").getByText("Check this theme first").count()).toBe(0);
+      // A left-to-right site: no notice in the theme's panel.
+      const card = async (name: string) => openTheme(page, name);
+      expect(await (await card("RTLA")).getByText("Check this theme first").count()).toBe(0);
       const set = (tag: string) =>
         page.evaluate(
           async (t) =>
@@ -13582,15 +13609,14 @@ describe.skipIf(!findBrowser())(
         );
       expect(await set("ar")).toBe(200);
       await page.reload();
-      await card("RTLA").getByText("Check this theme first").waitFor();
-      expect(await card("RTLB").getByText("Check this theme first").count()).toBe(0);
+      await (await card("RTLA")).getByText("Check this theme first").waitFor();
       await page.getByText(/RTLA was not tested for that/).waitFor();
       expect(await axeViolations(page)).toEqual([]);
+      expect(await (await card("RTLB")).getByText("Check this theme first").count()).toBe(0);
       expect(await set("en")).toBe(200);
       for (const key of ["RTLA", "RTLB"]) {
         await page.reload();
-        await page.getByRole("button", { name: `Remove ${key}` }).click();
-        await page.getByRole("button", { name: `Yes, remove ${key}` }).click();
+        await deleteTheme(page, key);
         await page.getByText(`${key} is removed.`).waitFor();
       }
     });
@@ -13667,8 +13693,8 @@ describe.skipIf(!findBrowser())(
         buffer: maple("1.0.0", "1px"),
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
-      await page.getByRole("button", { name: "Use Maple" }).waitFor();
-      await page.getByRole("button", { name: "Use Maple" }).click();
+      await page.getByRole("button", { name: "Maple", exact: true }).waitFor();
+      await useTheme(page, "Maple");
       await page.getByRole("button", { name: "Yes, switch to Maple" }).click();
       await page.getByText("Your site uses Maple now.").waitFor();
       const forbidden = /\b(templates?|parts?|patterns?|overrides?|tokens?)\b/i;
@@ -13695,11 +13721,10 @@ describe.skipIf(!findBrowser())(
         ).toBeNull();
       }
       await page.goto(site.base + "/admin/themes");
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
-      await page.getByRole("button", { name: "Remove Maple" }).click();
-      await page.getByRole("button", { name: "Yes, remove Maple" }).click();
+      await deleteTheme(page, "Maple");
       await page.getByText("Maple is removed.").waitFor();
     });
 
@@ -13800,7 +13825,7 @@ describe.skipIf(!findBrowser())(
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
       await page.getByText("Willow 1.0.0 is installed. It is not in use yet.").waitFor();
-      await page.getByRole("button", { name: "Use Willow" }).click();
+      await useTheme(page, "Willow");
       await page.getByRole("button", { name: "Yes, switch to Willow" }).click();
       await page.getByText("Your site uses Willow now.").waitFor();
 
@@ -13890,7 +13915,7 @@ describe.skipIf(!findBrowser())(
       await visitor.close();
 
       // Back to the built-in design: the built-in pages, at once.
-      await page.getByRole("button", { name: "Use the built-in design" }).click();
+      await useTheme(page, "The built-in design");
       await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
       await page.getByText("Your site uses the built-in design now.").waitFor();
       const after = await html("/");
@@ -14199,7 +14224,7 @@ describe.skipIf(!findBrowser())(
         .setInputFiles({ name: "birch.tgz", mimeType: "application/gzip", buffer: birch });
       await page.getByRole("button", { name: "Upload and check" }).click();
       await page.getByText("Birch 1.0.0 is installed. It is not in use yet.").waitFor();
-      await page.getByRole("button", { name: "Use Birch" }).click();
+      await useTheme(page, "Birch");
       await page.getByRole("button", { name: "Yes, switch to Birch" }).click();
       await page.getByText("Your site uses Birch now.").waitFor();
 
@@ -14621,11 +14646,8 @@ describe.skipIf(!findBrowser())(
 
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(site.base + "/admin/themes");
-      await page.getByText("Export Birch as a theme").click();
-      await page.getByLabel("Name of the new theme").first().waitFor();
-      const row = page
-        .getByRole("listitem")
-        .filter({ has: page.getByRole("heading", { name: /^Birch 1\.0\.0/ }) });
+      await themeMenu(page, "Birch", "Export as a theme");
+      const row = page.getByRole("dialog", { name: "Export Birch as a theme" });
       await row.getByLabel("Name of the new theme").fill("Birch for Anna");
       expect(await axeViolations(page)).toEqual([]);
       const [download] = await Promise.all([
@@ -14646,7 +14668,7 @@ describe.skipIf(!findBrowser())(
       });
       await page.getByRole("button", { name: "Upload and check" }).click();
       await page.getByText("Birch for Anna 1.0.0 is installed. It is not in use yet.").waitFor();
-      await page.getByRole("button", { name: "Use Birch for Anna" }).click();
+      await useTheme(page, "Birch for Anna");
       await page.getByRole("button", { name: "Yes, switch to Birch for Anna" }).click();
       await page.getByText("Your site uses Birch for Anna now.").waitFor();
       expect(await visible("/")).toBe(before);

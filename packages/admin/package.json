@@ -26,7 +26,8 @@
     "./dashboard.css": "./src/design/dashboard.css",
     "./lists.css": "./src/design/lists.css",
     "./media.css": "./src/design/media.css",
-    "./editor.css": "./src/design/editor.css"
+    "./editor.css": "./src/design/editor.css",
+    "./website.css": "./src/design/website.css"
   },
   "dependencies": {
     "@oks-page/content-safety": "workspace:*",
@@ -50,6 +51,7 @@
     "src/design/lists.css",
     "src/design/media.css",
     "src/design/editor.css",
+    "src/design/website.css",
     "src/logo.svg",
     "src/logo-dark.svg"
   ],

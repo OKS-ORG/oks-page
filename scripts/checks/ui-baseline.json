@@ -13,6 +13,7 @@
   "packages/oks-page/src/collect-page.tsx": 1,
   "packages/oks-page/src/entry-edit-screen.tsx": 1,
   "packages/oks-page/src/handoff-screen.tsx": 1,
+  "packages/oks-page/src/insights-page.tsx": 3,
   "packages/oks-page/src/look-form.tsx": 4,
   "packages/oks-page/src/look-preview.tsx": 2,
   "packages/oks-page/src/plugin-page-screen.tsx": 2,
@@ -24,9 +25,8 @@
   "packages/oks-page/src/sign-in-link-form.tsx": 2,
   "packages/oks-page/src/site-editor.tsx": 27,
   "packages/oks-page/src/theme-preview-screen.tsx": 1,
-  "packages/oks-page/src/themes-screen.tsx": 9,
+  "packages/oks-page/src/themes-screen.tsx": 5,
   "packages/oks-page/src/tools-search-page.tsx": 3,
-  "packages/oks-page/src/insights-page.tsx": 3,
   "packages/oks-page/src/update-banner.tsx": 5,
   "packages/oks-page/src/updates-screen.tsx": 1
 }

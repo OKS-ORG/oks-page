@@ -87,6 +87,31 @@ interface StoredTheme {
   previous: ThemeVersion | null;
 }
 
+/** The colours and fonts a theme sets, for its small picture on the Themes screen; null where it keeps the built-in one. */
+export interface ThemeLook {
+  accent: string | null;
+  ink: string | null;
+  ground: string | null;
+  /** A font choice as stored ("system-serif", a library key, or a plain name). */
+  headingFont: string | null;
+  bodyFont: string | null;
+}
+
+function lookOf(tokens: ThemeTokens): ThemeLook {
+  const color = tokens.color ?? {};
+  const pick = (...keys: string[]): string | null => {
+    for (const key of keys) if (typeof color[key] === "string") return color[key];
+    return null;
+  };
+  return {
+    accent: pick("primary-600", "primary-500", "primary-700", "link"),
+    ink: pick("text", "neutral-900"),
+    ground: pick("background", "surface"),
+    headingFont: tokens.font?.["heading"] ?? null,
+    bodyFont: tokens.font?.["body"] ?? null,
+  };
+}
+
 /** What the screens show about an installed theme. */
 export interface InstalledTheme {
   id: string;
@@ -110,6 +135,7 @@ export interface InstalledTheme {
   starterPages: number;
   installedAt: number;
   report: PackageReport;
+  look: ThemeLook;
 }
 
 export type ThemeActionResult<T> =
@@ -170,6 +196,7 @@ function summary(row: Record<string, unknown>, stored: StoredTheme): InstalledTh
     starterPages: c.starter?.length ?? 0,
     installedAt: c.installedAt,
     report: c.report,
+    look: lookOf(c.tokens ?? {}),
   };
 }
 

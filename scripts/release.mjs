@@ -34,6 +34,7 @@ export const FILES = {
     "src/design/lists.css",
     "src/design/media.css",
     "src/design/editor.css",
+    "src/design/website.css",
     "src/logo.svg",
     "src/logo-dark.svg",
   ],

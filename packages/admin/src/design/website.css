@@ -1,0 +1,448 @@
+/* The Website screens. Themes (step 310): themes.html, approved 9 December 2026. */
+
+.oks-admin .oks-themes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-themes .oks-status-line:empty {
+  display: none;
+}
+
+/* Tabs Themes and Menus under the title, with a line across the screen. */
+.oks-admin .oks-themes-tabs {
+  margin-top: -4px;
+}
+.oks-admin .oks-themes-tabs [role="tablist"] {
+  border-bottom-color: var(--oks-color-border);
+}
+/* The tabs move to another screen: they have no panel here. */
+.oks-admin .oks-themes-tabs [role="tabpanel"] {
+  display: none;
+}
+.oks-admin .oks-themes-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-themes-tabs [role="tab"]:not([aria-selected="true"]) {
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-themes-tabs [role="tab"][aria-selected="true"] {
+  font-weight: 600;
+}
+.oks-admin .oks-themes-tabs [role="tab"][aria-selected="true"] svg {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-themes-tab svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The themes and the panel side by side; the panel slides over the screen below 1280 px (as Media). */
+.oks-admin .oks-themes-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.oks-admin .oks-themes-body[data-panel="open"] {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.oks-admin .oks-themes-main {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* The look in use: its picture and what it is, in one white card. */
+.oks-admin .oks-theme-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  padding: 20px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-theme-now-about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 6px;
+}
+.oks-admin .oks-theme-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--oks-color-success-soft);
+  color: var(--oks-color-success-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.oks-admin .oks-theme-now-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.oks-admin .oks-theme-now-title h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-theme-now-text,
+.oks-admin .oks-theme-side-text {
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.oks-admin .oks-theme-now .oks-theme-facts {
+  width: 100%;
+  margin-top: 8px;
+}
+.oks-admin .oks-theme-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.oks-admin .oks-theme-now-actions .oksButton,
+.oks-admin .oks-theme-side-actions .oksButton {
+  white-space: nowrap;
+}
+/* A narrow card puts the picture over the words. */
+@container (max-width: 640px) {
+  .oks-admin .oks-theme-now {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .oks-admin .oks-theme-now-actions > .oksButton {
+    flex: 1 1 0;
+  }
+}
+
+/* The facts as rows with a line above each: a quiet name, then the value. */
+.oks-admin .oks-theme-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.oks-admin .oks-theme-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 8px 0;
+  border-top: 1px solid var(--oks-color-border);
+  font-size: 13px;
+}
+.oks-admin .oks-theme-facts dt {
+  color: var(--oks-color-fg-muted);
+  white-space: nowrap;
+}
+.oks-admin .oks-theme-facts dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: end;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Other themes: a title with the count, then the cards. */
+.oks-admin .oks-theme-others {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-theme-others h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.oks-admin .oks-theme-others h2 span {
+  margin-inline-start: 6px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.oks-admin .oks-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-theme-card[data-selected="true"] {
+  border-color: var(--oks-color-primary);
+  box-shadow: 0 0 0 3px var(--oks-color-primary-soft);
+}
+.oks-admin .oks-theme-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.oks-admin .oks-theme-pick:focus-visible {
+  outline: 2px solid var(--oks-color-primary);
+  outline-offset: 3px;
+}
+.oks-admin .oks-theme-card-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 4px 4px;
+}
+.oks-admin .oks-theme-card-name > div {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-theme-card-name b {
+  display: block;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-theme-card-name span {
+  display: block;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-theme-more {
+  flex: none;
+  color: var(--oks-color-fg-subtle);
+}
+
+/* Upload a theme: a dashed card. */
+.oks-admin .oks-theme-upload {
+  border: 1.5px dashed var(--oks-color-border-strong, #d5d9e1);
+  background: transparent;
+  min-height: 200px;
+}
+.oks-admin .oks-theme-upload .oks-theme-pick {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-theme-upload b {
+  color: var(--oks-color-fg);
+  font-size: 14px;
+}
+.oks-admin .oks-theme-upload b,
+.oks-admin .oks-theme-upload span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-theme-upload-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-theme-upload-icon .oks-ed-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The panel of the theme pressed. */
+.oks-admin .oks-theme-side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+}
+.oks-admin .oks-theme-side > * {
+  flex-shrink: 0;
+}
+.oks-admin .oks-theme-side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-theme-side-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-theme-side-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.oks-admin .oks-theme-shape {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  padding: 2px;
+  background: rgb(255 255 255 / 0.95);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgb(17 19 24 / 0.12);
+}
+.oks-admin .oks-theme-shape .oksButton {
+  width: 28px;
+  min-width: 28px;
+  height: 26px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-theme-shape .oksButton[aria-pressed="true"] {
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-theme-side-text {
+  font-size: 13px;
+}
+/* A grid, not a column: oks-ui's full-width buttons grow along a flex line and would lose their height. */
+.oks-admin .oks-theme-side-actions {
+  display: grid;
+  gap: 8px;
+}
+.oks-admin .oks-theme-small {
+  margin: 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* The windows: words, then the buttons at the end. */
+.oks-admin .oks-theme-window {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-theme-window p {
+  margin: 0;
+}
+.oks-admin .oks-theme-window-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.oks-admin .oks-theme-report h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.oks-admin .oks-theme-report h4 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.oks-admin .oks-theme-report ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The small website: a picture in the theme's colours (theme-sketch.tsx), scaled to its box. */
+.oks-admin .oks-sketch {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgb(17 19 24 / 0.06);
+  border-radius: 10px;
+}
+.oks-admin .oks-sketch[data-size="big"] {
+  border-radius: 12px;
+}
+.oks-admin .oks-sketch[data-shape="phone"] {
+  width: 46%;
+  border-radius: 14px;
+}
+.oks-admin .oks-theme-dots {
+  display: block;
+  flex: none;
+}
+
+@media (max-width: 1279px) {
+  .oks-admin .oks-themes-body[data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-theme-side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 38;
+    width: min(380px, 100vw);
+    overflow-y: auto;
+    border-radius: 0;
+    box-shadow: -12px 0 32px rgb(15 23 42 / 0.16);
+  }
+}
+
+@media (max-width: 760px) {
+  .oks-admin .oks-theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .oks-admin .oks-theme-card-name span {
+    display: none;
+  }
+  .oks-admin .oks-theme-upload {
+    min-height: 0;
+  }
+  .oks-admin .oks-themes-tabs [role="tablist"] {
+    width: 100%;
+  }
+  .oks-admin .oks-themes-tabs [role="tab"] {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
