@@ -1,5 +1,5 @@
-// Settings > Domains (design batch 5), for a signed-in member who may manage the settings. Shows the main address of the
-// site; connecting more domains comes with hosting (M7).
+// Settings > Domains (settings-domains.html), for a signed-in member who may manage the settings. Shows the main address of
+// the site, where it is set, and the technical details tucked away; connecting more domains comes with hosting (M7).
 import { isSetupDone } from "@oks-page/core";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -9,7 +9,8 @@ import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { SettingsFrame } from "./settings-links";
-import { SettingRow, SettingsCard } from "./settings-rows";
+import { SettingsCard } from "./settings-rows";
+import { Accordion, AccordionItem, Chip } from "oks-ui";
 
 export const metadata: Metadata = { title: "Domains", robots: { index: false } };
 
@@ -28,30 +29,54 @@ export default async function DomainsSettingsPage() {
   return (
     <SettingsFrame current="domains">
       <div className="oks-set-form">
-        <SettingsCard title="Main address">
-          <SettingRow
-            read
-            label="Address"
-            help={
-              set
-                ? "The address is set where the site runs, in OKS_SITE_URL. To change it, change that setting and restart the site."
-                : "No address is set where the site runs, so the address of this request is shown. Set OKS_SITE_URL to your site's address so links in emails, feeds and the sitemap use it."
-            }
-          >
-            <p className="oks-set-value">
-              <code>{address}</code>
-            </p>
-            <p>
-              {secure
-                ? "Visitors reach your site over a secure connection."
-                : "This address is not secure (no https). Before you share your site, give it an https address."}
-            </p>
-          </SettingRow>
-        </SettingsCard>
         <SettingsCard
-          title="More domains"
-          line="Connecting more domains to your site, and sending them to the main address, comes in a later release."
-        />
+          title="Main address"
+          line="The address your site is reached at. Emails, feeds and the sitemap use it in their links."
+        >
+          <div className="oks-set-address">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
+            </svg>
+            <div>
+              <b>{address}</b>
+              {secure ? (
+                <span className="oks-set-secure">Secure connection (https)</span>
+              ) : (
+                <span className="oks-set-unsafe">
+                  Not secure (no https). Give it an https address before you share your site.
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="oks-set-info">
+            <b>Set where your site runs</b>
+            <span>To change it, change the setting on your server and restart the site.</span>
+          </div>
+          <Accordion selectionMode="single" className="oks-set-tech">
+            <AccordionItem itemKey="tech" title="Technical details">
+              <p>
+                The address comes from <code>OKS_SITE_URL</code>.{" "}
+                {set
+                  ? "It is set, so every link uses it."
+                  : "It is not set, so the address of the current visit is shown instead."}
+              </p>
+            </AccordionItem>
+          </Accordion>
+        </SettingsCard>
+        <SettingsCard title="More domains" line="One address per site for now. More come later.">
+          <div className="oks-set-later">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 18a2 2 0 1 0 0-4a2 2 0 0 0 0 4M7 6a2 2 0 1 0 0 4a2 2 0 0 0 0-4M17 12a2 2 0 1 0 0 0.01M9 8l6 3M9 16l6-3" />
+            </svg>
+            <div className="oks-set-later-words">
+              <b>Extra domains</b>
+              <span>Send other domains to this site.</span>
+            </div>
+            <Chip size="sm" variant="soft">
+              Later
+            </Chip>
+          </div>
+        </SettingsCard>
       </div>
     </SettingsFrame>
   );

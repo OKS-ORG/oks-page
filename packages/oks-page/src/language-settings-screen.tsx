@@ -3,10 +3,10 @@
 // direction. Public pages declare them, so browsers, screen readers and search engines read the text right. Several
 // languages on one site come in a later release.
 import type { SiteLanguage, SiteLanguageChoice } from "@oks-page/core";
-import { Alert, RadioGroupField, SelectField } from "oks-ui";
+import { Alert, Chip, RadioGroupField, SelectField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
-import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
+import { ChangesBar, choice, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 export function LanguageSettingsScreen({
   initial,
@@ -57,7 +57,7 @@ export function LanguageSettingsScreen({
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
       <SettingsCard
         title="Language of your site"
-        line="One language per site for now. Pages and posts in several languages, with a language menu for visitors, come in a later release. The admin stays in English."
+        line="The language your pages are written in. The admin stays in English."
       >
         <SettingRow
           label="Language"
@@ -66,41 +66,65 @@ export function LanguageSettingsScreen({
           helpId="site-language-help"
           help="Used by browsers, screen readers and search engines to read your pages."
         >
-          <SelectField
-            native
-            placeholderOption={null}
-            id="site-language"
-            aria-describedby="site-language-help"
-            value={form.tag}
-            onChange={(value) => set({ tag: String(value) })}
-            options={[
-              ...(chosen ? [] : [{ value: form.tag, label: form.tag }]),
-              ...languages.map((l) => ({
-                value: l.tag,
-                label:
-                  l.native === l.name
-                    ? `${l.name} · ${l.tag}`
-                    : `${l.name} (${l.native}) · ${l.tag}`,
-              })),
-            ]}
-          />
+          <div className="oks-set-mid">
+            <SelectField
+              native
+              placeholderOption={null}
+              id="site-language"
+              aria-describedby="site-language-help"
+              value={form.tag}
+              onChange={(value) => set({ tag: String(value) })}
+              options={[
+                ...(chosen ? [] : [{ value: form.tag, label: form.tag }]),
+                ...languages.map((l) => ({
+                  value: l.tag,
+                  label:
+                    l.native === l.name
+                      ? `${l.name} · ${l.tag}`
+                      : `${l.name} (${l.native}) · ${l.tag}`,
+                })),
+              ]}
+            />
+          </div>
         </SettingRow>
         <SettingRow label="Writing direction" changed={form.direction !== saved.direction}>
-          <RadioGroupField
-            label="Writing direction"
-            name="direction"
-            value={form.direction}
-            onChange={(value) => set({ direction: value as SiteLanguage["direction"] })}
-            options={[
-              {
-                value: "auto",
-                label: `From the language (${chosen?.rtl ? "right to left" : "left to right"})`,
-              },
-              { value: "ltr", label: "Always left to right" },
-              { value: "rtl", label: "Always right to left" },
-            ]}
-          />
+          <div className="oks-set-stack">
+            <RadioGroupField
+              label="Writing direction"
+              name="direction"
+              value={form.direction}
+              onChange={(value) => set({ direction: value as SiteLanguage["direction"] })}
+              options={[
+                {
+                  value: "auto",
+                  label: choice(
+                    `From the language (${chosen?.rtl ? "right to left" : "left to right"})`,
+                    "Turns right to left for Arabic, Hebrew and others",
+                  ),
+                },
+                { value: "ltr", label: choice("Always left to right", "Whatever the language") },
+                { value: "rtl", label: choice("Always right to left", "Whatever the language") },
+              ]}
+            />
+          </div>
         </SettingRow>
+      </SettingsCard>
+      <SettingsCard
+        title="More than one language"
+        line="One language per site for now. This comes in a later release."
+      >
+        <div className="oks-set-later">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
+          </svg>
+          <div className="oks-set-later-words">
+            <b>Several languages</b>
+            <span>Pages and posts in other languages, with a language menu for visitors.</span>
+          </div>
+          <Chip size="sm" variant="soft">
+            Later
+          </Chip>
+        </div>
       </SettingsCard>
       <ChangesBar
         changes={changes}

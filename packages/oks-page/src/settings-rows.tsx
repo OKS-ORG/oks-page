@@ -1,6 +1,7 @@
 "use client";
-// The rows of a settings screen, drawn as the boards show: a card with a title, one row for each setting (its name and help on
-// the left, the control on the right), and a bar at the foot that says whether anything is unsaved.
+// The rows of a settings screen, drawn as the boards show (settings-general.html): a card with its title and line on the left
+// and its settings on the right, each one its name, the control and a help line under it, and a bar at the foot that says
+// whether anything is unsaved.
 import { Button, Chip } from "oks-ui";
 import type { ReactNode } from "react";
 import { useLeaveGuard } from "./admin-navigation";
@@ -23,7 +24,7 @@ export function SettingsCard({
         <h2 {...(titleId ? { id: titleId } : {})}>{title}</h2>
         {line ? <p>{line}</p> : null}
       </div>
-      {children}
+      {children ? <div className="oks-set-rows">{children}</div> : null}
     </div>
   );
 }
@@ -64,9 +65,13 @@ export function SettingRow({
             Changed
           </Chip>
         ) : null}
-        {help ? <p {...(helpId ? { id: helpId } : {})}>{help}</p> : null}
       </div>
       <div className="oks-set-control">{children}</div>
+      {help ? (
+        <p className="oks-set-help" {...(helpId ? { id: helpId } : {})}>
+          {help}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -94,12 +99,12 @@ export function ChangesBar({
   return (
     <div className="oks-save-bar" data-state={unsaved ? "unsaved" : note ? "said" : "clean"}>
       <p role="status">
-        {changes > 0 ? `You have ${changes} unsaved ${changes === 1 ? "change" : "changes"}` : note}
+        {changes > 0 ? `${changes} ${changes === 1 ? "change" : "changes"} not saved` : note}
       </p>
       {unsaved ? (
         <div className="oks-save-actions">
           <Button variant="bordered" isDisabled={saving} onPress={onDiscard}>
-            Discard
+            Undo changes
           </Button>
           <Button
             color="primary"
@@ -112,6 +117,48 @@ export function ChangesBar({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** An on/off setting as the boards draw it: a bordered box with its name and line, and the switch at the right. */
+export function SwitchRow({
+  label,
+  htmlFor,
+  help,
+  helpId,
+  changed,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  help?: ReactNode;
+  helpId?: string;
+  changed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="oks-set-switch">
+      <div className="oks-set-switch-words">
+        <label htmlFor={htmlFor}>{label}</label>
+        {changed ? (
+          <Chip size="sm" variant="soft" color="warning" className="oks-set-changed">
+            Changed
+          </Chip>
+        ) : null}
+        {help ? <p {...(helpId ? { id: helpId } : {})}>{help}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A choice drawn as the boards draw it: its name, and a short line under it. */
+export function choice(name: ReactNode, line: string): ReactNode {
+  return (
+    <span className="oks-set-choice">
+      <b>{name}</b>
+      <span>{line}</span>
+    </span>
   );
 }
 

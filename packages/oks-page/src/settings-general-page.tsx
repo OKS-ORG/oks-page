@@ -1,5 +1,11 @@
 // Settings > General, for a signed-in member who may manage the settings.
-import { isSetupDone, loadGeneralSettings, loadSiteIcon, timeZoneNames } from "@oks-page/core";
+import {
+  isSetupDone,
+  loadGeneralSettings,
+  loadMaintenanceSettings,
+  loadSiteIcon,
+  timeZoneNames,
+} from "@oks-page/core";
 import { headers } from "next/headers";
 import { mediaContext } from "./uploads";
 import type { Metadata } from "next";
@@ -22,6 +28,7 @@ export default async function GeneralSettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const settings = await loadGeneralSettings(getRunner(), member.siteId);
   const icon = await loadSiteIcon(getRunner(), member.siteId);
+  const maintenance = await loadMaintenanceSettings(getRunner(), member.siteId);
   const head = await headers();
   const address =
     process.env["OKS_SITE_URL"] ??
@@ -35,6 +42,7 @@ export default async function GeneralSettingsPage() {
           icon ? { url: mediaContext().storage.publicUrl(icon.key), width: icon.width } : null
         }
         address={address}
+        initialOpen={!maintenance.enabled}
       />
     </SettingsFrame>
   );

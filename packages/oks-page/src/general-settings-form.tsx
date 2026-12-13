@@ -1,14 +1,17 @@
 "use client";
-// Settings > General (its board): the site's name, tagline, icon and address, and the time zone. Everything is saved with
-// the bar at the foot, which counts what changed and can throw it away.
+// Settings > General (settings-general.html): Your site (name, short description, site icon), Address (where people find
+// the site, with Manage domains), Time and dates (the time zone), and "Is your site open?" (maintenance mode on or off).
+// Everything is saved with the bar at the foot, which counts what changed and can throw it away. Not built (new work on the
+// board): the logo, "Week starts on" and the date and time formats.
 import type { GeneralSettings } from "@oks-page/core";
 import { formatInZone } from "@oks-page/core/timezone";
-import { Alert, Button, SelectField, TextField } from "oks-ui";
+import { Alert, Button, RadioGroupField, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { MediaPicker } from "./media-picker";
 import { requestOrThrow } from "./admin-request";
-import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
+import { ChangesBar, choice, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 import { useInBrowser } from "./time-format";
+import { useAdminMove } from "./admin-navigation";
 
 export interface SiteIcon {
   url: string;
@@ -27,7 +30,10 @@ export function GeneralSettingsFormScreen({
   zones,
   initialIcon,
   address,
+  initialOpen,
 }: {
+  /** Maintenance mode is off: everyone may visit. */
+  initialOpen: boolean;
   initial: GeneralSettings;
   /** Every time zone name the site can use. */
   zones: string[];
@@ -41,6 +47,8 @@ export function GeneralSettingsFormScreen({
     zone: s.timeZone ?? "",
   });
   const [saved, setSaved] = useState(() => fields(initial));
+  const [savedOpen, setSavedOpen] = useState(initialOpen);
+  const [open, setOpen] = useState(initialOpen);
   const [form, setForm] = useState(saved);
   const [savedIcon, setSavedIcon] = useState(initialIcon);
   // A picture chosen (or the icon taken away) and not saved yet.
@@ -53,11 +61,12 @@ export function GeneralSettingsFormScreen({
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const inBrowser = useInBrowser();
+  const move = useAdminMove();
   const icon = iconChange ? iconChange.shown : savedIcon;
   const changedFields = (Object.keys(form) as (keyof typeof form)[]).filter(
     (key) => form[key] !== saved[key],
   ).length;
-  const changes = changedFields + (iconChange ? 1 : 0);
+  const changes = changedFields + (iconChange ? 1 : 0) + (open !== savedOpen ? 1 : 0);
   const change = (next: Partial<typeof form>) => {
     setNote("");
     setForm((now) => ({ ...now, ...next }));
@@ -94,6 +103,14 @@ export function GeneralSettingsFormScreen({
         setSavedIcon(body.icon);
         setIconChange(undefined);
       }
+      if (open !== savedOpen) {
+        await put(
+          "/api/admin/settings/maintenance",
+          { enabled: !open },
+          "Opening or closing the site could not be saved.",
+        );
+        setSavedOpen(open);
+      }
       setNote("Saved.");
     } catch (error) {
       setNote("");
@@ -105,30 +122,30 @@ export function GeneralSettingsFormScreen({
   return (
     <form className="oks-general-settings oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <SettingsCard title="Your site">
+      <SettingsCard
+        title="Your site"
+        line="The name and words people see in the browser tab and in search results."
+      >
         <SettingRow
           label="Site name"
           changed={form.siteName !== saved.siteName}
           htmlFor="general-name"
-          helpId="general-name-help"
-          help="Shown in the browser tab and in search results."
         >
           <TextField
             id="general-name"
             name="siteName"
             required
             maxLength={100}
-            aria-describedby="general-name-help"
             value={form.siteName}
             onChange={(siteName) => change({ siteName })}
           />
         </SettingRow>
         <SettingRow
-          label="Tagline"
+          label="Short description"
           changed={form.tagline !== saved.tagline}
           htmlFor="general-tagline"
           helpId="general-tagline-help"
-          help="A short line about the site. Some themes show it."
+          help="One line about the site. Some themes show it under the name."
         >
           <TextField
             id="general-tagline"
@@ -139,26 +156,24 @@ export function GeneralSettingsFormScreen({
             onChange={(tagline) => change({ tagline })}
           />
         </SettingRow>
-        <SettingRow
-          label="Site icon"
-          changed={Boolean(iconChange)}
-          help="The small picture in the browser tab. Square, at least 512 × 512."
-        >
+        <SettingRow label="Site icon" changed={Boolean(iconChange)}>
           <div className="oks-set-icon">
             {icon ? (
-              <img src={icon.url} alt="Your site icon" width={56} height={56} />
+              <img src={icon.url} alt="Your site icon" width={44} height={44} />
             ) : (
               <span className="oks-set-icon-none" aria-hidden="true" />
             )}
             <span className="oks-set-icon-words">
-              {icon ? `${icon.width} × ${icon.width} · ${kindOf(icon.url)}` : "No site icon yet."}
+              {icon
+                ? `Shown in the browser tab · ${icon.width} × ${icon.width} · ${kindOf(icon.url)}`
+                : "Shown in the browser tab. Square, at least 512 × 512."}
             </span>
             <Button
               variant="bordered"
               aria-label={icon ? "Replace the site icon" : "Choose a site icon"}
               onPress={() => setPicking(true)}
             >
-              {icon ? "Replace" : "Choose"}
+              {icon ? "Change" : "Choose"}
             </Button>
             {icon ? (
               <Button
@@ -174,37 +189,34 @@ export function GeneralSettingsFormScreen({
             ) : null}
           </div>
         </SettingRow>
-        <SettingRow
-          label="Site address"
-          htmlFor="general-address"
-          helpId="general-address-help"
-          help={
-            <>
-              <a href="/admin/settings/domains">Domains</a> says how it is set.
-            </>
-          }
-        >
-          <TextField
-            id="general-address"
-            readOnly
-            aria-describedby="general-address-help"
-            value={address}
-          />
-        </SettingRow>
       </SettingsCard>
-      <SettingsCard title="Date and time">
-        <SettingRow
-          label="Time zone"
-          changed={form.zone !== saved.zone}
-          htmlFor="general-zone"
-          helpId="general-zone-help"
-          help="The time to publish a page, and the dates the admin shows, use this time zone."
-        >
+      <SettingsCard title="Address" line="Where people find your site.">
+        <div className="oks-set-address">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
+          </svg>
+          <div>
+            <b>{address.replace(/^https?:\/\//, "")}</b>
+            {address.startsWith("https://") ? (
+              <span className="oks-set-secure">Secure · your main address</span>
+            ) : (
+              <span>Your main address</span>
+            )}
+          </div>
+          <Button variant="bordered" onPress={() => move("/admin/settings/domains")}>
+            Manage domains
+          </Button>
+        </div>
+      </SettingsCard>
+      <SettingsCard
+        title="Time and dates"
+        line="Used for scheduled posts and the dates the admin shows."
+      >
+        <SettingRow label="Time zone" changed={form.zone !== saved.zone} htmlFor="general-zone">
           <SelectField
             native
             placeholderOption={null}
             id="general-zone"
-            aria-describedby="general-zone-help"
             value={form.zone}
             onChange={(zone) => change({ zone: String(zone) })}
             options={[
@@ -217,6 +229,29 @@ export function GeneralSettingsFormScreen({
           ) : null}
         </SettingRow>
       </SettingsCard>
+      <SettingsCard
+        title="Is your site open?"
+        line="Close it while you build. People who manage the site still see everything."
+      >
+        <RadioGroupField
+          label="Is your site open?"
+          value={open ? "open" : "closed"}
+          onChange={(value) => {
+            setNote("");
+            setOpen(value === "open");
+          }}
+          options={[
+            {
+              value: "open",
+              label: choice("Open to everyone", "Anyone can visit and search engines can list it"),
+            },
+            {
+              value: "closed",
+              label: choice("Closed for now", "Visitors see a short “back soon” message"),
+            },
+          ]}
+        />
+      </SettingsCard>
       <ChangesBar
         changes={changes}
         note={note}
@@ -224,6 +259,7 @@ export function GeneralSettingsFormScreen({
         onDiscard={() => {
           setForm(saved);
           setIconChange(undefined);
+          setOpen(savedOpen);
           setProblem(null);
         }}
       />

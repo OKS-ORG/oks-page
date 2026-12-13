@@ -3077,7 +3077,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await interactive(page);
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     await page.getByLabel("Posts per page").fill("7");
-    await page.getByText("You have 1 unsaved change", { exact: true }).waitFor();
+    await page.getByText("1 change not saved", { exact: true }).waitFor();
     const ask = page.getByRole("alertdialog", { name: "Leave without saving?" });
     await page.locator('.oks-sidebar a[href="/admin/pages"]').click();
     await ask.waitFor();
@@ -7129,7 +7129,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
       .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
       .waitFor();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Garden");
-    expect(await page.getByLabel("Tagline").inputValue()).toBe("Plants and pots");
+    expect(await page.getByLabel("Short description").inputValue()).toBe("Plants and pots");
     expect(await page.locator("#general-zone").inputValue()).toBe("Pacific/Auckland");
     // The list has the modern name of India's zone, and Automatic first.
     const options = await page.locator("#general-zone option").allTextContents();
@@ -7156,7 +7156,7 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.getByLabel("Site name").fill("  Anna's Greenhouse ");
-    await page.getByLabel("Tagline").fill("Everything under glass");
+    await page.getByLabel("Short description").fill("Everything under glass");
     await page.locator("#general-zone").selectOption("Asia/Kolkata");
     await page.getByText(/there now\./).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -7168,6 +7168,17 @@ describe.skipIf(!findBrowser())("general settings and the time zone", { timeout:
     await page.reload();
     expect(await page.getByLabel("Site name").inputValue()).toBe("Anna's Greenhouse");
     expect(await page.locator("#general-zone").inputValue()).toBe("Asia/Kolkata");
+    // Is your site open? Closing it here shows visitors the "back soon" page; opening it again ends that.
+    expect((await fetch(site.base + "/")).status).toBe(200);
+    await page.getByText("Closed for now", { exact: true }).click();
+    await page.getByText("1 change not saved", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await fetch(site.base + "/")).status).toBe(503);
+    await page.reload();
+    expect(await page.getByRole("radio", { name: /^Closed for now/ }).isChecked()).toBe(true);
+    await page.getByText("Open to everyone", { exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await fetch(site.base + "/")).status).toBe(200);
     // The dashboard shows the new name.
     await page.goto(site.base + "/admin");
     await page.getByText("Anna's Greenhouse").first().waitFor();
@@ -7608,7 +7619,7 @@ describe.skipIf(!findBrowser())(
         .locator('.oks-settings-links a[aria-current="page"]', { hasText: "General" })
         .waitFor();
       await page.getByLabel("Site name").fill("Maple Street Bakery & Café");
-      await page.getByLabel("Tagline").fill("Bread, baked slowly, every morning");
+      await page.getByLabel("Short description").fill("Bread, baked slowly, every morning");
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Saved.", { exact: true }).waitFor();
       await page.goto(`${site.base}/admin`);
@@ -16135,7 +16146,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     await page.getByText("Your latest posts", { exact: true }).click();
     await page.getByLabel("Posts per page").fill("2");
     await page.getByText("A summary", { exact: true }).click();
-    await page.getByText("You have 3 unsaved changes", { exact: true }).waitFor();
+    await page.getByText("3 changes not saved", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Reading settings saved. Your site shows the change now.").waitFor();
 
@@ -16219,7 +16230,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
 
     // A word of the owner's own.
     await page.getByLabel("Word", { exact: true }).fill("news");
-    await page.getByText("/news/my-post (a word first)", { exact: true }).waitFor();
+    await page.getByRole("radio", { name: /^\/news\/my-post A word first/ }).waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page
       .getByText(
@@ -16241,7 +16252,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     expect(await (await fetch(site.base + "/feed.xml")).text()).toContain("/news/summer-pots");
 
     // The year and month each post went live.
-    await page.getByText(/\(the year and month\)$/).click();
+    await page.getByText("The year and month", { exact: true }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Your posts have their new addresses", { exact: false }).waitFor();
     const dated = await visible("/blog/summer-pots");
@@ -16293,7 +16304,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
       return { id: made.id, status: saved.status };
     });
     expect(clash.status).toBe(200);
-    await page.getByText("/my-post (the post's name only)", { exact: true }).click();
+    await page.getByText("The post's name only", { exact: true }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page
       .getByText("these addresses would be used twice: /summer-pots", { exact: false })
@@ -16469,7 +16480,7 @@ describe.skipIf(!findBrowser())(
       await page.goto(site.base + "/admin/settings/writing");
       await interactive(page);
       await page.getByText("Check accessibility while writing", { exact: true }).click();
-      await page.getByText("You have 1 unsaved change", { exact: true }).waitFor();
+      await page.getByText("1 change not saved", { exact: true }).waitFor();
       await page.getByText("Changed", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Writing settings saved. New posts start with them.").waitFor();
@@ -16483,7 +16494,7 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Not set up yet", { exact: true }).waitFor();
       await interactive(page);
       await page.getByLabel("Shortest password allowed").selectOption("14");
-      await page.getByRole("button", { name: "Discard", exact: true }).click();
+      await page.getByRole("button", { name: "Undo changes", exact: true }).click();
       expect(await page.getByLabel("Shortest password allowed").inputValue()).toBe("10");
       await page.getByLabel("Shortest password allowed").selectOption("14");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -16524,9 +16535,10 @@ describe.skipIf(!findBrowser())(
         .toBe("ready");
       await page.goto(site.base + "/admin/settings/general");
       await page.getByRole("button", { name: "Choose a site icon" }).waitFor();
-      expect(await page.getByLabel("Site address").inputValue()).toContain(
-        site.base.replace(/^http:\/\//, ""),
-      );
+      await page
+        .locator(".oks-set-address")
+        .getByText(site.base.replace(/^http:\/\//, ""), { exact: true })
+        .waitFor();
       // A picture that is not square is refused with a plain message.
       const wide = await page.request.post(site.base + "/api/admin/media", {
         headers: { origin: site.base },
@@ -16696,7 +16708,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .getByText(site.base.replace(/^http:\/\//, ""), { exact: false })
       .first()
       .waitFor();
-    await page.getByText("This address is not secure (no https).", { exact: false }).waitFor();
+    await page.getByText("Not secure (no https).", { exact: false }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
   });
 
@@ -17529,6 +17541,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     // At most ten tries a minute for a link.
     await owners.getByRole("button", { name: "Turn on Photos for the About page" }).click();
     await owners.getByText("Working").first().waitFor();
+    await expect
+      .poll(async () => (await client.request.get(site.base + "/collect/" + token)).text())
+      .not.toContain("This link was turned off");
     const codes: number[] = [];
     for (let i = 0; i < 14; i++)
       codes.push(
@@ -19387,7 +19402,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     // Two changes: the bar counts them, and the card on the right shows them before anything is saved.
     await page.getByLabel("Name shown to readers").fill("Anna Meyer");
     await page.getByLabel("Short bio").fill("Gardener and writer.");
-    await page.getByText("You have 2 unsaved changes").waitFor();
+    await page.getByText("2 changes not saved", { exact: true }).waitFor();
     await page
       .getByRole("region", { name: "How readers see you" })
       .getByText("Anna Meyer")

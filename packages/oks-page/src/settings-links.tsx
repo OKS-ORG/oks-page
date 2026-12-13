@@ -66,8 +66,8 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
   {
     title: "Advanced",
     screens: [
-      screen("health", "Website health", "tools/health"),
       screen("updates", "Updates", "tools/updates"),
+      screen("health", "Website health", "tools/health"),
       screen("maintenance", "Maintenance"),
       screen("branding", "Branding"),
       screen("licences", "Licence keys"),

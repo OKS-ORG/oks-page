@@ -4484,3 +4484,443 @@
     background: transparent;
   }
 }
+
+/* ----- Settings screens (settings-general.html, settings-reading.html, settings-writing.html, settings-languages.html,
+   settings-domains.html, settings-admin-look.html), step 317 ----- */
+.oks-admin .oks-set-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 1100px;
+}
+.oks-admin .oks-set-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 32px;
+  padding: 24px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  min-width: 0;
+}
+.oks-admin .oks-set-card:not(:has(> .oks-set-rows)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.oks-admin .oks-set-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-set-head p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.oks-admin .oks-set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.oks-admin .oks-set-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.oks-admin .oks-set-label > label,
+.oks-admin .oks-set-label > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-set-control {
+  min-width: 0;
+}
+.oks-admin .oks-set-control > p {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-help {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-help a {
+  color: var(--oks-color-primary-700);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The row's own name stands for the group: the group's second name is left to screen readers. */
+.oks-admin .oks-set-control .oksRadioGroupFieldLabel,
+.oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldLabel {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Choices as bordered boxes side by side, as the board's "Is your site open?". */
+.oks-admin .oks-set-control .oksRadioGroupFieldItems,
+.oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.oks-admin .oks-set-control .oksRadioGroupFieldItem,
+.oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--oks-color-border-strong);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-set-control .oksRadioGroupFieldItem:has(input:checked),
+.oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem:has(input:checked) {
+  border-color: var(--oks-color-primary);
+  box-shadow: 0 0 0 3px var(--oks-color-primary-soft);
+}
+.oks-admin .oks-set-control .oksRadioGroupFieldItemLabel,
+.oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItemLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-set-choice b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-set-choice span {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--oks-color-fg-muted);
+}
+
+/* The site icon line. */
+.oks-admin .oks-set-icon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-set-icon img,
+.oks-admin .oks-set-icon-none {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+}
+.oks-admin .oks-set-icon-none {
+  background: var(--oks-color-canvas);
+  border: 1px dashed var(--oks-color-border-strong);
+}
+.oks-admin .oks-set-icon-words {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--oks-color-fg-muted);
+}
+
+/* The address line (General) and the open or closed choice. */
+.oks-admin .oks-set-address {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-set-address > svg {
+  inline-size: 22px;
+  block-size: 22px;
+  flex: none;
+  fill: none;
+  stroke: var(--oks-color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-set-address > div {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-set-address b {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-set-address span {
+  font-size: 12px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-address span.oks-set-secure {
+  color: var(--oks-color-success-700);
+}
+
+/* The bar at the foot: dark, only while something is unsaved. */
+.oks-admin .oks-save-bar {
+  position: sticky;
+  inset-block-end: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+}
+.oks-admin .oks-save-bar[data-state="clean"] {
+  display: none;
+}
+.oks-admin .oks-save-bar[data-state="said"] p {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-save-bar[data-state="unsaved"] {
+  padding: 10px 12px 10px 18px;
+  background: var(--oks-color-neutral-950);
+  color: #fff;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(17 19 24 / 25%);
+}
+.oks-admin .oks-save-bar p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.oks-admin .oks-save-bar[data-state="unsaved"] p::before {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--oks-color-warning-500);
+  flex: none;
+}
+.oks-admin .oks-save-actions {
+  display: flex;
+  gap: 10px;
+  flex: none;
+}
+.oks-admin .oks-save-bar[data-state="unsaved"] .oksButton[data-variant="bordered"] {
+  background: transparent;
+  color: #e5e7eb;
+  border-color: #3a3f4b;
+}
+.oks-admin .oks-save-bar[data-state="unsaved"] .oksButton[data-color="primary"] {
+  background: #fff;
+  color: var(--oks-color-fg);
+}
+
+@media (max-width: 1280px) {
+  .oks-admin .oks-set-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-set-card {
+    padding: 18px;
+  }
+  .oks-admin .oks-save-bar[data-state="unsaved"] {
+    inset-block-end: 10px;
+    padding: 10px 10px 10px 14px;
+  }
+  .oks-admin .oks-save-bar[data-state="unsaved"] .oksButton[data-variant="bordered"] {
+    display: none;
+  }
+  .oks-admin .oks-set-control .oksRadioGroupFieldItem,
+  .oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem {
+    flex-basis: 100%;
+  }
+}
+/* Two settings side by side, choices one under another, a short box, and a note in amber (Reading). */
+.oks-admin .oks-set-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+}
+.oks-admin .oks-set-stack .oksRadioGroupFieldItem {
+  flex-basis: 100%;
+}
+/* A short box is as wide as one of two fields side by side, so the fields of a column end at the same edge. */
+.oks-admin .oks-set-short {
+  max-width: calc((100% - 16px) / 2);
+}
+.oks-admin .oks-set-warn {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-warning-50);
+  color: var(--oks-color-warning-700);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-set-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-set-short {
+    max-width: none;
+  }
+}
+/* An on/off setting in its own bordered box, the switch at the right (Writing). */
+.oks-admin .oks-set-switch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-set-switch-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.oks-admin .oks-set-switch-words label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-set-switch-words p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-switch > :last-child {
+  flex: none;
+}
+/* A middle-width box (Languages), and a line about something that comes later. */
+.oks-admin .oks-set-mid {
+  max-width: 420px;
+}
+.oks-admin .oks-set-later {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px dashed var(--oks-color-border-strong);
+  border-radius: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-set-later > svg {
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 8px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--oks-color-canvas);
+  fill: none;
+  stroke: var(--oks-color-fg-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-set-later-words {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-set-later b {
+  display: block;
+  font-size: 13.5px;
+}
+.oks-admin .oks-set-later span {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--oks-color-fg-muted);
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-set-mid {
+    max-width: none;
+  }
+}
+/* Domains: the address, where it is set, and the technical details folded away. */
+.oks-admin .oks-set-address span.oks-set-unsafe {
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-set-info {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-set-info b {
+  display: block;
+  font-size: 13.5px;
+}
+.oks-admin .oks-set-info span {
+  font-size: 12.5px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-tech,
+.oks-admin .oks-set-tech .oksAccordionItem {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.oks-admin .oks-set-tech .oksAccordionTrigger {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 6px;
+  inline-size: auto;
+  min-block-size: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--oks-color-primary-700);
+}
+.oks-admin .oks-set-tech .oksAccordionHeadingText {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-primary-700);
+}
+.oks-admin .oks-set-tech .oksAccordionIndicator {
+  inline-size: 14px;
+  block-size: 14px;
+  color: var(--oks-color-primary-700);
+}
+.oks-admin .oks-set-tech .oksAccordionPanelInner {
+  padding: 0;
+}
+.oks-admin .oks-set-tech p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-tech code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--oks-color-canvas);
+  border: 1px solid var(--oks-color-border);
+  font-size: 12px;
+}

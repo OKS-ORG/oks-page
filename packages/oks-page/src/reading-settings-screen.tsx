@@ -6,7 +6,7 @@ import type { PageChoice, PostAddressInfo, ReadingSettings } from "@oks-page/cor
 import { Alert, RadioGroupField, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
-import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
+import { ChangesBar, choice, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
 
 type Shape = "word" | "plain" | "dated";
 type AddressForm = { shape: Shape; word: string };
@@ -102,7 +102,10 @@ export function ReadingSettingsScreen({
   return (
     <form className="oks-set-form" onSubmit={(event) => void save(event)}>
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <SettingsCard title="What visitors see first">
+      <SettingsCard
+        title="What visitors see first"
+        line="The page people land on, and where your posts are listed."
+      >
         <SettingRow label="Your home page shows" changed={form.homeShows !== saved.homeShows}>
           <RadioGroupField
             label="Your home page shows"
@@ -110,67 +113,78 @@ export function ReadingSettingsScreen({
             value={form.homeShows}
             onChange={(value) => set({ homeShows: value as ReadingSettings["homeShows"] })}
             options={[
-              { value: "posts", label: "Your latest posts" },
-              { value: "page", label: "A page you choose" },
+              { value: "posts", label: choice("Your latest posts", "Newest first, like a blog") },
+              {
+                value: "page",
+                label: choice("A page you choose", "Good for a shop or a business"),
+              },
             ]}
           />
         </SettingRow>
-        {form.homeShows === "page" ? (
+        <div className="oks-set-pair">
+          {form.homeShows === "page" ? (
+            <SettingRow
+              label="Home page"
+              htmlFor="reading-home"
+              changed={form.homePageId !== saved.homePageId}
+            >
+              <SelectField
+                native
+                placeholderOption={null}
+                id="reading-home"
+                value={form.homePageId ?? ""}
+                onChange={(value) => set({ homePageId: String(value) || null })}
+                options={[{ value: "", label: 'Your page called "home"' }, ...choices]}
+              />
+            </SettingRow>
+          ) : null}
           <SettingRow
-            label="Home page"
-            htmlFor="reading-home"
-            changed={form.homePageId !== saved.homePageId}
+            label="Posts page"
+            htmlFor="reading-posts"
+            changed={form.postsPageId !== saved.postsPageId}
+            helpId="reading-posts-help"
+            help="Your posts are listed on this page, in place of its own text."
           >
             <SelectField
               native
               placeholderOption={null}
-              id="reading-home"
-              value={form.homePageId ?? ""}
-              onChange={(value) => set({ homePageId: String(value) || null })}
-              options={[{ value: "", label: 'The page at the address "home"' }, ...choices]}
+              id="reading-posts"
+              aria-describedby="reading-posts-help"
+              value={form.postsPageId ?? ""}
+              onChange={(value) => set({ postsPageId: String(value) || null })}
+              options={[{ value: "", label: "None" }, ...choices]}
             />
           </SettingRow>
-        ) : null}
-        <SettingRow
-          label="Posts page"
-          htmlFor="reading-posts"
-          changed={form.postsPageId !== saved.postsPageId}
-          helpId="reading-posts-help"
-          help="Your posts are listed on this page, in place of its own text."
-        >
-          <SelectField
-            native
-            placeholderOption={null}
-            id="reading-posts"
-            aria-describedby="reading-posts-help"
-            value={form.postsPageId ?? ""}
-            onChange={(value) => set({ postsPageId: String(value) || null })}
-            options={[{ value: "", label: "None" }, ...choices]}
-          />
-        </SettingRow>
+        </div>
       </SettingsCard>
-      <SettingsCard title="Post addresses">
+      <SettingsCard
+        title="Post addresses"
+        line="What comes after your site's address in each post's address."
+      >
         <SettingRow
           label="A post's address looks like"
           changed={address.shape !== savedAddress.shape}
-          helpId="reading-address-help"
-          help={moving}
         >
-          <RadioGroupField
-            label="A post's address looks like"
-            name="post-address"
-            aria-describedby="reading-address-help"
-            value={address.shape}
-            onChange={(value) => setShape({ shape: value as Shape })}
-            options={[
-              { value: "word", label: `${example({ ...address, shape: "word" })} (a word first)` },
-              { value: "plain", label: "/my-post (the post's name only)" },
-              {
-                value: "dated",
-                label: `${example({ ...address, shape: "dated" })} (the year and month)`,
-              },
-            ]}
-          />
+          <div className="oks-set-stack">
+            <RadioGroupField
+              label="A post's address looks like"
+              name="post-address"
+              aria-describedby="reading-address-help"
+              value={address.shape}
+              onChange={(value) => setShape({ shape: value as Shape })}
+              options={[
+                {
+                  value: "word",
+                  label: choice(example({ ...address, shape: "word" }), "A word first"),
+                },
+                { value: "plain", label: choice("/my-post", "The post's name only") },
+                {
+                  value: "dated",
+                  label: choice(example({ ...address, shape: "dated" }), "The year and month"),
+                },
+              ]}
+            />
+          </div>
         </SettingRow>
         {address.shape === "word" ? (
           <SettingRow
@@ -184,35 +198,45 @@ export function ReadingSettingsScreen({
                 : "Lower-case letters, numbers and hyphens."
             }
           >
-            <TextField
-              id="reading-post-word"
-              aria-describedby="reading-post-word-help"
-              maxLength={40}
-              value={address.word}
-              onChange={(value) => setShape({ word: String(value).trim().toLowerCase() })}
-            />
+            <div className="oks-set-short">
+              <TextField
+                id="reading-post-word"
+                aria-describedby="reading-post-word-help"
+                maxLength={40}
+                value={address.word}
+                onChange={(value) => setShape({ word: String(value).trim().toLowerCase() })}
+              />
+            </div>
           </SettingRow>
         ) : null}
+        <p className="oks-set-warn" id="reading-address-help">
+          {moving}
+        </p>
       </SettingsCard>
-      <SettingsCard title="Lists and feeds">
+      <SettingsCard
+        title="Lists and feeds"
+        line="How many posts a list shows, and what news readers get."
+      >
         <SettingRow
           label="Posts per page"
           htmlFor="reading-per-page"
           changed={form.perPage !== saved.perPage}
           helpId="reading-per-page-help"
-          help="For the newest posts and for the category and tag lists. Older posts are on the next pages (“Older posts”, at addresses such as /page/2)."
+          help="For the newest posts and the category and tag lists. Older posts are on the next pages."
         >
-          <TextField
-            id="reading-per-page"
-            type="number"
-            min={1}
-            max={50}
-            aria-describedby="reading-per-page-help"
-            value={String(form.perPage)}
-            onChange={(value) =>
-              set({ perPage: Math.max(1, Math.min(50, Math.round(Number(value)) || 1)) })
-            }
-          />
+          <div className="oks-set-short">
+            <TextField
+              id="reading-per-page"
+              type="number"
+              min={1}
+              max={50}
+              aria-describedby="reading-per-page-help"
+              value={String(form.perPage)}
+              onChange={(value) =>
+                set({ perPage: Math.max(1, Math.min(50, Math.round(Number(value)) || 1)) })
+              }
+            />
+          </div>
         </SettingRow>
         <SettingRow label="Feeds show" changed={form.feedFullText !== saved.feedFullText}>
           <RadioGroupField
@@ -221,8 +245,8 @@ export function ReadingSettingsScreen({
             value={form.feedFullText ? "full" : "summary"}
             onChange={(value) => set({ feedFullText: value === "full" })}
             options={[
-              { value: "full", label: "The full text" },
-              { value: "summary", label: "A summary" },
+              { value: "full", label: choice("The full text", "The whole post in news apps") },
+              { value: "summary", label: choice("A summary", "The start, then a link") },
             ]}
           />
         </SettingRow>
