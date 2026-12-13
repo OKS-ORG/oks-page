@@ -331,6 +331,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { default } from ${from("admin-layout")};\n`,
     },
     {
+      path: "app/admin/settings/activity/page.tsx",
+      content: `export { default, metadata } from ${from("settings-activity-page")};\n`,
+    },
+    {
+      path: "app/api/admin/activity/route.ts",
+      content: `export { GET } from ${from("api-activity")};\n`,
+    },
+    {
       path: "app/admin/settings/admin-look/page.tsx",
       content: `export { default, metadata } from ${from("settings-admin-look-page")};\n`,
     },

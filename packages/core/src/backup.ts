@@ -425,6 +425,8 @@ export async function runBackup(
     await writeFile(sidecarOf(file), JSON.stringify(side), { mode: 0o600 });
     // What the keeping rules let go is deleted now (a failure to delete never fails the backup).
     await pruneBackups(ctx).catch(() => undefined);
+    // Settings › Activity log: "Daily backup made" (a failure to write the line never fails the backup).
+    await recordBackup(runner, kind, created).catch(() => undefined);
     return {
       ok: true,
       info: {
@@ -447,6 +449,15 @@ export async function runBackup(
       message: `The backup could not be made: ${error instanceof Error ? error.message : "unknown error"}`,
     };
   }
+}
+
+async function recordBackup(runner: SqlRunner, kind: BackupKind, at: number) {
+  for (const site of await runner.all(`select "id" from "sites"`))
+    await runner.all(
+      `insert into "audit_log" ("id", "site_id", "actor_type", "actor_id", "action", "target_type", "target_id",
+        "detail", "created_at") values (?, ?, 'system', 'backup', 'backup.made', 'site', ?, ?, ?)`,
+      [newId(), String(site["id"]), String(site["id"]), JSON.stringify({ kind }), new Date(at)],
+    );
 }
 
 /** A backup that a person of the site asks for. */

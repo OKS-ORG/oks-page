@@ -59,6 +59,7 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
       screen("privacy", "Privacy"),
       screen("security", "Security"),
       screen("backups", "Backups", "tools/backups"),
+      screen("activity", "Activity log"),
     ],
   },
   {
@@ -169,6 +170,7 @@ const ICONS: Record<string, string> = {
   security:
     "M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM11 16a1 1 0 1 0 2 0a1 1 0 0 0-2 0M8 11V7a4 4 0 1 1 8 0v4",
   backups: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v6a8 3 0 0 0 16 0V6M4 12v6a8 3 0 0 0 16 0v-6",
+  activity: "M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 20v-5h5",
   health:
     "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM7 20h10M9 16v4M15 16v4M7 10h2l2 3l2-6l1 3h3",
   updates: "M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4",

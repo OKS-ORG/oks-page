@@ -59,6 +59,9 @@ export const SITE_FILES: Record<string, string> = {
   "app/admin/tools/plugins/[plugin]/[page]/page.tsx":
     'export { default, metadata } from "oks-page/tools-plugin-page";\n',
   "app/admin/layout.tsx": 'export { default } from "oks-page/admin-layout";\n',
+  "app/admin/settings/activity/page.tsx":
+    'export { default, metadata } from "oks-page/settings-activity-page";\n',
+  "app/api/admin/activity/route.ts": 'export { GET } from "oks-page/api-activity";\n',
   "app/admin/settings/admin-look/page.tsx":
     'export { default, metadata } from "oks-page/settings-admin-look-page";\n',
   "app/admin/settings/branding/page.tsx":

@@ -4,7 +4,7 @@
 // it. An invitation can be used once, expires, can be listed and can be cancelled. Pending invitations are kept in the site's
 // `settings` table under the key `invitations`, with only a hash of each link, so reading the database does not give out a link.
 import { loadSecuritySettings } from "./security.js";
-import type { SqlRunner } from "@oks-page/db";
+import { newId, type SqlRunner } from "@oks-page/db";
 import { createHash, randomBytes } from "node:crypto";
 import type { Actor } from "./content.js";
 import { ensureDefaultRoles, mayHandleRole } from "./roles.js";
@@ -144,6 +144,39 @@ async function administrators(runner: SqlRunner, siteId: string): Promise<string
   return rows.map((r) => String(r["user_id"]));
 }
 
+/** The name a role is shown by, e.g. "Editor", for the Activity log. */
+async function roleLabel(runner: SqlRunner, siteId: string, key: string): Promise<string> {
+  const rows = await runner.all(`select "label" from "roles" where "site_id" = ? and "key" = ?`, [
+    siteId,
+    key,
+  ]);
+  return rows[0] ? String(rows[0]["label"]) : key;
+}
+
+/** A line in the Activity log about a person, with their name so the line still reads well after they are gone. */
+async function recordPerson(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  action: string,
+  userId: string,
+  detail: Record<string, string>,
+) {
+  const who = await runner.all(`select "name" from "users" where "id" = ?`, [userId]);
+  await runner.all(
+    `insert into "audit_log" ("id", "site_id", "actor_type", "actor_id", "action", "target_type", "target_id", "detail", "created_at") values (?, ?, 'user', ?, ?, 'user', ?, ?, ?)`,
+    [
+      newId(),
+      siteId,
+      actor.userId,
+      action,
+      userId,
+      JSON.stringify({ name: String(who[0]?.["name"] ?? ""), ...detail }),
+      new Date(),
+    ],
+  );
+}
+
 async function roleOf(runner: SqlRunner, siteId: string, userId: string): Promise<string | null> {
   const rows = await runner.all(
     `select r."key" from "site_members" m join "roles" r on r."id" = m."role_id" where m."site_id" = ? and m."user_id" = ?`,
@@ -183,6 +216,10 @@ export async function changeMemberRole(
     `update "site_members" set "role_id" = ? where "site_id" = ? and "user_id" = ?`,
     [id, siteId, userId],
   );
+  await recordPerson(runner, actor, siteId, "user.role", userId, {
+    role: await roleLabel(runner, siteId, String(newRoleKey)),
+    from: await roleLabel(runner, siteId, current),
+  });
   return { ok: true, roleKey: newRoleKey };
 }
 
@@ -229,10 +266,14 @@ export async function removeMember(
       [giveTo, siteId, userId],
     );
   }
+  const gone = await runner.all(`select "name", "email" from "users" where "id" = ?`, [userId]);
   await runner.all(`delete from "site_members" where "site_id" = ? and "user_id" = ?`, [
     siteId,
     userId,
   ]);
+  await recordPerson(runner, actor, siteId, "user.remove", userId, {
+    name: String(gone[0]?.["name"] ?? ""),
+  });
   return { ok: true, given };
 }
 

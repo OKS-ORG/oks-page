@@ -790,6 +790,32 @@ export async function saveContent(
     return fail("not_found", "This entry does not exist.");
   }
   await pruneRevisions(runner, id, at.getTime());
+  // Settings › Activity log: publishing, taking off and changing a page or post each leave a line. A run of saves of
+  // the same page by the same person makes one "Changed" line every ten minutes, not one per save.
+  {
+    const wasLive = String(row["status"]) === "published";
+    const isLive = input.status === "published";
+    const action =
+      isLive && !wasLive
+        ? "content.publish"
+        : wasLive && !isLive
+          ? "content.unpublish"
+          : "content.update";
+    const recent =
+      action === "content.update"
+        ? await runner.all(
+            `select 1 from "audit_log" where "site_id" = ? and "action" = 'content.update' and "target_id" = ?
+              and "actor_id" = ? and "created_at" > ? limit 1`,
+            [siteId, id, actor.userId, new Date(at.getTime() - 10 * 60_000)],
+          )
+        : [];
+    if (recent.length === 0)
+      await runner.all(
+        `insert into "audit_log" ("id", "site_id", "actor_type", "actor_id", "action", "target_type", "target_id",
+          "detail", "created_at") values (?, ?, 'user', ?, ?, 'entry', ?, ?, ?)`,
+        [newId(), siteId, actor.userId, action, id, JSON.stringify({ title, type }), at],
+      );
+  }
   // A save that removed or cut content leaves a line in the log, so a loss is never silent.
   const lost = checked.repairs.filter(
     (r) => r === "removed_invalid_block" || r === "cut_document_size",

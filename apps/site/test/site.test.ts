@@ -3733,6 +3733,124 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     }
   });
 
+  test("AL-01 Activity log (Settings › Safety): publishing, changing and a security change each read as a plain line; find, kind, details and Download work; signed out gets nothing", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const call = (method: string, url: string, body?: unknown) =>
+      page.evaluate(
+        async ([m, u, b]) => {
+          const response = await fetch(u as string, {
+            method: m as string,
+            headers: { "content-type": "application/json" },
+            ...(b === undefined ? {} : { body: JSON.stringify(b) }),
+          });
+          return {
+            status: response.status,
+            text: await response.text(),
+          };
+        },
+        [method, url, body] as const,
+      );
+    const axeIssues = async () => {
+      await noMotion(page);
+      await page.addScriptTag({ content: axe.source });
+      const result = await page.evaluate(() =>
+        (window as unknown as { axe: typeof axe }).axe.run(document, {
+          runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+        }),
+      );
+      return result.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+      );
+    };
+    try {
+      // Signed out, the log answers nothing.
+      expect((await fetch(site.base + "/api/admin/activity")).status).toBe(401);
+      await page.goto(site.base + "/admin/login");
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+
+      // A post published, then changed twice (one "Changed" line for a run of saves), and a security change.
+      const made = JSON.parse(
+        (await call("POST", "/api/admin/entries", { type: "post", title: "Log garden" })).text,
+      ) as Record<string, unknown>;
+      const id = String(made["id"]);
+      let revision = made["revision"];
+      const save = async (status: string, words: string) => {
+        const saved = await call("PUT", `/api/admin/entries/${id}`, {
+          title: "Log garden",
+          slugPart: String(made["slug"]).replace(/^blog\//, ""),
+          status,
+          blocks: [
+            {
+              id: "p1",
+              type: "paragraph",
+              props: {},
+              content: [{ type: "text", text: words, styles: {} }],
+              children: [],
+            },
+          ],
+          revision,
+        });
+        expect(saved.status).toBe(200);
+        revision = (JSON.parse(saved.text) as Record<string, unknown>)["revision"];
+      };
+      await save("published", "One.");
+      await save("published", "Two.");
+      await save("published", "Three.");
+      expect(
+        (await call("PUT", "/api/admin/settings/security", { passwordMinLength: 12 })).status,
+      ).toBe(200);
+      expect(
+        (await call("PUT", "/api/admin/settings/security", { passwordMinLength: 10 })).status,
+      ).toBe(200);
+      expect(
+        await db.run("select action from audit_log where target_id = ? order by created_at", [id]),
+      ).toEqual([{ action: "content.publish" }, { action: "content.update" }]);
+
+      // The screen is in Settings, under Safety.
+      await page.goto(site.base + "/admin/settings/general");
+      await page
+        .getByRole("navigation", { name: "Settings groups" })
+        .getByRole("link", { name: "Activity log" })
+        .click();
+      const log = page.getByRole("list", { name: "Activity log" });
+      await log.getByText('Published "Log garden"', { exact: true }).waitFor();
+      await log.getByText('Changed the post "Log garden"', { exact: true }).waitFor();
+      await log.getByText("Shortest password set to 12", { exact: true }).waitFor();
+      expect(await page.title()).toMatch(/^Activity log/);
+      await interactive(page);
+      expect(await axeIssues()).toEqual([]);
+
+      // Kind: only security lines.
+      await page.getByLabel("Kind").selectOption("Security");
+      await log.getByText('Published "Log garden"').waitFor({ state: "detached" });
+      expect(
+        (await log.getByRole("listitem").allInnerTexts()).every((t) => t.includes("· Security ·")),
+      ).toBe(true);
+      // Find: one line.
+      await page.getByRole("searchbox", { name: "Find in the log" }).fill("set to 12");
+      await expect.poll(() => log.getByRole("listitem").count()).toBe(1);
+      // Its details.
+      await page.getByRole("button", { name: "Details: Shortest password set to 12" }).click();
+      await log.getByText("security.changed", { exact: true }).waitFor();
+      await log.getByText("10 → 12", { exact: true }).waitFor();
+      expect(await axeIssues()).toEqual([]);
+
+      // Download gives what the filters show, as a CSV file.
+      const href = await page.getByRole("link", { name: "Download" }).getAttribute("href");
+      expect(href).toContain("format=csv");
+      const file = await call("GET", href!);
+      expect(file.status).toBe(200);
+      expect(file.text.split("\n")[0]).toBe("When,Who,Kind,What");
+      expect(file.text).toContain("Security,Shortest password set to 12");
+      expect(file.text).not.toContain("Log garden");
+    } finally {
+      await page.close();
+    }
+  });
+
   test("FR-08 Lock now keeps the person signed in but answers nothing until the password unlocks it; the fifth wrong try signs out", async () => {
     // Its own session: the shared owner session of the other tests must never be locked.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

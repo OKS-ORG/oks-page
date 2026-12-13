@@ -247,6 +247,41 @@ export function ListRow({
 
 /** The marks of the boards' rows, drawn as the admin's icons are (24 × 24, a 2 px line). */
 export const MARKS = {
+  pencil: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4" />
+    </svg>
+  ),
+  lock: (
+    <svg viewBox="0 0 24 24">
+      <path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8 11V7a4 4 0 0 1 8 0v4M12 16v1" />
+    </svg>
+  ),
+  plug: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />
+    </svg>
+  ),
+  people: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9" />
+    </svg>
+  ),
+  data: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 6c0 1.7 3.6 3 8 3s8-1.3 8-3s-3.6-3-8-3s-8 1.3-8 3M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </svg>
+  ),
+  history: (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 20v-5h5" />
+    </svg>
+  ),
+  chevron: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 6l6 6l-6 6" />
+    </svg>
+  ),
   ok: (
     <svg viewBox="0 0 24 24">
       <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 12l2 2l4-4" />

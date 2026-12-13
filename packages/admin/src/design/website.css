@@ -5669,3 +5669,94 @@
 .oks-admin .oks-file-pick:hover > span {
   background: var(--oks-color-neutral-50, #f8fafc);
 }
+/* Step 321: Settings › Activity log (settings-activity.html). */
+.oks-admin .oks-activity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+.oks-admin .oks-activity-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.oks-admin .oks-activity-find {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.oks-admin .oks-activity-tools > :not(.oks-activity-find) {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+}
+.oks-admin .oks-activity-tools > .oks-activity-pick {
+  flex: 0 1 150px;
+  min-width: 120px;
+}
+.oks-admin .oks-activity-download {
+  margin-left: auto;
+}
+.oks-admin .oks-activity-icon svg,
+.oks-admin .oks-activity-chevron svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.oks-admin .oks-activity-line {
+  flex-wrap: wrap;
+}
+.oks-admin .oks-activity-line[data-open="true"] .oks-activity-chevron svg {
+  transform: rotate(90deg);
+}
+.oks-admin .oks-activity-details {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 4px 0 0 52px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--oks-color-neutral-50, #f8fafc);
+  font-size: 13px;
+}
+.oks-admin .oks-activity-pair {
+  display: contents;
+}
+.oks-admin .oks-activity-details dt {
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-activity-details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-activity-card {
+    padding: 14px;
+  }
+  .oks-admin .oks-activity-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .oks-admin .oks-activity-find {
+    grid-column: 1 / -1;
+  }
+  .oks-admin .oks-activity-tools > .oks-activity-pick {
+    min-width: 0;
+  }
+  .oks-admin .oks-activity-details {
+    margin-left: 0;
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .oks-admin .oks-activity-details dd {
+    margin-bottom: 6px;
+  }
+}
