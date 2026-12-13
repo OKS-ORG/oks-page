@@ -18,8 +18,8 @@ const screen = (key: string, label: string, path = `settings/${key}`): Screen =>
   href: `/admin/${path}`,
 });
 
-// The approved groups (Settings, 10 December 2026). Screens of the approved list that are not built yet (Admin look, Users
-// and sign-up, Turn features on or off, Activity log) join when they are; the screens the old Tools menu
+// The approved groups (Settings, 10 December 2026). Screens of the approved list that are not built yet (Users and sign-up,
+// Turn features on or off, Activity log) join when they are; the screens the old Tools menu
 // held are here so that each stays one click away.
 const GROUPS: { title: string; screens: Screen[] }[] = [
   {
@@ -30,6 +30,7 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
       screen("writing", "Writing"),
       screen("languages", "Languages"),
       screen("domains", "Domains"),
+      screen("admin-look", "Admin look"),
       screen("seo", "Search engines", "settings/search-engines"),
       screen("redirects", "Redirects"),
     ],
@@ -87,6 +88,8 @@ const ICONS: Record<string, string> = {
     "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13M12 6v13M21 6v13",
   writing: "M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4",
   languages: "M4 5h7M9 3v2c0 4.4-2.2 8-5 8M5 9c0 2.1 2.9 3.9 6.6 4M12 20l4-9l4 9M19.1 18h-6.2",
+  "admin-look":
+    "M12 21a9 9 0 0 1 0-18c4.97 0 9 3.58 9 8a5 5 0 0 1-5 5h-2.5a1.5 1.5 0 0 0-1 2.6a1.3 1.3 0 0 1-.5 2.4M8.5 10.5h.01M12.5 7.5h.01M16.5 10.5h.01",
   domains:
     "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18",
   seo: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6",

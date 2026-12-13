@@ -18840,6 +18840,18 @@ describe.skipIf(!findBrowser())(
         .waitFor();
       await page.getByText("These need an Agency licence key").waitFor();
       expect(await page.getByLabel(/^Footer line/).isDisabled()).toBe(true);
+      // Settings › Admin look: the team's look is the Agency tier's, so its choices are shown locked.
+      await page.goto(site.base + "/admin/settings/admin-look");
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Admin look" })
+        .waitFor();
+      await page.getByText("These need an Agency licence key").waitFor();
+      expect(await page.getByRole("radio", { name: "Dark", exact: true }).isDisabled()).toBe(true);
+      expect(await page.getByRole("radio", { name: "Green", exact: true }).isDisabled()).toBe(true);
+      expect(await page.getByLabel("Or your own colour").isDisabled()).toBe(true);
+      expect(await page.getByRole("button", { name: "Choose a logo" }).isDisabled()).toBe(true);
+      await page.goto(site.base + "/admin/settings/branding");
+      await page.getByText("These need an Agency licence key").waitFor();
       await interactive(page);
       await page.getByLabel(/^Admin name/).fill("Weber <b>Studio</b>");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -18984,6 +18996,86 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Made with Weber Studio").waitFor();
       expect(await page.locator("a.oks-brand img").count()).toBe(0);
       expect(await page.getByRole("link", { name: "Help" }).count()).toBe(0);
+      await page.close();
+    });
+
+    test("Settings › Admin look with an Agency key: the team's light or dark and main colour are saved, and the rest of the branding is kept", async () => {
+      const page = await browser.newPage();
+      await page.goto(site.base + "/admin/login");
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+      // An Agency key of its own (the test before takes its key away at the end).
+      const added = await page.request.post(site.base + "/api/admin/licences", {
+        headers: { origin: site.base },
+        data: {
+          key: signedLicence({
+            id: "agency-look",
+            kind: "normal",
+            covers: ["agency"],
+            sites: 1,
+            updatesUntil: "2099-12-31",
+            maxMajor: null,
+            issued: "2026-12-13",
+          }),
+        },
+      });
+      expect(added.status(), await added.text()).toBeLessThan(300);
+      await page.goto(site.base + "/admin/settings/branding");
+      await page.getByLabel(/^Admin name/).waitFor();
+      const footer = await page.getByLabel(/^Footer line/).inputValue();
+      const name = await page.getByLabel(/^Admin name/).inputValue();
+      await page.goto(site.base + "/admin/settings/admin-look");
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Admin look" })
+        .waitFor();
+      expect(await page.getByText("These need an Agency licence key").count()).toBe(0);
+      await interactive(page);
+      await page.getByText("Dark", { exact: true }).click();
+      await page.locator(".oks-al-sw-green").click();
+      await page.getByText("2 changes not saved", { exact: true }).waitFor();
+      expect(await page.getByLabel("Or your own colour").inputValue()).toBe("#0f6e56");
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await noMotion(page);
+        await page.addScriptTag({ content: (await import("axe-core")).default.source });
+        const result = await page.evaluate(() =>
+          (
+            window as unknown as {
+              axe: { run: () => Promise<{ violations: { id: string }[] }> };
+            }
+          ).axe.run(),
+        );
+        expect(
+          result.violations.map((v) => v.id),
+          `admin look ${width}px`,
+        ).toEqual([]);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText(/Saved/).waitFor();
+      await page.reload();
+      expect(await page.getByRole("radio", { name: "Dark", exact: true }).isChecked()).toBe(true);
+      expect(await page.getByRole("radio", { name: "Green", exact: true }).isChecked()).toBe(true);
+      // The rest of the branding is as it was.
+      await page.goto(site.base + "/admin/settings/branding");
+      expect(await page.getByLabel(/^Footer line/).inputValue()).toBe(footer);
+      expect(await page.getByLabel(/^Admin name/).inputValue()).toBe(name);
+      expect(await page.getByLabel(/^Brand color/).inputValue()).toBe("#0f6e56");
+      // Back to the product's own look, for the tests after this one.
+      await page.goto(site.base + "/admin/settings/admin-look");
+      await page.getByText("Same as device", { exact: true }).click();
+      await page.getByLabel("Or your own colour").fill("");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText(/Saved/).waitFor();
+      expect(
+        (
+          await page.request.delete(site.base + "/api/admin/licences?id=agency-look", {
+            headers: { origin: site.base },
+          })
+        ).status(),
+      ).toBe(200);
       await page.close();
     });
 

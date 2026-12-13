@@ -4924,3 +4924,233 @@
   border: 1px solid var(--oks-color-border);
   font-size: 12px;
 }
+/* Admin look (settings-admin-look.html): the note that this is only the admin, light/dark as picture tiles, colour dots. */
+.oks-admin .oks-al-only {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--oks-color-primary-soft);
+  color: var(--oks-color-primary-700);
+  font-size: 13px;
+}
+.oks-admin .oks-al-only > svg,
+.oks-admin .oks-al-person > svg {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-al-only .oks-al-themes {
+  display: inline;
+  min-block-size: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldItems {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldItem {
+  position: relative;
+  display: flex;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldItem:has(input:checked) {
+  border-color: var(--oks-color-primary);
+  box-shadow: 0 0 0 3px var(--oks-color-primary-soft);
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldItemLabel {
+  flex: 1;
+  min-inline-size: 0;
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldCircle {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-start: 14px;
+}
+.oks-admin .oks-al-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  inline-size: 100%;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-al-mode > span:last-child {
+  padding-inline-start: 26px;
+  white-space: nowrap;
+}
+.oks-admin .oks-al-pic {
+  position: relative;
+  display: block;
+  block-size: 72px;
+  border-radius: 8px;
+  border: 1px solid var(--oks-color-border);
+  overflow: hidden;
+  background: #ffffff;
+}
+.oks-admin .oks-al-pic i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 26%;
+  background: #f3f4f6;
+}
+.oks-admin .oks-al-pic b {
+  position: absolute;
+  inset-inline-start: 36%;
+  block-size: 6px;
+  border-radius: 3px;
+  background: #d1d5db;
+}
+.oks-admin .oks-al-pic b:first-of-type {
+  inset-block-start: 26px;
+  inline-size: 46%;
+}
+.oks-admin .oks-al-pic b:last-of-type {
+  inset-block-start: 40px;
+  inline-size: 30%;
+}
+.oks-admin .oks-al-pic-dark {
+  background: #18181b;
+  border-color: #18181b;
+}
+.oks-admin .oks-al-pic-dark i {
+  background: #27272a;
+}
+.oks-admin .oks-al-pic-dark b {
+  background: #52525b;
+}
+.oks-admin .oks-al-pic-system {
+  background: linear-gradient(90deg, #ffffff 50%, #18181b 50%);
+}
+.oks-admin .oks-al-pic-system b {
+  background: #9ca3af;
+}
+.oks-admin .oks-al-swatches {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.oks-admin .oks-al-modes .oksRadioGroupFieldLabel,
+.oks-admin .oks-al-swatches .oksRadioGroupFieldLabel {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-al-swatches .oksRadioGroupFieldItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.oks-admin .oks-al-swatches .oksRadioGroupFieldItem {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.oks-admin .oks-al-swatches .oksRadioGroupFieldCircle {
+  display: none;
+}
+.oks-admin .oks-al-sw {
+  display: block;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+.oks-admin .oks-al-swatches .oksRadioGroupFieldItem:has(input:checked) .oks-al-sw {
+  outline-color: var(--oks-color-fg);
+}
+.oks-admin .oks-al-swatches .oksRadioGroupFieldItem:has(input:focus-visible) .oks-al-sw {
+  outline-color: var(--oks-color-primary);
+}
+.oks-admin .oks-al-sw-blue {
+  background: #0b57d0;
+}
+.oks-admin .oks-al-sw-green {
+  background: #0f6e56;
+}
+.oks-admin .oks-al-sw-red {
+  background: #c62828;
+}
+.oks-admin .oks-al-sw-purple {
+  background: #7c3aed;
+}
+.oks-admin .oks-al-sw-orange {
+  background: #b45309;
+}
+.oks-admin .oks-al-sw-teal {
+  background: #0e7490;
+}
+.oks-admin .oks-al-name {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-admin .oks-al-chosen {
+  font-size: 13px;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-al-own {
+  position: relative;
+}
+.oks-admin .oks-al-own-sq {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-start: 12px;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: -8px;
+  border-radius: 4px;
+  background: var(--oks-al-own, transparent);
+  pointer-events: none;
+}
+.oks-admin .oks-al-own input {
+  padding-inline-start: 38px;
+  font-family: var(--oks-font-mono, ui-monospace, monospace);
+}
+.oks-admin .oks-al-person {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.oks-admin .oks-al-person > svg {
+  margin-block-start: 2px;
+  color: var(--oks-color-fg-muted);
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-al-modes .oksRadioGroupFieldItems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-al-pic {
+    block-size: 52px;
+  }
+  .oks-admin .oks-al-only {
+    align-items: flex-start;
+  }
+}
