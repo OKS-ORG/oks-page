@@ -1,7 +1,8 @@
 "use client";
-// Settings > Privacy (spec 18), on the settings screens' cards: the cookies the site sets, other companies, the consent
-// notice, whether visitors are counted, the privacy page, the words of the notice, how long data is kept, and the drafts
-// of an imprint and an accessibility statement. The bar at the foot saves the settings; a draft is written at once.
+// Settings › Privacy (spec 18), as the approved board (settings-privacy.html): whether a cookie banner is needed, the
+// cookies the site sets and what it loads from other companies, whether visitors are counted, the privacy page, the words
+// of the consent notice, how long data is kept, drafts of the legal pages, and the way to privacy requests. The bar at
+// the foot saves the settings; a draft is written at once.
 import type {
   ConsentTextField,
   ConsentTexts,
@@ -11,11 +12,19 @@ import type {
   PrivacySettings,
   SiteCookie,
 } from "@oks-page/core";
-import { Alert, Button, SelectField, SwitchField, TextAreaField, TextField } from "oks-ui";
+import { Alert, Button, Chip, SelectField, SwitchField, TextAreaField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import type { ConsentNeeds } from "./consent-needs";
-import { ChangesBar, SettingRow, SettingsCard, useLeaveWarning } from "./settings-rows";
+import {
+  ChangesBar,
+  ListRow,
+  MARKS,
+  SettingRow,
+  SettingsCard,
+  SwitchRow,
+  useLeaveWarning,
+} from "./settings-rows";
 import { adminMove } from "./admin-navigation";
 
 type Answer = {
@@ -156,100 +165,115 @@ export function PrivacySettingsScreen({
   }
 
   const chosen = pages.find((p) => p.id === saved.pageId);
-  const asked = (needed: boolean) => (needed ? "Not asked (needed)" : "Asked first");
+  const asked = (needed: boolean) => (needed ? "Needed" : "Asked first");
   const listed = [
     ...cookies.map((c) => ({
       key: c.name,
       name: c.name,
-      what: c.purpose,
-      who: c.who === "visitors" ? "Visitors" : "People who sign in",
-      consent: asked(c.needed),
+      line: `${c.purpose} ${c.who === "visitors" ? "For visitors." : "Only for people who sign in."}`,
+      needed: c.needed,
     })),
     ...needs.plugins.flatMap((p) =>
       p.cookies.map((c) => ({
         key: `${p.plugin}-${c.name}`,
         name: c.name,
-        what: c.why,
-        who: `Visitors (plugin ${p.plugin})`,
-        consent: asked(c.purpose === "essential"),
+        line: `${c.why} Set by the plugin ${p.plugin}, for visitors.`,
+        needed: c.purpose === "essential",
       })),
     ),
   ];
   const hosts = needs.plugins.flatMap((p) => p.outsideHosts.map((h) => ({ ...h, by: p.plugin })));
   const others = hosts.length + needs.videos.length > 0;
   const run = view.lastRun;
+  const [drafting, setDrafting] = useState<"imprint" | "accessibility" | null>(null);
 
   return (
-    <div className="oks-set-form">
+    <div className="oks-set-form oks-privacy">
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      {noVisitorCookies && !consentNeeded ? (
+      {consentNeeded ? (
+        <Alert
+          color="warning"
+          variant="soft"
+          title="A consent notice is shown"
+          description="Something on your site needs visitors to agree first, so a consent notice is shown. It turns off by itself when nothing needs it."
+        />
+      ) : noVisitorCookies ? (
         <Alert
           color="success"
+          variant="soft"
           title="No cookie banner needed"
           description="Your site sets no cookies for visitors, so it does not need a cookie banner."
         />
       ) : null}
       <SettingsCard
         title="Cookies"
-        line="Every cookie your site sets. Plugins you add will show theirs here."
+        line="Every cookie your site sets, and what it loads from other companies. Plugins you add will show theirs here."
       >
-        {listed.map((c) => (
-          <SettingRow key={c.key} read label={c.name} help={c.what}>
-            <p className="oks-set-value">{c.who}</p>
-            <p>{c.consent}</p>
-          </SettingRow>
-        ))}
+        <div className="oks-set-list">
+          <ul aria-label="Cookies and other companies">
+            {listed.map((c) => (
+              <ListRow
+                key={c.key}
+                mark={MARKS.cookie}
+                name={c.name}
+                line={c.line}
+                end={
+                  <Chip size="sm" variant="soft">
+                    {asked(c.needed)}
+                  </Chip>
+                }
+              />
+            ))}
+            {hosts.map((h) => (
+              <ListRow
+                key={`${h.by}-${h.host}`}
+                mark={MARKS.world}
+                name={h.host}
+                line={`Plugin ${h.by}: ${h.why}`}
+                end={
+                  <Chip size="sm" variant="soft">
+                    {asked(h.purpose === "essential")}
+                  </Chip>
+                }
+              />
+            ))}
+            {needs.videos.map((v) => (
+              <ListRow
+                key={v.entryId + v.company}
+                mark={MARKS.world}
+                name={v.company}
+                line={
+                  <>
+                    A video on <a href={`/admin/pages/${v.entryId}`}>{v.title || "a page"}</a> loads
+                    when the page opens. Turn off “load at once” on the video to stop that.
+                  </>
+                }
+                end={
+                  <Chip size="sm" variant="soft">
+                    Asked first
+                  </Chip>
+                }
+              />
+            ))}
+          </ul>
+        </div>
+        {others ? null : (
+          <p className="oks-set-empty">Your site loads nothing from other companies.</p>
+        )}
       </SettingsCard>
       <SettingsCard
-        title="Other companies"
-        {...(others ? {} : { line: "Your site loads nothing from other companies." })}
+        title="Visitor counts"
+        line="Counted without cookies and without keeping anyone's address."
       >
-        {hosts.map((h) => (
-          <SettingRow
-            key={`${h.by}-${h.host}`}
-            read
-            label={h.host}
-            help={`Plugin ${h.by}: ${h.why}`}
-          >
-            <p>{asked(h.purpose === "essential")}</p>
-          </SettingRow>
-        ))}
-        {needs.videos.map((v) => (
-          <SettingRow
-            key={v.entryId + v.company}
-            read
-            label={v.company}
-            help={
-              <>
-                A video on <a href={`/admin/pages/${v.entryId}`}>{v.title || "a page"}</a> loads
-                when the page opens. Turn off “load at once” on the video to stop that.
-              </>
-            }
-          >
-            <p>Asked first</p>
-          </SettingRow>
-        ))}
-      </SettingsCard>
-      <SettingsCard
-        title="Consent notice"
-        line={
-          consentNeeded
-            ? "Something on your site needs visitors to agree first, so a consent notice is shown."
-            : "Off, because nothing on your site needs consent. It turns on by itself when a plugin or content from another company needs it."
-        }
-      />
-      <SettingsCard title="Visitor counts">
-        <SettingRow
+        <SwitchRow
           label="Count visitors"
           htmlFor="privacy-count"
           changed={form.counting !== saved.counting}
           helpId="privacy-count-help"
           help={
             <>
-              The site counts page views and visitors without cookies and without keeping
-              anyone&apos;s address: each visitor is a code made with a secret that changes every
-              day, used to count them once that day and deleted the next day. Only daily totals are
-              kept. Browsers that send &ldquo;do not track&rdquo; are not counted. See the totals in{" "}
+              Each visitor is a code made with a secret that changes every day, and only daily
+              totals are kept. Browsers that send “do not track” are not counted. See the totals in{" "}
               <a href="/admin/insights">Insights</a>.
             </>
           }
@@ -261,12 +285,9 @@ export function PrivacySettingsScreen({
             onChange={(counting) => set({ counting })}
             showStateText
           />
-        </SettingRow>
+        </SwitchRow>
       </SettingsCard>
-      <SettingsCard
-        title="Privacy page"
-        line="A draft says what your site really uses: its cookies, content from other companies, visitor counts and the email service. It is not published: read it, add who runs the site, then publish it."
-      >
+      <SettingsCard title="Privacy page" line="The page that says what your site does with data.">
         <SettingRow
           label="Page"
           htmlFor="privacy-page-choice"
@@ -296,91 +317,197 @@ export function PrivacySettingsScreen({
               })),
             ]}
           />
-          <div>
-            <Button
-              type="button"
-              variant="bordered"
-              onPress={() => void writeDraft()}
-              isDisabled={writing}
-            >
-              Write a draft for me
-            </Button>
-          </div>
         </SettingRow>
+        <div className="oks-privacy-draft">
+          <Button
+            type="button"
+            variant="bordered"
+            onPress={() => void writeDraft()}
+            isDisabled={writing}
+          >
+            Write a draft for me
+          </Button>
+          <p className="oks-set-empty">
+            The draft says what your site really uses: its cookies, content from other companies,
+            visitor counts and the email service. It is not published until you read it and publish
+            it.
+          </p>
+        </div>
       </SettingsCard>
       <SettingsCard
         title="Words of the consent notice"
-        line="Change what the notice says. Accept and refuse always look the same and nothing is ticked for the visitor, whatever the words. Leave a field empty to use the standard words."
+        line="What the notice says when it is shown. Accept and refuse always look the same and nothing is ticked for the visitor. Leave a field empty for the standard words."
       >
-        {consentFields.map((f) => {
-          const field = {
-            id: `consent-${f.id}`,
-            value: form.texts[f.id] ?? "",
-            maxLength: f.max,
-            onChange: (value: string) => set({ texts: { ...form.texts, [f.id]: value } }),
+        {(() => {
+          const row = (f: ConsentTextField) => {
+            const field = {
+              id: `consent-${f.id}`,
+              value: form.texts[f.id] ?? "",
+              maxLength: f.max,
+              onChange: (value: string) => set({ texts: { ...form.texts, [f.id]: value } }),
+            };
+            return (
+              <SettingRow
+                key={f.id}
+                label={f.label}
+                htmlFor={field.id}
+                changed={form.texts[f.id] !== saved.texts[f.id]}
+              >
+                {f.long ? <TextAreaField rows={3} {...field} /> : <TextField {...field} />}
+              </SettingRow>
+            );
           };
+          // The button words are short: two side by side, as the other settings screens draw short fields.
+          const buttons = consentFields.filter((f) => f.label.startsWith("Button"));
           return (
-            <SettingRow
-              key={f.id}
-              label={f.label}
-              htmlFor={field.id}
-              changed={form.texts[f.id] !== saved.texts[f.id]}
-            >
-              {f.long ? <TextAreaField rows={4} {...field} /> : <TextField {...field} />}
-            </SettingRow>
+            <>
+              {consentFields.filter((f) => !buttons.includes(f)).map(row)}
+              <div className="oks-set-pair">{buttons.map(row)}</div>
+            </>
           );
-        })}
+        })()}
       </SettingsCard>
       <SettingsCard
         title="How long data is kept"
-        line="Personal data is deleted when it is older than these times, once a day. You may make a time shorter, never longer."
+        line="Older data is deleted once a day. You may make a time shorter, never longer."
       >
-        {keepingRules.map((r) => (
-          <SettingRow
-            key={r.id}
-            label={r.label}
-            htmlFor={`keep-${r.id}`}
-            changed={form.days[r.id] !== saved.days[r.id]}
-            help={r.what}
-          >
-            <TextField
-              id={`keep-${r.id}`}
-              type="number"
-              inputMode="numeric"
-              min={r.leastDays}
-              max={r.defaultDays}
-              step={1}
-              aria-label={`Days to keep: ${r.label}`}
-              value={form.days[r.id] ?? ""}
-              onChange={(value) => set({ days: { ...form.days, [r.id]: value } })}
+        <div className="oks-set-list">
+          <ul aria-label="How long data is kept">
+            {keepingRules.map((r) => (
+              <ListRow
+                key={r.id}
+                mark={MARKS.clock}
+                name={r.label}
+                line={
+                  <>
+                    {`${r.what} `}
+                    <span className="oks-privacy-days">
+                      {`${r.defaultDays} days (from ${r.leastDays})${view.shortened[r.id] ? " · shortened" : ""}`}
+                    </span>
+                  </>
+                }
+                end={
+                  <span className="oks-privacy-keep">
+                    <TextField
+                      id={`keep-${r.id}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={r.leastDays}
+                      max={r.defaultDays}
+                      step={1}
+                      aria-label={`Days to keep: ${r.label}`}
+                      value={form.days[r.id] ?? ""}
+                      onChange={(value) => set({ days: { ...form.days, [r.id]: value } })}
+                    />
+                    <span aria-hidden="true">days</span>
+                  </span>
+                }
+              />
+            ))}
+            <ListRow
+              mark={MARKS.form}
+              name="Form messages"
+              line="Kept by the Forms plugin. Set another time (1 to 36 months) in its settings, under Plugins."
+              end={
+                <Chip size="sm" variant="soft">
+                  12 months
+                </Chip>
+              }
             />
-            <p>
-              {r.defaultDays} days (from {r.leastDays}){view.shortened[r.id] ? " · shortened" : ""}
-            </p>
-          </SettingRow>
-        ))}
-        <SettingRow read label="Form messages" help="Kept by the Forms plugin.">
-          <p>
-            12 months unless you set another time (1 to 36 months) in the settings of the Forms
-            plugin, under Plugins.
-          </p>
-        </SettingRow>
-        <SettingRow read label="Posts in the trash" help="Emptied by the site.">
-          <p>30 days.</p>
-        </SettingRow>
-        <SettingRow read label="Commenters' addresses" help="Not kept by this site.">
-          <p>Nothing to delete: the site does not keep them.</p>
-        </SettingRow>
-        <SettingRow read label="Clean-up">
-          <p>
-            {run
-              ? `Last clean-up: ${new Date(run.at).toISOString().slice(0, 16).replace("T", " ")} UTC. It deleted ${run.deleted.email_log} email record(s), ${run.deleted.audit_log} audit entr${run.deleted.audit_log === 1 ? "y" : "ies"}, ${run.deleted.search_terms} search count(s), ${run.deleted.consent_records} consent record(s) and ${run.deleted.statistics} daily total(s) of visitor counts.`
-              : "The first clean-up has not run yet. It runs once a day."}
-          </p>
-        </SettingRow>
+            <ListRow
+              mark={MARKS.trash}
+              name="Posts in the trash"
+              line="Emptied by the site."
+              end={
+                <Chip size="sm" variant="soft">
+                  30 days
+                </Chip>
+              }
+            />
+            <ListRow
+              mark={MARKS.chat}
+              name="Commenters' addresses"
+              line="Not kept by this site, so nothing to delete."
+              end={
+                <Chip size="sm" variant="soft">
+                  Not kept
+                </Chip>
+              }
+            />
+          </ul>
+        </div>
+        <p className="oks-set-empty">
+          {run
+            ? `Last clean-up: ${new Date(run.at).toISOString().slice(0, 16).replace("T", " ")} UTC. It deleted ${run.deleted.email_log} email record(s), ${run.deleted.audit_log} audit entr${run.deleted.audit_log === 1 ? "y" : "ies"}, ${run.deleted.search_terms} search count(s), ${run.deleted.consent_records} consent record(s) and ${run.deleted.statistics} daily total(s) of visitor counts.`
+            : "The first clean-up has not run yet. It runs once a day."}
+        </p>
       </SettingsCard>
-      <ImprintCard fields={imprintFields} />
-      <AccessibilityCard defaultEmail={defaultEmail} />
+      <SettingsCard
+        title="Legal pages"
+        line="Drafts the site writes for you. Nothing is published by itself."
+      >
+        <div className="oks-set-list">
+          <ul aria-label="Legal pages">
+            <ListRow
+              mark={MARKS.card}
+              name="Imprint"
+              line="Who runs the site. Needed in some countries, for example Germany and Austria."
+              end={
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  aria-label="Make an imprint draft"
+                  aria-expanded={drafting === "imprint"}
+                  onPress={() => setDrafting(drafting === "imprint" ? null : "imprint")}
+                >
+                  Make a draft
+                </Button>
+              }
+            />
+            <ListRow
+              mark={MARKS.person}
+              name="Accessibility statement"
+              line="From the site's own accessibility check of your published pages and posts."
+              end={
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  aria-label="Make an accessibility statement draft"
+                  aria-expanded={drafting === "accessibility"}
+                  onPress={() => setDrafting(drafting === "accessibility" ? null : "accessibility")}
+                >
+                  Make a draft
+                </Button>
+              }
+            />
+          </ul>
+        </div>
+        {drafting === "imprint" ? <ImprintForm fields={imprintFields} /> : null}
+        {drafting === "accessibility" ? <AccessibilityForm defaultEmail={defaultEmail} /> : null}
+      </SettingsCard>
+      <SettingsCard
+        title="Privacy requests"
+        line="Someone asked to see or delete what you keep about them? Answer within 30 days."
+      >
+        <div className="oks-set-list">
+          <ul aria-label="Privacy requests">
+            <ListRow
+              mark={MARKS.inbox}
+              name="Requests from visitors"
+              line="Confirmed requests, and what the site keeps about an email address."
+              end={
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  onPress={() => adminMove("/admin/tools/privacy")}
+                >
+                  Look up an address
+                </Button>
+              }
+            />
+          </ul>
+        </div>
+      </SettingsCard>
       <ChangesBar
         changes={changes}
         note={note}
@@ -416,7 +543,7 @@ function useLegalDraft() {
 }
 
 /** The imprint (spec 18, section 4): a draft page from what the owner enters. */
-function ImprintCard({
+function ImprintForm({
   fields,
 }: {
   fields: { id: keyof ImprintInput; label: string; max: number; required: boolean }[];
@@ -429,10 +556,11 @@ function ImprintCard({
       aria-label="Imprint"
       onSubmit={(event) => void write(event, { draft: "imprint", imprint: values })}
     >
-      <SettingsCard
-        title="Imprint"
-        line="Some countries (for example Germany and Austria) ask a website to say who runs it. Enter the details and the site writes a draft page. It is not published: read it, check it against the law of your country, then publish it."
-      >
+      <div className="oks-privacy-form">
+        <p className="oks-set-empty">
+          Enter the details and the site writes a draft page. It is not published: read it, check it
+          against the law of your country, then publish it.
+        </p>
         {fields.map((f) => {
           const field = {
             id: `imprint-${f.id}`,
@@ -462,13 +590,13 @@ function ImprintCard({
           </Button>
           <p role="status">{note}</p>
         </div>
-      </SettingsCard>
+      </div>
     </form>
   );
 }
 
 /** The accessibility statement (spec 18, section 4): a draft built from what the site's checker finds. */
-function AccessibilityCard({ defaultEmail }: { defaultEmail: string }) {
+function AccessibilityForm({ defaultEmail }: { defaultEmail: string }) {
   const [email, setEmail] = useState(defaultEmail);
   const { note, problem, write } = useLegalDraft();
   return (
@@ -477,10 +605,12 @@ function AccessibilityCard({ defaultEmail }: { defaultEmail: string }) {
       aria-label="Accessibility statement"
       onSubmit={(event) => void write(event, { draft: "accessibility", contactEmail: email })}
     >
-      <SettingsCard
-        title="Accessibility statement"
-        line="The European Accessibility Act asks many websites for an accessibility statement. The site reads all your published pages and posts with its accessibility checker and writes a draft that says what it found. The draft claims nothing more than that: an automatic check cannot prove that a site is accessible. It is not published."
-      >
+      <div className="oks-privacy-form">
+        <p className="oks-set-empty">
+          The site reads your published pages and posts with its accessibility checker and writes a
+          draft that says what it found, and no more: an automatic check cannot prove that a site is
+          accessible. It is not published.
+        </p>
         <SettingRow
           label="Where visitors can report a problem (email address)"
           htmlFor="statement-email"
@@ -500,7 +630,7 @@ function AccessibilityCard({ defaultEmail }: { defaultEmail: string }) {
           </Button>
           <p role="status">{note}</p>
         </div>
-      </SettingsCard>
+      </div>
     </form>
   );
 }

@@ -218,6 +218,16 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/admin/users/route.ts": 'export { GET, POST } from "oks-page/api-users";\n',
   "app/api/admin/users/[id]/route.ts": 'export { PATCH, DELETE } from "oks-page/api-user";\n',
   "app/api/admin/invitations/[id]/route.ts": 'export { DELETE } from "oks-page/api-invitation";\n',
+  "app/admin/sign-up/page.tsx": 'export { default, metadata } from "oks-page/sign-up-page";\n',
+  "app/admin/settings/users/page.tsx":
+    'export { default, metadata } from "oks-page/settings-users-sign-up-page";\n',
+  "app/admin/settings/features/page.tsx":
+    'export { default, metadata } from "oks-page/settings-features-page";\n',
+  "app/api/sign-up/route.ts": 'export { POST } from "oks-page/api-sign-up";\n',
+  "app/api/admin/settings/sign-up/route.ts":
+    'export { GET, PUT, POST } from "oks-page/api-settings-sign-up";\n',
+  "app/api/admin/settings/features/route.ts":
+    'export { PUT } from "oks-page/api-settings-features";\n',
   "app/api/invite/accept/route.ts": 'export { POST } from "oks-page/api-invite-accept";\n',
   "app/api/admin/redirects/route.ts": 'export { GET, POST } from "oks-page/api-redirects";\n',
   "app/api/admin/redirects/[id]/route.ts": 'export { DELETE } from "oks-page/api-redirect";\n',

@@ -1,17 +1,17 @@
-// Tools > Connection (spec 11, section 6): lets an agency's dashboard see this site's status. The site makes a connection code, shown
-// once, that the agency pastes into its dashboard. For a signed-in member who manages the site's settings.
-import { isSetupDone, listConnectorKeys } from "@oks-page/core";
+// Settings › Connected services, as the approved board (settings-connected.html): the service that sends the site's
+// emails, the connection an agency's dashboard may use (spec 11, section 6), and what comes later. For a signed-in member
+// who manages the site's settings.
+import { isSetupDone, listConnectorKeys, loadEmailSettings, SMTP_PRESETS } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { ConnectorScreen } from "./connector-screen";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
-export const metadata: Metadata = { title: "Connection", robots: { index: false } };
+export const metadata: Metadata = { title: "Connected services", robots: { index: false } };
 
 export default async function ToolsConnectorPage() {
   await connection();
@@ -22,14 +22,23 @@ export default async function ToolsConnectorPage() {
   const actor = await actorOf(member);
   if (!actor.can("settings.manage")) redirect("/admin");
   const keys = await listConnectorKeys(runner, actor, member.siteId);
+  const email = await loadEmailSettings(runner, actor, member.siteId);
+  const settings = email.ok ? email.settings : null;
   return (
-    <AdminFrame
-      title="Connection"
-      breadcrumbs={[{ label: "Settings" }, { label: "Connection" }]}
-      ownHead
-    >
-      <SettingsLinks current="connector" />
-      <ConnectorScreen keys={keys} />
-    </AdminFrame>
+    <SettingsFrame current="connector">
+      <ConnectorScreen
+        keys={keys}
+        email={
+          settings
+            ? {
+                provider:
+                  SMTP_PRESETS.find((p) => p.key === settings.provider)?.label ?? settings.host,
+                from: settings.fromAddress,
+                working: settings.working,
+              }
+            : null
+        }
+      />
+    </SettingsFrame>
   );
 }

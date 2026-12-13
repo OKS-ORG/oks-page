@@ -11,7 +11,12 @@ import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Email texts", robots: { index: false } };
 
-export default async function EmailTextsPage() {
+export default async function EmailTextsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string | string[] }>;
+}) {
+  const asked = (await searchParams).email;
   await connection();
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
   const member = await signedInMember();
@@ -24,12 +29,13 @@ export default async function EmailTextsPage() {
       current="email"
       trail={[
         { label: "Settings" },
-        { label: "Email", href: "/admin/settings/email" },
+        { label: "Emails and email texts", href: "/admin/settings/email" },
         { label: "Email texts" },
       ]}
     >
       <EmailTextsScreen
         initial={texts.ok ? texts.texts : []}
+        {...(typeof asked === "string" ? { initialKey: asked } : {})}
         emailWorks={await emailWorks(getRunner(), member.siteId)}
         you={member.user.email}
       />

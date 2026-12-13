@@ -4,7 +4,7 @@ export const LAST_PAGE_KEY = "oks:last-admin-page";
 
 /** Notes the page now open; the sign-in screens themselves are left out. */
 export function noteAdminPage(path: string) {
-  if (/^\/admin\/(login|setup|forgot-password|reset-password)/.test(path)) return;
+  if (/^\/admin\/(login|setup|forgot-password|reset-password|sign-up)/.test(path)) return;
   try {
     window.sessionStorage.setItem(LAST_PAGE_KEY, path);
   } catch {
@@ -32,6 +32,7 @@ export function nextPage(again: boolean, stored: string | null): string {
   const url =
     /^\/admin(\/[^?#]*)?(\?[^#]*)?$/.test(stored) && !/\/\/|\\/.test(stored) ? stored : "";
   // The sign-in screens themselves are never a place to come back to.
-  if (!url || /^\/admin\/(login|setup|forgot-password|reset-password)/.test(url)) return "/admin";
+  if (!url || /^\/admin\/(login|setup|forgot-password|reset-password|sign-up)/.test(url))
+    return "/admin";
   return url;
 }

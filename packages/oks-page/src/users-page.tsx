@@ -13,6 +13,8 @@ import {
   listRoleViews,
   loadGeneralSettings,
   ROLE_RIGHTS,
+  listSignUpRequests,
+  loadSignUpSettings,
 } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -140,6 +142,8 @@ export default async function UsersPage({
         timeZone={general.timeZone}
         emailWorks={mailing}
         emailFrom={mail?.ok && mail.settings ? mail.settings.fromAddress : ""}
+        asking={await listSignUpRequests(runner, member.siteId)}
+        inviteDays={(await loadSignUpSettings(runner, member.siteId)).inviteDays}
       />
     </AdminFrame>
   );

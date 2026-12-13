@@ -200,6 +200,7 @@ describe("the place of each screen in the menu", () => {
       "/admin/login",
       "/admin/reset-password",
       "/admin/setup",
+      "/admin/sign-up",
       "/admin/site-editor/preview",
       "/admin/themes/x/preview/frame",
       "/admin/tools/agency/report/x",

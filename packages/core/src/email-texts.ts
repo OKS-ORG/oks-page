@@ -50,6 +50,25 @@ export const EMAIL_TEXTS: EmailTextDefinition[] = [
     },
   },
   {
+    key: "sign-up",
+    title: "Finish making your account",
+    security: true,
+    placeholders: ["name", "site", "link", "days"],
+    required: ["link"],
+    subject: "Finish joining {site}",
+    body: [
+      "Hello {name},",
+      "You asked to join {site}. Open the link to choose your password and finish making your account.",
+      "[Choose your password]({link})",
+      "The link works once, for {days}. If you did not ask to join, ignore this email: no account is made.",
+    ].join("\n\n"),
+    sample: {
+      ...SAMPLE_COMMON,
+      link: "https://example.com/admin/invite/sample",
+      days: "7 days",
+    },
+  },
+  {
     key: "password-reset",
     title: "Password reset",
     security: true,

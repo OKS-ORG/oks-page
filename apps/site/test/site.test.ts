@@ -15215,22 +15215,19 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     expect(await axeViolations(page)).toEqual([]);
     await interactive(page);
     // A preset fills in the server and the port.
+    // A preset fills in the server and the port, so they are asked only for "Other".
     await page.getByLabel("Email provider").selectOption("postmark");
-    expect(await page.getByLabel("Mail server", { exact: true }).inputValue()).toBe(
-      "smtp.postmarkapp.com",
-    );
-    expect(await page.getByLabel("Port", { exact: true }).inputValue()).toBe("587");
+    expect(await page.getByLabel("Mail server", { exact: true }).count()).toBe(0);
 
     await page.getByLabel("Email provider").selectOption("other");
     await page.getByLabel("Mail server", { exact: true }).fill("localhost");
     await page.getByLabel("Port", { exact: true }).fill(String(smtpPort));
-    await page.getByText(/^Secured after connecting \(STARTTLS/).click();
-    await page.getByLabel("User name").fill("anna");
+    await page.getByLabel("Encryption").selectOption("starttls");
+    await page.getByLabel("Username").fill("anna");
     await page.getByLabel("Password or API key").fill("wrong-password");
     await page.getByLabel("Sender name").fill("Anna's Garden");
     await page.getByLabel("Sender address").fill("hello@annas-garden.example");
-    expect(await page.getByLabel("Send the test email to").inputValue()).toBe("anna@example.com");
-    await page.getByRole("button", { name: "Send a test email and save" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page
       .getByText(
         "The test email was not sent: The mail server refused the user name or the password. Email stays off.",
@@ -15239,20 +15236,25 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     expect(received).toHaveLength(0);
 
     await page.getByLabel("Password or API key").fill("smtp-password");
-    await page.getByRole("button", { name: "Send a test email and save" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page
       .getByText("The test email was accepted. Email works now. Look for it at anna@example.com.")
       .waitFor();
-    await page.getByText(/^Email works\./).waitFor();
+    await page.getByText("Email works", { exact: true }).waitFor();
     expect(received).toHaveLength(1);
     expect(received[0]!.to).toEqual(["anna@example.com"]);
     expect(received[0]!.data).toContain("Subject: Test email from Anna's Garden");
     // The record shows both tries; the password is not in the page, the answer or the database.
     const record = page.getByRole("region", { name: "Emails of the last 30 days" });
-    await record.getByText("Sent", { exact: true }).waitFor();
     await record
-      .getByText(/^Not sent: The mail server refused the user name or the password\./)
+      .getByText(/^Sent · /)
+      .first()
       .waitFor();
+    await record
+      .getByText(/^Not sent · /)
+      .first()
+      .waitFor();
+    await record.getByText(/^The mail server refused the user name or the password\./).waitFor();
     expect(await page.getByLabel("Password or API key").inputValue()).toBe("");
     await page
       .getByText("A password is saved. Leave this empty to keep it.", { exact: false })
@@ -15269,7 +15271,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await page.reload();
     await interactive(page);
     await page.getByLabel("Sender name").fill("Anna");
-    await page.getByRole("button", { name: "Send a test email and save" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("The test email was accepted.", { exact: false }).waitFor();
     expect(received).toHaveLength(2);
 
@@ -15442,7 +15444,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
   test("the words of an email: a security email refused without its link, saved, used for the next email, tested, and reset (EM-10, EM-11)", async () => {
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/settings/email");
-    await page.getByRole("link", { name: "Change the words of the emails" }).click();
+    await page.getByRole("button", { name: "Edit Password reset" }).click();
     await page
       .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Emails and email texts" })
       .waitFor();
@@ -15526,12 +15528,11 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     const checks = section.getByRole("list", { name: "Domain checks" }).getByRole("listitem");
     await expect.poll(() => checks.count()).toBe(3);
     const words = await checks.allTextContents();
-    expect(words[0]).toMatch(/^SPF \(who may send for your domain\): (Check this|Could not check)/);
-    expect(words[1]).toMatch(/^DKIM \(the signature on your emails\): Could not check/);
-    expect(words[2]).toMatch(
-      /^DMARC \(what to do with emails that fail\): (Check this|Could not check)/,
-    );
-    if (words[0]!.includes("Check this")) expect(words[0]).toContain("What to do:");
+    expect(words[0]).toMatch(/^SPFWho may send for your domain(Missing|Could not check)$/);
+    expect(words[1]).toMatch(/^DKIMThe signature on your emailsCould not check$/);
+    expect(words[2]).toMatch(/^DMARCWhat happens to failed emails(Missing|Could not check)$/);
+    if (words[0]!.includes("Missing"))
+      await section.getByRole("button", { name: "Show the record to add" }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
 
     // Three emails that failed in a row: the email screen and the dashboard say so.
@@ -16038,6 +16039,200 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     )) as Record<string, unknown>[];
     expect(log).toHaveLength(2);
     await db.run("delete from privacy_requests where id = ?", [id]);
+  });
+  test("SU-01 Settings › Users and sign-up: with “Anyone, after you say yes” a visitor asks to join, waits in Users, is approved and finishes by the emailed link with the chosen role", async () => {
+    const page = await signedIn(owner);
+    const mail = (to: string, subject: string) =>
+      received
+        .filter((m) => m.to.includes(to) && m.data.includes(`Subject: ${subject}`))
+        .map((m) => m.data.replace(/=\r?\n/g, "").replace(/=3D/g, "="));
+    // Invitation only (the start): the join page says so, and the route refuses.
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(site.base + "/admin/sign-up");
+    await visitor.getByText("This site takes new people by invitation.").waitFor();
+    const refused = await visitor.request.post(site.base + "/api/sign-up", {
+      headers: { origin: site.base },
+      data: { name: "Dana", email: "dana@example.com" },
+    });
+    expect(refused.status()).toBe(403);
+
+    await page.goto(site.base + "/admin/settings/users");
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Users and sign-up" })
+      .waitFor();
+    await interactive(page);
+    await page.getByText("Anyone, after you say yes", { exact: true }).click();
+    await page.locator("#sign-up-role").selectOption("author");
+    await page.getByText("2 changes not saved", { exact: true }).waitFor();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await axeViolations(page), `users and sign-up ${width}px`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText("Saved.").waitFor();
+    await page.reload();
+    expect(await page.getByRole("radio", { name: /^Anyone, after you say yes/ }).isChecked()).toBe(
+      true,
+    );
+    expect(await page.locator("#sign-up-role").inputValue()).toBe("author");
+
+    // The sign-in page now has a way to join.
+    await visitor.goto(site.base + "/admin/login");
+    await visitor.getByRole("link", { name: "Ask to join" }).click();
+    await visitor.getByRole("heading", { name: "Join this site", level: 1 }).waitFor();
+    expect(await axeViolations(visitor)).toEqual([]);
+    await visitor.getByLabel("Your name").fill("Dana");
+    await visitor.getByRole("textbox", { name: /^Email/ }).fill("dana@example.com");
+    await visitor.getByRole("button", { name: "Ask to join" }).click();
+    await visitor.getByText("Your request was sent").waitFor();
+    // Nothing is sent before a yes.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(mail("dana@example.com", "Finish joining Anna's Garden")).toHaveLength(0);
+
+    // Users shows the request; the owner says yes.
+    await page.goto(site.base + "/admin/users");
+    await page.getByRole("heading", { name: "1 person asks to join" }).waitFor();
+    await page.getByRole("button", { name: "Approve Dana" }).click();
+    await page.getByText("Dana can join. An email with a link went to dana@example.com.").waitFor();
+    expect(await page.getByRole("heading", { name: /asks? to join/ }).count()).toBe(0);
+    await expect
+      .poll(() => mail("dana@example.com", "Finish joining Anna's Garden").length, {
+        timeout: 20_000,
+      })
+      .toBe(1);
+    const text = mail("dana@example.com", "Finish joining Anna's Garden")[0]!;
+    const link = new RegExp(`https?://[^\\s"<>]*/admin/invite/[^\\s"<>]*`).exec(text)![0];
+    await visitor.goto(link);
+    await visitor.getByRole("heading", { name: "You are invited", level: 1 }).waitFor();
+    await visitor.getByLabel(/^Choose a password/).fill("dana-has-a-long-password");
+    await visitor.getByRole("button", { name: "Create my account" }).click();
+    await visitor.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    const role = await db.run(
+      `select r.key as k from site_members m join users u on u.id = m.user_id join roles r on r.id = m.role_id where u.email = ?`,
+      ["dana@example.com"],
+    );
+    expect(String(role[0]!["k"])).toBe("author");
+    const log = await db.run("select action from audit_log where action like 'sign-up.%'");
+    expect(log.map((r) => String(r["action"])).sort()).toEqual([
+      "sign-up.approved",
+      "sign-up.changed",
+    ]);
+    await visitor.close();
+  });
+
+  test("SU-02 sign-up with “Anyone”: the link comes at once; a known address, a refused request and a filled trap all look the same and send nothing", async () => {
+    const page = await signedIn(owner);
+    const mail = (to: string) => received.filter((m) => m.to.includes(to));
+    const ask = (who: { name: string; email: string; _hp?: string }) =>
+      page.request.post(site.base + "/api/sign-up", { headers: { origin: site.base }, data: who });
+    const saved = await page.request.put(site.base + "/api/admin/settings/sign-up", {
+      headers: { origin: site.base },
+      data: { join: "open" },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    // Never the administrator's role.
+    const admin = await page.request.put(site.base + "/api/admin/settings/sign-up", {
+      headers: { origin: site.base },
+      data: { roleKey: "administrator" },
+    });
+    expect(admin.status()).toBe(400);
+
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(site.base + "/admin/sign-up");
+    await visitor.getByLabel("Your name").fill("Eva");
+    await visitor.getByRole("textbox", { name: /^Email/ }).fill("eva@example.com");
+    await visitor.getByRole("button", { name: "Send me the link" }).click();
+    await visitor.getByText("Check your email").waitFor();
+    await expect.poll(() => mail("eva@example.com").length, { timeout: 20_000 }).toBe(1);
+    expect(mail("eva@example.com")[0]!.data).toContain("Subject: Finish joining Anna's Garden");
+    await visitor.close();
+
+    // The owner's own address: the same answer, and no email.
+    const before = mail(owner.email).length;
+    const known = await ask({ name: "Someone", email: owner.email });
+    expect(known.status()).toBe(200);
+    // A program that fills in the hidden field: the same answer, and nothing done.
+    const trap = await ask({ name: "Bot", email: "bot@example.com", _hp: "http://spam.example" });
+    expect(trap.status()).toBe(200);
+    // Five tries an hour from one visitor (two in the test before): the sixth is refused.
+    const sixth = await ask({ name: "Fay", email: "fay@example.com" });
+    expect(sixth.status()).toBe(429);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(mail(owner.email).length).toBe(before);
+    expect(mail("bot@example.com")).toHaveLength(0);
+    expect(
+      await db.run(
+        "select 1 from settings where key = 'invitations' and value like '%bot@example.com%'",
+      ),
+    ).toHaveLength(0);
+    // Back to invitation only, for the tests after this one.
+    await page.request.put(site.base + "/api/admin/settings/sign-up", {
+      headers: { origin: site.base },
+      data: { join: "invite", roleKey: "subscriber" },
+    });
+  });
+
+  test("SU-03 the passkey and sign-in link switches: off hides them on the sign-in page and the server refuses them", async () => {
+    const page = await signedIn(owner);
+    const put = (data: Record<string, boolean>) =>
+      page.request.put(site.base + "/api/admin/settings/sign-up", {
+        headers: { origin: site.base },
+        data,
+      });
+    expect((await put({ signInLink: false, passkeys: false })).status()).toBe(200);
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(site.base + "/admin/login");
+    await visitor.getByRole("button", { name: "Sign in" }).waitFor();
+    expect(await visitor.getByRole("button", { name: "Email me a sign-in link" }).count()).toBe(0);
+    const link = await visitor.request.post(site.base + "/api/auth/sign-in/magic-link", {
+      headers: { origin: site.base },
+      data: { email: cara.email },
+    });
+    expect(link.status()).toBe(403);
+    expect(((await link.json()) as { message: string }).message).toContain("switched off");
+    const passkey = await visitor.request.get(
+      site.base + "/api/auth/passkey/generate-authenticate-options",
+    );
+    expect(passkey.status()).toBe(403);
+    // On again: the link form is back.
+    expect((await put({ signInLink: true, passkeys: true })).status()).toBe(200);
+    await visitor.goto(site.base + "/admin/login");
+    await visitor.getByRole("button", { name: "Email me a sign-in link" }).waitFor();
+    await visitor.close();
+  });
+
+  test("SU-04 Settings › Turn features on or off: a hidden menu leaves the side menu for everyone, its screen still opens, and it comes back", async () => {
+    const page = await signedIn(owner);
+    const menu = () => page.locator(".oks-sidebar").getByRole("link", { name: "Insights" });
+    await page.goto(site.base + "/admin/settings/features");
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Turn features on or off" })
+      .waitFor();
+    await interactive(page);
+    expect(await menu().count()).toBe(1);
+    await page.locator(".oks-set-switch").getByText("Insights", { exact: true }).click();
+    await page.getByText("1 change not saved", { exact: true }).waitFor();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await axeViolations(page), `features ${width}px`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByText(/^Saved\./).waitFor();
+    await page.goto(site.base + "/admin");
+    await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+    expect(await menu().count()).toBe(0);
+    // Nothing is deleted: the screen still opens from its address.
+    const insights = await page.request.get(site.base + "/admin/insights");
+    expect(insights.status()).toBe(200);
+    const back = await page.request.put(site.base + "/api/admin/settings/features", {
+      headers: { origin: site.base },
+      data: { hidden: [] },
+    });
+    expect(back.status()).toBe(200);
+    await page.goto(site.base + "/admin");
+    await menu().waitFor();
   });
 });
 
@@ -16733,7 +16928,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     ]).toEqual(["30", "365", "90"]);
     await page.getByText("30 days (from 1)").waitFor();
     // What the site does not keep for a time is said too.
-    await page.getByText("Nothing to delete: the site does not keep them.").waitFor();
+    await page.getByText("Not kept by this site, so nothing to delete.").waitFor();
     expect(await axeViolations(page)).toEqual([]);
 
     // A longer time is refused in words and nothing changes; a shorter one is saved and shown after a reload.
@@ -17261,8 +17456,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const page = await browser.newPage();
     await signInOwner(page);
     await page.goto(site.base + "/admin/settings/privacy");
-    await page.getByRole("heading", { name: "Imprint", level: 2 }).waitFor();
-    await page.getByRole("heading", { name: "Accessibility statement", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Legal pages", level: 2 }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
 
     // The imprint: the three needed things are asked for, and a bad address is refused in words.
@@ -17277,6 +17471,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(JSON.stringify(await refused.json())).toContain("Email address: write an address");
     expect((await db.run("select id from entries where title = 'Imprint'")).length).toBe(0);
     await interactive(page);
+    await page.getByRole("button", { name: "Make an imprint draft" }).click();
     await page.getByLabel(/^Who runs the site/).fill("Anna Weber, Weber Garden");
     await page.getByLabel(/^Address/).fill("Lindenstrasse 4\n10115 Berlin");
     await page.getByLabel(/^Email address \(needed\)/).fill("anna@garden.example");
@@ -17299,6 +17494,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     // The accessibility statement: built from what the checker finds, and it claims nothing more.
     await page.goto(site.base + "/admin/settings/privacy");
     await interactive(page);
+    await page.getByRole("button", { name: "Make an accessibility statement draft" }).click();
     await page.getByLabel(/^Where visitors can report a problem/).fill("access@garden.example");
     await page.getByRole("button", { name: "Write an accessibility statement draft" }).click();
     await page.waitForURL(/\/admin\/pages\//);
@@ -18043,12 +18239,12 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
     await page
       .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Site search" })
       .waitFor();
-    await page.getByText("in the last 90 days: 3 searches.", { exact: false }).waitFor();
-    const popular = page.getByRole("table", { name: "Popular searches" });
-    await popular.getByRole("rowheader", { name: term }).waitFor();
-    const none = page.getByRole("table", { name: "Searches with no results" });
-    await none.getByRole("rowheader", { name: "zzqqxx" }).waitFor();
-    expect(await none.getByRole("rowheader").count()).toBe(1);
+    await page.getByText("The last 90 days: 3 searches.").waitFor();
+    const popular = page.getByRole("list", { name: "Popular searches" });
+    await popular.getByRole("link", { name: term }).waitFor();
+    const none = page.getByRole("list", { name: "Searches with no results" });
+    await none.getByRole("link", { name: "zzqqxx" }).waitFor();
+    expect(await none.getByRole("listitem").count()).toBe(1);
     expect(await page.content()).not.toContain("anna@example.com</a>");
     expect(await axeViolations(page)).toEqual([]);
 
@@ -19128,7 +19324,7 @@ describe.skipIf(!findBrowser())(
 
       // The site makes a code, shown once.
       await page.goto(site.base + "/admin/tools/connector");
-      await page.getByRole("heading", { name: "Connection", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Agency dashboard", level: 2 }).waitFor();
       expect(await axe()).toEqual([]);
       await page.getByRole("button", { name: "Make a connection code" }).click();
       const code = await page.getByLabel("The connection code").inputValue();
@@ -19139,7 +19335,7 @@ describe.skipIf(!findBrowser())(
         secret: string;
       };
       expect(parsed.url).toBe(site.base);
-      await page.getByRole("row", { name: new RegExp(parsed.key) }).waitFor();
+      await page.getByRole("list", { name: "Keys" }).getByText(`Key ${parsed.key}`).waitFor();
       // The database holds the sealed secret only.
       expect(
         JSON.stringify(await db.run("select value from settings where key = 'connector'")),
@@ -19304,7 +19500,7 @@ describe.skipIf(!findBrowser())(
       // A key that the site removed stops working, and the dashboard says so in words.
       await page.goto(site.base + "/admin/tools/connector");
       await page.getByRole("button", { name: `Remove key ${parsed.key}` }).click();
-      await page.getByText(/No key\. The connection is off/).waitFor();
+      await page.getByText("The connection is off, and the site answers no dashboard.").waitFor();
       await page.goto(site.base + "/admin/tools/agency");
       await page.getByRole("button", { name: "Check all sites" }).click();
       await page.getByText(/no connection switched on/).waitFor();

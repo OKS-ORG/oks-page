@@ -3,7 +3,7 @@
 // and its settings on the right, each one its name, the control and a help line under it, and a bar at the foot that says
 // whether anything is unsaved.
 import { Button, Chip } from "oks-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLeaveGuard } from "./admin-navigation";
 
 export function SettingsCard({
@@ -166,3 +166,159 @@ export function choice(name: ReactNode, line: string): ReactNode {
 export function useLeaveWarning(unsaved: boolean) {
   useLeaveGuard(unsaved);
 }
+
+/**
+ * A short list in a card, a page at a time (the boards): "‹ Previous · Page 1 of 3 · Next ›" under it, at every width.
+ * `children` draws the rows of the page it is given.
+ */
+export function PagedList<T>({
+  items,
+  per = 5,
+  label,
+  children,
+}: {
+  items: T[];
+  per?: number;
+  /** The name of the list, for people who hear the screen. */
+  label: string;
+  children: (shown: T[]) => ReactNode;
+}) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(items.length / per));
+  const at = Math.min(page, pages);
+  return (
+    <div className="oks-set-list">
+      <ul aria-label={label}>{children(items.slice((at - 1) * per, at * per))}</ul>
+      {pages > 1 ? (
+        <nav className="oks-set-pages" aria-label={`Pages of ${label.toLowerCase()}`}>
+          <Button variant="ghost" size="sm" isDisabled={at === 1} onPress={() => setPage(at - 1)}>
+            ‹ Previous
+          </Button>
+          <span>{`Page ${at} of ${pages}`}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            isDisabled={at === pages}
+            onPress={() => setPage(at + 1)}
+          >
+            Next ›
+          </Button>
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+/** One row of a `PagedList`: a round mark, its name and line, and what is at its end. */
+export function ListRow({
+  mark,
+  tone,
+  name,
+  line,
+  end,
+}: {
+  mark?: ReactNode;
+  tone?: "success" | "warning" | "danger" | "neutral";
+  name: ReactNode;
+  line?: ReactNode;
+  end?: ReactNode;
+}) {
+  return (
+    <li className="oks-set-item">
+      {mark ? (
+        <span className="oks-set-mark" data-tone={tone ?? "neutral"} aria-hidden="true">
+          {mark}
+        </span>
+      ) : null}
+      <span className="oks-set-item-words">
+        <b>{name}</b>
+        {line ? <span>{line}</span> : null}
+      </span>
+      {end ? <span className="oks-set-item-end">{end}</span> : null}
+    </li>
+  );
+}
+
+/** The marks of the boards' rows, drawn as the admin's icons are (24 × 24, a 2 px line). */
+export const MARKS = {
+  ok: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 12l2 2l4-4" />
+    </svg>
+  ),
+  warn: (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 9v4M10.4 3.9L2.6 17.5a1.8 1.8 0 0 0 1.6 2.6h15.6a1.8 1.8 0 0 0 1.6-2.6L13.6 3.9a1.8 1.8 0 0 0-3.2 0zM12 16.5v.01" />
+    </svg>
+  ),
+  no: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M10 10l4 4m0-4l-4 4" />
+    </svg>
+  ),
+  wait: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 3" />
+    </svg>
+  ),
+  cookie: (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 1 0 9 9a3 3 0 0 1-3.5-3A3 3 0 0 1 14 5.5A3 3 0 0 1 12 3zM8.5 13.5v.01M15 15v.01M11 17v.01M9 9.5v.01" />
+    </svg>
+  ),
+  world: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
+    </svg>
+  ),
+  clock: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 3" />
+    </svg>
+  ),
+  form: (
+    <svg viewBox="0 0 24 24">
+      <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 9h8M8 13h8M8 17h5" />
+    </svg>
+  ),
+  trash: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+    </svg>
+  ),
+  chat: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 20l1.3-3.9A8 8 0 1 1 7.7 19L3 20" />
+    </svg>
+  ),
+  card: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 9h4v4H7zM14 9h3M14 13h3M7 16h10" />
+    </svg>
+  ),
+  person: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7.5v.01M8 10l4 1l4-1M12 11v3l-2 3m2-3l2 3" />
+    </svg>
+  ),
+  inbox: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 4h16v16H4zM4 13h4l2 3h4l2-3h4" />
+    </svg>
+  ),
+  mail: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l9 6l9-6" />
+    </svg>
+  ),
+  key: (
+    <svg viewBox="0 0 24 24">
+      <path d="M8 15a4 4 0 1 0 0-8a4 4 0 0 0 0 8M11 11h10M17 11v3M20 11v2" />
+    </svg>
+  ),
+  mailCheck: (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 7l9 6l9-6M15 19l2 2l4-4" />
+    </svg>
+  ),
+};

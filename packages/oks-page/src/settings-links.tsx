@@ -18,8 +18,8 @@ const screen = (key: string, label: string, path = `settings/${key}`): Screen =>
   href: `/admin/${path}`,
 });
 
-// The approved groups (Settings, 10 December 2026). Screens of the approved list that are not built yet (Users and sign-up,
-// Turn features on or off, Activity log) join when they are; the screens the old Tools menu
+// The approved groups (Settings, 10 December 2026). Screens of the approved list that are not built yet (Activity log)
+// join when they are; the screens the old Tools menu
 // held are here so that each stays one click away.
 const GROUPS: { title: string; screens: Screen[] }[] = [
   {
@@ -37,11 +37,15 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
   },
   {
     title: "People",
-    screens: [screen("email", "Emails and email texts")],
+    screens: [
+      screen("users-sign-up", "Users and sign-up", "settings/users"),
+      screen("email", "Emails and email texts"),
+    ],
   },
   {
     title: "Features",
     screens: [
+      screen("features", "Turn features on or off"),
       screen("content-types", "Content types"),
       screen("media", "Media"),
       screen("screens", "Screen sizes"),
@@ -82,6 +86,9 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
 
 /** The small icon of each line, in the shapes of the approved design (Settings, 10 December 2026). */
 const ICONS: Record<string, string> = {
+  "users-sign-up":
+    "M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 11h6M19 8v6",
+  features: "M3 12a5 5 0 0 1 5-5h8a5 5 0 0 1 0 10H8a5 5 0 0 1-5-5M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   general:
     "M4 10a2 2 0 1 0 4 0a2 2 0 0 0-4 0M6 4v4M6 12v8M10 16a2 2 0 1 0 4 0a2 2 0 0 0-4 0M12 4v10M12 18v2M16 7a2 2 0 1 0 4 0a2 2 0 0 0-4 0M18 4v1M18 9v11",
   reading:

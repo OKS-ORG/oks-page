@@ -1,12 +1,28 @@
 "use client";
-// The email settings (spec 13, section 3): choose a provider (or type every value), the sender, and send a test. The
-// settings are saved only when the test email was accepted, so email never seems to work when it does not. The
-// password is never shown again; leaving it empty keeps the saved one. Below: the email record of the last 30 days.
-import type { DomainCheck, EmailHealth, EmailLogRow, EmailSettingsView } from "@oks-page/core";
-import { Alert, Button, RadioGroupField, SelectField, TextField } from "oks-ui";
+// Settings › Emails and email texts, as the approved board (settings-emails.html): whether email works, with a test
+// email at hand; how the site sends it (saved only when a test email is accepted, so email never seems to work when it
+// does not; the password is never shown again and an empty box keeps the saved one); whether the emails reach the
+// inbox; the words of each email; and the emails of the last 30 days.
+import type {
+  DomainCheck,
+  EmailHealth,
+  EmailLogRow,
+  EmailSettingsView,
+  EmailTextView,
+} from "@oks-page/core";
+import { Accordion, AccordionItem, Alert, Button, Chip, SelectField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
-import { SettingRow, SettingsCard } from "./settings-rows";
+import { useAdminMove } from "./admin-navigation";
+import {
+  ChangesBar,
+  ListRow,
+  MARKS,
+  PagedList,
+  SettingRow,
+  SettingsCard,
+  useLeaveWarning,
+} from "./settings-rows";
 import { useWhen } from "./time-format";
 
 interface Preset {
@@ -17,29 +33,48 @@ interface Preset {
   security: "starttls" | "tls";
 }
 
-const CHECK_NAMES: Record<DomainCheck["items"][number]["check"], string> = {
-  spf: "SPF (who may send for your domain)",
-  dkim: "DKIM (the signature on your emails)",
-  dmarc: "DMARC (what to do with emails that fail)",
-  "free-mail": "Sender address",
+const CHECK_NAMES: Record<DomainCheck["items"][number]["check"], [string, string]> = {
+  spf: ["SPF", "Who may send for your domain"],
+  dkim: ["DKIM", "The signature on your emails"],
+  dmarc: ["DMARC", "What happens to failed emails"],
+  "free-mail": ["Sender address", "A free mail address is often marked as spam"],
 };
-const STATUS_WORDS: Record<EmailLogRow["status"], string> = {
-  queued: "Waiting to be sent",
+const CHECK_WORDS = { ok: "Found", warn: "Missing", unknown: "Could not check" } as const;
+const NOT_SENT: Record<EmailLogRow["status"], string> = {
+  queued: "Waiting",
   sent: "Sent",
   retrying: "Trying again",
   failed: "Not sent",
-  dropped: "Dropped (its link had expired)",
+  dropped: "Not sent",
 };
-const KIND_WORDS: Record<string, string> = {
-  test: "Test email",
-  invitation: "Invitation",
-  "password-reset": "Password reset",
-};
+
+interface Form {
+  provider: string;
+  host: string;
+  port: string;
+  security: "starttls" | "tls";
+  username: string;
+  password: string;
+  fromName: string;
+  fromAddress: string;
+}
+
+const formOf = (settings: EmailSettingsView | null, first: Preset): Form => ({
+  provider: settings?.provider ?? first.key,
+  host: settings?.host ?? first.host,
+  port: String(settings?.port ?? first.port),
+  security: settings?.security ?? first.security,
+  username: settings?.username ?? "",
+  password: "",
+  fromName: settings?.fromName ?? "",
+  fromAddress: settings?.fromAddress ?? "",
+});
 
 export function EmailSettingsScreen({
   initial,
   presets,
   initialLog,
+  texts,
   adminEmail,
   initialCheck = null,
   initialHealth = { problem: null, message: "" },
@@ -47,40 +82,41 @@ export function EmailSettingsScreen({
   initial: EmailSettingsView | null;
   presets: Preset[];
   initialLog: EmailLogRow[];
+  texts: EmailTextView[];
   adminEmail: string;
   initialCheck?: DomainCheck | null;
   initialHealth?: EmailHealth;
 }) {
+  const move = useAdminMove();
+  const when = useWhen(null);
   const [settings, setSettings] = useState(initial);
   const [log, setLog] = useState(initialLog);
   const [check, setCheck] = useState(initialCheck);
-  const when = useWhen(null);
   const [health, setHealth] = useState(initialHealth);
   const [checking, setChecking] = useState(false);
-  const [provider, setProvider] = useState(initial?.provider ?? presets[0]!.key);
-  const [host, setHost] = useState(initial?.host ?? presets[0]!.host);
-  const [port, setPort] = useState(String(initial?.port ?? presets[0]!.port));
-  const [security, setSecurity] = useState<"starttls" | "tls">(
-    initial?.security ?? presets[0]!.security,
-  );
-  const [username, setUsername] = useState(initial?.username ?? "");
-  const [password, setPassword] = useState("");
-  const [fromName, setFromName] = useState(initial?.fromName ?? "");
-  const [fromAddress, setFromAddress] = useState(initial?.fromAddress ?? "");
-  const [testTo, setTestTo] = useState(adminEmail);
+  const [saved, setSaved] = useState(() => formOf(initial, presets[0]!));
+  const [form, setForm] = useState(saved);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const choose = (key: string) => {
-    setProvider(key);
-    const preset = presets.find((p) => p.key === key);
-    if (preset) {
-      setHost(preset.host);
-      setPort(String(preset.port));
-      setSecurity(preset.security);
-    }
+  const keys = Object.keys(form) as (keyof Form)[];
+  const changes = keys.filter((k) => form[k] !== saved[k]).length;
+  useLeaveWarning(changes > 0);
+  const change = (patch: Partial<Form>) => {
+    setNote("");
+    setForm((now) => ({ ...now, ...patch }));
   };
+  const choose = (key: string) => {
+    const preset = presets.find((p) => p.key === key);
+    change(
+      preset
+        ? { provider: key, host: preset.host, port: String(preset.port), security: preset.security }
+        : { provider: key },
+    );
+  };
+  const titles = new Map(texts.map((t) => [t.key, t.title]));
+  const nameOf = (key: string) => (key === "test" ? "Test email" : (titles.get(key) ?? key));
 
   const reload = async () => {
     const answer = await request<{
@@ -98,29 +134,22 @@ export function EmailSettingsScreen({
     }
   };
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  // Saving sends a test email to you; only an accepted one saves.
+  async function save(event?: FormEvent) {
+    event?.preventDefault();
     setBusy(true);
     setProblem(null);
     setNote("Sending the test email…");
     const answer = await request("/api/admin/settings/email", {
       method: "PUT",
-      json: {
-        provider,
-        host,
-        port: Number(port),
-        security,
-        username,
-        password,
-        fromName,
-        fromAddress,
-        testTo,
-      },
+      json: { ...form, port: Number(form.port), testTo: adminEmail },
       fallback: "The settings could not be saved.",
     });
     if (answer.ok) {
-      setPassword("");
-      setNote(`The test email was accepted. Email works now. Look for it at ${testTo}.`);
+      const next = { ...form, password: "" };
+      setSaved(next);
+      setForm(next);
+      setNote(`The test email was accepted. Email works now. Look for it at ${adminEmail}.`);
     } else {
       setNote("");
       setProblem(answer.message);
@@ -155,88 +184,93 @@ export function EmailSettingsScreen({
     await reload();
   }
 
+  const other = !presets.some((p) => p.key === form.provider);
   const field = (
+    key: "host" | "port" | "username" | "fromName" | "fromAddress",
     id: string,
     label: string,
-    value: string,
-    onChange: (value: string) => void,
     more: { type?: string; inputMode?: "numeric"; autoComplete?: string; maxLength?: number } = {},
-    help?: string,
   ) => (
-    <SettingRow label={label} htmlFor={id} {...(help ? { help } : {})}>
-      <TextField id={id} value={value} onChange={onChange} {...more} />
+    <SettingRow label={label} htmlFor={id} changed={form[key] !== saved[key]}>
+      <TextField
+        id={id}
+        value={form[key]}
+        onChange={(value) => change({ [key]: value })}
+        {...more}
+      />
     </SettingRow>
   );
+  const steps = check?.items.filter((item) => item.steps) ?? [];
+
   return (
-    <div className="oks-set-form">
+    <form className="oks-set-form oks-email-settings" onSubmit={(event) => void save(event)}>
       {health.problem ? (
         <Alert color="danger" title="Emails are not going out" description={health.message} />
       ) : null}
       {settings?.working ? (
         <Alert
           color="success"
-          title="Email works."
-          description={`It was last tested ${when(new Date(settings.testedAt ?? 0).toISOString())}, sending as ${settings.fromName ? `${settings.fromName} <${settings.fromAddress}>` : settings.fromAddress}.`}
+          variant="soft"
+          title="Email works"
+          description={`The last test email was accepted ${when(new Date(settings.testedAt ?? 0).toISOString())}.`}
+          actions={
+            <Button variant="bordered" isDisabled={busy || changes > 0} onPress={() => void save()}>
+              Send a test email
+            </Button>
+          }
         />
       ) : (
         <Alert
           color="warning"
+          variant="soft"
           title="Email is not set up"
-          description="Password reset and invitations by email are off. Fill in the settings below and send a test email to turn it on."
+          description="Password reset and invitations by email are off. Fill in the settings below and save: a test email is sent to you, and email is on once it is accepted."
         />
       )}
-      <form
-        className="oks-set-draft"
-        aria-label="How the site sends email"
-        onSubmit={(event) => void save(event)}
+      {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
+
+      <SettingsCard
+        title="How the site sends email"
+        line="Saved only when a test email is accepted, so email never seems to work when it does not."
       >
-        <SettingsCard title="How the site sends email">
-          <SettingRow label="Email provider" htmlFor="email-provider">
+        <SettingRow
+          label="Email provider"
+          htmlFor="email-provider"
+          changed={form.provider !== saved.provider}
+        >
+          <div className="oks-set-short">
             <SelectField
               native
               placeholderOption={null}
               id="email-provider"
-              value={provider}
+              value={form.provider}
               onChange={(value) => choose(String(value))}
               options={[
                 ...presets.map((p) => ({ value: p.key, label: p.label })),
                 { value: "other", label: "Other (type every value)" },
               ]}
             />
-          </SettingRow>
-          {field(
-            "email-host",
-            "Mail server",
-            host,
-            setHost,
-            {},
-            "Your email company gives it; it may call it the SMTP server.",
-          )}
-          {field("email-port", "Port", port, setPort, { inputMode: "numeric" })}
-          <SettingRow label="Encryption" help="A connection without encryption is never used.">
-            <RadioGroupField
-              label="Encryption"
-              name="email-security"
-              value={security}
-              onChange={(value) => setSecurity(value as "starttls" | "tls")}
-              options={[
-                {
-                  value: "starttls",
-                  label: "Secured after connecting (STARTTLS, usually port 587)",
-                },
-                { value: "tls", label: "Secured from the start (TLS, usually port 465)" },
-              ]}
-            />
-          </SettingRow>
-          {field("email-username", "User name", username, setUsername, { autoComplete: "off" })}
+          </div>
+        </SettingRow>
+        {other ? (
+          <div className="oks-set-pair">
+            {field("host", "email-host", "Mail server")}
+            {field("port", "email-port", "Port", { inputMode: "numeric" })}
+          </div>
+        ) : null}
+        <div className="oks-set-pair">
+          {field("fromName", "email-from-name", "Sender name", { maxLength: 80 })}
+          {field("fromAddress", "email-from-address", "Sender address", { type: "email" })}
+          {field("username", "email-username", "Username", { autoComplete: "off" })}
           <SettingRow
             label="Password or API key"
             htmlFor="email-password"
             helpId="email-password-hint"
+            changed={form.password !== ""}
             help={
               settings?.passwordSet
-                ? "A password is saved. Leave this empty to keep it. It is kept encrypted and never shown again."
-                : "It is kept encrypted and never shown again."
+                ? "A password is saved. Leave this empty to keep it. Kept scrambled."
+                : "Kept scrambled, and never shown again."
             }
           >
             <TextField
@@ -244,31 +278,39 @@ export function EmailSettingsScreen({
               type="password"
               autoComplete="new-password"
               aria-describedby="email-password-hint"
-              value={password}
-              onChange={setPassword}
+              value={form.password}
+              onChange={(password) => change({ password })}
             />
           </SettingRow>
-          {field("email-from-name", "Sender name", fromName, setFromName, { maxLength: 80 })}
-          {field("email-from-address", "Sender address", fromAddress, setFromAddress, {
-            type: "email",
-          })}
-          {field("email-test-to", "Send the test email to", testTo, setTestTo, { type: "email" })}
-          <div className="oks-set-actions">
-            {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-            <div className="oks-save-actions">
-              <Button type="submit" color="primary" isDisabled={busy}>
-                Send a test email and save
-              </Button>
-              {settings ? (
-                <Button type="button" variant="bordered" onPress={() => void turnOff()}>
-                  Turn email off
-                </Button>
-              ) : null}
-            </div>
-            <p role="status">{note}</p>
+        </div>
+        <SettingRow
+          label="Encryption"
+          htmlFor="email-security"
+          changed={form.security !== saved.security}
+          help="A connection without encryption is never used."
+        >
+          <div className="oks-set-short">
+            <SelectField
+              native
+              placeholderOption={null}
+              id="email-security"
+              value={form.security}
+              onChange={(value) => change({ security: value === "tls" ? "tls" : "starttls" })}
+              options={[
+                { value: "starttls", label: "Secured after connecting (port 587)" },
+                { value: "tls", label: "Secured from the start (port 465)" },
+              ]}
+            />
           </div>
-        </SettingsCard>
-      </form>
+        </SettingRow>
+        {settings ? (
+          <div className="oks-email-off">
+            <Button variant="link" onPress={() => void turnOff()}>
+              Turn email off
+            </Button>
+          </div>
+        ) : null}
+      </SettingsCard>
 
       {settings?.working ? (
         <section aria-label="Will your emails reach the inbox?">
@@ -276,25 +318,48 @@ export function EmailSettingsScreen({
             title="Will your emails reach the inbox?"
             line={
               check
-                ? `The public records of ${check.domain}, looked up ${when(new Date(check.checkedAt).toISOString())}. They are checked again every day. A warning never stops sending.`
+                ? `Checks on ${check.domain} that stop your emails landing in spam. Looked up ${when(new Date(check.checkedAt).toISOString())}, and again every day.`
                 : "The sender domain has not been checked yet."
             }
           >
             {check ? (
-              <ul className="oks-set-checks" aria-label="Domain checks">
-                {check.items.map((item) => (
-                  <li key={item.check}>
-                    <strong>
-                      {`${CHECK_NAMES[item.check]}: ${item.status === "ok" ? "OK" : item.status === "warn" ? "Check this" : "Could not check"}`}
-                    </strong>{" "}
-                    {item.message}
-                    {item.steps ? <p>{`What to do: ${item.steps}`}</p> : null}
-                  </li>
-                ))}
-              </ul>
+              <div className="oks-set-list">
+                <ul aria-label="Domain checks">
+                  {check.items.map((item) => (
+                    <ListRow
+                      key={item.check}
+                      mark={item.status === "ok" ? MARKS.ok : MARKS.warn}
+                      tone={item.status === "ok" ? "success" : "warning"}
+                      name={CHECK_NAMES[item.check][0]}
+                      line={CHECK_NAMES[item.check][1]}
+                      end={
+                        <Chip
+                          size="sm"
+                          variant="soft"
+                          color={item.status === "ok" ? "success" : "warning"}
+                        >
+                          {CHECK_WORDS[item.status]}
+                        </Chip>
+                      }
+                    />
+                  ))}
+                </ul>
+              </div>
             ) : null}
-            <div className="oks-set-actions">
-              <Button variant="bordered" isDisabled={checking} onPress={() => void checkAgain()}>
+            <div className="oks-email-checks-foot">
+              {steps.length > 0 ? (
+                <Accordion className="oks-set-tech">
+                  <AccordionItem itemKey="add" title="Show the record to add">
+                    {steps.map((item) => (
+                      <p key={item.check}>
+                        <b>{CHECK_NAMES[item.check][0]}: </b>
+                        {`${item.message} What to do: ${item.steps}`}
+                      </p>
+                    ))}
+                  </AccordionItem>
+                </Accordion>
+              ) : null}
+              <Button variant="link" isDisabled={checking} onPress={() => void checkAgain()}>
                 {checking ? "Checking…" : "Check again"}
               </Button>
             </div>
@@ -302,44 +367,94 @@ export function EmailSettingsScreen({
         </section>
       ) : null}
 
-      <SettingsCard title="Words of the emails">
-        <SettingRow
-          read
-          label="What each email says"
-          help="Change the subject and the text of the emails your site sends."
+      <section aria-label="What each email says">
+        <SettingsCard
+          title="What each email says"
+          line="Change the subject and the text of the emails your site sends."
         >
-          <div>
-            <Button variant="bordered" href="/admin/settings/email/texts">
-              Change the words of the emails
-            </Button>
-          </div>
-        </SettingRow>
-      </SettingsCard>
+          <PagedList items={texts} label="Emails">
+            {(shown) =>
+              shown.map((text) => (
+                <ListRow
+                  key={text.key}
+                  name={text.title}
+                  line={
+                    text.edited
+                      ? "Changed by you"
+                      : text.security
+                        ? "A security email"
+                        : "The original words"
+                  }
+                  end={
+                    <>
+                      {text.edited ? (
+                        <Chip size="sm" variant="soft" color="primary">
+                          Changed
+                        </Chip>
+                      ) : null}
+                      <Button
+                        variant="bordered"
+                        size="sm"
+                        aria-label={`Edit ${text.title}`}
+                        onPress={() =>
+                          move(`/admin/settings/email/texts?email=${encodeURIComponent(text.key)}`)
+                        }
+                      >
+                        Edit
+                      </Button>
+                    </>
+                  }
+                />
+              ))
+            }
+          </PagedList>
+        </SettingsCard>
+      </section>
 
       <section aria-label="Emails of the last 30 days">
         <SettingsCard
           title="Emails of the last 30 days"
-          line="The text of an email is never kept, only who it went to, what it was and how it went."
+          line="Only who it went to, what it was and how it went. The text is never kept."
         >
           {log.length === 0 ? (
-            <div className="oks-set-actions">
-              <p>No emails yet.</p>
-            </div>
+            <p className="oks-set-empty">No emails yet.</p>
           ) : (
-            log.map((row) => (
-              // A row each, not a table: it never has to be scrolled sideways.
-              <SettingRow
-                key={row.id}
-                read
-                label={KIND_WORDS[row.emailKey] ?? row.emailKey}
-                help={`${when(new Date(row.createdAt).toISOString())} · to ${row.to} · ${row.subject}`}
-              >
-                <p>{`${STATUS_WORDS[row.status]}${row.error ? `: ${row.error}` : ""}`}</p>
-              </SettingRow>
-            ))
+            <PagedList items={log} label="Emails sent">
+              {(shown) =>
+                shown.map((row) => {
+                  const sent = row.status === "sent";
+                  const failed = row.status === "failed" || row.status === "dropped";
+                  return (
+                    <ListRow
+                      key={row.id}
+                      mark={sent ? MARKS.ok : failed ? MARKS.no : MARKS.wait}
+                      tone={sent ? "success" : failed ? "danger" : "warning"}
+                      name={nameOf(row.emailKey)}
+                      line={
+                        <>
+                          {`${NOT_SENT[row.status]} · ${when(new Date(row.createdAt).toISOString())} · ${row.to}`}
+                          {row.error ? <em className="oks-set-item-error">{row.error}</em> : null}
+                        </>
+                      }
+                    />
+                  );
+                })
+              }
+            </PagedList>
           )}
         </SettingsCard>
       </section>
-    </div>
+
+      <ChangesBar
+        changes={changes}
+        note={note}
+        saving={busy}
+        onDiscard={() => {
+          setForm(saved);
+          setNote("");
+          setProblem(null);
+        }}
+      />
+    </form>
   );
 }

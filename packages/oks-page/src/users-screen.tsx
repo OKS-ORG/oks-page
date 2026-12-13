@@ -4,7 +4,7 @@
 // ticked rows, and the row arrow to a person's own page. "Add a person" makes an invitation link (and emails it when email
 // works); the person chooses their own password. The server decides every change again.
 import { ListTable, Modal, ScreenHead, useFrame } from "@oks-page/admin";
-import type { Invitation, Member, RoleChoice } from "@oks-page/core";
+import type { Invitation, Member, RoleChoice, SignUpRequest } from "@oks-page/core";
 import {
   Alert,
   Avatar,
@@ -116,6 +116,8 @@ export function UsersScreen({
   timeZone,
   emailWorks = false,
   emailFrom = "",
+  asking = [],
+  inviteDays = 7,
 }: {
   you: string;
   members: Member[];
@@ -126,6 +128,10 @@ export function UsersScreen({
   emailWorks?: boolean;
   /** The address the site's emails come from, for the switch's line. */
   emailFrom?: string;
+  /** People who asked to join and wait for a yes (Settings › Users and sign-up). */
+  asking?: SignUpRequest[];
+  /** How long a new invitation link works, from the settings. */
+  inviteDays?: number;
 }) {
   const router = useRouter();
   const phone = Boolean(useFrame()?.phone);
@@ -152,6 +158,31 @@ export function UsersScreen({
   const [bulkRemoving, setBulkRemoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [askers, setAskers] = useState<SignUpRequest[]>(asking);
+  const [answering, setAnswering] = useState("");
+
+  async function answer(asker: SignUpRequest, yes: boolean) {
+    setAnswering(asker.id);
+    setProblem(null);
+    const reply = await request<{ requests?: SignUpRequest[]; emailed?: boolean }>(
+      "/api/admin/settings/sign-up",
+      { json: { id: asker.id, yes }, fallback: "The answer could not be saved." },
+    );
+    setAnswering("");
+    if (!reply.ok) {
+      setProblem(reply.message);
+      return;
+    }
+    setAskers(reply.body?.requests ?? askers.filter((a) => a.id !== asker.id));
+    setNote(
+      yes
+        ? reply.body?.emailed
+          ? `${asker.name} can join. An email with a link went to ${asker.email}.`
+          : `${asker.name} can join, but the email could not be sent. Add them again from Add a person.`
+        : `${asker.name}'s request was refused.`,
+    );
+    if (yes) router.refresh();
+  }
   const [cancelling, setCancelling] = useState<Invitation | null>(null);
 
   // ---- the Add a person window ----
@@ -161,7 +192,7 @@ export function UsersScreen({
   const [roleKey, setRoleKey] = useState(
     roles.find((r) => r.key === "editor")?.key ?? roles[0]?.key ?? "",
   );
-  const [days, setDays] = useState("7");
+  const [days, setDays] = useState(String(inviteDays));
   const [byEmail, setByEmail] = useState(emailWorks);
   const [inviteProblem, setInviteProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -678,6 +709,45 @@ export function UsersScreen({
         {note}
       </p>
 
+      {askers.length > 0 ? (
+        <section className="oks-users-asking" aria-labelledby="users-asking">
+          <h2 id="users-asking">
+            {askers.length === 1 ? "1 person asks to join" : `${askers.length} people ask to join`}
+          </h2>
+          <ul aria-label="People asking to join">
+            {askers.map((a) => (
+              <li key={a.id}>
+                <span className="oks-users-asking-words">
+                  <b>{a.name}</b>
+                  <span>
+                    {a.email} · asked {when(a.createdAt)}
+                  </span>
+                </span>
+                <span className="oks-users-asking-end">
+                  <Button
+                    variant="bordered"
+                    size="sm"
+                    aria-label={`Refuse ${a.name}`}
+                    isDisabled={answering !== ""}
+                    onPress={() => void answer(a, false)}
+                  >
+                    Refuse
+                  </Button>
+                  <Button
+                    color="primary"
+                    size="sm"
+                    aria-label={`Approve ${a.name}`}
+                    isDisabled={answering !== ""}
+                    onPress={() => void answer(a, true)}
+                  >
+                    Approve
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="oks-list-filter" data-kind="people">
         <Tabs
           aria-label="Who to show"

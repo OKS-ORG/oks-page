@@ -733,6 +733,30 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { DELETE } from ${from("api-invitation")};\n`,
     },
     {
+      path: "app/admin/sign-up/page.tsx",
+      content: `export { default, metadata } from ${from("sign-up-page")};\n`,
+    },
+    {
+      path: "app/admin/settings/users/page.tsx",
+      content: `export { default, metadata } from ${from("settings-users-sign-up-page")};\n`,
+    },
+    {
+      path: "app/admin/settings/features/page.tsx",
+      content: `export { default, metadata } from ${from("settings-features-page")};\n`,
+    },
+    {
+      path: "app/api/sign-up/route.ts",
+      content: `export { POST } from ${from("api-sign-up")};\n`,
+    },
+    {
+      path: "app/api/admin/settings/sign-up/route.ts",
+      content: `export { GET, PUT, POST } from ${from("api-settings-sign-up")};\n`,
+    },
+    {
+      path: "app/api/admin/settings/features/route.ts",
+      content: `export { PUT } from ${from("api-settings-features")};\n`,
+    },
+    {
       path: "app/api/invite/accept/route.ts",
       content: `export { POST } from ${from("api-invite-accept")};\n`,
     },

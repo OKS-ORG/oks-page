@@ -30,6 +30,7 @@ export function LoginScreen({
   again,
   forgot,
   after,
+  join = false,
 }: {
   /** Whether this site can use passkeys (a real host name). */
   passkeys: boolean;
@@ -39,6 +40,8 @@ export function LoginScreen({
   forgot: boolean;
   /** What stands below the form (the sign-in link by email); the other steps show none. */
   after?: ReactNode;
+  /** The site takes sign-ups: a link to the join page under the form. */
+  join?: boolean;
 }) {
   // The email is kept for "Back to sign in"; the password never is (the field starts empty again).
   const [email, setEmail] = useState("");
@@ -253,6 +256,11 @@ export function LoginScreen({
         </form>
       )}
       {waiting ? null : after}
+      {waiting || !join ? null : (
+        <p className="oks-entry-join">
+          New here? <a href="/admin/sign-up">Ask to join</a>
+        </p>
+      )}
     </>
   );
 }

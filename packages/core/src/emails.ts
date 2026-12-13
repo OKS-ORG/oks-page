@@ -82,6 +82,32 @@ export async function sendInvitationEmail(
   );
 }
 
+/** The link for someone who signed up (Settings › Users and sign-up): they choose their password there. */
+export async function sendSignUpEmail(
+  runner: SqlRunner,
+  siteId: string,
+  secrets: SiteSecrets,
+  input: { to: string; name: string; siteName: string; link: string; expiresAt: number },
+  now: () => number = Date.now,
+): Promise<Sent> {
+  const days = Math.max(1, Math.round((input.expiresAt - now()) / (24 * 60 * 60 * 1000)));
+  return sendText(
+    runner,
+    siteId,
+    secrets,
+    "sign-up",
+    input.to,
+    {
+      name: input.name,
+      site: input.siteName,
+      link: input.link,
+      days: days === 1 ? "1 day" : `${days} days`,
+    },
+    now,
+    input.expiresAt,
+  );
+}
+
 /** True when this email already went to this address 3 times in the last hour (EM-13). */
 async function overLimit(
   runner: SqlRunner,

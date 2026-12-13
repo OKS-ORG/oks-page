@@ -1,5 +1,5 @@
 // /admin/account: your own account for any signed-in member (two-factor sign-in for now).
-import { emailWorks, isSetupDone } from "@oks-page/core";
+import { emailWorks, isSetupDone, loadSignUpSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -42,7 +42,10 @@ export default async function AccountPage({ searchParams }: Props) {
           error={typeof params.error === "string" ? params.error : null}
         />
         <AccountScreen initialEnabled={enabled} required={member.mustSetUpTwoFactor} />
-        {passkeyOptions(await siteBase()) ? <AccountPasskeys /> : null}
+        {passkeyOptions(await siteBase()) &&
+        (await loadSignUpSettings(getRunner(), member.siteId)).passkeys ? (
+          <AccountPasskeys />
+        ) : null}
       </AccountLayout>
     </AdminFrame>
   );

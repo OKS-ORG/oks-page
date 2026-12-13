@@ -28,6 +28,8 @@ export * from "./preview.js";
 export * from "./timezone.js";
 export * from "./general-settings.js";
 export * from "./users.js";
+export * from "./sign-up.js";
+export * from "./hidden-menus.js";
 export * from "./seo-meta.js";
 export * from "./entry-seo.js";
 export * from "./sitemap.js";

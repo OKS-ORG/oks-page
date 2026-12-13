@@ -3,6 +3,7 @@ import {
   emailHealth,
   isSetupDone,
   listEmailLog,
+  listEmailTexts,
   loadDomainCheck,
   loadEmailSettings,
   SMTP_PRESETS,
@@ -27,12 +28,14 @@ export default async function EmailSettingsPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const settings = await loadEmailSettings(getRunner(), actor, member.siteId);
   const log = await listEmailLog(getRunner(), actor, member.siteId);
+  const texts = await listEmailTexts(getRunner(), actor, member.siteId);
   return (
     <SettingsFrame current="email">
       <EmailSettingsScreen
         initial={settings.ok ? settings.settings : null}
         presets={SMTP_PRESETS}
         initialLog={log.ok ? log.rows : []}
+        texts={texts.ok ? texts.texts : []}
         initialCheck={await loadDomainCheck(getRunner(), member.siteId)}
         initialHealth={await emailHealth(getRunner(), member.siteId)}
         adminEmail={member.user.email}

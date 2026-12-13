@@ -17,15 +17,20 @@ interface Preview {
 
 export function EmailTextsScreen({
   initial,
+  initialKey,
   emailWorks,
   you,
 }: {
   initial: EmailTextView[];
+  /** The email to open first, from "Edit" on the email settings. */
+  initialKey?: string;
   emailWorks: boolean;
   you: string;
 }) {
   const [texts, setTexts] = useState(initial);
-  const [key, setKey] = useState(initial[0]?.key ?? "");
+  const [key, setKey] = useState(
+    initial.some((t) => t.key === initialKey) ? initialKey! : (initial[0]?.key ?? ""),
+  );
   const open = texts.find((t) => t.key === key) ?? texts[0]!;
   const [subject, setSubject] = useState(open.currentSubject);
   const [body, setBody] = useState(open.currentBody);

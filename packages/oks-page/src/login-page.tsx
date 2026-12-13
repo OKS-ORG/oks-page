@@ -1,6 +1,6 @@
 // /admin/login: the sign-in page. A signed-in member goes straight to the dashboard; a new install goes to the wizard.
 // A sign-in cookie that no longer opens a session means the session ended on its own: the page then says "Sign in again".
-import { emailWorks, isSetupDone, loadGeneralSettings } from "@oks-page/core";
+import { emailWorks, isSetupDone, loadGeneralSettings, loadSignUpSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -26,28 +26,32 @@ export default async function LoginPage({ searchParams }: Props) {
   // A locked admin (Lock now) that was loaded again: the lock card, and nothing of the admin behind it.
   if (member?.locked) {
     const general = await loadGeneralSettings(getRunner(), member.siteId).catch(() => null);
+    const ways = await loadSignUpSettings(getRunner(), member.siteId);
     return (
       <main>
         <LockPage
           siteName={general?.siteName ?? ""}
           person={{ ...member.user, photo: await photoOf(member.siteId, member.user.id) }}
-          passkeys={passkeyOptions(await siteBase()) !== null}
+          passkeys={ways.passkeys && passkeyOptions(await siteBase()) !== null}
         />
       </main>
     );
   }
   if (member) redirect(member.mustSetUpTwoFactor ? "/admin/account" : "/admin");
   const again = (await cookies()).getAll().some((c) => /session_token$/.test(c.name) && c.value);
-  const email = await emailWorks(getRunner(), await getSiteId());
+  const siteId = await getSiteId();
+  const email = await emailWorks(getRunner(), siteId);
+  const ways = await loadSignUpSettings(getRunner(), siteId);
   const failed = (await searchParams).link === "failed";
-  const passkeys = passkeyOptions(await siteBase()) !== null;
+  const passkeys = ways.passkeys && passkeyOptions(await siteBase()) !== null;
   return (
     <main>
       <LoginScreen
         passkeys={passkeys}
         again={again}
         forgot={email}
-        after={email && !again ? <SignInLinkForm failed={failed} /> : null}
+        after={email && !again && ways.signInLink ? <SignInLinkForm failed={failed} /> : null}
+        join={email && !again && ways.join !== "invite"}
       />
     </main>
   );

@@ -4581,7 +4581,7 @@
 }
 .oks-admin .oks-set-control .oksRadioGroupFieldItem,
 .oks-admin .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem {
-  flex: 1 1 180px;
+  flex: 1 1 170px;
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--oks-color-border-strong);
@@ -5153,4 +5153,319 @@
   .oks-admin .oks-al-only {
     align-items: flex-start;
   }
+}
+/* A short list in a card (Emails, step 318): rows in one bordered box, each a round mark, its words and its end, and
+   "‹ Previous · Page 1 of 3 · Next ›" under it. */
+.oks-admin .oks-set-list {
+  border: 1px solid var(--oks-color-neutral-200);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-set-list > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-admin .oks-set-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.oks-admin .oks-set-item + .oks-set-item {
+  border-top: 1px solid var(--oks-color-neutral-200);
+}
+.oks-admin .oks-set-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--oks-color-neutral-100);
+  color: var(--oks-color-neutral-500);
+}
+.oks-admin .oks-set-mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-set-mark[data-tone="success"] {
+  background: var(--oks-color-success-50);
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-set-mark[data-tone="warning"] {
+  background: var(--oks-color-warning-50);
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-set-mark[data-tone="danger"] {
+  background: var(--oks-color-danger-50);
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-set-item-words {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-set-item-words > b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-neutral-900);
+}
+.oks-admin .oks-set-item-words > span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--oks-color-neutral-600);
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-set-item-error {
+  display: block;
+  font-style: normal;
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-set-item-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.oks-admin .oks-set-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--oks-color-neutral-200);
+  font-size: 12.5px;
+  color: var(--oks-color-neutral-600);
+  white-space: nowrap;
+}
+.oks-admin .oks-set-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-email-checks-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-admin .oks-email-checks-foot .oks-set-tech {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-email-checks-foot .oks-set-tech p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-email-off {
+  display: flex;
+  justify-content: flex-end;
+}
+.oks-admin .oks-email-checks-foot {
+  align-items: center;
+}
+.oks-admin .oks-email-checks-foot .oksAccordionItem,
+.oks-admin .oks-email-checks-foot .oksAccordionHeading,
+.oks-admin .oks-email-checks-foot .oksAccordionPanelWrap {
+  margin: 0;
+  padding: 0;
+}
+/* Small text buttons in a card read as the boards' blue links. */
+.oks-admin .oks-email-checks-foot > .oksButton,
+.oks-admin .oks-email-off .oksButton {
+  min-block-size: 0;
+  padding: 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-primary-700);
+  text-decoration: none;
+}
+/* The note at the top with its button at the right, as the board. */
+.oks-admin .oks-email-settings > .oksAlert:has(> .oksAlertActions) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: start;
+  gap: 16px;
+}
+.oks-admin .oks-email-settings > .oksAlert > .oksAlertRow {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-email-settings > .oksAlert > .oksAlertActions {
+  flex: none;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-email-settings > .oksAlert:has(> .oksAlertActions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .oks-admin .oks-email-settings > .oksAlert > .oksAlertActions {
+    padding-inline-start: 32px;
+  }
+}
+/* Connected services (step 318). */
+.oks-admin .oks-connected-more {
+  display: flex;
+  justify-content: flex-start;
+}
+.oks-admin .oks-connected-code p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--oks-color-neutral-700);
+}
+.oks-admin .oks-connected-sees {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--oks-color-primary-50);
+}
+.oks-admin .oks-connected-sees > svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-top: 1px;
+  fill: none;
+  stroke: var(--oks-color-primary-700);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-connected-sees span span {
+  display: block;
+  margin-top: 2px;
+  color: var(--oks-color-neutral-700);
+}
+/* A row whose end does not fit beside its words puts the end on a line of its own, never squeezing the words. */
+.oks-admin .oks-set-item {
+  flex-wrap: wrap;
+}
+.oks-admin .oks-set-item-words {
+  flex: 1 1 170px;
+}
+.oks-admin .oks-set-item-end {
+  margin-left: auto;
+}
+/* Site search (step 318): a word opens the site's search; a thin bar shows how often it was searched. */
+.oks-admin .oks-site-search .oks-set-item-words a {
+  color: inherit;
+  text-decoration: none;
+}
+.oks-admin .oks-site-search .oks-set-item-words a:hover {
+  color: var(--oks-color-primary-700);
+  text-decoration: underline;
+}
+.oks-admin .oks-search-bar {
+  display: block;
+  inline-size: 120px;
+  block-size: 6px;
+  border-radius: 99px;
+  background: var(--oks-color-neutral-100);
+  overflow: hidden;
+}
+.oks-admin .oks-search-bar > span {
+  display: block;
+  inline-size: var(--oks-search-share, 0%);
+  block-size: 100%;
+  border-radius: 99px;
+  background: var(--oks-color-primary-600);
+}
+/* Privacy (step 318): the days box at the end of a row, the draft button with its line, and a draft's form. */
+.oks-admin .oks-privacy-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-privacy-keep .oksTextField {
+  inline-size: 84px;
+}
+.oks-admin .oks-privacy-days {
+  white-space: nowrap;
+}
+.oks-admin .oks-privacy-draft {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.oks-admin .oks-privacy-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--oks-color-neutral-200);
+  border-radius: 12px;
+}
+/* People who ask to join, above the list in Users (settings-users-signup.html). */
+.oks-admin .oks-users-asking {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  border: 1px solid var(--oks-color-neutral-200);
+}
+.oks-admin .oks-users-asking h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.oks-admin .oks-users-asking ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-users-asking li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--oks-color-neutral-100);
+}
+.oks-admin .oks-users-asking-words {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.oks-admin .oks-users-asking-words b {
+  display: block;
+  font-size: 14px;
+}
+.oks-admin .oks-users-asking-words span {
+  font-size: 13px;
+  color: var(--oks-color-neutral-600);
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-users-asking-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+/* The join page: a field no person sees, and the link from the sign-in page. */
+.oks-trap {
+  position: absolute;
+  inset-inline-start: -9999px;
+  inline-size: 1px;
+  overflow: hidden;
+}
+.oks-entry-join {
+  margin: 16px 0 0;
+  font-size: 14px;
+  text-align: center;
+}
+/* Who can join: the three choices as cards, one under another (settings-users-signup.html). */
+.oks-admin .oks-sign-up .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem {
+  flex-basis: 100%;
 }

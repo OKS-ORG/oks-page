@@ -18,6 +18,7 @@ import {
   pendingCommentCount,
   readAppearance,
   type Appearance,
+  loadHiddenMenus,
 } from "@oks-page/core";
 import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
 import { cookies, headers } from "next/headers";
@@ -170,7 +171,9 @@ async function loadPerson(): Promise<{
       const types = await listContentTypes(runner, member.siteId)
         .then((all) => all.filter((t) => !t.builtIn).map((t) => ({ key: t.key, label: t.label })))
         .catch(() => []);
-      menu.nav = navFor((c) => actor.can(c), { agency, types });
+      // Menus the owner hid in Settings › Turn features on or off.
+      const hidden = await loadHiddenMenus(runner, member.siteId).catch(() => []);
+      menu.nav = navFor((c) => actor.can(c), { agency, types, hidden });
       if (actor.can("comments.moderate"))
         hints.commentsWaiting = await pendingCommentCount(runner, member.siteId).catch(() => 0);
       if (actor.can("settings.manage")) {

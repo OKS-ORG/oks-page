@@ -22,6 +22,8 @@ export interface NavFlags {
   agency?: boolean;
   /** The content types the site made (Cakes): each has its own line under Content, after Media (content-cakes.html). */
   types?: { key: string; label: string }[];
+  /** Menus hidden in Settings › Turn features on or off. */
+  hidden?: string[];
 }
 
 /** The menu key of a content type's own line. */
@@ -116,7 +118,9 @@ const ENTRIES: Entry[] = [
 /** The menu items a person with these capabilities sees. Dashboard is for everyone who is signed in. */
 export function navFor(can: (capability: string) => boolean, flags: NavFlags = {}): NavItem[] {
   const mine = (r: Rule) => r.needs.length === 0 || ANY(can, r.needs);
-  const shown = ENTRIES.filter((e) => mine(e) && (!e.agency || flags.agency === true));
+  const shown = ENTRIES.filter(
+    (e) => mine(e) && (!e.agency || flags.agency === true) && !(flags.hidden ?? []).includes(e.key),
+  );
   const items: NavItem[] = shown
     .filter((e) => !e.unless || !shown.some((s) => s.key === e.unless))
     .map(({ key, label, href, group, covers, foot }) => ({
@@ -198,7 +202,7 @@ export function placeOf(pathname: string): string {
 export function withoutMenu(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
   return (
-    /^\/admin\/(login|setup|forgot-password|reset-password|invite)(\/|$)/.test(path) ||
+    /^\/admin\/(login|setup|forgot-password|reset-password|invite|sign-up)(\/|$)/.test(path) ||
     /^\/admin\/site-editor\/preview(\/|$)/.test(path) ||
     /^\/admin\/tools\/agency\/report(\/|$)/.test(path) ||
     /^\/admin\/themes\/[^/]+\/preview\/frame(\/|$)/.test(path)
