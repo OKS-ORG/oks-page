@@ -25,6 +25,5 @@
   "packages/oks-page/src/site-editor.tsx": 25,
   "packages/oks-page/src/theme-preview-screen.tsx": 1,
   "packages/oks-page/src/themes-screen.tsx": 5,
-  "packages/oks-page/src/update-banner.tsx": 5,
-  "packages/oks-page/src/updates-screen.tsx": 1
+  "packages/oks-page/src/update-banner.tsx": 5
 }

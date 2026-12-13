@@ -5,12 +5,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { backupContext } from "./backup-context";
 import { BackupsScreen } from "./backups-screen";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Backups", robots: { index: false } };
 
@@ -25,13 +24,12 @@ export default async function ToolsBackupsPage() {
   const daily = await dailyBackupOn(getRunner(), member.siteId);
   const state = await loadBackupState(getRunner(), member.siteId);
   return (
-    <AdminFrame title="Backups" breadcrumbs={[{ label: "Settings" }, { label: "Backups" }]} ownHead>
-      <SettingsLinks current="backups" />
+    <SettingsFrame current="backups">
       <BackupsScreen
         backups={backups}
         daily={daily}
         failure={state.failedAt !== null ? { at: state.failedAt, reason: state.failure } : null}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

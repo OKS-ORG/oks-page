@@ -5469,3 +5469,77 @@
 .oks-admin .oks-sign-up .oks-set-rows > .oksRadioGroupField .oksRadioGroupFieldItem {
   flex-basis: 100%;
 }
+/* Step 319: Security, Backups, Updates, Website health (settings-security.html and the others). */
+.oks-admin .oks-set-sub {
+  margin: 4px 0 -4px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-security-add {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.oks-admin .oks-security-add > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.oks-admin .oks-security-decide,
+.oks-admin .oks-backups-actions,
+.oks-admin .oks-health-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.oks-admin .oks-backups-restore {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--oks-color-danger-200, var(--oks-color-neutral-200));
+  border-radius: 12px;
+}
+.oks-admin .oks-backups-restore h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.oks-admin .oks-backups-restore p {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-health-home {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.oks-admin .oks-health-home > div {
+  padding: 12px 14px;
+  border: 1px solid var(--oks-color-neutral-200);
+  border-radius: 12px;
+  min-width: 0;
+}
+.oks-admin .oks-health-home dt {
+  font-size: 12px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-health-home dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-set-form > .oks-status-line {
+  margin: 0;
+}
+.oks-admin .oks-set-form > .oks-status-line:empty {
+  display: none;
+}
+/* Website health: a result with a fix and Hide puts its buttons under its words before the words would squeeze. */
+.oks-admin .oks-health-look .oks-set-item-words {
+  flex-basis: 280px;
+}
+.oks-admin .oks-health-level {
+  font-weight: 600;
+}

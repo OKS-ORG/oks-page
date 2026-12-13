@@ -67,6 +67,8 @@ for (const { kind, open, skip } of openers) {
         requireTwoFactorForAdmins: false,
         styleHosts: [],
         passwordMinLength: 10,
+        lockWhenAway: false,
+        lockMinutes: 15,
       });
       expect(await mustSetUpTwoFactor(db.runner, siteId, anna.userId)).toBe(false);
     });

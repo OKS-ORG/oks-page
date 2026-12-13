@@ -18,6 +18,8 @@ export interface MenuHints {
   site: { name: string; address: string } | null;
   /** The site can use passkeys (a real host name): the lock card offers "Unlock with a passkey". */
   passkeys: boolean;
+  /** Lock when away (Settings › Security): the minutes without use before the admin locks itself, or null when off. */
+  lockAfterMinutes: number | null;
 }
 
 export const NO_HINTS: MenuHints = {
@@ -25,6 +27,7 @@ export const NO_HINTS: MenuHints = {
   updateWaiting: false,
   pluginUpdates: 0,
   passkeys: false,
+  lockAfterMinutes: null,
   roleLabel: "",
   site: null,
 };

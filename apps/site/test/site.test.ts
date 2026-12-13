@@ -3415,7 +3415,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       }
       // Opened directly, the screen is there once (moves are checked by NAV-07, which still sees the outline).
       await page.goto(site.base + "/admin/tools/health");
-      await page.getByRole("heading", { name: "Site health", level: 1 }).waitFor();
+      await page
+        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Website health" })
+        .waitFor();
       expect(await page.locator('[data-health="email-setup"]').count()).toBe(1);
     } finally {
       await page.close();
@@ -3669,6 +3671,66 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       expect((await outsider.request.get(site.base + "/api/admin/attention")).status()).toBe(401);
       await outsider.close();
     } finally {
+      await page.close();
+    }
+  });
+
+  test("FR-09 Lock when away (Settings › Security): off at first; on, the admin locks itself after the chosen minutes without use, and any use starts the wait again", async () => {
+    // Its own session: the shared owner session of the other tests must never be locked.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const save = (body: unknown) =>
+      page.evaluate(async (json) => {
+        const r = await fetch("/api/admin/settings/security", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(json),
+        });
+        return r.status;
+      }, body);
+    try {
+      await page.goto(site.base + "/admin/login");
+      await page.getByLabel("Email").fill(owner.email);
+      await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
+      await page.goto(site.base + "/admin/settings/security");
+      await interactive(page);
+      const away = page.getByRole("switch", { name: /Lock the admin when no one uses it/ });
+      expect(await away.isChecked()).toBe(false);
+      // "Lock after" waits for the switch.
+      expect(await page.getByLabel("Lock after").isDisabled()).toBe(true);
+      // Only the offered minutes are kept.
+      expect(await save({ lockWhenAway: true, lockMinutes: 7 })).toBe(400);
+      await page.getByText("Lock the admin when no one uses it", { exact: true }).click();
+      await page.getByLabel("Lock after").selectOption("5");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Saved.", { exact: true }).waitFor();
+
+      // The page's clock is the test's: minutes pass in a moment.
+      await page.clock.install();
+      await page.goto(site.base + "/admin/pages");
+      await hydrated(page);
+      await page.clock.fastForward("04:00");
+      expect(await page.getByText("Locked. You are still signed in.").count()).toBe(0);
+      // A key press is use: the five minutes start again.
+      await page.keyboard.press("Shift");
+      await page.clock.fastForward("04:30");
+      expect(await page.getByText("Locked. You are still signed in.").count()).toBe(0);
+      await page.clock.fastForward("01:00");
+      const card = page.getByRole("dialog");
+      await card.getByText("Locked. You are still signed in.").waitFor();
+      expect(await page.locator(".oks-shell[inert][data-locked]").count()).toBe(1);
+      expect((await page.request.get(site.base + "/api/admin/attention")).status()).toBe(401);
+      await card.getByLabel(/^Password/).fill(owner.password);
+      await card.getByRole("button", { name: "Unlock" }).click();
+      await card.waitFor({ state: "detached" });
+    } finally {
+      // Off again for every other test, whatever happened above.
+      await page.clock.resume().catch(() => undefined);
+      if ((await save({ lockWhenAway: false }).catch(() => 0)) !== 200)
+        await db.run(
+          `update settings set value = replace(value, '"lockWhenAway":true', '"lockWhenAway":false') where key = 'security'`,
+        );
       await page.close();
     }
   });
@@ -6210,7 +6272,7 @@ describe.skipIf(!findBrowser())("two-factor sign-in", { timeout: 120_000 }, () =
     expect(await violations(fifth), "security settings").toEqual([]);
     await interactive(fifth);
     // The row's name belongs to the switch: a press on it turns it, as for a person.
-    await fifth.getByText("Require two-factor for administrators", { exact: true }).click();
+    await fifth.getByText("Require it for administrators", { exact: true }).click();
     await fifth.getByRole("button", { name: "Save changes" }).click();
     await fifth
       .getByRole("alert")
@@ -8594,7 +8656,8 @@ describe.skipIf(!findBrowser())(
         .getByRole("alertdialog")
         .getByRole("button", { name: "Sign out everywhere" })
         .click();
-      await page.getByText("Eli is signed out on every device.").waitFor();
+      // The status line says it (the closing question says it too, until it is gone).
+      await page.getByRole("status").getByText("Eli is signed out on every device.").waitFor();
       expect(
         Number(
           (await db.run("select count(*) as n from auth_sessions where user_id = ?", [eliId]))[0]![
@@ -13807,7 +13870,7 @@ describe.skipIf(!findBrowser())(
         (await fetch(site.base + "/api/csp-report", { method: "POST", body: "not json" })).status,
       ).toBe(204);
       await page.goto(site.base + "/admin/settings/security");
-      await page.getByRole("heading", { name: "Stylesheets that were blocked" }).waitFor();
+      await page.getByRole("heading", { name: "Blocked", exact: true }).waitFor();
       await page.getByText("cdn.example.net", { exact: true }).waitFor();
       expect(await page.getByText("*.bad").count()).toBe(0);
       expect(await axeViolations(page)).toEqual([]);
@@ -13815,20 +13878,21 @@ describe.skipIf(!findBrowser())(
       await page.getByText("A stylesheet was blocked on a public page").waitFor();
       // "Not now" forgets it; a later report brings it back; "Allow" adds it to the list and clears it.
       await page.goto(site.base + "/admin/settings/security");
-      await page.getByRole("button", { name: "Not now" }).click();
+      await page
+        .getByRole("button", { name: "Leave cdn.example.net blocked and forget it" })
+        .click();
       await page.getByText("cdn.example.net stays blocked.").waitFor();
-      expect(
-        await page.getByRole("heading", { name: "Stylesheets that were blocked" }).count(),
-      ).toBe(0);
+      expect(await page.getByRole("heading", { name: "Blocked", exact: true }).count()).toBe(0);
       // The host is told once every few minutes at most, so the same host is not noted again right away.
       expect((await report("cdn.example.net")).status).toBe(204);
       expect((await report("fonts.example.org")).status).toBe(204);
       await page.goto(site.base + "/admin/settings/security");
       await page.getByRole("button", { name: "Allow fonts.example.org" }).click();
       await page.getByText("fonts.example.org is allowed now.").waitFor();
-      expect(await page.getByLabel("Other hosts that may serve stylesheets").inputValue()).toBe(
-        "fonts.example.org",
-      );
+      await page
+        .getByRole("list", { name: "Allowed hosts" })
+        .getByText("fonts.example.org", { exact: true })
+        .waitFor();
       let allowed: string | null = null;
       for (let i = 0; i < 40 && !allowed?.includes("fonts.example.org"); i += 1) {
         allowed = (await fetch(site.base + "/")).headers.get("content-security-policy");
@@ -17941,25 +18005,29 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
 
     const keptSlug = await addPage("Kept page", "This page is in the backup.");
     await owners.goto(site.base + "/admin/tools/backups");
-    await owners.getByRole("heading", { name: "Backups", level: 1 }).waitFor();
+    await owners
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Backups" })
+      .waitFor();
     await owners.getByText("There is no backup yet.").waitFor();
     await owners.getByText("Keep two things safe").waitFor();
     // The daily backup is on until it is turned off, and the choice is kept.
-    const dailyBox = owners.getByLabel(/Make a backup every day at 03:00/);
-    expect(await dailyBox.isChecked()).toBe(true);
-    await tickBox(dailyBox, false);
+    // The row's name belongs to the switch: a press on it turns it, as for a person.
+    const daily = () => owners.getByRole("switch", { name: /Every day at 03:00/ });
+    expect(await daily().isChecked()).toBe(true);
+    await interactive(owners);
+    await owners.getByText("Every day at 03:00", { exact: true }).click();
     await owners.getByText("The daily backup is off.").waitFor();
     await owners.reload();
-    expect(await owners.getByLabel(/Make a backup every day at 03:00/).isChecked()).toBe(false);
-    await tickBox(owners.getByLabel(/Make a backup every day at 03:00/), true);
+    expect(await daily().isChecked()).toBe(false);
+    await interactive(owners);
+    await owners.getByText("Every day at 03:00", { exact: true }).click();
     await owners.getByText("A backup will be made every day.").waitFor();
     expect(await axeViolations(owners)).toEqual([]);
 
     // Make one: it is checked at once and listed.
     await owners.getByRole("button", { name: "Make a backup now" }).click();
     await owners.getByText("The backup was made and checked.").waitFor();
-    await owners.getByText("Checked: every file matches and it opens in a copy").waitFor();
-    await owners.getByText("Made by a person").waitFor();
+    await owners.getByText(/^Made by a person · .+ · checked$/).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
     const name = (await owners
       .getByRole("link", { name: /^Download manual-/ })
@@ -17994,7 +18062,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     // A click before the page has woken up does nothing.
     await hydrated(owners);
     await owners.getByRole("button", { name: `Restore ${name}` }).click();
-    await owners.getByRole("heading", { name: "Put the whole site back", level: 2 }).waitFor();
+    await owners.getByRole("heading", { name: "Put the whole site back", level: 3 }).waitFor();
     const go = owners.getByRole("button", { name: "Put the site back" });
     expect(await go.isDisabled()).toBe(true);
     await tickBox(owners.getByLabel(/I understand this replaces the site as it is now/), true);
@@ -18008,8 +18076,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     expect(await open(keptSlug)).toBe(200);
     // The owner is still signed in, and the list shows the safety copy.
     await owners.reload();
-    await owners.getByRole("heading", { name: "Backups", level: 1 }).waitFor();
-    await owners.getByText("Safety copy before a restore").waitFor();
+    await owners.getByText(/^Safety copy before a restore · /).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
 
     // Undo: the safety copy brings the later page back.
@@ -18047,20 +18114,33 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const owners = await browser.newPage();
     await signInOwner(owners);
     await owners.goto(site.base + "/admin/tools/health");
-    await owners.getByRole("heading", { name: "Site health", level: 1 }).waitFor();
+    await owners
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Website health" })
+      .waitFor();
     const email = owners.locator('[data-health="email-setup"]');
     await email.waitFor();
     expect(await email.getAttribute("data-level")).toBe("amber");
     expect(await email.textContent()).toContain("Email is not set up");
     // Every result says its level in words, not only in a colour.
     expect(await email.textContent()).toContain("Worth a look");
-    expect(await owners.locator('[data-health="secret"]').getAttribute("data-level")).toBe("green");
-    expect(await owners.locator('[data-health="database"]').getAttribute("data-level")).toBe(
-      "green",
-    );
     expect(await axeViolations(owners)).toEqual([]);
+    // The fine results come five to a page (the board): Next leads to the rest.
+    const levelOf = async (key: string) => {
+      for (let i = 0; i < 6; i += 1) {
+        const row = owners.locator(`[data-health="${key}"]`);
+        if ((await row.count()) > 0) return row.getAttribute("data-level");
+        await owners.getByRole("button", { name: /^Next/ }).click();
+      }
+      return null;
+    };
+    expect(await levelOf("secret")).toBe("green");
+    await owners.reload();
+    await interactive(owners);
+    expect(await levelOf("database")).toBe("green");
+    await owners.reload();
+    await interactive(owners);
     // Hide the amber result: it moves under Hidden, and stays there after a reload.
-    await email.getByRole("button", { name: "I know, hide this" }).click();
+    await email.getByRole("button", { name: /^Hide: / }).click();
     await owners.locator('[data-hidden="email-setup"]').waitFor();
     expect(await owners.locator('[data-health="email-setup"]').count()).toBe(0);
     await owners.reload();
@@ -18100,7 +18180,9 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const owners = await browser.newPage();
     await signInOwner(owners);
     await owners.goto(site.base + "/admin/tools/updates");
-    await owners.getByRole("heading", { name: "Updates", level: 1 }).waitFor();
+    await owners
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Updates" })
+      .waitFor();
     await owners.getByText("No list of updates has been received yet.", { exact: false }).waitFor();
     // No list was believed, so there is no red notice on this or any other admin page.
     expect(await owners.locator("[data-update-banner]").count()).toBe(0);
@@ -18108,27 +18190,28 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.getByRole("heading", { level: 1 }).first().waitFor();
     expect(await owners.locator("[data-update-banner]").count()).toBe(0);
     await owners.goto(site.base + "/admin/tools/updates");
-    await owners.getByRole("heading", { name: "Updates", level: 1 }).waitFor();
+    await owners
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Updates" })
+      .waitFor();
     // The menu has the entry once (it appears a moment after the page).
     await owners.getByRole("link", { name: "Updates", exact: true }).waitFor();
     expect(await owners.getByRole("link", { name: "Updates", exact: true }).count()).toBe(1);
-    const box = owners.getByLabel(/Look for updates and security warnings once a day/);
+    const box = owners.getByRole("switch", { name: /Check once a day/ });
     expect(await box.isChecked()).toBe(true);
     // No address is set on this site: looking now says so and fetches nothing.
     await owners.getByRole("button", { name: "Look now" }).click();
     await owners.getByText("This site has no address to look at yet", { exact: false }).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
     // Off: kept after a reload, the button is disabled and the banner says so.
-    await tickBox(box, false);
+    await interactive(owners);
+    await owners.getByText("Check once a day", { exact: true }).click();
     await owners.getByText("Update checks are off.", { exact: true }).waitFor();
     await owners.reload();
-    expect(
-      await owners.getByLabel(/Look for updates and security warnings once a day/).isChecked(),
-    ).toBe(false);
+    expect(await owners.getByRole("switch", { name: /Check once a day/ }).isChecked()).toBe(false);
     expect(await owners.getByRole("button", { name: "Look now" }).isDisabled()).toBe(true);
     expect(await axeViolations(owners)).toEqual([]);
     await interactive(owners); // a press before the reloaded page is awake is lost
-    await tickBox(owners.getByLabel(/Look for updates and security warnings once a day/), true);
+    await owners.getByText("Check once a day", { exact: true }).click();
     await owners.getByText("Update checks are on.", { exact: true }).waitFor();
     // Someone who is not signed in gets nothing, and a request from another address is refused.
     const bare = await fetch(site.base + "/api/admin/updates", {

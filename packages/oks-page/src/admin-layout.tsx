@@ -19,6 +19,8 @@ import {
   readAppearance,
   type Appearance,
   loadHiddenMenus,
+  loadSecuritySettings,
+  loadSignUpSettings,
 } from "@oks-page/core";
 import { COLOR_MODE_SCRIPT } from "@oks-page/core/theme";
 import { cookies, headers } from "next/headers";
@@ -149,7 +151,13 @@ async function loadPerson(): Promise<{
       ...NO_HINTS,
       roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
       site: general?.siteName ? { name: general.siteName, address: host } : null,
-      passkeys: passkeyOptions(await siteBase()) !== null,
+      passkeys:
+        passkeyOptions(await siteBase()) !== null &&
+        (await loadSignUpSettings(runner, member.siteId).catch(() => ({ passkeys: true })))
+          .passkeys,
+      lockAfterMinutes: await loadSecuritySettings(runner, member.siteId)
+        .then((s) => (s.lockWhenAway ? s.lockMinutes : null))
+        .catch(() => null),
     };
     // The menu for this person, drawn once around every screen (audit Q1); each screen still checks its own rule. Someone who
     // must still set up two-step sign-in gets it empty: only their own account is open to them.

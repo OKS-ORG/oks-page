@@ -240,6 +240,46 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
       if (answer.ok) setLocked(true);
     });
   }, []);
+  // Lock when away (Settings › Security): after the chosen minutes without a key, a click, a touch or a scroll, the admin
+  // locks itself as with Lock now. Work in another tab of the admin counts as use too (it writes the time it was last used).
+  const lockAfter = hints.lockAfterMinutes;
+  useEffect(() => {
+    if (!lockAfter || locked) return;
+    const KEY = "oks-admin-used";
+    const wait = lockAfter * 60_000;
+    let last = Date.now();
+    let wrote = 0;
+    const used = () => {
+      last = Date.now();
+      // At most once in 10 seconds, so busy typing does not write all the time.
+      if (last - wrote > 10_000) {
+        wrote = last;
+        try {
+          localStorage.setItem(KEY, String(last));
+        } catch {
+          // Storage may be off; this tab still counts its own use.
+        }
+      }
+    };
+    const events = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+    for (const e of events) window.addEventListener(e, used, { passive: true, capture: true });
+    const timer = window.setInterval(
+      () => {
+        let other = 0;
+        try {
+          other = Number(localStorage.getItem(KEY) ?? 0);
+        } catch {
+          // Storage may be off: only this tab's own use counts.
+        }
+        if (Date.now() - Math.max(last, other) >= wait) lockNow();
+      },
+      Math.min(15_000, wait / 2),
+    );
+    return () => {
+      for (const e of events) window.removeEventListener(e, used, { capture: true });
+      window.clearInterval(timer);
+    };
+  }, [lockAfter, locked, lockNow]);
   // While locked, the admin behind the card can be neither reached nor read aloud; it keeps what was being written.
   useEffect(() => {
     const shell = document.querySelector(".oks-shell");

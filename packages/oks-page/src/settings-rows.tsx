@@ -216,15 +216,21 @@ export function ListRow({
   name,
   line,
   end,
+  data,
 }: {
   mark?: ReactNode;
   tone?: "success" | "warning" | "danger" | "neutral";
   name: ReactNode;
   line?: ReactNode;
   end?: ReactNode;
+  /** Data attributes for the row, such as data-health (named without the data- part). */
+  data?: Record<string, string>;
 }) {
+  const attrs = Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]),
+  );
   return (
-    <li className="oks-set-item">
+    <li className="oks-set-item" {...attrs}>
       {mark ? (
         <span className="oks-set-mark" data-tone={tone ?? "neutral"} aria-hidden="true">
           {mark}

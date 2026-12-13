@@ -5,10 +5,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 import { currentUpdateView, updateUrl } from "./updates-context";
 import { UpdatesScreen } from "./updates-screen";
 
@@ -23,9 +22,12 @@ export default async function ToolsUpdatesPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const view = await currentUpdateView(getRunner(), member.siteId);
   return (
-    <AdminFrame title="Updates" breadcrumbs={[{ label: "Settings" }, { label: "Updates" }]} ownHead>
-      <SettingsLinks current="updates" />
-      <UpdatesScreen view={view} hasServer={updateUrl() !== undefined} />
-    </AdminFrame>
+    <SettingsFrame current="updates">
+      <UpdatesScreen
+        view={view}
+        hasServer={updateUrl() !== undefined}
+        product={process.env["OKS_PRODUCT"] || "the system"}
+      />
+    </SettingsFrame>
   );
 }

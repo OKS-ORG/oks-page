@@ -15,7 +15,14 @@ export interface SecuritySettings {
   styleHosts: string[];
   /** The shortest password a person may choose from now on (one of `PASSWORD_LENGTHS`). */
   passwordMinLength: number;
+  /** Lock when away: the admin locks itself after `lockMinutes` without use (as Lock now); people stay signed in. */
+  lockWhenAway: boolean;
+  /** The minutes without use before the admin locks (one of `LOCK_MINUTES`). */
+  lockMinutes: number;
 }
+
+/** The choices for Lock after, in minutes. */
+export const LOCK_MINUTES = [5, 10, 15, 30, 60];
 
 /** The choices for the shortest password. Never below ten characters. */
 export const PASSWORD_LENGTHS: readonly number[] = [10, 12, 14, 16];
@@ -24,6 +31,8 @@ export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   requireTwoFactorForAdmins: false,
   styleHosts: [],
   passwordMinLength: 10,
+  lockWhenAway: false,
+  lockMinutes: 15,
 };
 
 /** At most this many extra hosts: a short list is easier to trust. */
@@ -132,6 +141,10 @@ export function readSecuritySettings(raw: unknown): SecuritySettings {
     passwordMinLength: PASSWORD_LENGTHS.includes(saved["passwordMinLength"] as number)
       ? (saved["passwordMinLength"] as number)
       : DEFAULT_SECURITY_SETTINGS.passwordMinLength,
+    lockWhenAway: saved["lockWhenAway"] === true,
+    lockMinutes: LOCK_MINUTES.includes(saved["lockMinutes"] as number)
+      ? (saved["lockMinutes"] as number)
+      : DEFAULT_SECURITY_SETTINGS.lockMinutes,
   };
 }
 
@@ -165,7 +178,17 @@ export async function saveSecuritySettings(
     requireTwoFactorForAdmins: input.requireTwoFactorForAdmins ?? current.requireTwoFactorForAdmins,
     styleHosts,
     passwordMinLength: input.passwordMinLength ?? current.passwordMinLength,
+    lockWhenAway: input.lockWhenAway ?? current.lockWhenAway,
+    lockMinutes: input.lockMinutes ?? current.lockMinutes,
   };
+  if (typeof next.lockWhenAway !== "boolean")
+    return { ok: false, code: "invalid", message: "Lock when away must be on or off." };
+  if (!LOCK_MINUTES.includes(next.lockMinutes))
+    return {
+      ok: false,
+      code: "invalid",
+      message: `Lock after must be one of ${LOCK_MINUTES.join(", ")} minutes.`,
+    };
   if (typeof next.requireTwoFactorForAdmins !== "boolean")
     return { ok: false, code: "invalid", message: "The rule must be on or off." };
   if (!PASSWORD_LENGTHS.includes(next.passwordMinLength))

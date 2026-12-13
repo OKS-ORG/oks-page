@@ -1,11 +1,13 @@
 "use client";
-// Tools > Backups (spec 14, part 2): make a backup, download it, put the whole site back as it was at one, or delete one.
+// Settings › Backups, as the approved board (settings-backups.html): whether the site is safe with Make a backup now,
+// when backups are made, every backup with Download, Restore and Delete (paged), and the two things to keep safe. Light
+// backups and a copy kept away from the server come later (beta.10 scope).
 import type { BackupInfo } from "@oks-page/core";
-import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button, Checkbox, EmptyState } from "oks-ui";
+import { Accordion, AccordionItem, Alert, Button, Checkbox, Chip, SwitchField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
+import { ListRow, MARKS, PagedList, SettingsCard, SwitchRow } from "./settings-rows";
 
 const when = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 const size = (bytes: number) =>
@@ -49,6 +51,10 @@ export function BackupsScreen({
   const [asking, setAsking] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const [dailyOn, setDailyOn] = useState(daily);
+  const newest = backups.reduce<BackupInfo | null>(
+    (a, b) => (!a || b.createdAt > a.createdAt ? b : a),
+    null,
+  );
 
   async function run(
     body: Record<string, unknown>,
@@ -69,179 +75,230 @@ export function BackupsScreen({
     }
   }
 
-  return (
-    <>
-      <ScreenHead
-        title="Backups"
-        subtitle="A backup is the whole site in one file: its pages, settings, users, plugins and themes, and every picture and file in the library. Each one is checked right after it is made, by reading it again and trying it in a copy."
-        actions={
-          <Button
-            color="primary"
-            isDisabled={busy}
-            onPress={() => void run({ action: "make" }, () => "The backup was made and checked.")}
-          >
-            {busy && !asking ? "Working…" : "Make a backup now"}
-          </Button>
-        }
-      />
-      <Alert
-        color="warning"
-        title="Keep two things safe"
-        description="A backup holds everyone's accounts, so keep a downloaded file private. Keep the site's secret key safe too: without it, saved passwords cannot be read after a restore on another server. The key is the line OKS_SECRET in the site's .env file."
-      />
-      {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status">{note}</p>
-      <section aria-labelledby="backup-daily">
-        <h2 id="backup-daily">Every day</h2>
-        <Checkbox
-          label="Make a backup every day at 03:00 (the site's time)"
-          checked={dailyOn}
-          disabled={busy}
-          onChange={async (next) => {
-            setDailyOn(next);
-            const r = await post({ action: "schedule", daily: next });
-            if (!r.ok) {
-              setDailyOn(!next);
-              setProblem(r.message);
-            } else {
-              setNote(next ? "A backup will be made every day." : "The daily backup is off.");
-            }
-          }}
-        />
-        <p>
-          The last 14 daily backups are kept, and the newest of each of the last 6 months. Backups
-          you make yourself, the safety copies made before a restore and the ones an agency asks for
-          are kept apart: the newest 10 of each. If the disk is too full the backup is refused, the
-          site tries again an hour later, and you are told by email, at most once a day.
-        </p>
-        {failure ? (
-          <Alert
-            color="danger"
-            title="The last daily backup failed"
-            description={`${when(failure.at)}: ${failure.reason}`}
-          />
-        ) : null}
-      </section>
+  const make = (
+    <Button
+      color="primary"
+      isDisabled={busy}
+      onPress={() => void run({ action: "make" }, () => "The backup was made and checked.")}
+    >
+      {busy && !asking ? "Working…" : "Make a backup now"}
+    </Button>
+  );
 
-      <section aria-labelledby="backup-list" className="oks-bare">
-        <h2 id="backup-list">Backups</h2>
-        {backups.length === 0 ? (
-          <EmptyState
-            title="There is no backup yet."
-            description="Choose Make a backup now to make the first one."
+  return (
+    <div className="oks-set-form oks-backups">
+      {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
+      {failure ? (
+        <Alert
+          color="danger"
+          title="The last daily backup failed"
+          description={`${when(failure.at)}: ${failure.reason}`}
+          actions={make}
+        />
+      ) : newest ? (
+        <Alert
+          color="success"
+          variant="soft"
+          title="Your whole site is safe, by itself"
+          description={`The last backup: ${when(newest.createdAt)}, ${size(newest.size)}. Each one is checked right after it is made.`}
+          actions={make}
+        />
+      ) : (
+        <Alert
+          color="warning"
+          variant="soft"
+          title="There is no backup yet"
+          description="Make the first one now. It holds the pages, settings, users, plugins, themes and every file."
+          actions={make}
+        />
+      )}
+      <p className="oks-status-line" role="status">
+        {note}
+      </p>
+      <SettingsCard
+        title="When backups are made"
+        line="Nobody has to remember. Each one is checked right after it is made."
+      >
+        <SwitchRow
+          label="Every day at 03:00"
+          htmlFor="backup-daily"
+          help="Site time. The last 14 days are kept, and the newest of each of the last 6 months."
+        >
+          <SwitchField
+            id="backup-daily"
+            checked={dailyOn}
+            disabled={busy}
+            showStateText
+            onChange={async (next) => {
+              setDailyOn(next);
+              const r = await post({ action: "schedule", daily: next });
+              if (!r.ok) {
+                setDailyOn(!next);
+                setProblem(r.message);
+              } else {
+                setNote(next ? "A backup will be made every day." : "The daily backup is off.");
+              }
+            }}
           />
+        </SwitchRow>
+        <div className="oks-set-list">
+          <ul aria-label="Other backups">
+            <ListRow
+              mark={MARKS.ok}
+              tone="success"
+              name="Before a restore"
+              line="A safety copy of the site as it is, so a restore can be undone."
+              end={
+                <Chip size="sm" variant="soft" color="success">
+                  Always
+                </Chip>
+              }
+            />
+          </ul>
+        </div>
+        <p className="oks-set-empty">
+          If the disk is too full the backup is refused, the site tries again an hour later, and you
+          are told by email, at most once a day.
+        </p>
+      </SettingsCard>
+      <SettingsCard title="Your backups" line="Pick one to put the whole site back as it was.">
+        {backups.length === 0 ? (
+          <p className="oks-set-empty">There is no backup yet.</p>
         ) : (
-          <ListTable
-            label="Backups"
-            rows={backups.map((b) => ({ ...b, id: b.name }))}
-            getRowKey={(row) => row.id}
-            selectable={false}
-            columns={[
-              { key: "createdAt", header: "Made on", render: (b) => when(b.createdAt) },
-              { key: "kind", header: "Kind", render: (b) => KIND[b.kind] },
-              { key: "size", header: "Size", render: (b) => size(b.size) },
-              {
-                key: "holds",
-                header: "Holds",
-                render: (b) =>
-                  `${b.rows.toLocaleString("en")} records, ${b.files.toLocaleString("en")} files`,
-              },
-              {
-                key: "check",
-                header: "Check",
-                render: (b) =>
-                  b.checkedAt === null
-                    ? "Not checked"
-                    : b.compatible
-                      ? "Checked: every file matches and it opens in a copy"
-                      : "Checked, but made by another version of the software",
-              },
-              {
-                key: "action",
-                header: "Actions",
-                render: (b) => (
-                  <span className="oks-row-actions">
-                    {/* The backup's name is the row's title; each button says it again only to a screen reader. */}
-                    <a
-                      href={`/api/admin/backups/${b.name}`}
-                      download
-                      aria-label={`Download ${b.name}`}
-                    >
-                      Download
-                    </a>
-                    {b.compatible ? (
+          <PagedList items={backups} label="Backups">
+            {(shown) =>
+              shown.map((b) => (
+                <ListRow
+                  key={b.name}
+                  mark={MARKS.clock}
+                  name={when(b.createdAt)}
+                  line={`${KIND[b.kind]} · ${size(b.size)} · ${
+                    b.checkedAt === null
+                      ? "not checked"
+                      : b.compatible
+                        ? "checked"
+                        : "made by another version"
+                  }`}
+                  end={
+                    <span className="oks-backups-actions">
+                      <a
+                        className="oks-link-button"
+                        href={`/api/admin/backups/${b.name}`}
+                        download
+                        aria-label={`Download ${b.name}`}
+                      >
+                        Download
+                      </a>
+                      {b.compatible ? (
+                        <Button
+                          size="sm"
+                          variant="bordered"
+                          isDisabled={busy}
+                          aria-label={`Restore ${b.name}`}
+                          onPress={() => {
+                            setAsking(b.name);
+                            setSure(false);
+                          }}
+                        >
+                          Restore
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
-                        variant="bordered"
+                        variant="ghost"
+                        color="danger"
                         isDisabled={busy}
-                        aria-label={`Restore ${b.name}`}
-                        onPress={() => {
-                          setAsking(b.name);
-                          setSure(false);
-                        }}
+                        aria-label={`Delete ${b.name}`}
+                        onPress={() =>
+                          void run(
+                            { action: "delete", name: b.name },
+                            () => "The backup was deleted.",
+                          )
+                        }
                       >
-                        Restore
+                        Delete
                       </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="bordered"
-                      color="danger"
-                      isDisabled={busy}
-                      aria-label={`Delete ${b.name}`}
-                      onPress={() =>
-                        void run(
-                          { action: "delete", name: b.name },
-                          () => "The backup was deleted.",
-                        )
-                      }
-                    >
-                      Delete
-                    </Button>
-                  </span>
-                ),
-              },
-            ]}
-          />
+                    </span>
+                  }
+                />
+              ))
+            }
+          </PagedList>
         )}
-      </section>
-
-      {asking ? (
-        <section aria-labelledby="restore-title">
-          <h2 id="restore-title">Put the whole site back</h2>
-          <p>
-            This puts the site back as it was at{" "}
-            <strong>{when(backups.find((b) => b.name === asking)?.createdAt ?? 0)}</strong>: its
-            pages, settings, users, plugins and themes. What was changed since then is replaced.
-            Before it starts, the site makes a safety backup of how it is now, so a restore can be
-            undone by restoring that one. People who are still in the backup stay signed in. If you
-            use plugins, restart the site afterwards so they start from the restored state.
-          </p>
-          <Checkbox
-            label="I understand this replaces the site as it is now."
-            checked={sure}
-            onChange={setSure}
-          />
-          <span className="oks-row-actions">
-            <Button
-              color="danger"
-              isDisabled={!sure || busy}
-              onPress={() =>
-                void run(
-                  { action: "restore", name: asking, confirm: true },
-                  (r) =>
-                    `The site was put back. The site as it was before is kept as ${r.data?.safetyBackup ?? "a safety backup"}.`,
-                )
-              }
-            >
-              {busy ? "Putting it back…" : "Put the site back"}
-            </Button>
-            <Button variant="bordered" isDisabled={busy} onPress={() => setAsking(null)}>
-              Cancel
-            </Button>
+        {asking ? (
+          <section className="oks-backups-restore" aria-labelledby="restore-title">
+            <h3 id="restore-title">Put the whole site back</h3>
+            <p>
+              This puts the site back as it was at{" "}
+              <strong>{when(backups.find((b) => b.name === asking)?.createdAt ?? 0)}</strong>: its
+              pages, settings, users, plugins and themes. What was changed since then is replaced.
+              Before it starts, the site makes a safety backup of how it is now, so a restore can be
+              undone by restoring that one. People who are still in the backup stay signed in. If
+              you use plugins, restart the site afterwards so they start from the restored state.
+            </p>
+            <Checkbox
+              label="I understand this replaces the site as it is now."
+              checked={sure}
+              onChange={setSure}
+            />
+            <span className="oks-backups-actions">
+              <Button
+                color="danger"
+                isDisabled={!sure || busy}
+                onPress={() =>
+                  void run(
+                    { action: "restore", name: asking, confirm: true },
+                    (r) =>
+                      `The site was put back. The site as it was before is kept as ${r.data?.safetyBackup ?? "a safety backup"}.`,
+                  )
+                }
+              >
+                {busy ? "Putting it back…" : "Put the site back"}
+              </Button>
+              <Button variant="bordered" isDisabled={busy} onPress={() => setAsking(null)}>
+                Cancel
+              </Button>
+            </span>
+          </section>
+        ) : null}
+      </SettingsCard>
+      <SettingsCard title="Coming later" line="Planned for a later release.">
+        <div className="oks-set-later">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3s-3.6 3-8 3s-8-1.3-8-3M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+          </svg>
+          <span className="oks-set-later-words">
+            <b>Light backups</b>
+            <span>Each picture kept once; a new backup adds only what changed.</span>
           </span>
-        </section>
-      ) : null}
-    </>
+          <Chip size="sm" variant="soft">
+            Later
+          </Chip>
+        </div>
+        <div className="oks-set-later">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 18a4.5 4.5 0 0 1 0-9a6 6 0 0 1 11.3 1.5A4 4 0 0 1 17.5 18zM12 11v6M9.5 13.5L12 11l2.5 2.5" />
+          </svg>
+          <span className="oks-set-later-words">
+            <b>A copy away</b>
+            <span>Backups kept on another service, safe if this server stops.</span>
+          </span>
+          <Chip size="sm" variant="soft">
+            Later
+          </Chip>
+        </div>
+      </SettingsCard>
+      <SettingsCard title="Keep two things safe" line="A backup holds everyone's accounts.">
+        <p className="oks-set-empty">
+          Keep downloaded files private. Keep the site&apos;s secret key safe too: without it, saved
+          passwords cannot be read after a restore on another server.
+        </p>
+        <Accordion className="oks-set-tech">
+          <AccordionItem itemKey="key" title="Technical details">
+            The key is the line <code>OKS_SECRET</code> in the site&apos;s <code>.env</code> file.
+          </AccordionItem>
+        </Accordion>
+      </SettingsCard>
+    </div>
   );
 }

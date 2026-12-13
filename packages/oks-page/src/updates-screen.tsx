@@ -1,12 +1,14 @@
 "use client";
-// Tools > Updates (spec 14, part 1): what the site runs, the newest versions, and the security warnings that name something
-// the site uses. The list is checked on the site itself; nothing about the site is sent (UP-01).
+// Settings › Updates, as the approved board (settings-updates.html): what is ready, the plugins and themes with their
+// versions, the product itself with what the developer runs, security warnings that name something this site uses, and the
+// daily check. The site downloads one public list, checks our signature, and sends nothing about itself (UP-01). Updating
+// a plugin from here and Undo (the 4-step update) come in a later release.
 import type { UpdateView } from "@oks-page/core";
-import { ScreenHead } from "@oks-page/admin";
-import { Alert, Button, Checkbox } from "oks-ui";
+import { Accordion, AccordionItem, Alert, Button, Chip, SwitchField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
+import { ListRow, MARKS, SettingsCard, SwitchRow } from "./settings-rows";
 
 const when = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
@@ -28,16 +30,25 @@ const HEALTH = {
   stale: "Update checks have not worked for 7 days. The list below may be out of date.",
   ok: "The list of updates is up to date.",
 } as const;
-
 const SEVERITY = { critical: "Critical", high: "High", medium: "Medium", low: "Low" } as const;
 
-export function UpdatesScreen({ view, hasServer }: { view: UpdateView; hasServer: boolean }) {
+export function UpdatesScreen({
+  view,
+  hasServer,
+  product,
+}: {
+  view: UpdateView;
+  hasServer: boolean;
+  /** The product's name (brand.json, through the server). */
+  product: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [note, setNote] = useState("");
   const [on, setOn] = useState(view.on);
   const c = view.comparison;
+  const ready = c ? c.items.filter((i) => i.behind).length + (c.core.behind ? 1 : 0) : 0;
 
   async function checkNow() {
     setBusy(true);
@@ -59,137 +70,217 @@ export function UpdatesScreen({ view, hasServer }: { view: UpdateView; hasServer
     }
   }
 
+  const look = (
+    <Button variant="bordered" isDisabled={busy || !on} onPress={() => void checkNow()}>
+      {busy ? "Looking…" : "Look now"}
+    </Button>
+  );
+  const lastLook =
+    view.failure ||
+    (view.checkedAt !== null
+      ? `Last looked at ${when(view.checkedAt)}.`
+      : hasServer
+        ? "The first look comes soon."
+        : "");
+
   return (
-    <>
-      <ScreenHead
-        title="Updates"
-        subtitle="The site downloads one public list of the newest versions and of security warnings, checks that we signed it, and compares it with what it runs. It sends nothing about itself: no site name, no version and no list of plugins."
-        actions={
-          <Button color="primary" isDisabled={busy || !on} onPress={() => void checkNow()}>
-            {busy ? "Looking…" : "Look now"}
-          </Button>
-        }
-      />
-      <Alert
-        color={view.health === "ok" ? "success" : view.health === "off" ? "warning" : "default"}
-        title={on ? HEALTH[view.health] : HEALTH.off}
-        description={
-          view.failure
-            ? view.failure
-            : view.checkedAt !== null
-              ? `Last looked at ${when(view.checkedAt)}.`
-              : hasServer
-                ? "The first look comes soon."
-                : undefined
-        }
-      />
+    <div className="oks-set-form oks-updates">
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status">{note}</p>
-      {view.urgentFailure ? (
-        <p>The last look at the urgent list did not work: {view.urgentFailure}</p>
-      ) : view.urgentCheckedAt !== null ? (
-        <p>
-          The urgent list (security warnings only) was last looked at {when(view.urgentCheckedAt)}.
-        </p>
-      ) : null}
-
-      <Checkbox
-        label="Look for updates and security warnings once a day"
-        checked={on}
-        disabled={busy}
-        onChange={async (next) => {
-          setOn(next);
-          const r = await post({ action: "switch", on: next });
-          if (!r.ok) {
-            setOn(!next);
-            setProblem(r.message);
-          } else {
-            setNote(next ? "Update checks are on." : "Update checks are off.");
-            router.refresh();
+      {!on || !c ? (
+        <Alert
+          color={on ? "primary" : "warning"}
+          variant="soft"
+          title={on ? HEALTH[view.health] : HEALTH.off}
+          {...(lastLook ? { description: lastLook } : {})}
+          actions={look}
+        />
+      ) : (
+        <Alert
+          color={ready > 0 ? "primary" : "success"}
+          variant="soft"
+          title={
+            ready === 0
+              ? "Everything is up to date"
+              : ready === 1
+                ? "1 update is ready"
+                : `${ready} updates are ready`
           }
-        }}
-      />
-
-      {c && c.warnings.length > 0 ? (
-        <section aria-labelledby="updates-warnings">
-          <h2 id="updates-warnings">Security warnings for this site</h2>
-          {c.warnings.map((w) => (
-            <Alert
-              key={w.id}
-              color={w.severity === "critical" || w.severity === "high" ? "danger" : "warning"}
-              title={`${SEVERITY[w.severity]}: ${w.affects === "core" ? "the core" : w.affects}`}
-              description={`${w.summary} Fixed in version ${w.fixed}.`}
-            />
-          ))}
-          <ul>
-            {c.warnings.map((w) => (
-              <li key={w.id}>
-                <a href={w.link} rel="noreferrer noopener" target="_blank">
-                  Read about {w.id}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
+          description={`${view.health === "ok" ? "" : `${HEALTH[view.health]} `}${lastLook}`}
+          actions={look}
+        />
+      )}
+      <p className="oks-status-line" role="status">
+        {note}
+      </p>
       {c ? (
-        <section aria-labelledby="updates-what">
-          <h2 id="updates-what">What this site runs</h2>
+        <SettingsCard title="Plugins and themes" line="The version each one runs, and the newest.">
+          {c.items.length === 0 ? (
+            <p className="oks-set-empty">No plugins or themes to check.</p>
+          ) : (
+            <div className="oks-set-list">
+              <ul aria-label="Plugins and themes">
+                {c.items.map((item) => (
+                  <ListRow
+                    key={item.key}
+                    mark={item.unsafe ? MARKS.warn : item.behind ? MARKS.wait : MARKS.ok}
+                    tone={item.unsafe ? "danger" : item.behind ? "warning" : "success"}
+                    name={item.name}
+                    line={
+                      item.behind && item.latest
+                        ? `${item.version} → ${item.latest}`
+                        : `${item.version}`
+                    }
+                    end={
+                      <Chip
+                        size="sm"
+                        variant="soft"
+                        color={item.unsafe ? "danger" : item.behind ? "warning" : "success"}
+                      >
+                        {item.unsafe
+                          ? "Unsafe version"
+                          : !item.tracked
+                            ? "Not checked"
+                            : item.behind
+                              ? "Newer version ready"
+                              : "Up to date"}
+                      </Chip>
+                    }
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+        </SettingsCard>
+      ) : null}
+      {c ? (
+        <SettingsCard
+          title={`${product} itself`}
+          line="This needs your developer, because the site is rebuilt."
+        >
           {!c.core.supported ? (
             <Alert
               color="danger"
               title="This version no longer gets security fixes"
-              description="Update to a newer version of the core."
+              description={`Update to a newer version of ${product}.`}
             />
           ) : null}
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">In use</th>
-                <th scope="col">Newest</th>
-                <th scope="col">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">The core</th>
-                <td>{c.core.current}</td>
-                <td>{c.core.latest ?? "unknown"}</td>
-                <td>{c.core.behind ? "A newer version is ready" : "Up to date"}</td>
-              </tr>
-              {c.items.map((item) => (
-                <tr key={item.key}>
-                  <th scope="row">{item.name}</th>
-                  <td>{item.version}</td>
-                  <td>{item.latest ?? "unknown"}</td>
-                  <td>
-                    {item.unsafe
-                      ? "This version is marked unsafe"
-                      : !item.tracked
-                        ? "Updates are not checked for this plugin"
-                        : item.behind
-                          ? "A newer version is ready"
-                          : "Up to date"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {c.core.behind ? (
-            <p>
-              To update the core: with Docker, pull the new image and restart; otherwise run{" "}
-              <code>npx oks upgrade</code>, build, and restart the server.
-            </p>
-          ) : null}
-          {view.seq !== null && view.issued ? (
-            <p>
-              List number {view.seq}, made {view.issued.slice(0, 10)}.
-            </p>
-          ) : null}
-        </section>
+          <div className="oks-set-list">
+            <ul aria-label={`${product} itself`}>
+              <ListRow
+                mark={c.core.behind ? MARKS.wait : MARKS.ok}
+                tone={c.core.behind ? "warning" : "success"}
+                name={
+                  c.core.behind && c.core.latest
+                    ? `Version ${c.core.latest}`
+                    : `Version ${c.core.current}`
+                }
+                line={c.core.behind ? `You run ${c.core.current}` : "Up to date"}
+                end={
+                  <Chip size="sm" variant="soft" color={c.core.behind ? "warning" : "success"}>
+                    {c.core.behind ? "Newer version ready" : "Up to date"}
+                  </Chip>
+                }
+              />
+            </ul>
+          </div>
+          <Accordion className="oks-set-tech">
+            <AccordionItem itemKey="developer" title="For the developer">
+              With Docker, pull the new image and restart. Otherwise run{" "}
+              <code>npx oks upgrade</code>, build, and restart the server. A safety backup is made
+              when the new version starts.
+              {view.seq !== null && view.issued
+                ? ` List number ${view.seq}, made ${view.issued.slice(0, 10)}.`
+                : ""}
+            </AccordionItem>
+          </Accordion>
+        </SettingsCard>
       ) : null}
-    </>
+      <SettingsCard title="Security warnings" line="Warnings that name something your site uses.">
+        <div className="oks-set-list">
+          <ul aria-label="Security warnings">
+            {c && c.warnings.length > 0 ? (
+              c.warnings.map((w) => (
+                <ListRow
+                  key={w.id}
+                  mark={MARKS.warn}
+                  tone={w.severity === "critical" || w.severity === "high" ? "danger" : "warning"}
+                  name={`${SEVERITY[w.severity]}: ${w.affects === "core" ? product : w.affects}`}
+                  line={`${w.summary} Fixed in version ${w.fixed}.`}
+                  end={
+                    <a
+                      className="oks-link-button"
+                      href={w.link}
+                      rel="noreferrer noopener"
+                      target="_blank"
+                    >
+                      Read about {w.id}
+                    </a>
+                  }
+                />
+              ))
+            ) : (
+              <ListRow
+                mark={MARKS.ok}
+                tone="success"
+                name="No warnings"
+                line={c ? "No known problems." : "Nothing is known until the first list arrives."}
+              />
+            )}
+          </ul>
+        </div>
+        {view.urgentFailure ? (
+          <p className="oks-set-empty">
+            The last look at the urgent list did not work: {view.urgentFailure}
+          </p>
+        ) : view.urgentCheckedAt !== null ? (
+          <p className="oks-set-empty">
+            The urgent list (security warnings only) was last looked at {when(view.urgentCheckedAt)}
+            .
+          </p>
+        ) : null}
+      </SettingsCard>
+      <SettingsCard
+        title="Checking for updates"
+        line="Your site downloads one public list. It sends nothing about itself."
+      >
+        <SwitchRow
+          label="Check once a day"
+          htmlFor="updates-check"
+          help="For updates and security warnings."
+        >
+          <SwitchField
+            id="updates-check"
+            checked={on}
+            disabled={busy}
+            showStateText
+            onChange={async (next) => {
+              setOn(next);
+              const r = await post({ action: "switch", on: next });
+              if (!r.ok) {
+                setOn(!next);
+                setProblem(r.message);
+              } else {
+                setNote(next ? "Update checks are on." : "Update checks are off.");
+                router.refresh();
+              }
+            }}
+          />
+        </SwitchRow>
+      </SettingsCard>
+      <SettingsCard title="Coming later" line="Planned for a later release.">
+        <div className="oks-set-later">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
+          </svg>
+          <span className="oks-set-later-words">
+            <b>Update with one click, and Undo</b>
+            <span>Every update in the same 4 steps, with a safety backup first.</span>
+          </span>
+          <Chip size="sm" variant="soft">
+            Later
+          </Chip>
+        </div>
+      </SettingsCard>
+    </div>
   );
 }
