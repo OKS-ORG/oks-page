@@ -2,15 +2,10 @@
 // Your account > Email address (spec 13, section 5): whether the address is confirmed, a link to confirm it, and a change
 // of address. A change asks the old address first, then the new one, and the account uses the new address only once
 // both links were opened. All of it needs email to work on the site (EM-02).
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
-
-const FIELD: React.CSSProperties = {
-  minBlockSize: "32px",
-  maxInlineSize: "28rem",
-  inlineSize: "100%",
-};
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 
 /** What the link of an email did, from the address it came back to (`?email=` and, when it failed, `&error=`). */
 const RESULT: Record<string, { color: "success" | "warning"; title: string; text: string }> = {
@@ -51,7 +46,6 @@ export function AccountEmail({
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
   async function send(path: string, body: Record<string, unknown>, done: string) {
     setProblem(null);
     setNote("");
@@ -80,9 +74,14 @@ export function AccountEmail({
   };
 
   const shown = result ? RESULT[result] : undefined;
+  const [changing, setChanging] = useState(false);
+
   return (
-    <section aria-labelledby="account-email">
-      <h2 id="account-email">Email address</h2>
+    <SettingsCard
+      title="Email address"
+      titleId="account-email"
+      line="Used to sign in and for messages from the site."
+    >
       {error ? (
         <Alert
           color="warning"
@@ -97,75 +96,145 @@ export function AccountEmail({
         <Alert color={shown.color} title={shown.title} description={shown.text} />
       ) : null}
       {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
-      <p>
-        <strong>{email}</strong> · {verified ? "Confirmed" : "Not confirmed yet"}
-      </p>
+      <div className="oks-set-list">
+        <ul aria-label="Your email address">
+          <ListRow
+            mark={MARKS.mail}
+            tone={verified ? "success" : "warning"}
+            name={email}
+            line={verified ? "Confirmed" : "Not confirmed yet"}
+            end={
+              !emailWorks ? undefined : !verified ? (
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  isDisabled={busy}
+                  onPress={() =>
+                    void send(
+                      "send-verification-email",
+                      { email },
+                      `We sent a link to ${email}. Open it within an hour.`,
+                    )
+                  }
+                >
+                  Confirm email
+                </Button>
+              ) : (
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  aria-expanded={changing}
+                  onPress={() => setChanging(!changing)}
+                >
+                  Change email
+                </Button>
+              )
+            }
+          />
+        </ul>
+      </div>
       {!emailWorks ? (
-        <p>
+        <p className="oks-set-empty">
           Email is not set up on this site yet, so no link can be sent. To change your address, ask
           an administrator to set up email first.
         </p>
       ) : !verified ? (
-        <>
-          <p>
-            Confirm your address, so the site knows its emails reach you. You can change it after
-            that.
-          </p>
-          <p>
+        <p className="oks-set-empty">
+          Confirm your address, so the site knows its emails reach you. You can change it after
+          that.
+        </p>
+      ) : changing ? (
+        <form
+          method="post"
+          onSubmit={change}
+          aria-label="Change your email address"
+          className="oks-you-form"
+        >
+          <TextField
+            name="new-email"
+            type="email"
+            label="New email address"
+            required
+            autoComplete="email"
+            value={newEmail}
+            onChange={setNewEmail}
+          />
+          <PasswordField
+            name="email-password"
+            label="Your current password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+          />
+          <div>
             <Button
-              isDisabled={busy}
-              onPress={() =>
-                void send(
-                  "send-verification-email",
-                  { email },
-                  `We sent a link to ${email}. Open it within an hour.`,
-                )
-              }
+              type="submit"
+              color="primary"
+              isDisabled={busy || !newEmail.trim() || !password}
             >
-              Send me a confirmation link
-            </Button>
-          </p>
-        </>
-      ) : (
-        <form method="post" onSubmit={change} aria-label="Change your email address">
-          <p>
-            <label htmlFor="account-new-email">New email address</label>
-            <br />
-            <input
-              id="account-new-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              style={FIELD}
-            />
-          </p>
-          <p>
-            <label htmlFor="account-email-password">Your current password</label>
-            <br />
-            <input
-              id="account-email-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={FIELD}
-            />
-          </p>
-          <p>
-            We first ask your current address to say yes, then the new one. Until both links are
-            opened, nothing changes.
-          </p>
-          <p>
-            <Button type="submit" isDisabled={busy || !newEmail.trim() || !password}>
               Change my email address
             </Button>
-          </p>
+          </div>
         </form>
+      ) : (
+        <p className="oks-set-empty">
+          We send a link to the new address first. It changes only after you open it.
+        </p>
       )}
-      <p role="status">{note}</p>
-    </section>
+      <p role="status" className="oks-status-line">
+        {note}
+      </p>
+    </SettingsCard>
+  );
+}
+
+/** Your account › Password (new card on the board): a link by email to choose a new password, as on the sign-in page. */
+export function AccountPassword({ email, emailWorks }: { email: string; emailWorks: boolean }) {
+  const [note, setNote] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function ask() {
+    setProblem(null);
+    setNote("");
+    setBusy(true);
+    const answer = await request("/api/auth/request-password-reset", {
+      json: { email, redirectTo: "/admin/reset-password" },
+      fallback: "The link could not be sent. Try again later.",
+    });
+    setBusy(false);
+    if (!answer.ok) setProblem(answer.message);
+    else setNote(`We sent a link to ${email}. Open it within an hour to choose a new password.`);
+  }
+  return (
+    <SettingsCard title="Password" line="You sign in with your email address and password.">
+      {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+      <div className="oks-set-list">
+        <ul aria-label="Change your password">
+          <ListRow
+            mark={MARKS.key}
+            name="Change your password"
+            line={
+              emailWorks
+                ? "We email you a link to choose a new one."
+                : "Email is not set up on this site yet, so no link can be sent."
+            }
+            end={
+              <Button
+                variant="bordered"
+                size="sm"
+                isDisabled={busy || !emailWorks}
+                onPress={() => void ask()}
+              >
+                Email me a link
+              </Button>
+            }
+          />
+        </ul>
+      </div>
+      <p role="status" className="oks-status-line">
+        {note}
+      </p>
+    </SettingsCard>
   );
 }

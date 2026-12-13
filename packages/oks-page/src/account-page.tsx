@@ -1,12 +1,12 @@
-// /admin/account: your own account for any signed-in member (two-factor sign-in for now).
+// /admin/account: Your account › Sign-in and security (account-security.html): email address, password, two-factor and passkeys.
 import { emailWorks, isSetupDone, loadSignUpSettings } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
-import { AccountEmail } from "./account-email";
+import { AccountEmail, AccountPassword } from "./account-email";
 import { AccountLayout } from "./account-layout";
+import { accountPerson } from "./account-person";
 import { AccountPasskeys } from "./account-passkeys";
 import { passkeyOptions } from "./passkey-options";
 import { siteBase } from "./site-base";
@@ -31,22 +31,25 @@ export default async function AccountPage({ searchParams }: Props) {
   const verified = row?.["email_verified"] === true || Number(row?.["email_verified"]) === 1;
   const params = await searchParams;
   const enabled = row?.["two_factor_enabled"] === true || Number(row?.["two_factor_enabled"]) === 1;
+  const person = await accountPerson(member.siteId, member.user.id);
+  if (!person) redirect("/admin/login");
+  const email = String(row?.["email"] ?? member.user.email);
+  const works = await emailWorks(getRunner(), member.siteId);
   return (
-    <AdminFrame title="Your account" breadcrumbs={[{ label: "Your account" }]}>
-      <AccountLayout current="account" line="Your email address and how you sign in.">
-        <AccountEmail
-          email={String(row?.["email"] ?? member.user.email)}
-          verified={verified}
-          emailWorks={await emailWorks(getRunner(), member.siteId)}
-          result={typeof params.email === "string" ? params.email : null}
-          error={typeof params.error === "string" ? params.error : null}
-        />
-        <AccountScreen initialEnabled={enabled} required={member.mustSetUpTwoFactor} />
-        {passkeyOptions(await siteBase()) &&
-        (await loadSignUpSettings(getRunner(), member.siteId)).passkeys ? (
-          <AccountPasskeys />
-        ) : null}
-      </AccountLayout>
-    </AdminFrame>
+    <AccountLayout current="account" line="Your email address and how you sign in." person={person}>
+      <AccountEmail
+        email={email}
+        verified={verified}
+        emailWorks={works}
+        result={typeof params.email === "string" ? params.email : null}
+        error={typeof params.error === "string" ? params.error : null}
+      />
+      <AccountPassword email={email} emailWorks={works} />
+      <AccountScreen initialEnabled={enabled} required={member.mustSetUpTwoFactor} />
+      {passkeyOptions(await siteBase()) &&
+      (await loadSignUpSettings(getRunner(), member.siteId)).passkeys ? (
+        <AccountPasskeys />
+      ) : null}
+    </AccountLayout>
   );
 }

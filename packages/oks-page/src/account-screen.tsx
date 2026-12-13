@@ -2,10 +2,11 @@
 // Your account: two-factor sign-in with an authenticator app. Turning it on shows a QR code, the key as text and 10
 // backup codes, and is only finished when the person types a right code. Turning it off or making new backup codes asks
 // for the password again.
-import { Alert, Button, PasswordField, TextField } from "oks-ui";
+import { Alert, Button, Chip, PasswordField, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { OFFLINE, request } from "./admin-request";
 import { qrOf } from "./qr";
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 
 /** Sign-in answers a refusal with `{ message }`; the helper reads that too. */
 const call = (path: string, json: Record<string, unknown>) =>
@@ -16,11 +17,11 @@ const WRONG_PASSWORD = "The password is not right.";
 function BackupCodes({ codes }: { codes: string[] }) {
   return (
     <>
-      <p>
+      <p className="oks-you-codes-note">
         <strong>Save these 10 backup codes now.</strong> Each one works once, if you lose your
         phone. They are not shown again.
       </p>
-      <ul aria-label="Backup codes">
+      <ul aria-label="Backup codes" className="oks-you-codes">
         {codes.map((c) => (
           <li key={c}>
             <code>{c}</code>
@@ -119,9 +120,23 @@ export function AccountScreen({
       setPassword("");
     });
 
+  const passwordField = (description: string) => (
+    <PasswordField
+      name="password"
+      label="Your password"
+      description={description}
+      required
+      autoComplete="current-password"
+      value={password}
+      onChange={setPassword}
+    />
+  );
   return (
-    <section aria-label="Two-factor sign-in">
-      <h2>Two-factor sign-in</h2>
+    <SettingsCard
+      title="Two-factor sign-in"
+      titleId="account-two-factor"
+      line="A code from your phone as well as the password."
+    >
       {required && !enabled ? (
         <Alert
           color="warning"
@@ -135,10 +150,13 @@ export function AccountScreen({
         </p>
       ) : null}
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <p role="status">{note}</p>
-
       {setup ? (
-        <form method="post" onSubmit={finish} aria-label="Finish two-factor set-up">
+        <form
+          method="post"
+          onSubmit={finish}
+          aria-label="Finish two-factor set-up"
+          className="oks-you-form oks-you-setup"
+        >
           <p>1. Open an authenticator app on your phone and scan this picture.</p>
           <img
             src={qrOf(setup.uri)}
@@ -161,50 +179,90 @@ export function AccountScreen({
             autoComplete="one-time-code"
             inputMode="numeric"
           />
-          <Button type="submit" color="primary" isDisabled={busy}>
-            Finish
-          </Button>
+          <div>
+            <Button type="submit" color="primary" isDisabled={busy}>
+              Finish
+            </Button>
+          </div>
         </form>
       ) : enabled ? (
-        <form method="post" onSubmit={turnOff} aria-label="Two-factor is on">
-          <p>
-            Two-factor sign-in is <strong>on</strong>. Signing in asks for a code from your app.
-          </p>
-          <PasswordField
-            name="password"
-            label="Your password"
-            description="Needed to turn it off or to make new backup codes."
-            required
-            value={password}
-            onChange={setPassword}
-          />
-          <Button type="submit" color="danger" isDisabled={busy}>
-            Turn off
-          </Button>{" "}
-          <Button onPress={makeCodes} isDisabled={busy || password === ""}>
-            Make new backup codes
-          </Button>
+        <form
+          method="post"
+          onSubmit={turnOff}
+          aria-label="Two-factor is on"
+          className="oks-you-form"
+        >
+          <div className="oks-set-list">
+            <ul aria-label="Two-factor sign-in">
+              <ListRow
+                mark={MARKS.ok}
+                tone="success"
+                name="Two-factor is on"
+                line="You type a code from your authenticator app when you sign in."
+                end={
+                  <Chip size="sm" variant="soft" color="success">
+                    On
+                  </Chip>
+                }
+              />
+              <ListRow
+                mark={MARKS.list}
+                name="Backup codes"
+                line="For when you do not have your phone. Your password is needed."
+                end={
+                  <Button
+                    variant="bordered"
+                    size="sm"
+                    onPress={makeCodes}
+                    isDisabled={busy || password === ""}
+                  >
+                    Make new backup codes
+                  </Button>
+                }
+              />
+            </ul>
+          </div>
+          {passwordField("Needed to turn it off or to make new backup codes.")}
+          <div>
+            <Button type="submit" variant="bordered" color="danger" isDisabled={busy}>
+              Turn off
+            </Button>
+          </div>
           {newCodes ? <BackupCodes codes={newCodes} /> : null}
         </form>
       ) : (
-        <form method="post" onSubmit={start} aria-label="Turn on two-factor">
-          <p>
-            Two-factor sign-in asks for a code from an app on your phone, as well as your password.
-            It is strongly advised for administrators.
-          </p>
-          <PasswordField
-            name="password"
-            label="Your password"
-            description="Needed to turn it on."
-            required
-            value={password}
-            onChange={setPassword}
-          />
-          <Button type="submit" color="primary" isDisabled={busy}>
-            Turn on
-          </Button>
+        <form
+          method="post"
+          onSubmit={start}
+          aria-label="Turn on two-factor"
+          className="oks-you-form"
+        >
+          <div className="oks-set-list">
+            <ul aria-label="Two-factor sign-in">
+              <ListRow
+                mark={MARKS.warn}
+                tone="warning"
+                name="Two-factor is off"
+                line="Signing in asks for your password only. Strongly advised for administrators."
+                end={
+                  <Chip size="sm" variant="soft">
+                    Off
+                  </Chip>
+                }
+              />
+            </ul>
+          </div>
+          {passwordField("Needed to turn it on.")}
+          <div>
+            <Button type="submit" color="primary" isDisabled={busy}>
+              Turn on
+            </Button>
+          </div>
         </form>
       )}
-    </section>
+      <p role="status" className="oks-status-line">
+        {note}
+      </p>
+    </SettingsCard>
   );
 }

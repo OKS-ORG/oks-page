@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AccountLayout } from "./account-layout";
-import { AdminFrame } from "./admin-frame";
+import { accountPerson } from "./account-person";
 import { signedInMember } from "./admin-session";
 import { AppearanceScreen } from "./appearance-screen";
 import { getRunner } from "./db";
@@ -19,14 +19,15 @@ export default async function AppearancePage() {
   if (!member) redirect("/admin/login");
   const site = await siteAppearance(member.siteId);
   const mine = await loadAppearance(getRunner(), member.siteId, member.user.id, site);
+  const person = await accountPerson(member.siteId, member.user.id);
+  if (!person) redirect("/admin/login");
   return (
-    <AdminFrame
-      title="Appearance"
-      breadcrumbs={[{ label: "Your account", href: "/admin/account" }, { label: "Appearance" }]}
+    <AccountLayout
+      current="appearance"
+      line="How the admin looks for you, on every device."
+      person={person}
     >
-      <AccountLayout current="appearance" line="How the admin looks for you, on every device.">
-        <AppearanceScreen initial={mine} siteDefault={site} />
-      </AccountLayout>
-    </AdminFrame>
+      <AppearanceScreen initial={mine} siteDefault={site} />
+    </AccountLayout>
   );
 }

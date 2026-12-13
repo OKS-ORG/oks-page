@@ -18,14 +18,22 @@ export function SettingsCard({
   /** The rows; a card may say something with its heading line alone. */
   children?: ReactNode;
 }) {
-  return (
-    <div className="oks-set-card">
+  const inside = (
+    <>
       <div className="oks-set-head">
         <h2 {...(titleId ? { id: titleId } : {})}>{title}</h2>
         {line ? <p>{line}</p> : null}
       </div>
       {children ? <div className="oks-set-rows">{children}</div> : null}
-    </div>
+    </>
+  );
+  // With a title id the card is a named region (Your account's cards), so a screen reader can jump to it.
+  return titleId ? (
+    <section className="oks-set-card" aria-labelledby={titleId}>
+      {inside}
+    </section>
+  ) : (
+    <div className="oks-set-card">{inside}</div>
   );
 }
 

@@ -5760,3 +5760,222 @@
     margin-bottom: 6px;
   }
 }
+/* Step 322: Your account (account-profile.html, account-security.html, account-appearance.html). */
+.oks-admin .oks-you {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-you-head {
+  background: var(--oks-color-surface, #fff);
+  border: 1px solid var(--oks-color-neutral-200);
+  border-radius: 16px;
+  padding: 20px 24px 0;
+}
+.oks-admin .oks-you-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--oks-color-neutral-200);
+  min-width: 0;
+}
+.oks-admin .oks-you-who > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-admin .oks-you-who b {
+  font-size: 17px;
+}
+.oks-admin .oks-you-who span {
+  color: var(--oks-color-neutral-600);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-you-face {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--oks-color-warning-100, #ffedd5);
+  color: var(--oks-color-warning-800, #9a3412);
+  font-weight: 700;
+  font-size: 18px;
+}
+.oks-admin .oks-you-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.oks-admin .oks-you-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--oks-color-neutral-600);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.oks-admin .oks-you-tabs a[aria-current="page"] {
+  color: var(--oks-color-neutral-900);
+  font-weight: 600;
+  border-bottom-color: var(--oks-color-primary-600);
+}
+.oks-admin .oks-you-tabs svg,
+.oks-admin .oks-you-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.oks-admin .oks-you-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+/* Beside the side card the cards are narrower: their title column gives way, so choices keep room; when the column
+   is narrow (1180 wide, a tablet, a phone) each card puts its title above its rows, as the board at 1180 does. */
+.oks-admin .oks-you-main {
+  container-type: inline-size;
+}
+.oks-admin .oks-you-main .oks-set-card {
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+}
+@container (max-width: 720px) {
+  .oks-admin .oks-you-main .oks-set-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+.oks-admin .oks-you-main {
+  min-width: 0;
+  max-width: none;
+}
+.oks-admin .oks-you-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+}
+.oks-admin .oks-you-side h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.oks-admin .oks-you-side dl {
+  margin: 0;
+}
+.oks-admin .oks-you-side dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--oks-color-neutral-200);
+  font-size: 13.5px;
+}
+.oks-admin .oks-you-side dt {
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-you-side dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.oks-admin .oks-you-side p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--oks-color-neutral-600);
+}
+.oks-admin .oks-you-role {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oks-color-primary-50, #eff6ff);
+  color: var(--oks-color-primary-700, #1d4ed8);
+  font-size: 12px;
+}
+.oks-admin .oks-you-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-you-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.oks-admin .oks-you-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.oks-admin .oks-you-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-you-profile .oks-set-mark {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.oks-admin .oks-you-profile .oks-set-mark .oks-you-face {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+.oks-admin .oks-you-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-you-codes code {
+  font-size: 13px;
+}
+.oks-admin .oks-you-setup img {
+  border-radius: 8px;
+}
+.oks-admin .oks-appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+@media (max-width: 1100px) {
+  .oks-admin .oks-you-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-you-head {
+    padding: 16px 16px 0;
+  }
+  .oks-admin .oks-you-tabs {
+    gap: 0;
+  }
+  .oks-admin .oks-you-tabs a {
+    padding: 12px 10px;
+  }
+  .oks-admin .oks-you-tabs svg {
+    display: none;
+  }
+}

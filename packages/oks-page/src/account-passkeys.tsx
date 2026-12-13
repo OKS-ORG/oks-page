@@ -5,6 +5,7 @@ import { browserSupportsWebAuthn, startRegistration } from "@oks-page/auth/passk
 import { Alert, Button, PasswordField, TextField } from "oks-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 
 interface Passkey {
   id: string;
@@ -14,7 +15,8 @@ interface Passkey {
   createdAt?: string | null;
 }
 
-const day = (value?: string | null) => (value ? new Date(value).toISOString().slice(0, 10) : "");
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const day = (value?: string | null) => (value ? DAY.format(new Date(value)) : "");
 
 export function AccountPasskeys() {
   const [supported, setSupported] = useState(true);
@@ -118,57 +120,81 @@ export function AccountPasskeys() {
   }
 
   return (
-    <section aria-labelledby="account-passkeys">
-      <h2 id="account-passkeys">Passkeys</h2>
-      <p>
-        A passkey lets you sign in with the fingerprint, face or PIN of a device, without typing a
-        password. You keep your password too.
-      </p>
+    <SettingsCard
+      title="Passkeys"
+      titleId="account-passkeys"
+      line="Sign in with your fingerprint, face or phone instead of a password."
+    >
       {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
       {keys === null ? (
-        <p role="status">Loading your passkeys…</p>
+        <p role="status" className="oks-set-empty">
+          Loading your passkeys…
+        </p>
       ) : keys.length === 0 ? (
-        <p>You have no passkeys yet.</p>
+        <p className="oks-set-empty">You have no passkeys yet.</p>
       ) : (
-        <ul>
-          {keys.map((key) => (
-            <li key={key.id}>
-              <strong>{key.name || "Passkey"}</strong> · added {day(key.createdAt)} ·{" "}
-              {key.backedUp ? "kept in your account on your devices" : "stays on this device"}{" "}
-              <Button isDisabled={busy} onPress={() => void remove(key)}>
-                Remove {key.name || "passkey"}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className="oks-set-list">
+          <ul aria-label="Your passkeys">
+            {keys.map((key) => (
+              <ListRow
+                key={key.id}
+                mark={MARKS.key}
+                name={key.name || "Passkey"}
+                line={`Added ${day(key.createdAt)} · ${key.backedUp ? "kept in your account on your devices" : "stays on this device"}`}
+                end={
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="bordered"
+                    aria-label={`Remove ${key.name || "passkey"}`}
+                    isDisabled={busy}
+                    onPress={() => void remove(key)}
+                  >
+                    <span className="oks-you-icon">{MARKS.trash}</span>
+                  </Button>
+                }
+              />
+            ))}
+          </ul>
+        </div>
       )}
       {!supported ? (
-        <p>This browser cannot use passkeys.</p>
+        <p className="oks-set-empty">This browser cannot use passkeys.</p>
       ) : (
-        <form method="post" onSubmit={(event) => void add(event)} aria-label="Add a passkey">
-          {/* The same oks-ui fields, at the same width, as the rest of the account screen (step 293). */}
-          <TextField
-            name="passkey-name"
-            label="Name for the new passkey (for example “Laptop”)"
-            maxLength={60}
-            autoComplete="off"
-            value={name}
-            onChange={setName}
-          />
-          <PasswordField
-            name="passkey-password"
-            label="Your current password"
-            description="The password is asked again to add or remove a passkey."
-            autoComplete="current-password"
-            value={password}
-            onChange={setPassword}
-          />
-          <Button type="submit" isDisabled={busy || !password}>
-            Add a passkey
-          </Button>
+        <form
+          method="post"
+          onSubmit={(event) => void add(event)}
+          aria-label="Add a passkey"
+          className="oks-you-form"
+        >
+          <div className="oks-you-pair">
+            <TextField
+              name="passkey-name"
+              label="Name for the new passkey (for example “Laptop”)"
+              maxLength={60}
+              autoComplete="off"
+              value={name}
+              onChange={setName}
+            />
+            <PasswordField
+              name="passkey-password"
+              label="Your current password"
+              description="The password is asked again to add or remove a passkey."
+              autoComplete="current-password"
+              value={password}
+              onChange={setPassword}
+            />
+          </div>
+          <div>
+            <Button type="submit" variant="bordered" isDisabled={busy || !password}>
+              Add a passkey
+            </Button>
+          </div>
         </form>
       )}
-      <p role="status">{note}</p>
-    </section>
+      <p role="status" className="oks-status-line">
+        {note}
+      </p>
+    </SettingsCard>
   );
 }

@@ -3238,7 +3238,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await signIn(page);
     await page.goto(site.base + "/admin/account/profile");
-    await page.getByRole("heading", { name: "Your profile", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Your account", level: 1 }).waitFor();
     await interactive(page);
     const avatar = page.locator(".oks-header-me .oks-avatar img");
     expect(await avatar.count()).toBe(0);
@@ -3324,8 +3324,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         return { count: boxes.length, notLevel, ragged };
       });
     for (const [width, path, heading] of [
-      [1920, "/admin/account/profile", "Your profile"],
-      [1440, "/admin/account/profile", "Your profile"],
+      [1920, "/admin/account/profile", "Your account"],
+      [1440, "/admin/account/profile", "Your account"],
       [1920, "/admin/settings/reading", "Settings"],
       [1920, "/admin/settings/email", "Settings"],
       [1920, "/admin/settings/general", "Settings"],
@@ -4033,13 +4033,21 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       expect(await sheet.evaluate((e) => getComputedStyle(e).borderBottomLeftRadius)).toBe("0px");
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached" });
-      // The trail: only the page above, as "← Your account", a link; the title says where you are.
+      // Your account has tabs, not a trail (account-profile.html): the three fit on a phone, the chosen one marked.
       await page.goto(site.base + "/admin/account/profile");
       await hydrated(page);
-      const trail = page.locator(".oks-trail");
-      await trail.getByRole("link", { name: "Your account" }).waitFor();
-      expect((await trail.innerText()).trim()).toBe("Your account");
-      expect(await trail.locator(".oks-trail-back").count()).toBe(1);
+      expect(await page.locator(".oks-trail").count()).toBe(0);
+      const tabs = page.getByRole("navigation", { name: "Your account" });
+      expect(await tabs.getByRole("link").allInnerTexts()).toEqual([
+        "Profile",
+        "Sign-in and security",
+        "Appearance",
+      ]);
+      expect(await tabs.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+      const strip = await tabs.evaluate((e) => [e.scrollWidth, e.clientWidth]);
+      expect(strip[0]).toBeLessThanOrEqual(strip[1]!);
     } finally {
       await page.close();
     }
@@ -15811,7 +15819,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     expect(await axeViolations(page)).toEqual([]);
 
     // Confirm the address.
-    await section.getByRole("button", { name: "Send me a confirmation link" }).click();
+    await section.getByRole("button", { name: "Confirm email" }).click();
     await page.getByText(`We sent a link to ${cara.email}. Open it within an hour.`).waitFor();
     const confirm = await waitFor(cara.email, "Confirm your email address for Anna's Garden");
     await page.goto(linkIn(confirm));
@@ -15824,6 +15832,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     ).toBeTruthy();
 
     // Change it: the old address says yes first, then the new one.
+    await section.getByRole("button", { name: "Change email" }).click();
     await page.getByLabel("New email address").fill("cara.new@example.com");
     // A wrong password is refused (spec 02, rule 7); nothing is sent.
     await page.getByLabel("Your current password").fill("not-the-password");
@@ -19845,47 +19854,40 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       [method, body === undefined ? null : JSON.stringify(body)],
     );
 
-  // Waits for the new design: Your account > Appearance is rebuilt from account-appearance.html (BUILD-PLAN phase 2); the old looks go then.
-  test.skip("a person chooses a look, dark mode and their own colour; it shows at once, is kept, and is theirs alone", async () => {
+  test("a person chooses dark and their own colour; it shows at once, is kept, is theirs alone, and Reset goes back to the team look", async () => {
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/account/appearance");
-    await page.getByRole("heading", { name: "Appearance", level: 1 }).waitFor();
-    // Nothing chosen: the product's own look, light on a light device.
-    expect(await wrapper(page)).toMatchObject({
-      look: "clear-sky",
-      mode: "system",
-      accent: "#1f5fd6",
-    });
+    await page.getByRole("heading", { name: "Your account", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Light or dark", level: 2 }).waitFor();
+    // The board's three tiles and six colours; the old looks are gone.
+    expect(await page.getByRole("radio").count()).toBe(9);
+    expect(await page.getByLabel("Pine").count()).toBe(0);
+    await page.getByRole("link", { name: "Settings › Admin look" }).waitFor();
+    // Nothing chosen: same as the device, and no colour rules of its own (the admin's own tokens).
+    expect(await wrapper(page)).toMatchObject({ mode: "system", accent: "" });
+    expect(await page.getByRole("radio", { name: "Same as device" }).isChecked()).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
 
-    // A look: it shows at once, and is still there after a reload.
+    // Dark: at once, and after a reload; oks-ui's parts follow (<html> says dark); readable.
     await interactive(page); // a press before the page is awake is lost
-    await page.getByLabel("Pine").check({ force: true });
+    await page.getByRole("radio", { name: "Dark", exact: true }).check({ force: true });
     await page.getByText("Saved.").waitFor();
-    expect(await wrapper(page)).toMatchObject({ look: "pine", accent: "#0f6b5c" });
-    await page.reload();
-    expect(await wrapper(page)).toMatchObject({ look: "pine", accent: "#0f6b5c" });
-    await interactive(page);
-
-    // Dark: the dark ground of the look, in the page and after a reload; the screen is readable in it.
-    await page.getByRole("radio", { name: /^Dark/ }).check({ force: true });
-    await page.getByText("Saved.").waitFor();
-    expect(await wrapper(page)).toMatchObject({ look: "pine", mode: "dark", ground: "#131518" });
-    // oks-ui's parts are dark too: <html> says so, at once and after a reload.
+    expect(await wrapper(page)).toMatchObject({ mode: "dark" });
     const theme = () => page.evaluate(() => document.documentElement.dataset["theme"]);
     expect(await theme()).toBe("dark");
     await page.reload();
     expect(await theme()).toBe("dark");
-    expect(await wrapper(page)).toMatchObject({
-      mode: "dark",
-      ground: "#131518",
-      accent: "#7fcfbb",
-    });
+    expect(await wrapper(page)).toMatchObject({ mode: "dark" });
+    expect(await page.getByRole("radio", { name: "Dark", exact: true }).isChecked()).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
 
-    // A colour of their own: too pale a colour is made darker or lighter, and the screen says so.
-    await page.getByRole("radio", { name: /^Light/ }).check({ force: true });
-    await page.getByLabel("Your own colour").fill("#ffe066");
+    // A ready colour, then one of their own: too pale a colour is made darker, and the screen says so.
+    await interactive(page);
+    await page.getByRole("radio", { name: "Light", exact: true }).check({ force: true });
+    await page.getByText("Saved.").waitFor();
+    await page.getByRole("radio", { name: "Green" }).check({ force: true });
+    await expect.poll(async () => (await wrapper(page)).accent).not.toBe("");
+    await page.getByLabel("Or your own colour").fill("#ffe066");
     await page.getByText("Made a little darker or lighter so words stay readable.").waitFor();
     await page.getByText("Saved.").waitFor();
     const own = await wrapper(page);
@@ -19895,42 +19897,35 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect(await axeViolations(page)).toEqual([]);
     await page.reload();
     expect((await wrapper(page)).accent).toBe(own.accent);
+    expect(await page.getByLabel("Or your own colour").inputValue()).toBe("#ffe066");
 
     // Cara has her own: nothing of Anna's reaches her.
     const other = await signedIn(cara);
-    expect(await wrapper(other)).toMatchObject({
-      look: "clear-sky",
-      mode: "system",
-      accent: "#1f5fd6",
-    });
+    await other.reload();
+    expect(await wrapper(other)).toMatchObject({ mode: "system", accent: "" });
 
-    // Reset goes back to the product's default.
-    await page.getByRole("button", { name: "Reset to the site default" }).click();
-    await page.getByText("Back to the site's default.").waitFor();
+    // Reset goes back to the team look.
+    await interactive(page);
+    await page.getByRole("button", { name: "Reset" }).click();
+    await page.getByText("Back to the team look.").waitFor();
     await page.reload();
-    expect(await wrapper(page)).toMatchObject({
-      look: "clear-sky",
-      mode: "system",
-      accent: "#1f5fd6",
-    });
+    expect(await wrapper(page)).toMatchObject({ mode: "system", accent: "" });
   });
 
   test("a person edits their own profile: it is kept, a bad value is refused in words, and a visitor gets nothing", async () => {
     const page = await signedIn(owner);
     await page.goto(site.base + "/admin/account/profile");
-    await page.getByRole("heading", { name: "Your profile", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Your account", level: 1 }).waitFor();
+    await page.getByRole("region", { name: "How readers see you" }).waitFor();
+    await page.getByRole("complementary", { name: "Your place on this site" }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
     await interactive(page);
     const was = await page.getByLabel("Name shown to readers").inputValue();
 
-    // Two changes: the bar counts them, and the card on the right shows them before anything is saved.
+    // Two changes: the bar counts them.
     await page.getByLabel("Name shown to readers").fill("Anna Meyer");
     await page.getByLabel("Short bio").fill("Gardener and writer.");
     await page.getByText("2 changes not saved", { exact: true }).waitFor();
-    await page
-      .getByRole("region", { name: "How readers see you" })
-      .getByText("Anna Meyer")
-      .waitFor();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Saved.").waitFor();
     await page.reload();
@@ -20041,7 +20036,7 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     expect((await fetch(site.base + "/api/admin/appearance")).status).toBe(401);
     await page.goto(site.base + "/admin/account");
     await page.getByRole("link", { name: "Appearance", exact: true }).click();
-    await page.getByRole("heading", { name: "Appearance", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Light or dark", level: 2 }).waitFor();
   });
 
   // Waits for the new design: the approved menu shows the site's card at its top, not the product's logo.

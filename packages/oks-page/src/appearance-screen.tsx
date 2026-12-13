@@ -1,6 +1,6 @@
 "use client";
-// Appearance (docs/18-new-look.md, step 7): the look, light or dark, and the accent colour of the admin, for the signed-in person.
-// A choice shows at once and is saved as it is made; "Reset" goes back to the site's default.
+// Your account › Appearance (account-appearance.html): light or dark and the main colour of the admin, for the signed-in
+// person only. A choice shows at once and is saved as it is made; Reset goes back to the team look (Settings › Admin look).
 import {
   accentAdjusted,
   appearanceCss,
@@ -8,19 +8,26 @@ import {
   type Appearance,
   type AppearanceMode,
 } from "@oks-page/core/appearance";
-import { LOOK_KEYS, LOOKS, type LookKey } from "@oks-page/core/looks";
-import { fontFaceCss } from "@oks-page/core/theme";
-import { Alert, Button } from "oks-ui";
+import { Alert, Button, RadioGroupField, TextField } from "oks-ui";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./admin-request";
-import { ChoiceCard } from "./choice-card";
-import { ColourDot, LookSwatches } from "./look-swatches";
+import { ListRow, MARKS, SettingRow, SettingsCard } from "./settings-rows";
 
-const MODES: { value: AppearanceMode; label: string; note: string }[] = [
-  { value: "light", label: "Light", note: "Always light" },
-  { value: "dark", label: "Dark", note: "Always dark" },
-  { value: "system", label: "Match my device", note: "Follows your device" },
+const MODES: { value: AppearanceMode; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "Same as device" },
 ];
+
+/** The six ready colours of the board, the same as Settings › Admin look; any other "#rrggbb" can be written. */
+const SWATCHES = [
+  { key: "blue", name: "Blue", hex: "#0b57d0" },
+  { key: "green", name: "Green", hex: "#0f6e56" },
+  { key: "red", name: "Red", hex: "#c62828" },
+  { key: "purple", name: "Purple", hex: "#7c3aed" },
+  { key: "orange", name: "Orange", hex: "#b45309" },
+  { key: "teal", name: "Teal", hex: "#0e7490" },
+] as const;
 
 /** The colours to pick from; the first is the look's own. */
 export const ACCENTS: { value: string; label: string }[] = [
@@ -93,7 +100,7 @@ export function AppearanceScreen({
     }
     setA({ ...siteDefault, menuCollapsed: a.menuCollapsed });
     setTyped(siteDefault.accent);
-    setStatus("Back to the site's default.");
+    setStatus("Back to the team look.");
   }
 
   function typeColour(value: string) {
@@ -102,103 +109,118 @@ export function AppearanceScreen({
   }
 
   const adjusted = accentAdjusted(a.look, a.accent);
+  const swatch = SWATCHES.find((c) => c.hex === a.accent.toLowerCase());
+  const teamMode = MODES.find((m) => m.value === siteDefault.mode)?.label ?? "Same as device";
+  const teamColour =
+    SWATCHES.find((c) => c.hex === siteDefault.accent.toLowerCase())?.name.toLowerCase() ??
+    (siteDefault.accent ? siteDefault.accent : "the look's own colour");
   return (
     <div className="oks-appearance">
-      {/* The page came with the fonts of the look it had; a look picked here needs its own at once. */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: fontFaceCss([
-            ...new Set([LOOKS[a.look].fonts.heading, LOOKS[a.look].fonts.text]),
-          ]),
-        }}
-      />
       {needsAppearanceCss(a) ? (
         <style dangerouslySetInnerHTML={{ __html: appearanceCss(a) }} />
       ) : null}
+      <Alert
+        color="primary"
+        variant="soft"
+        description={
+          <>
+            Only for you. Your team&apos;s starting look is in{" "}
+            <a href="/admin/settings/admin-look">Settings › Admin look</a>.
+          </>
+        }
+      />
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <fieldset className="oks-choices">
-        <legend>Look</legend>
-        <div className="oks-choice-grid" data-columns="3">
-          {LOOK_KEYS.map((key: LookKey) => {
-            const look = LOOKS[key];
-            return (
-              <ChoiceCard
-                key={key}
-                name="look"
-                value={key}
-                checked={a.look === key}
-                onChange={(value) => void change({ look: value as LookKey })}
-              >
-                <LookSwatches light={look.light} dark={look.dark} />
-                <span className="oks-choice-name">{look.name}</span>
-              </ChoiceCard>
-            );
-          })}
+      <SettingsCard title="Light or dark" line="How the admin looks for you.">
+        <div className="oks-al-modes">
+          <RadioGroupField
+            label="Light or dark"
+            value={a.mode}
+            onChange={(mode) => void change({ mode: mode as AppearanceMode })}
+            options={MODES.map((m) => ({
+              value: m.value,
+              label: (
+                <span className="oks-al-mode">
+                  <span className={`oks-al-pic oks-al-pic-${m.value}`} aria-hidden="true">
+                    <i />
+                    <b />
+                    <b />
+                  </span>
+                  <span>{m.label}</span>
+                </span>
+              ),
+            }))}
+          />
         </div>
-      </fieldset>
-      <fieldset className="oks-choices">
-        <legend>Mode</legend>
-        <div className="oks-choice-grid" data-columns="3">
-          {MODES.map((m) => (
-            <ChoiceCard
-              key={m.value}
-              name="mode"
-              value={m.value}
-              checked={a.mode === m.value}
-              onChange={(value) => void change({ mode: value as AppearanceMode })}
-            >
-              <span className="oks-choice-name">{m.label}</span>
-              <span className="oks-choice-note">{m.note}</span>
-            </ChoiceCard>
-          ))}
+      </SettingsCard>
+      <SettingsCard title="Main colour" line="For buttons, links and the chosen menu item.">
+        <div className="oks-al-swatches">
+          <RadioGroupField
+            label="Main colour"
+            value={swatch?.hex ?? ""}
+            onChange={(hex) => {
+              setTyped(String(hex));
+              void change({ accent: String(hex) });
+            }}
+            options={SWATCHES.map((c) => ({
+              value: c.hex,
+              label: (
+                <span className={`oks-al-sw oks-al-sw-${c.key}`}>
+                  <span className="oks-al-name">{c.name}</span>
+                </span>
+              ),
+            }))}
+          />
+          <span className="oks-al-chosen">{swatch ? swatch.name : a.accent ? "Your own" : ""}</span>
         </div>
-      </fieldset>
-      <fieldset className="oks-choices">
-        <legend>Accent colour</legend>
-        <div className="oks-accent-row">
-          {ACCENTS.map((c) => (
-            <button
-              key={c.value || "own"}
-              type="button"
-              className="oks-accent-dot"
-              aria-label={c.label}
-              aria-pressed={a.accent === c.value}
-              data-own={c.value === "" ? "true" : "false"}
-              onClick={() => {
-                setTyped(c.value);
-                void change({ accent: c.value });
-              }}
-            >
-              {c.value ? <ColourDot colour={c.value} /> : null}
-            </button>
-          ))}
-          <label className="oks-accent-type">
-            <span>Your own colour</span>
-            <input
-              type="text"
-              value={typed}
-              placeholder="#1a5fb4"
-              maxLength={7}
-              spellCheck={false}
-              aria-describedby="accent-help"
-              onChange={(event) => typeColour(event.target.value)}
+        <SettingRow
+          label="Or your own colour"
+          htmlFor="accent-own"
+          helpId="accent-help"
+          help={
+            typed !== "" && !HEX.test(typed)
+              ? "Write it like #1a5fb4: a # and six letters or digits."
+              : adjusted
+                ? "Made a little darker or lighter so words stay readable."
+                : "Hard-to-read colours are adjusted for you."
+          }
+        >
+          <div className="oks-set-short oks-al-own">
+            <span
+              className="oks-al-own-sq"
+              aria-hidden="true"
+              style={HEX.test(typed) ? { background: typed } : undefined}
             />
-          </label>
+            <TextField
+              id="accent-own"
+              aria-describedby="accent-help"
+              maxLength={7}
+              placeholder="#1a5fb4"
+              spellCheck={false}
+              value={typed}
+              onChange={(value) => typeColour(String(value).trim())}
+            />
+          </div>
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Back to the team look" line="Drop your own choices.">
+        <div className="oks-set-list">
+          <ul aria-label="The team look">
+            <ListRow
+              mark={MARKS.history}
+              name="Use the team look"
+              line={`${teamMode}, ${teamColour}.`}
+              end={
+                <Button variant="bordered" size="sm" onPress={() => void reset()}>
+                  Reset
+                </Button>
+              }
+            />
+          </ul>
         </div>
-        <p id="accent-help" className="oks-choice-help">
-          {typed !== "" && !HEX.test(typed)
-            ? "Write it like #1a5fb4: a # and six letters or digits."
-            : adjusted
-              ? "Made a little darker or lighter so words stay readable."
-              : "Words on it stay readable in light and dark."}
-        </p>
-      </fieldset>
-      <div className="oks-appearance-foot">
-        <p role="status" className="oks-appearance-status">
-          {status}
-        </p>
-        <Button onPress={() => void reset()}>Reset to the site default</Button>
-      </div>
+      </SettingsCard>
+      <p role="status" className="oks-status-line">
+        {status}
+      </p>
     </div>
   );
 }
