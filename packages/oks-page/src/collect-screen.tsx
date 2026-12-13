@@ -1,12 +1,13 @@
 "use client";
-// Tools > Client content (spec 11, section 8): make a guided link for a client, turn links off, and go through what clients sent
+// Settings › Connected services › Client content (settings-client-content.html, spec 11 section 8): make a guided link for a client, turn links off, and go through what clients sent
 // (accept a file into the library or text into a new draft page, or throw it away). Nothing is published by anything here.
 import type { CollectLinkView, InboxItem } from "@oks-page/core";
-import { ListTable, ScreenHead } from "@oks-page/admin";
-import { Alert, Button, EmptyState, TextAreaField, TextField } from "oks-ui";
+import { Alert, Button, Chip, TextAreaField, TextField } from "oks-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { request } from "./admin-request";
+import { SettingsFrame } from "./settings-links";
+import { ListRow, MARKS, PagedList, SettingsCard } from "./settings-rows";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const size = (bytes: number) =>
@@ -38,6 +39,9 @@ export function CollectScreen({ links, inbox }: { links: CollectLinkView[]; inbo
   const [made, setMade] = useState("");
   const [problem, setProblem] = useState("");
   const [note2, setNote2] = useState("");
+  const [making, setMaking] = useState(false);
+  // The time the screen was drawn, for "Works 5 more days".
+  const [now] = useState(() => Date.now());
 
   async function make(event: React.FormEvent) {
     event.preventDefault();
@@ -72,153 +76,189 @@ export function CollectScreen({ links, inbox }: { links: CollectLinkView[]; inbo
     router.refresh();
   }
 
+  const daysLeft = (at: number) => Math.max(0, Math.ceil((at - now) / 86_400_000));
+  const sent = (l: CollectLinkView) =>
+    l.usedFiles === 0 && l.usedText === 0
+      ? "nothing sent yet"
+      : `${l.usedFiles} file${l.usedFiles === 1 ? "" : "s"}, ${size(l.usedBytes)} sent`;
   return (
-    <>
-      <ScreenHead
-        title="Client content"
-        subtitle="Give a client a link where they can send you text and pictures for a page, with no account. What they send waits here until you accept it. Nothing is published by itself."
-      />
-      {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <section aria-labelledby="collect-new">
-        <h2 id="collect-new">Make a link</h2>
-        <form onSubmit={(e) => void make(e)} className="oks-menu-add">
-          <TextField
-            label="What is it for (the client sees this)"
-            value={label}
-            onChange={setLabel}
-            maxLength={80}
-            required
-          />
-          <TextAreaField
-            label="A note for the client (what to send)"
-            value={note}
-            onChange={setNote}
-            maxLength={500}
-            rows={3}
-          />
-          <TextField
-            label="Days the link works"
-            inputMode="numeric"
-            value={days}
-            onChange={setDays}
-          />
-          <TextField label="Most files" inputMode="numeric" value={files} onChange={setFiles} />
-          <TextField
-            label="Most megabytes for all files together"
-            inputMode="numeric"
-            value={megabytes}
-            onChange={setMegabytes}
-          />
-          <TextField
-            label="Most characters of text"
-            inputMode="numeric"
-            value={chars}
-            onChange={setChars}
-          />
-          <div>
-            <Button type="submit" color="primary">
-              Make the link
-            </Button>
-          </div>
-        </form>
-        {made ? (
-          <div role="status" className="oks-menu-add">
-            <p>
-              <strong>Copy this address now. It is shown only once</strong>; the site keeps no copy
-              of it.
-            </p>
-            <TextField label="The client's link" readOnly value={made} onChange={() => {}} />
-          </div>
+    <SettingsFrame
+      current="collect"
+      actions={
+        <Button color="primary" onPress={() => setMaking(!making)} aria-expanded={making}>
+          Make a link
+        </Button>
+      }
+    >
+      <div className="oks-set-form oks-collect">
+        {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
+        {making || made ? (
+          <SettingsCard
+            title="Make a link"
+            line="The client sees what it is for and your note. The address is shown only once."
+          >
+            <form onSubmit={(e) => void make(e)} className="oks-collect-form">
+              <TextField
+                label="What is it for (the client sees this)"
+                value={label}
+                onChange={setLabel}
+                maxLength={80}
+                required
+              />
+              <TextAreaField
+                label="A note for the client (what to send)"
+                value={note}
+                onChange={setNote}
+                maxLength={500}
+                rows={3}
+              />
+              <div className="oks-collect-limits">
+                <TextField
+                  label="Days the link works"
+                  inputMode="numeric"
+                  value={days}
+                  onChange={setDays}
+                />
+                <TextField
+                  label="Most files"
+                  inputMode="numeric"
+                  value={files}
+                  onChange={setFiles}
+                />
+                <TextField
+                  label="Most megabytes for all files"
+                  inputMode="numeric"
+                  value={megabytes}
+                  onChange={setMegabytes}
+                />
+                <TextField
+                  label="Most characters of text"
+                  inputMode="numeric"
+                  value={chars}
+                  onChange={setChars}
+                />
+              </div>
+              <div>
+                <Button type="submit" color="primary">
+                  Make the link
+                </Button>
+              </div>
+            </form>
+            {made ? (
+              <div role="status" className="oks-collect-made">
+                <Alert
+                  color="warning"
+                  variant="soft"
+                  title="Copy this address now. It is shown only once"
+                  description="The site keeps no copy of it."
+                />
+                <TextField label="The client's link" readOnly value={made} onChange={() => {}} />
+              </div>
+            ) : null}
+          </SettingsCard>
         ) : null}
-      </section>
-
-      <section aria-labelledby="collect-links" className="oks-bare">
-        <h2 id="collect-links">Links</h2>
-        {links.length === 0 ? (
-          <EmptyState
-            title="No links yet."
-            description="Make a link above and send it to your client. What they send comes here."
-          />
-        ) : (
-          <ListTable
-            label="Links"
-            rows={links.map((l) => ({ ...l, id: l.id }))}
-            getRowKey={(row) => row.id}
-            selectable={false}
-            columns={[
-              { key: "label", header: "For" },
-              { key: "state", header: "State", render: (l) => STATE[l.state] },
-              { key: "expiresAt", header: "Works until", render: (l) => day(l.expiresAt) },
-              {
-                key: "used",
-                header: "Used",
-                render: (l) =>
-                  `${l.usedFiles} of ${l.maxFiles} files, ${size(l.usedBytes)} of ${Math.round(l.maxBytes / (1024 * 1024))} MB, ${l.usedText.toLocaleString("en")} of ${l.maxText.toLocaleString("en")} characters`,
-              },
-              { key: "waiting", header: "Waiting" },
-              {
-                key: "action",
-                header: "Action",
-                render: (l) =>
-                  l.state === "off" ? (
-                    <Button size="sm" variant="bordered" onPress={() => void act("on", l.id)}>
-                      {`Turn on ${l.label}`}
-                    </Button>
-                  ) : l.state === "working" ? (
-                    <Button size="sm" variant="bordered" onPress={() => void act("off", l.id)}>
-                      {`Turn off ${l.label}`}
-                    </Button>
-                  ) : null,
-              },
-            ]}
-          />
-        )}
-      </section>
-
-      <section aria-labelledby="collect-inbox">
-        <h2 id="collect-inbox">Inbox</h2>
-        {note2 ? <p role="status">{note2}</p> : null}
-        {inbox.length === 0 ? (
-          <p>Nothing has been sent yet.</p>
-        ) : (
-          <ul className="oks-link-rows">
-            {inbox.map((i) => (
-              <li key={i.id} className="oks-inbox-item">
-                <p>
-                  <strong>{i.kind === "file" ? i.fileName : "Text"}</strong> for {i.linkLabel}
-                  {i.sender ? `, from ${i.sender}` : ""} on {day(i.createdAt)}
-                  {i.status === "accepted" ? " (accepted)" : ""}
-                </p>
-                {i.kind === "text" && i.status === "pending" ? (
-                  <p className="oks-inbox-text">{i.text}</p>
-                ) : null}
-                {i.kind === "file" ? (
-                  <p>
-                    {i.mime}, {size(i.sizeBytes)}
-                  </p>
-                ) : null}
-                <span className="oks-row-actions">
-                  {i.status === "pending" ? (
-                    <Button size="sm" color="primary" onPress={() => void act("accept", i.id)}>
-                      {i.kind === "file"
-                        ? `Accept ${i.fileName} into the library`
-                        : "Accept the text as a draft page"}
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="bordered"
-                    color="danger"
-                    onPress={() => void act("discard", i.id)}
-                  >
-                    {i.kind === "file" ? `Throw away ${i.fileName}` : "Throw away this text"}
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+        <SettingsCard
+          title={`Links ${links.length}`}
+          line="Each link works for a few days. Turn one off at any time."
+        >
+          {links.length === 0 ? (
+            <p className="oks-set-empty">
+              No links yet. Make a link and send it to your client. What they send comes here.
+            </p>
+          ) : (
+            <PagedList items={links} label="Links">
+              {(shown) =>
+                shown.map((l) => (
+                  <ListRow
+                    key={l.id}
+                    mark={MARKS.link}
+                    tone={l.state === "working" ? "success" : "neutral"}
+                    name={l.label}
+                    line={`${
+                      l.state === "working"
+                        ? `Works ${daysLeft(l.expiresAt)} more day${daysLeft(l.expiresAt) === 1 ? "" : "s"}`
+                        : l.state === "off"
+                          ? "Turned off"
+                          : `Ended ${day(l.expiresAt)}`
+                    } · ${sent(l)}${l.waiting > 0 ? ` · ${l.waiting} waiting` : ""}`}
+                    end={
+                      l.state === "off" ? (
+                        <Button size="sm" variant="bordered" onPress={() => void act("on", l.id)}>
+                          {`Turn on ${l.label}`}
+                        </Button>
+                      ) : l.state === "working" ? (
+                        <Button size="sm" variant="bordered" onPress={() => void act("off", l.id)}>
+                          {`Turn off ${l.label}`}
+                        </Button>
+                      ) : (
+                        <Chip size="sm" variant="soft">
+                          {STATE[l.state]}
+                        </Chip>
+                      )
+                    }
+                  />
+                ))
+              }
+            </PagedList>
+          )}
+        </SettingsCard>
+        <SettingsCard title="Inbox" line="What clients sent. It waits here until you accept it.">
+          {note2 ? (
+            <p role="status" className="oks-status-line">
+              {note2}
+            </p>
+          ) : null}
+          {inbox.length === 0 ? (
+            <p className="oks-set-empty">Nothing has been sent yet.</p>
+          ) : (
+            <div className="oks-set-list">
+              <ul aria-label="Inbox">
+                {inbox.map((i) => (
+                  <ListRow
+                    key={i.id}
+                    mark={i.kind === "file" ? MARKS.image : MARKS.file}
+                    name={`${i.kind === "file" ? i.fileName : "Text"} for ${i.linkLabel}`}
+                    line={
+                      <>
+                        {i.sender ? `From ${i.sender} · ` : ""}
+                        {day(i.createdAt)}
+                        {i.kind === "file" ? ` · ${i.mime}, ${size(i.sizeBytes)}` : ""}
+                        {i.status === "accepted" ? " · accepted" : ""}
+                        {i.kind === "text" && i.status === "pending" ? (
+                          <span className="oks-inbox-text">{i.text}</span>
+                        ) : null}
+                      </>
+                    }
+                    end={
+                      <span className="oks-collect-actions">
+                        {i.status === "pending" ? (
+                          <Button
+                            size="sm"
+                            color="primary"
+                            onPress={() => void act("accept", i.id)}
+                          >
+                            {i.kind === "file"
+                              ? `Accept ${i.fileName} into the library`
+                              : "Accept the text as a draft page"}
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          color="danger"
+                          onPress={() => void act("discard", i.id)}
+                        >
+                          {i.kind === "file" ? `Throw away ${i.fileName}` : "Throw away this text"}
+                        </Button>
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+        </SettingsCard>
+      </div>
+    </SettingsFrame>
   );
 }

@@ -327,4 +327,84 @@ export const MARKS = {
       <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 7l9 6l9-6M15 19l2 2l4-4" />
     </svg>
   ),
+  download: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5l5-5M12 4v12" />
+    </svg>
+  ),
+  upload: (
+    <svg viewBox="0 0 24 24">
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 9l5-5l5 5M12 4v12" />
+    </svg>
+  ),
+  box: (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+    </svg>
+  ),
+  file: (
+    <svg viewBox="0 0 24 24">
+      <path d="M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 13h6M9 17h6" />
+    </svg>
+  ),
+  server: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 15a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM7 8v.01M7 16v.01" />
+    </svg>
+  ),
+  folder: (
+    <svg viewBox="0 0 24 24">
+      <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" />
+    </svg>
+  ),
+  terminal: (
+    <svg viewBox="0 0 24 24">
+      <path d="M5 7l5 5l-5 5M12 19h7" />
+    </svg>
+  ),
+  link: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 15l6-6M11 6l.5-.5a5 5 0 0 1 7 7l-.5.5M13 18l-.4.5a5 5 0 0 1-7.1-7l.5-.5" />
+    </svg>
+  ),
+  list: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 6h11M9 12h11M9 18h11M4 6l1.2 1.2L7 5M4 12l1.2 1.2L7 11M4 18l1.2 1.2L7 17" />
+    </svg>
+  ),
+  arrow: (
+    <svg viewBox="0 0 24 24">
+      <path d="M9 6l6 6l-6 6" />
+    </svg>
+  ),
+  image: (
+    <svg viewBox="0 0 24 24">
+      <path d="M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 16l5-5c.9-.9 2.1-.9 3 0l5 5M14 14l1-1c.9-.9 2.1-.9 3 0l3 3" />
+    </svg>
+  ),
+  search: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6" />
+    </svg>
+  ),
+  redirect: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 7h11a4 4 0 0 1 0 8H6M10 11l-4 4l4 4" />
+    </svg>
+  ),
+  screen: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM7 20h10M9 16v4M15 16v4" />
+    </svg>
+  ),
+  brand: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 21v-4a4 4 0 1 1 4 4zM21 3A16 16 0 0 0 8.2 13.2M21 3a16 16 0 0 1-10.2 12.8M10.6 9a9 9 0 0 1 4.4 4.4" />
+    </svg>
+  ),
+  pause: (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M10 9v6M14 9v6" />
+    </svg>
+  ),
 };

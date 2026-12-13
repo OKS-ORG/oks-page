@@ -15,13 +15,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { backupContext } from "./backup-context";
 import { getRunner } from "./db";
 import { HandoffScreen } from "./handoff-screen";
 import { siteSecrets } from "./mail";
-import { SettingsLinks } from "./settings-links";
+import { SettingsFrame } from "./settings-links";
 
 export const metadata: Metadata = { title: "Handoff", robots: { index: false } };
 
@@ -56,14 +55,13 @@ export default async function ToolsHandoffPage() {
         : null,
   }));
   return (
-    <AdminFrame title="Handoff" breadcrumbs={[{ label: "Settings" }, { label: "Handoff" }]} ownHead>
-      <SettingsLinks current="handoff" />
+    <SettingsFrame current="handoff">
       <HandoffScreen
         initial={view}
         bundle={actor.can("export") && actor.can("import")}
         edits={edits}
         noticeOn={await clientNoticeOn(runner, member.siteId)}
       />
-    </AdminFrame>
+    </SettingsFrame>
   );
 }

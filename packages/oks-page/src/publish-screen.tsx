@@ -1,21 +1,12 @@
 "use client";
-// Tools > Publish: the places the owner sends the exported site to, and a button to publish to each. The exported site is the
+// Settings › Advanced › Publish as plain files (settings-publish.html): the places the owner sends the exported site to, and a button to publish to each. The exported site is the
 // folder `oks export` makes; this screen sends it (only what changed, in an order that never leaves a broken site).
 import type { PublicPublishTarget, PublishLast } from "@oks-page/core";
-import { ListTable, ScreenHead } from "@oks-page/admin";
-import {
-  Accordion,
-  AccordionItem,
-  Alert,
-  Button,
-  Checkbox,
-  EmptyState,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "oks-ui";
+import { Alert, Button, Checkbox, Chip, SelectField, TextAreaField, TextField } from "oks-ui";
 import { useEffect, useState } from "react";
 import { request } from "./admin-request";
+import { SettingsFrame } from "./settings-links";
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 
 export interface PublishState {
   targets: PublicPublishTarget[];
@@ -218,310 +209,368 @@ export function PublishScreen({ initial }: { initial: PublishState }) {
   const secretHint = (saved: boolean, fresh: string) =>
     saved ? "One is saved. It is never shown again." : fresh;
   const keep = (saved: boolean) => (saved ? "Leave empty to keep the saved one" : "");
-  const rows = state.targets.map((t) => ({
-    id: t.id,
-    target: t,
-    label: t.label,
-    kind: KIND[t.kind] ?? t.kind,
-    where: where(t, state.zipFolder),
-    last: state.last[t.id]
-      ? `${when(state.last[t.id]!.at)}: ${state.last[t.id]!.message}`
-      : "Never",
-  }));
-
+  const MARK: Record<string, keyof typeof MARKS> = {
+    folder: "folder",
+    zip: "box",
+    sftp: "server",
+    github: "upload",
+    netlify: "upload",
+  };
+  const status = state.running
+    ? `Publishing to ${state.targets.find((t) => t.id === state.running!.targetId)?.label ?? "the place"}… ${state.running.steps} step${state.running.steps === 1 ? "" : "s"} done.`
+    : note;
+  const day = (at: number) => when(at).slice(0, 10);
+  const done = state.targets.filter((t) => state.last[t.id]);
   return (
-    <>
-      <ScreenHead
-        title="Publish"
-        subtitle="Send your site as plain files to a folder, a zip file, a server, GitHub Pages or Netlify. Only the files that changed are sent, and a publish that is cut off never leaves a broken site."
-        actions={
-          <Button color="primary" onPress={() => setEditing(blank())}>
-            Add a place
-          </Button>
-        }
-      />
-      {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
-      <section aria-labelledby="publish-ready">
-        <h2 id="publish-ready">Your site files</h2>
-        <p>
-          {state.exportReady
-            ? "Your site files are ready."
-            : "Your site files are not made yet. Make them first (the technical details say how), then come back."}
-        </p>
-        <Accordion selectionMode="single">
-          <AccordionItem itemKey="technical" title="Technical details">
-            <p>
-              A static site is a folder of plain files. Make it with <code>oks export</code>. The
-              exported site is read from <code>{state.exportFolder}</code>.
-            </p>
-          </AccordionItem>
-        </Accordion>
-        <p role="status" className="oks-menu-note">
-          {state.running
-            ? `Publishing to ${state.targets.find((t) => t.id === state.running!.targetId)?.label ?? "the place"}… ${state.running.steps} step${state.running.steps === 1 ? "" : "s"} done.`
-            : note}
-        </p>
-      </section>
-      <section aria-labelledby="publish-places" className="oks-bare">
-        <h2 id="publish-places" className="oks-sr-only">
-          Places
-        </h2>
-        {state.targets.length === 0 ? (
-          <EmptyState
-            title="There is no place to publish to yet."
-            description="Choose Add a place to say where your site files go."
+    <SettingsFrame current="publish">
+      <div className="oks-set-form oks-publish">
+        {problem ? <Alert color="danger" title="Not done" description={problem} /> : null}
+        {state.exportReady ? (
+          <Alert
+            color="success"
+            variant="soft"
+            title="Your site files are ready."
+            description="A publish that is cut off never leaves a broken site."
           />
         ) : (
-          <ListTable
-            label="Places to publish to"
-            rows={rows}
-            getRowKey={(row) => row.id}
-            selectable={false}
-            columns={[
-              { key: "label", header: "Place", sortable: true },
-              { key: "kind", header: "Kind" },
-              { key: "where", header: "Where", render: (row) => <code>{row.where}</code> },
-              { key: "last", header: "Last publish" },
-              {
-                key: "actions",
-                header: "Actions",
-                render: (row) => (
-                  <span className="oks-row-actions">
-                    <Button
-                      size="sm"
-                      color="primary"
-                      isDisabled={running || !state.exportReady}
-                      onPress={() => void run(row.target)}
-                    >
-                      Publish now
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => setEditing(draftOf(row.target))}
-                    >
-                      Edit
-                    </Button>
-                    {removing === row.id ? (
-                      <>
-                        <span>Remove {row.label}?</span>
-                        <Button size="sm" color="danger" onPress={() => void remove(row.target)}>
-                          Yes, remove
-                        </Button>
-                        <Button size="sm" onPress={() => setRemoving(null)}>
-                          No
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="bordered"
-                        color="danger"
-                        onPress={() => setRemoving(row.id)}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </span>
-                ),
-              },
-            ]}
+          <Alert
+            color="warning"
+            variant="soft"
+            title="Your site files are not made yet."
+            description="Make them first (Technical details below says how), then come back."
           />
         )}
-      </section>
-      {editing ? (
-        <section aria-labelledby="publish-edit">
-          <h2 id="publish-edit">{editing.id ? "Change this place" : "Add a place"}</h2>
-          <form
-            className="oks-menu-add"
-            aria-label={editing.id ? "Change this place" : "Add a place"}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
+        <p className="oks-status-line" role="status">
+          {status}
+        </p>
+        <SettingsCard
+          title="Places to publish to"
+          line="Where your site files go. Every file is written there, and old ones are removed."
+        >
+          {state.targets.length === 0 ? (
+            <p className="oks-set-empty">
+              There is no place to publish to yet. Choose Add a place to say where your site files
+              go.
+            </p>
+          ) : (
+            <div className="oks-set-list">
+              <ul aria-label="Places to publish to">
+                {state.targets.map((t) => (
+                  <ListRow
+                    key={t.id}
+                    mark={MARKS[MARK[t.kind] ?? "folder"]}
+                    name={t.label}
+                    line={`${KIND[t.kind] ?? t.kind} · ${where(t, state.zipFolder)}`}
+                    end={
+                      <span className="oks-publish-actions">
+                        <Chip
+                          size="sm"
+                          variant="soft"
+                          color={
+                            !state.last[t.id]
+                              ? "default"
+                              : state.last[t.id]!.ok
+                                ? "success"
+                                : "danger"
+                          }
+                        >
+                          {state.last[t.id] ? `Last: ${day(state.last[t.id]!.at)}` : "Never"}
+                        </Chip>
+                        {removing === t.id ? (
+                          <>
+                            <span>Remove {t.label}?</span>
+                            <Button size="sm" color="danger" onPress={() => void remove(t)}>
+                              Yes, remove
+                            </Button>
+                            <Button size="sm" variant="bordered" onPress={() => setRemoving(null)}>
+                              No
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              color="primary"
+                              isDisabled={running || !state.exportReady}
+                              onPress={() => void run(t)}
+                            >
+                              Publish now
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="bordered"
+                              onPress={() => setEditing(draftOf(t))}
+                            >
+                              Change
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              color="danger"
+                              onPress={() => setRemoving(t.id)}
+                            >
+                              Remove
+                            </Button>
+                          </>
+                        )}
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+          <div>
+            <Button variant="bordered" size="sm" onPress={() => setEditing(blank())}>
+              + Add a place
+            </Button>
+          </div>
+        </SettingsCard>
+        {editing ? (
+          <SettingsCard
+            title={editing.id ? "Change this place" : "Add a place"}
+            line="Passwords and keys are saved sealed and never shown again."
           >
-            <TextField
-              label="Name"
-              value={editing.label}
-              onChange={(next) => setEditing({ ...editing, label: next })}
-            />
-            <SelectField
-              native
-              placeholderOption={null}
-              label="Kind"
-              value={editing.kind}
-              onChange={(next) => setEditing({ ...editing, kind: String(next) })}
-              options={[
-                { value: "folder", label: "A folder on this computer" },
-                { value: "zip", label: "A zip file" },
-                { value: "sftp", label: "An SFTP server" },
-                { value: "github", label: "GitHub Pages" },
-                { value: "netlify", label: "Netlify" },
-              ]}
-            />
-            {editing.kind === "sftp" ? (
-              <>
-                <TextField
-                  label="Server address"
-                  placeholder="sftp.example.com"
-                  value={editing.host}
-                  onChange={(next) =>
-                    setEditing({ ...editing, host: next, seen: "", confirmed: false })
-                  }
-                />
-                <TextField
-                  label="Port"
-                  inputMode="numeric"
-                  value={editing.port}
-                  onChange={(next) =>
-                    setEditing({ ...editing, port: next, seen: "", confirmed: false })
-                  }
-                />
-                <div>
-                  <Button
-                    variant="bordered"
-                    isDisabled={editing.host.trim() === ""}
-                    onPress={() => void check()}
-                  >
-                    Check the server
-                  </Button>
-                </div>
-                {editing.seen ? (
-                  <Checkbox
-                    label={`The server shows the fingerprint ${editing.seen}. This is my server: trust it.`}
-                    checked={editing.confirmed}
-                    onChange={(on) => setEditing({ ...editing, confirmed: on })}
-                  />
-                ) : editing.hostKey ? (
-                  <small>
-                    The saved fingerprint is <code>{editing.hostKey}</code>. Check the server again
-                    if it was changed on purpose.
-                  </small>
-                ) : (
-                  <small>
-                    Check the server first. Its fingerprint is shown here, and you confirm it is
-                    yours, so a different machine at the same address is never trusted.
-                  </small>
-                )}
-                <TextField
-                  label="User name"
-                  autoComplete="off"
-                  value={editing.username}
-                  onChange={(next) => setEditing({ ...editing, username: next })}
-                />
-                <SelectField
-                  native
-                  placeholderOption={null}
-                  label="Sign in with"
-                  value={editing.auth}
-                  onChange={(next) =>
-                    setEditing({ ...editing, auth: String(next) as "password" | "key" })
-                  }
-                  options={[
-                    { value: "password", label: "A password" },
-                    { value: "key", label: "A private key" },
-                  ]}
-                />
-                {editing.auth === "password" ? (
+            <form
+              className="oks-menu-add"
+              aria-label={editing.id ? "Change this place" : "Add a place"}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <TextField
+                label="Name"
+                value={editing.label}
+                onChange={(next) => setEditing({ ...editing, label: next })}
+              />
+              <SelectField
+                native
+                placeholderOption={null}
+                label="Kind"
+                value={editing.kind}
+                onChange={(next) => setEditing({ ...editing, kind: String(next) })}
+                options={[
+                  { value: "folder", label: "A folder on this computer" },
+                  { value: "zip", label: "A zip file" },
+                  { value: "sftp", label: "An SFTP server" },
+                  { value: "github", label: "GitHub Pages" },
+                  { value: "netlify", label: "Netlify" },
+                ]}
+              />
+              {editing.kind === "sftp" ? (
+                <>
                   <TextField
-                    type="password"
-                    label="Password"
-                    autoComplete="new-password"
-                    placeholder={keep(editing.has.password)}
-                    description={secretHint(
-                      editing.has.password,
-                      "It is saved sealed, and never shown again.",
-                    )}
-                    value={editing.password}
-                    onChange={(next) => setEditing({ ...editing, password: next })}
+                    label="Server address"
+                    placeholder="sftp.example.com"
+                    value={editing.host}
+                    onChange={(next) =>
+                      setEditing({ ...editing, host: next, seen: "", confirmed: false })
+                    }
                   />
-                ) : (
-                  <>
-                    <TextAreaField
-                      label="Private key"
-                      rows={4}
-                      placeholder={
-                        editing.has.privateKey
-                          ? "Leave empty to keep the saved one"
-                          : "-----BEGIN OPENSSH PRIVATE KEY-----"
-                      }
-                      value={editing.privateKey}
-                      onChange={(next) => setEditing({ ...editing, privateKey: next })}
+                  <TextField
+                    label="Port"
+                    inputMode="numeric"
+                    value={editing.port}
+                    onChange={(next) =>
+                      setEditing({ ...editing, port: next, seen: "", confirmed: false })
+                    }
+                  />
+                  <div>
+                    <Button
+                      variant="bordered"
+                      isDisabled={editing.host.trim() === ""}
+                      onPress={() => void check()}
+                    >
+                      Check the server
+                    </Button>
+                  </div>
+                  {editing.seen ? (
+                    <Checkbox
+                      label={`The server shows the fingerprint ${editing.seen}. This is my server: trust it.`}
+                      checked={editing.confirmed}
+                      onChange={(on) => setEditing({ ...editing, confirmed: on })}
                     />
+                  ) : editing.hostKey ? (
+                    <small>
+                      The saved fingerprint is <code>{editing.hostKey}</code>. Check the server
+                      again if it was changed on purpose.
+                    </small>
+                  ) : (
+                    <small>
+                      Check the server first. Its fingerprint is shown here, and you confirm it is
+                      yours, so a different machine at the same address is never trusted.
+                    </small>
+                  )}
+                  <TextField
+                    label="User name"
+                    autoComplete="off"
+                    value={editing.username}
+                    onChange={(next) => setEditing({ ...editing, username: next })}
+                  />
+                  <SelectField
+                    native
+                    placeholderOption={null}
+                    label="Sign in with"
+                    value={editing.auth}
+                    onChange={(next) =>
+                      setEditing({ ...editing, auth: String(next) as "password" | "key" })
+                    }
+                    options={[
+                      { value: "password", label: "A password" },
+                      { value: "key", label: "A private key" },
+                    ]}
+                  />
+                  {editing.auth === "password" ? (
                     <TextField
                       type="password"
-                      label="Passphrase of the key (if it has one)"
+                      label="Password"
                       autoComplete="new-password"
-                      placeholder={keep(editing.has.passphrase)}
-                      value={editing.passphrase}
-                      onChange={(next) => setEditing({ ...editing, passphrase: next })}
+                      placeholder={keep(editing.has.password)}
+                      description={secretHint(
+                        editing.has.password,
+                        "It is saved sealed, and never shown again.",
+                      )}
+                      value={editing.password}
+                      onChange={(next) => setEditing({ ...editing, password: next })}
                     />
-                  </>
-                )}
-              </>
-            ) : null}
-            {editing.kind === "github" || editing.kind === "netlify" ? (
-              <>
-                {editing.kind === "github" ? (
-                  <TextField
-                    label="Branch"
-                    description="The site is committed to this branch, which GitHub Pages serves (Settings, Pages in the repository)."
-                    value={editing.branch}
-                    onChange={(next) => setEditing({ ...editing, branch: next })}
-                  />
-                ) : null}
-                <TextField
-                  type="password"
-                  label="Token"
-                  autoComplete="new-password"
-                  placeholder={keep(editing.has.token)}
-                  description={secretHint(
-                    editing.has.token,
-                    editing.kind === "netlify"
-                      ? "A personal access token from your Netlify account. It is saved sealed, and never shown again."
-                      : "A fine-grained token that may write the contents of this repository. It is saved sealed, and never shown again.",
+                  ) : (
+                    <>
+                      <TextAreaField
+                        label="Private key"
+                        rows={4}
+                        placeholder={
+                          editing.has.privateKey
+                            ? "Leave empty to keep the saved one"
+                            : "-----BEGIN OPENSSH PRIVATE KEY-----"
+                        }
+                        value={editing.privateKey}
+                        onChange={(next) => setEditing({ ...editing, privateKey: next })}
+                      />
+                      <TextField
+                        type="password"
+                        label="Passphrase of the key (if it has one)"
+                        autoComplete="new-password"
+                        placeholder={keep(editing.has.passphrase)}
+                        value={editing.passphrase}
+                        onChange={(next) => setEditing({ ...editing, passphrase: next })}
+                      />
+                    </>
                   )}
-                  value={editing.token}
-                  onChange={(next) => setEditing({ ...editing, token: next })}
-                />
-              </>
-            ) : null}
-            <TextField
-              label={kindName(editing.kind)}
-              placeholder={
-                editing.kind === "zip"
-                  ? "site.zip"
-                  : editing.kind === "sftp"
-                    ? "/var/www/site or public_html"
+                </>
+              ) : null}
+              {editing.kind === "github" || editing.kind === "netlify" ? (
+                <>
+                  {editing.kind === "github" ? (
+                    <TextField
+                      label="Branch"
+                      description="The site is committed to this branch, which GitHub Pages serves (Settings, Pages in the repository)."
+                      value={editing.branch}
+                      onChange={(next) => setEditing({ ...editing, branch: next })}
+                    />
+                  ) : null}
+                  <TextField
+                    type="password"
+                    label="Token"
+                    autoComplete="new-password"
+                    placeholder={keep(editing.has.token)}
+                    description={secretHint(
+                      editing.has.token,
+                      editing.kind === "netlify"
+                        ? "A personal access token from your Netlify account. It is saved sealed, and never shown again."
+                        : "A fine-grained token that may write the contents of this repository. It is saved sealed, and never shown again.",
+                    )}
+                    value={editing.token}
+                    onChange={(next) => setEditing({ ...editing, token: next })}
+                  />
+                </>
+              ) : null}
+              <TextField
+                label={kindName(editing.kind)}
+                placeholder={
+                  editing.kind === "zip"
+                    ? "site.zip"
+                    : editing.kind === "sftp"
+                      ? "/var/www/site or public_html"
+                      : editing.kind === "github"
+                        ? "ada/my-site"
+                        : editing.kind === "netlify"
+                          ? "my-site.netlify.app"
+                          : "/var/www/site"
+                }
+                description={
+                  editing.kind === "zip"
+                    ? `The zip file is written in ${state.zipFolder}.`
                     : editing.kind === "github"
-                      ? "ada/my-site"
+                      ? "The site becomes one commit on the branch; visitors see the old site or the new one, never a mixture."
                       : editing.kind === "netlify"
-                        ? "my-site.netlify.app"
-                        : "/var/www/site"
-              }
-              description={
-                editing.kind === "zip"
-                  ? `The zip file is written in ${state.zipFolder}.`
-                  : editing.kind === "github"
-                    ? "The site becomes one commit on the branch; visitors see the old site or the new one, never a mixture."
-                    : editing.kind === "netlify"
-                      ? "The site is deployed in one step; visitors see the old site or the new one, never a mixture."
-                      : "Every file of the site is written here, and files that are no longer in the site are removed from it."
-              }
-              value={editing.path}
-              onChange={(next) => setEditing({ ...editing, path: next })}
-            />
-            <div className="oks-row-actions">
-              <Button type="submit" color="primary">
-                Save this place
-              </Button>
-              <Button variant="bordered" onPress={() => setEditing(null)}>
-                Cancel
-              </Button>
+                        ? "The site is deployed in one step; visitors see the old site or the new one, never a mixture."
+                        : "Every file of the site is written here, and files that are no longer in the site are removed from it."
+                }
+                value={editing.path}
+                onChange={(next) => setEditing({ ...editing, path: next })}
+              />
+              <div className="oks-row-actions">
+                <Button type="submit" color="primary">
+                  Save this place
+                </Button>
+                <Button variant="bordered" onPress={() => setEditing(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </SettingsCard>
+        ) : null}
+        <SettingsCard title="Last publish" line="What happened the last time, for each place.">
+          {done.length === 0 ? (
+            <p className="oks-set-empty">Nothing was published yet.</p>
+          ) : (
+            <div className="oks-set-list">
+              <ul aria-label="Last publish">
+                {done.map((t) => (
+                  <ListRow
+                    key={t.id}
+                    mark={state.last[t.id]!.ok ? MARKS.ok : MARKS.warn}
+                    tone={state.last[t.id]!.ok ? "success" : "danger"}
+                    name={`${t.label}, ${when(state.last[t.id]!.at)}`}
+                    line={state.last[t.id]!.message}
+                  />
+                ))}
+              </ul>
             </div>
-          </form>
-        </section>
-      ) : null}
-    </>
+          )}
+        </SettingsCard>
+        <SettingsCard title="Coming later" line="Planned for a later release.">
+          <div className="oks-set-later">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v6a8 3 0 0 0 16 0V6M4 12v6a8 3 0 0 0 16 0v-6" />
+            </svg>
+            <span className="oks-set-later-words">
+              <b>A backup on every Publish</b>
+              <span>The whole site saved first, and a copy kept in another place.</span>
+            </span>
+            <Chip size="sm" variant="soft">
+              Later
+            </Chip>
+          </div>
+        </SettingsCard>
+        <SettingsCard title="Technical details" line="For the person who looks after the server.">
+          <div className="oks-set-list">
+            <ul aria-label="Technical details">
+              <ListRow
+                mark={MARKS.terminal}
+                name="Make the site files by hand"
+                line={
+                  <>
+                    Run <code>oks export</code> in the site&apos;s folder. The files are read from{" "}
+                    <code>{state.exportFolder}</code>.
+                  </>
+                }
+              />
+            </ul>
+          </div>
+        </SettingsCard>
+      </div>
+    </SettingsFrame>
   );
 }

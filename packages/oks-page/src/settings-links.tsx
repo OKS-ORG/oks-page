@@ -18,9 +18,8 @@ const screen = (key: string, label: string, path = `settings/${key}`): Screen =>
   href: `/admin/${path}`,
 });
 
-// The approved groups (Settings, 10 December 2026). Screens of the approved list that are not built yet (Activity log)
-// join when they are; the screens the old Tools menu
-// held are here so that each stays one click away.
+// The approved groups, exactly as the approved list draws them (Settings boards, 10 December 2026). The Activity log
+// joins Safety when it is built.
 const GROUPS: { title: string; screens: Screen[] }[] = [
   {
     title: "Website",
@@ -31,8 +30,6 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
       screen("languages", "Languages"),
       screen("domains", "Domains"),
       screen("admin-look", "Admin look"),
-      screen("seo", "Search engines", "settings/search-engines"),
-      screen("redirects", "Redirects"),
     ],
   },
   {
@@ -47,8 +44,6 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
     screens: [
       screen("features", "Turn features on or off"),
       screen("content-types", "Content types"),
-      screen("media", "Media"),
-      screen("screens", "Screen sizes"),
     ],
   },
   {
@@ -56,14 +51,12 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
     screens: [
       screen("connector", "Connected services", "tools/connector"),
       screen("search", "Site search", "tools/search"),
-      screen("publish", "Publish", "tools/publish"),
     ],
   },
   {
     title: "Safety",
     screens: [
       screen("privacy", "Privacy"),
-      screen("privacy-requests", "Privacy requests", "tools/privacy"),
       screen("security", "Security"),
       screen("backups", "Backups", "tools/backups"),
     ],
@@ -73,15 +66,73 @@ const GROUPS: { title: string; screens: Screen[] }[] = [
     screens: [
       screen("updates", "Updates", "tools/updates"),
       screen("health", "Website health", "tools/health"),
-      screen("maintenance", "Maintenance"),
-      screen("branding", "Branding"),
-      screen("licences", "Licence keys"),
-      screen("collect", "Client content", "tools/collect"),
-      screen("handoff", "Handoff", "tools/handoff"),
       screen("import", "Import and export", "tools/import"),
       screen("advanced", "Advanced"),
     ],
   },
+];
+
+/**
+ * The less common settings (the boards: Advanced › More settings, and the screens a board opens from another one). They
+ * are not in the list: each opens as a page of its own, with a small trail above its title back to where it is listed.
+ * "Find a setting" still finds them.
+ */
+export interface MoreScreen extends Screen {
+  /** The line under the title, and in Advanced › More settings. */
+  line: string;
+  /** The screen it is listed on. */
+  parent: string;
+}
+const more = (
+  key: string,
+  label: string,
+  line: string,
+  parent: string,
+  path = `settings/${key}`,
+): MoreScreen => ({ ...screen(key, label, path), line, parent });
+
+export const MORE: MoreScreen[] = [
+  more("media", "Media", "What may be uploaded, and what is kept from photos.", "advanced"),
+  more(
+    "seo",
+    "Search engines",
+    "Whether search engines may list your site.",
+    "advanced",
+    "settings/search-engines",
+  ),
+  more("redirects", "Redirects", "Old links keep working after an address changes.", "advanced"),
+  more("screens", "Screen sizes", "Screen sizes for the layout editor.", "advanced"),
+  more("maintenance", "Maintenance", "The page visitors see while the site is closed.", "advanced"),
+  more(
+    "publish",
+    "Publish as plain files",
+    "Send your site as plain files to a folder, a zip file, a server, GitHub Pages or Netlify. Only the files that changed are sent.",
+    "advanced",
+    "tools/publish",
+  ),
+  more("licences", "Licence keys", "Keys for paid plugins and themes.", "advanced"),
+  more("branding", "Branding", "What the admin calls itself, for agencies.", "advanced"),
+  more(
+    "privacy-requests",
+    "Privacy requests",
+    "Visitors who asked to see or delete their data, and your answers.",
+    "privacy",
+    "tools/privacy",
+  ),
+  more(
+    "collect",
+    "Client content",
+    "Give a client a link where they can send you text and pictures for a page, with no account. Nothing is published by itself.",
+    "connector",
+    "tools/collect",
+  ),
+  more(
+    "handoff",
+    "Handoff",
+    "Go through this list before you give the site to its owner. Tick an item when it is really done; the site only tells you what it can see.",
+    "connector",
+    "tools/handoff",
+  ),
 ];
 
 /** The small icon of each line, in the shapes of the approved design (Settings, 10 December 2026). */
@@ -133,8 +184,8 @@ const ICONS: Record<string, string> = {
   advanced: "M7 8l-4 4l4 4M17 8l4 4l-4 4M14 4l-4 16",
 };
 
-/** Every settings screen, in the order of the list. */
-const ALL: Screen[] = GROUPS.flatMap((g) => g.screens);
+/** Every settings screen, in the order of the list, then the less common ones ("Find a setting" finds them all). */
+const ALL: Screen[] = [...GROUPS.flatMap((g) => g.screens), ...MORE];
 
 /** The name of a settings screen ("General"). */
 export function settingsLabel(key: string): string {
@@ -163,10 +214,16 @@ export function SettingsLinks({ current, filter = "" }: { current: string; filte
   const [open, setOpen] = useState(false);
   const listId = useId();
   const found = filter.trim() ? matching(filter) : null;
-  const groups = GROUPS.map((g) => ({
-    ...g,
-    screens: found ? g.screens.filter((s) => found.includes(s)) : g.screens,
-  })).filter((g) => g.screens.length > 0);
+  const groups = [
+    ...GROUPS,
+    // Found by their name, the less common screens show too, under "More settings".
+    ...(found ? [{ title: "More settings", screens: MORE as Screen[] }] : []),
+  ]
+    .map((g) => ({
+      ...g,
+      screens: found ? g.screens.filter((s) => found.includes(s)) : g.screens,
+    }))
+    .filter((g) => g.screens.length > 0);
   const item = (s: Screen) => (
     <li key={s.key}>
       <a href={s.href} {...(s.key === current ? { "aria-current": "page" as const } : {})}>
@@ -234,15 +291,36 @@ const SEARCH_ICON = (
 export function SettingsFrame({
   current,
   trail,
+  actions,
   children,
 }: {
   current: string;
   /** A trail above the title, for a screen under another one (Email › Email texts). */
   trail?: { label: string; href?: string }[];
+  /** For a less common screen (a page of its own): the buttons beside its title, such as Publish now. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const [find, setFind] = useState("");
   const move = useAdminMove();
+  const own = MORE.find((s) => s.key === current);
+  if (own) {
+    const parent = ALL.find((s) => s.key === own.parent);
+    // A page of its own, as the boards draw it: the trail back to where it is listed, its own title and line.
+    return (
+      <AdminFrame
+        title={own.label}
+        subtitle={own.line}
+        breadcrumbs={[
+          { label: "Settings", href: "/admin/settings/general" },
+          ...(parent ? [{ label: parent.label, href: parent.href }] : []),
+        ]}
+        {...(actions ? { actions } : {})}
+      >
+        <div className="oks-settings-own">{children}</div>
+      </AdminFrame>
+    );
+  }
   const findBox = (
     <form
       role="search"

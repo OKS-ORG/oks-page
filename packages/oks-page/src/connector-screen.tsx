@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAdminMove } from "./admin-navigation";
 import { request } from "./admin-request";
-import { ListRow, SettingsCard } from "./settings-rows";
+import { MORE } from "./settings-links";
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const icon = (d: string) => (
@@ -167,6 +168,28 @@ export function ConnectorScreen({
         </p>
       </SettingsCard>
 
+      <SettingsCard
+        title="Working with clients"
+        line="For agencies and freelancers who build the site for someone else."
+      >
+        <div className="oks-set-list">
+          <ul aria-label="Working with clients">
+            {MORE.filter((m) => m.parent === "connector").map((m) => (
+              <ListRow
+                key={m.key}
+                mark={m.key === "collect" ? MARKS.link : MARKS.list}
+                name={<a href={m.href}>{m.label}</a>}
+                line={
+                  m.key === "collect"
+                    ? "A link where a client sends text and pictures, with no account."
+                    : "The checklist before you give the site to its owner."
+                }
+                end={<span className="oks-set-go">{MARKS.arrow}</span>}
+              />
+            ))}
+          </ul>
+        </div>
+      </SettingsCard>
       <SettingsCard title="More services" line="Other services you can connect.">
         <div className="oks-set-later">
           {icon(PLUG)}

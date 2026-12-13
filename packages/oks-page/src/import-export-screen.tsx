@@ -1,11 +1,12 @@
 "use client";
-// Tools > Import and export (its board): a full copy of the site in one file, content brought in from other files, and a
-// report of the last import. Each kind of import asks for its file in a window.
+// Settings › Import and export (settings-import-export.html): a full copy of the site in one file, content brought in
+// from other files, and the report of the last import. Each kind of import asks for its file in a window.
 import { Modal } from "@oks-page/admin";
 import type { ImportReport } from "@oks-page/core";
 import { Alert, Button, Checkbox, Chip, FileField, SelectField } from "oks-ui";
 import { useState } from "react";
 import { request } from "./admin-request";
+import { ListRow, MARKS, SettingsCard } from "./settings-rows";
 import {
   bundleCard,
   filesCard,
@@ -129,84 +130,131 @@ export function ImportExportScreen({
     </ul>
   );
 
+  const choose: Record<Kind, { name: string; line: string; button: string; label: string }> = {
+    bundle: {
+      name: "An oks.page file",
+      line: "Replaces what is on this site now. Asks first.",
+      button: "Choose file",
+      label: "Choose an oks.page file",
+    },
+    markdown: {
+      name: "Markdown files",
+      line: "Added as pages or posts. Nothing is replaced.",
+      button: "Choose files",
+      label: "Choose Markdown files",
+    },
+    html: {
+      name: "HTML files",
+      line: "Added as pages or posts. Nothing is replaced.",
+      button: "Choose files",
+      label: "Choose HTML files",
+    },
+  };
   return (
     <div className="oks-set-form oks-exchange">
-      <div className="oks-exchange-pair">
-        {mayExport ? (
-          <section className="oks-exchange-card" aria-labelledby="export-title">
-            <h2 id="export-title">Export your site</h2>
-            <p>
-              Pages, posts, menus, settings and media in one file. Passwords and keys are never
-              included; people, comments and plugins stay with this site.
-            </p>
-            <div>
-              <Button variant="bordered" href="/api/admin/bundle">
-                Export everything
+      {mayExport ? (
+        <SettingsCard
+          title="Export your site"
+          line="A full copy of your site in one file, to move it or keep it."
+        >
+          <div className="oks-set-list">
+            <ul aria-label="Export">
+              <ListRow
+                mark={MARKS.download}
+                name="Everything on your site, in one file"
+                line="Pages, posts, menus, settings and media. Passwords and keys are never in it."
+                end={
+                  <Button
+                    variant="bordered"
+                    size="sm"
+                    href="/api/admin/bundle"
+                    aria-label="Download everything"
+                  >
+                    Download
+                  </Button>
+                }
+              />
+            </ul>
+          </div>
+        </SettingsCard>
+      ) : null}
+      {kinds.length > 0 ? (
+        <SettingsCard title="Import" line="Bring content in from a file.">
+          <div className="oks-set-list">
+            <ul aria-label="Import">
+              {kinds.map((kind) => (
+                <ListRow
+                  key={kind}
+                  mark={kind === "bundle" ? MARKS.box : MARKS.file}
+                  name={choose[kind].name}
+                  line={choose[kind].line}
+                  end={
+                    <Button
+                      variant="bordered"
+                      size="sm"
+                      aria-label={choose[kind].label}
+                      onPress={() => ask(kind)}
+                    >
+                      {choose[kind].button}
+                    </Button>
+                  }
+                />
+              ))}
+            </ul>
+          </div>
+        </SettingsCard>
+      ) : null}
+      <SettingsCard title="Last import" line="What happened the last time.">
+        {card ? (
+          <section className="oks-exchange-report" aria-labelledby="report-title">
+            <div className="oks-exchange-head">
+              <div>
+                <h3 id="report-title">{card.title}</h3>
+                <p role="status">{card.from}</p>
+              </div>
+              <Button variant="bordered" size="sm" onPress={() => download(card)}>
+                Download the report
               </Button>
             </div>
-          </section>
-        ) : null}
-        {kinds.length > 0 ? (
-          <section className="oks-exchange-card" aria-labelledby="import-title">
-            <h2 id="import-title">Import</h2>
-            <p>From an oks.page file, Markdown files or HTML.</p>
-            <div className="oks-exchange-kinds">
-              {kinds.map((kind) => (
-                <Button key={kind} variant="bordered" onPress={() => ask(kind)}>
-                  {KINDS[kind].button}
-                </Button>
+            <dl className="oks-exchange-figures">
+              {card.figures.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
               ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
-      {card ? (
-        <section className="oks-exchange-report" aria-labelledby="report-title">
-          <div className="oks-exchange-head">
-            <div>
-              <h2 id="report-title">{card.title}</h2>
-              <p role="status">{card.from}</p>
-            </div>
-            <Button variant="bordered" onPress={() => download(card)}>
-              Download the report
-            </Button>
-          </div>
-          <dl className="oks-exchange-figures">
-            {card.figures.map((f) => (
-              <div key={f.label}>
-                <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
+            </dl>
+            {card.fixed.length + card.needs.length > 0 ? (
+              <div className="oks-exchange-lines">
+                {card.fixed.length > 0 ? (
+                  <div>
+                    <h4>
+                      <Chip size="sm" variant="soft" color="success">
+                        Fixed {card.fixed.length}
+                      </Chip>{" "}
+                      Made safe or tidied
+                    </h4>
+                    {lines(card.fixed)}
+                  </div>
+                ) : null}
+                {card.needs.length > 0 ? (
+                  <div>
+                    <h4>
+                      <Chip size="sm" variant="soft" color="warning">
+                        {card.needs.length}
+                      </Chip>{" "}
+                      Needs you
+                    </h4>
+                    {lines(card.needs)}
+                  </div>
+                ) : null}
               </div>
-            ))}
-          </dl>
-          {card.fixed.length + card.needs.length > 0 ? (
-            <div className="oks-exchange-lines">
-              {card.fixed.length > 0 ? (
-                <div>
-                  <h3>
-                    <Chip size="sm" variant="soft" color="success">
-                      Fixed {card.fixed.length}
-                    </Chip>{" "}
-                    Made safe or tidied
-                  </h3>
-                  {lines(card.fixed)}
-                </div>
-              ) : null}
-              {card.needs.length > 0 ? (
-                <div>
-                  <h3>
-                    <Chip size="sm" variant="soft" color="warning">
-                      {card.needs.length}
-                    </Chip>{" "}
-                    Needs you
-                  </h3>
-                  {lines(card.needs)}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+            ) : null}
+          </section>
+        ) : (
+          <p className="oks-set-empty">The report of an import shows here as soon as it is done.</p>
+        )}
+      </SettingsCard>
       {asking ? (
         <Modal
           isOpen

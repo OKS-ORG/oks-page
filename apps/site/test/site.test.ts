@@ -2805,9 +2805,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
 
     // The screen lists them and adds one by hand.
     await page.goto(site.base + "/admin/settings/redirects");
-    await page
-      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Redirects" })
-      .waitFor();
+    await page.getByRole("heading", { name: "Redirects", level: 1 }).waitFor();
     await page.getByRole("cell", { name: "/blog/old-name", exact: true }).waitFor();
     await interactive(page);
     await page.evaluate(() => Object.assign(window, { stayed: true }));
@@ -4361,11 +4359,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await db.run("alter table redirects_away rename to redirects");
     }
     await page.getByRole("button", { name: "Try again" }).click();
-    // Redirects is a Settings screen: the Settings title, Redirects marked in the list.
-    await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
-    await page
-      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Redirects" })
-      .waitFor();
+    // Redirects is a page of its own under Settings › Advanced.
+    await page.getByRole("heading", { name: "Redirects", level: 1 }).waitFor();
     // The tab is named after the screen again.
     await expect.poll(() => page.title(), { timeout: 5000 }).toMatch(/^Redirects/);
     await page.close();
@@ -5370,12 +5365,10 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const pdf = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(1_500_000)]);
     const page = await ownerPage();
     try {
-      // Reached through Settings (the Media board has no button for it).
-      await page.goto(site.base + "/admin/settings/general");
-      await page.getByRole("link", { name: "Media", exact: true }).last().click();
-      await page
-        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Media" })
-        .waitFor();
+      // Reached through Settings › Advanced › More settings (the Media board has no button for it).
+      await page.goto(site.base + "/admin/settings/advanced");
+      await page.getByRole("main").getByRole("link", { name: "Media", exact: true }).click();
+      await page.getByRole("heading", { name: "Media", level: 1 }).waitFor();
       await interactive(page);
       expect(await page.getByRole("textbox", { name: /Biggest file/ }).inputValue()).toBe("25");
       await page.getByRole("textbox", { name: /Biggest file/ }).fill("0");
@@ -6368,9 +6361,7 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     const page = await signedIn(owner);
     // The settings screen: the owner turns it on with a message.
     await page.goto(site.base + "/admin/settings/maintenance");
-    await page
-      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Maintenance" })
-      .waitFor();
+    await page.getByRole("heading", { name: "Maintenance", level: 1 }).waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -6592,9 +6583,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
 
     // The settings screen: closed to search engines.
     await page.goto(site.base + "/admin/settings/search-engines");
-    await page
-      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Search engines" })
-      .waitFor();
+    await page.getByRole("heading", { name: "Search engines", level: 1 }).waitFor();
     await noMotion(page);
     await page.addScriptTag({ content: axe.source });
     const result = await page.evaluate(() =>
@@ -12732,7 +12721,7 @@ describe.skipIf(!findBrowser())(
 
         // The tool is in the Settings list. The address is found whatever its capitals.
         await page.goto(site.base + "/admin");
-        await openSettings(page, "Privacy requests");
+        await page.goto(site.base + "/admin/tools/privacy");
         await page.getByRole("heading", { name: "Privacy requests", level: 1 }).waitFor();
         await page.getByLabel("Email address").fill("  ANNA.privacy@example.com ");
         await page.getByRole("button", { name: "Find", exact: true }).click();
@@ -12982,25 +12971,43 @@ describe.skipIf(!findBrowser())(
       await page.getByText("Download is saved.").waitFor();
 
       // Publish to the folder: every file is sent, and the page says what was done.
-      const live = page.getByRole("row", { name: /Live folder/ });
+      const live = page
+        .getByRole("list", { name: "Places to publish to" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText("Live folder", { exact: true }) });
       await live.getByRole("button", { name: "Publish now" }).click();
-      await live.getByText(/Published: 3 files sent, 0 removed\./).waitFor({ timeout: 30_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 3 files sent, 0 removed\./)
+        .waitFor({ timeout: 30_000 });
       expect(readFileSync(join(liveDir, "about/index.html"), "utf8")).toBe("<p>about</p>");
       // Nothing changed: nothing is sent.
       await live.getByRole("button", { name: "Publish now" }).click();
-      await live.getByText(/Nothing changed/).waitFor({ timeout: 30_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Nothing changed/)
+        .waitFor({ timeout: 30_000 });
       // One file changed, one added and one gone: three steps.
       writeExport({ "index.html": "<p>home 2</p>", "news/index.html": "<p>news</p>" });
       rmSync(join(exportDir, "style.css"));
       await live.getByRole("button", { name: "Publish now" }).click();
-      await live.getByText(/Published: 2 files sent, 1 removed\./).waitFor({ timeout: 30_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 2 files sent, 1 removed\./)
+        .waitFor({ timeout: 30_000 });
       expect(readFileSync(join(liveDir, "index.html"), "utf8")).toBe("<p>home 2</p>");
       expect(existsSync(join(liveDir, "style.css"))).toBe(false);
 
       // The zip file is written in the folder the server keeps for zip files, whole.
-      const zip = page.getByRole("row", { name: /Download/ });
+      const zip = page
+        .getByRole("list", { name: "Places to publish to" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText("Download", { exact: true }) });
       await zip.getByRole("button", { name: "Publish now" }).click();
-      await zip.getByText(/Published: 3 files sent/).waitFor({ timeout: 30_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 3 files sent/)
+        .waitFor({ timeout: 30_000 });
       expect(readFileSync(join(zipDir, "site.zip")).subarray(0, 2).toString()).toBe("PK");
 
       // A place can be removed, and the list says so after a reload.
@@ -13052,21 +13059,28 @@ describe.skipIf(!findBrowser())(
       expect(stored).toContain("v1:");
 
       // Publish: the files arrive on the server, whole.
-      const row = page.getByRole("row", { name: /Client SFTP/ });
+      const row = page
+        .getByRole("list", { name: "Places to publish to" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText("Client SFTP", { exact: true }) });
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row.getByText(/Published: 2 files sent, 0 removed\./).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 2 files sent, 0 removed\./)
+        .waitFor({ timeout: 60_000 });
       expect(sftp.text("/var/www/site/about/index.html")).toBe("<p>about</p>");
       expect([...sftp.files.keys()].filter((f) => f.endsWith(".oks-part"))).toEqual([]);
 
       // A wrong password is a plain sentence, and nothing changes on the server.
       const before = sftp.files.size;
-      await row.getByRole("button", { name: "Edit" }).click();
+      await row.getByRole("button", { name: "Change" }).click();
       await page.getByLabel("Password", { exact: true }).fill("not the password");
       await page.getByRole("button", { name: "Save this place" }).click();
       await page.getByText("Client SFTP is saved.").waitFor();
       writeFileSync(join(exportDir, "index.html"), "<p>home 2</p>");
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row
+      await page
+        .getByRole("list", { name: "Last publish" })
         .getByText(/refused the user name, the password or the key/)
         .waitFor({ timeout: 60_000 });
       expect(sftp.files.size).toBe(before);
@@ -13105,22 +13119,31 @@ describe.skipIf(!findBrowser())(
       );
       expect(stored).not.toContain(TEST_GITHUB_TOKEN);
 
-      const row = page.getByRole("row", { name: /Pages/ });
+      const row = page
+        .getByRole("list", { name: "Places to publish to" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText("Pages", { exact: true }) });
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row.getByText(/Published: 2 files sent, 0 removed\./).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 2 files sent, 0 removed\./)
+        .waitFor({ timeout: 60_000 });
       const files = github.files("gh-pages")!;
       expect(files.get("about/index.html")).toBe("<p>about</p>");
       expect(files.has(".nojekyll")).toBe(true);
       expect(github.commits("gh-pages")).toBe(1);
 
       // A wrong token is a plain sentence, and the branch stays as it was.
-      await row.getByRole("button", { name: "Edit" }).click();
+      await row.getByRole("button", { name: "Change" }).click();
       await page.getByLabel("Token", { exact: true }).fill("not the token");
       await page.getByRole("button", { name: "Save this place" }).click();
       await page.getByText("Pages is saved.").waitFor();
       writeFileSync(join(exportDir, "index.html"), "<p>home 2</p>");
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row.getByText(/GitHub refused the token/).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/GitHub refused the token/)
+        .waitFor({ timeout: 60_000 });
       expect(github.files("gh-pages")!.get("index.html")).toBe("<p>home</p>");
       expect(github.commits("gh-pages")).toBe(1);
 
@@ -13156,19 +13179,28 @@ describe.skipIf(!findBrowser())(
         JSON.stringify(await db.run("select value from settings where key = 'publish-targets'")),
       ).not.toContain(TEST_NETLIFY_TOKEN);
 
-      const row = page.getByRole("row", { name: /On Netlify/ });
+      const row = page
+        .getByRole("list", { name: "Places to publish to" })
+        .getByRole("listitem")
+        .filter({ has: page.getByText("On Netlify", { exact: true }) });
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row.getByText(/Published: 2 files sent, 0 removed\./).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Published: 2 files sent, 0 removed\./)
+        .waitFor({ timeout: 60_000 });
       expect(netlify.live().get("about/index.html")).toBe("<p>about</p>");
 
       // A wrong token is a plain sentence, and the live site stays.
-      await row.getByRole("button", { name: "Edit" }).click();
+      await row.getByRole("button", { name: "Change" }).click();
       await page.getByLabel("Token", { exact: true }).fill("not the token");
       await page.getByRole("button", { name: "Save this place" }).click();
       await page.getByText("On Netlify is saved.").waitFor();
       writeFileSync(join(exportDir, "index.html"), "<p>home 2</p>");
       await row.getByRole("button", { name: "Publish now" }).click();
-      await row.getByText(/Netlify refused the token/).waitFor({ timeout: 60_000 });
+      await page
+        .getByRole("list", { name: "Last publish" })
+        .getByText(/Netlify refused the token/)
+        .waitFor({ timeout: 60_000 });
       expect(netlify.live().get("index.html")).toBe("<p>home</p>");
 
       await row.getByRole("button", { name: "Remove" }).click();
@@ -13699,9 +13731,7 @@ describe.skipIf(!findBrowser())(
     test("LIC-01: Settings > Licence keys: a signed key is added and listed, a forged one is refused, an ended key keeps working, a key can be removed, and an editor has no access", async () => {
       const page = await signedIn(owner);
       await page.goto(site.base + "/admin/settings/licences");
-      await page
-        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Licence keys" })
-        .waitFor();
+      await page.getByRole("heading", { name: "Licence keys", level: 1 }).waitFor();
       await page.getByText("No keys yet.").waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await interactive(page);
@@ -16825,7 +16855,7 @@ describe.skipIf(!findBrowser())(
       expect(home).toMatch(/<link rel="icon" href="[^"]+" type="image\/png"/);
       expect(await (await fetch(site.base + "/about")).text()).toMatch(/<link rel="icon"/);
 
-      // Advanced: maintenance lives here, and the saved copies can be cleared.
+      // Advanced: the saved copies can be cleared (maintenance has its own page, under More settings).
       await page.goto(site.base + "/admin/settings/general");
       await page
         .getByRole("navigation", { name: "Settings groups" })
@@ -16834,7 +16864,7 @@ describe.skipIf(!findBrowser())(
       await page
         .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Advanced" })
         .waitFor();
-      await page.getByRole("heading", { name: "Maintenance mode" }).waitFor();
+      await page.getByRole("link", { name: "Maintenance", exact: true }).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await page.getByText("Not cleared by hand yet.").waitFor();
       await page.getByRole("button", { name: "Clear saved copies" }).click();
@@ -17714,6 +17744,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners.goto(site.base + "/admin/tools/collect");
     await owners.getByRole("heading", { name: "Client content", level: 1 }).waitFor();
     expect(await axeViolations(owners)).toEqual([]);
+    await owners.getByRole("button", { name: "Make a link" }).click();
     await owners.getByLabel(/What is it for/).fill("Photos for the About page");
     await owners.getByLabel(/A note for the client/).fill("Send two photos of the garden.");
     await owners.getByRole("button", { name: "Make the link" }).click();
@@ -17906,7 +17937,12 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     await owners
       .getByRole("heading", { name: "Changes by clients to live pages", level: 2 })
       .waitFor();
-    await owners.getByText(/Our garden.* by Eli on/).waitFor();
+    await owners
+      .getByRole("list", { name: "Changes by clients" })
+      .getByRole("listitem")
+      .filter({ hasText: "Our garden" })
+      .getByText(/^by Eli on/)
+      .waitFor();
     expect(await axeViolations(owners)).toEqual([]);
     const link = owners.getByRole("link", {
       name: /See what changed and put the earlier version back/,
@@ -17914,7 +17950,8 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const href = (await link.getAttribute("href"))!;
     expect(href).toMatch(/^\/admin\/restore\/[A-Za-z0-9_-]{40,}$/);
     // The notice can be turned off and on.
-    await tickBox(owners.getByLabel(/Email me when a client changes a live page/), false);
+    await interactive(owners);
+    await owners.getByText("Email me about client changes", { exact: true }).click();
     await expect
       .poll(async () =>
         String(
@@ -17924,7 +17961,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
         ),
       )
       .toContain("false");
-    await tickBox(owners.getByLabel(/Email me when a client changes a live page/), true);
+    await owners.getByText("Email me about client changes", { exact: true }).click();
 
     // A client cannot use the link; the owner sees what changed and nothing changes by looking.
     await eli.goto(site.base + href);
@@ -19114,9 +19151,7 @@ describe.skipIf(!findBrowser())(
 
       // The name is free, in the screen and in the admin.
       await page.goto(site.base + "/admin/settings/branding");
-      await page
-        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Branding" })
-        .waitFor();
+      await page.getByRole("heading", { name: "Branding", level: 1 }).waitFor();
       await page.getByText("These need an Agency licence key").waitFor();
       expect(await page.getByLabel(/^Footer line/).isDisabled()).toBe(true);
       // Settings › Admin look: the team's look is the Agency tier's, so its choices are shown locked.
@@ -20117,11 +20152,11 @@ describe.skipIf(!findBrowser())("import and export", { timeout: 150_000 }, () =>
 
     const [file] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Export everything" }).click(),
+      page.getByRole("link", { name: "Download everything" }).click(),
     ]);
     expect(file.suggestedFilename()).toMatch(/\.tgz$/);
 
-    await page.getByRole("button", { name: "HTML", exact: true }).click();
+    await page.getByRole("button", { name: "Choose HTML files" }).click();
     const window_ = page.getByRole("dialog");
     await window_.getByRole("button", { name: "Import", exact: true }).click();
     await window_.getByText("Choose a file first.").waitFor();

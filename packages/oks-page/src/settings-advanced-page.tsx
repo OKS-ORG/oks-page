@@ -1,6 +1,6 @@
-// Settings > Advanced (design batch 5): maintenance mode and the saved copies of pages. For a signed-in member who may manage
-// the settings.
-import { isSetupDone, loadMaintenanceSettings } from "@oks-page/core";
+// Settings › Advanced (settings-advanced.html): the saved copies of pages and the less common settings. For a signed-in
+// member who may manage the settings. Maintenance has its own page (and General's "Is your site open?").
+import { isSetupDone } from "@oks-page/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -10,7 +10,6 @@ import { getRunner } from "./db";
 import { SettingsFrame } from "./settings-links";
 import { AdvancedSettingsScreen } from "./advanced-settings-screen";
 import { COPIES_CLEARED_KEY } from "./api-settings-advanced";
-import { MaintenanceSettingsFormScreen } from "./maintenance-settings-form";
 
 export const metadata: Metadata = { title: "Advanced settings", robots: { index: false } };
 
@@ -32,11 +31,7 @@ export default async function AdvancedSettingsPage() {
   } | null;
   return (
     <SettingsFrame current="advanced">
-      <MaintenanceSettingsFormScreen
-        initial={await loadMaintenanceSettings(getRunner(), member.siteId)}
-      >
-        <AdvancedSettingsScreen lastCleared={cleared ?? null} />
-      </MaintenanceSettingsFormScreen>
+      <AdvancedSettingsScreen lastCleared={cleared ?? null} />
     </SettingsFrame>
   );
 }

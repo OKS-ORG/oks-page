@@ -5,11 +5,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { actorOf } from "./admin-actor";
-import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { CollectScreen } from "./collect-screen";
 import { getRunner } from "./db";
-import { SettingsLinks } from "./settings-links";
 
 export const metadata: Metadata = { title: "Client content", robots: { index: false } };
 
@@ -23,14 +21,5 @@ export default async function ToolsCollectPage() {
   if (!actor.can("settings.manage")) redirect("/admin");
   const links = await listCollectLinks(runner, actor, member.siteId);
   const inbox = await listInbox(runner, actor, member.siteId);
-  return (
-    <AdminFrame
-      title="Client content"
-      breadcrumbs={[{ label: "Settings" }, { label: "Client content" }]}
-      ownHead
-    >
-      <SettingsLinks current="collect" />
-      <CollectScreen links={links} inbox={inbox} />
-    </AdminFrame>
-  );
+  return <CollectScreen links={links} inbox={inbox} />;
 }
