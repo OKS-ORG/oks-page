@@ -8,45 +8,162 @@ import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 import { qrOf } from "./qr";
 
-/** The board's five steps: Your site, Account, Look, Content, Done. */
+/** The board's five steps: Your site, Your account, Admin look, Content, Done. */
 export const WIZARD_STEPS = 5;
 
+const STEPS: [string, string][] = [
+  ["Your site", "Name and language"],
+  ["Your account", "How you sign in"],
+  ["Admin look", "How your dashboard looks"],
+  ["Content", "Sample pages or empty"],
+  ["Done", "Your next steps"],
+];
+
+const TICK = "M5 12.5l4.5 4.5L19 7.5";
+
+/**
+ * The frame every step is drawn in (setup-*.html): the steps on the left, with what was answered under each finished one,
+ * the step's own words in the middle, and its preview or help on the right.
+ */
 export function WizardFrame({
   step,
   title,
   line,
-  wide = false,
+  answered = [],
+  aside,
+  asideLabel = "Preview",
+  top,
   children,
 }: {
   /** Counted from 1. */
   step: number;
   title: string;
-  line: string;
-  /** The scan and the look need more room than a form of fields. */
-  wide?: boolean;
+  line: ReactNode;
+  /** What was answered on each finished step, shown under its name. */
+  answered?: string[];
+  /** The preview or the help beside the step. */
+  aside?: ReactNode;
+  /** The name of the right side for screen readers. */
+  asideLabel?: string;
+  /** Drawn above the kicker, as the tick of the last step. */
+  top?: ReactNode;
   children: ReactNode;
 }) {
-  const place = "Step " + step + " of " + WIZARD_STEPS;
   return (
-    <div className="oks-wizard" data-wide={wide}>
-      <div className="oks-wizard-bar" role="img" aria-label={place}>
-        {Array.from({ length: WIZARD_STEPS }, (_, i) => (
-          <span key={i} data-on={i < step} />
-        ))}
-      </div>
-      <div className="oks-wizard-card">
-        <p className="oks-wizard-kicker">{place}</p>
+    <div className="oks-wz" data-aside={aside ? "true" : "false"}>
+      <nav className="oks-wz-steps" aria-label="Setup steps">
+        <ol>
+          {STEPS.map(([name, note], i) => {
+            const n = i + 1;
+            const state = n < step ? "done" : n === step ? "now" : "later";
+            return (
+              <li key={name} data-state={state} aria-current={state === "now" ? "step" : undefined}>
+                <span className="oks-wz-dot" aria-hidden="true">
+                  {state === "done" ? (
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d={TICK} />
+                    </svg>
+                  ) : (
+                    n
+                  )}
+                </span>
+                <span className="oks-wz-step-text">
+                  <span className="oks-wz-step-name">{name}</span>
+                  <span className="oks-wz-step-note">
+                    {state === "done" ? (answered[i] ?? note) : note}
+                  </span>
+                  {state === "done" ? <span className="oks-sr-only"> (done)</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      <div className="oks-wz-main">
+        {top}
+        <p className="oks-wz-kicker">{"Step " + step + " of " + WIZARD_STEPS}</p>
         <h1>{title}</h1>
-        <p className="oks-wizard-line">{line}</p>
+        <p className="oks-wz-line">{line}</p>
         {children}
+      </div>
+      {aside ? (
+        <aside className="oks-wz-aside" aria-label={asideLabel}>
+          {aside}
+        </aside>
+      ) : null}
+    </div>
+  );
+}
+
+/** The bar at the bottom: Back (or nothing), where the person is, and the way on. */
+export function WizardFoot({
+  step,
+  back,
+  children,
+}: {
+  step: number;
+  back?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="oks-wz-foot">
+      <div className="oks-wz-foot-in">
+        <div className="oks-wz-foot-start">{back}</div>
+        <p className="oks-wz-count" aria-hidden="true">
+          <b>{step}</b> of {WIZARD_STEPS}
+        </p>
+        <div className="oks-wz-foot-end">{children}</div>
       </div>
     </div>
   );
 }
 
-/** Back (or nothing) at the start, the main button at the end, under a line. */
-export function WizardFoot({ children }: { children: ReactNode }) {
-  return <div className="oks-wizard-foot">{children}</div>;
+/** An arrow after the words of the main button. */
+export const Onward = () => (
+  <svg
+    viewBox="0 0 24 24"
+    width="16"
+    height="16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M5 12h14 M13 6l6 6-6 6" />
+  </svg>
+);
+
+/** Back, with its arrow. */
+export function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Button variant="bordered" onPress={onPress} className="oks-wz-back">
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M19 12H5 M11 6l-6 6 6 6" />
+      </svg>
+      Back
+    </Button>
+  );
 }
 
 const twoFactor = <T,>(path: string, data: Record<string, unknown>) =>
@@ -141,13 +258,14 @@ export function TwoFactorStep({
         ) : (
           <p role="status">{problem ? "" : "Getting your picture ready…"}</p>
         )}
-        <WizardFoot>
+        <WizardFoot step={2}>
           <Button variant="ghost" onPress={onSkip}>
             Skip for now
           </Button>
           {setup ? (
             <Button type="submit" color="primary" isDisabled={busy}>
               Verify and continue
+              <Onward />
             </Button>
           ) : (
             <Button
@@ -213,10 +331,10 @@ export function BackupStep({ codes, onDone }: { codes: string[]; onDone: () => v
         checked={saved}
         onChange={setSaved}
       />
-      <WizardFoot>
-        <span />
+      <WizardFoot step={2}>
         <Button color="primary" isDisabled={!saved} onPress={onDone}>
           I saved them
+          <Onward />
         </Button>
       </WizardFoot>
     </>

@@ -82,9 +82,10 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
     await page.getByLabel("Your name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("a-long-password");
+    await page.getByLabel(/^Confirm password/).fill("a-long-password");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("button", { name: "Skip for now" }).click();
-    await page.getByRole("heading", { name: "Choose how it looks" }).waitFor();
+    await page.getByRole("heading", { name: "How should your dashboard look?" }).waitFor();
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("heading", { name: "Add some starter content?" }).waitFor();
     await page.getByRole("button", { name: "Continue" }).click();

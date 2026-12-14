@@ -6502,3 +6502,1339 @@
   margin-block-start: -15px;
   line-height: 16px;
 }
+/* Step 324: the setup wizard (setup-site, setup-account, setup-look, setup-content and setup-done.html). A white bar on top,
+   the steps on the left, the step in the middle and its preview on the right, on the grey canvas, with Back and Continue in a
+   bar fixed at the bottom. Under 1280px the preview goes below the step; on a phone the steps become a row of circles. */
+.oks-admin .oks-wz-page {
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  background: var(--oks-color-canvas, #f3f4f6);
+  color: var(--oks-color-fg, #111827);
+}
+.oks-admin .oks-wz-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 64px;
+  padding: 0 28px;
+  background: var(--oks-color-surface, #fff);
+  border-block-end: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-admin .oks-wz-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  margin-inline-end: 4px;
+  border-radius: 8px;
+  background: #111827;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+.oks-admin .oks-wz-top-name {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-top-time {
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-help-box {
+  margin-inline-start: auto;
+}
+.oks-admin .oks-wz-help-box svg {
+  margin-inline-end: 6px;
+}
+.oks-admin .oks-wz-help-box p {
+  position: absolute;
+  inset-inline-end: 20px;
+  inset-block-start: 56px;
+  z-index: 5;
+  inline-size: min(320px, calc(100vw - 40px));
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-wz-body {
+  padding: 32px 28px 120px;
+}
+.oks-admin .oks-wz-closed {
+  max-inline-size: 520px;
+  margin: 40px auto;
+  padding: 28px;
+  border-radius: 16px;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-wz-closed h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+.oks-admin .oks-wz {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 507fr) minmax(0, 555fr);
+  gap: 32px 30px;
+  align-items: start;
+  max-inline-size: 1444px;
+  margin: 0 auto;
+}
+.oks-admin .oks-wz[data-aside="false"] {
+  grid-template-columns: 260px minmax(0, 640px);
+}
+/* The steps. */
+.oks-admin .oks-wz-steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-wz-steps li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.oks-admin .oks-wz-steps li[data-state="now"] {
+  border-color: var(--oks-color-border, #e5e7eb);
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-wz-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 25px;
+  inset-block-start: 42px;
+  block-size: 22px;
+  border-inline-start: 2px solid var(--oks-color-neutral-200, #e5e7eb);
+}
+.oks-admin .oks-wz-steps li[data-state="done"]:not(:last-child)::after {
+  border-color: var(--oks-color-success-600, #16a34a);
+  opacity: 0.45;
+}
+.oks-admin .oks-wz-dot {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 2px solid var(--oks-color-neutral-300, #d1d5db);
+  border-radius: 50%;
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.oks-admin .oks-wz-steps li[data-state="now"] .oks-wz-dot {
+  border-color: var(--oks-color-primary-600, #2453e0);
+  color: var(--oks-color-primary-700, #1d4ed8);
+}
+.oks-admin .oks-wz-steps li[data-state="done"] .oks-wz-dot {
+  border-color: var(--oks-color-success-700, #15803d);
+  background: var(--oks-color-success-700, #15803d);
+  color: #fff;
+}
+.oks-admin .oks-wz-step-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.35;
+}
+.oks-admin .oks-wz-step-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-steps li[data-state="later"] .oks-wz-step-name {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-weight: 500;
+}
+.oks-admin .oks-wz-step-note {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+/* The step. */
+.oks-admin .oks-wz-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-kicker {
+  margin: 0 0 -10px;
+  color: var(--oks-color-primary-700, #1d4ed8);
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-main h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.oks-admin .oks-wz-line {
+  margin: -6px 0 4px;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.oks-admin .oks-wz-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.oks-admin .oks-wz-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.oks-admin .oks-wz-part h2,
+.oks-admin .oks-wz-sub,
+.oks-admin .oks-wz-choices legend {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.oks-admin .oks-wz-sub {
+  margin-block: 8px 10px;
+}
+.oks-admin .oks-wz-help {
+  margin: 0;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-wz-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.oks-admin .oks-wz-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.oks-admin .oks-wz-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+  cursor: pointer;
+}
+.oks-admin .oks-wz-choice > input {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 14px;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--oks-color-primary-600, #2453e0);
+}
+.oks-admin .oks-wz-choice[data-checked="true"] {
+  border: 2px solid var(--oks-color-primary-600, #2453e0);
+  padding: 13px;
+  background: var(--oks-color-primary-50, #eef2ff);
+}
+.oks-admin .oks-wz-choice[data-checked="true"] > input {
+  inset-block-start: 13px;
+  inset-inline-end: 13px;
+}
+.oks-admin .oks-wz-choice:has(input:focus-visible) {
+  outline: 2px solid var(--oks-color-primary-600, #2453e0);
+  outline-offset: 2px;
+}
+.oks-admin .oks-wz-choice[data-disabled="true"] {
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+.oks-admin .oks-wz-choice[data-disabled="true"] .oks-wz-choice-text b,
+.oks-admin .oks-wz-choice[data-disabled="true"] .oks-wz-choice-icon {
+  color: var(--oks-color-fg-muted, #4b5563);
+}
+.oks-admin .oks-wz-choice-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 9px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+  color: var(--oks-color-fg, #111827);
+}
+.oks-admin .oks-wz-choice[data-checked="true"] .oks-wz-choice-icon {
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-primary-700, #1d4ed8);
+}
+.oks-admin .oks-wz-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.35;
+}
+.oks-admin .oks-wz-choice-text b {
+  font-size: 14px;
+}
+.oks-admin .oks-wz-choice-text span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-later {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+  color: var(--oks-color-neutral-700, #374151);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oks-admin .oks-wz-chips span {
+  padding: 3px 9px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 7px;
+  background: var(--oks-color-surface, #fff);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block-start: 4px;
+}
+.oks-admin .oks-wz-lines i {
+  display: block;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+}
+.oks-admin .oks-wz-lines i:nth-child(1) {
+  inline-size: 70%;
+}
+.oks-admin .oks-wz-lines i:nth-child(3) {
+  inline-size: 50%;
+}
+.oks-admin .oks-wz-offer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-wz-offer-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.4;
+}
+.oks-admin .oks-wz-offer-words label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-offer-words span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-offer > :last-child {
+  flex: none;
+}
+.oks-admin .oks-wz-offer-icon,
+.oks-admin .oks-wz-also-icon,
+.oks-admin .oks-wz-next-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-50, #eef2ff);
+  color: var(--oks-color-primary-700, #1d4ed8);
+}
+.oks-admin .oks-wz-also-icon {
+  background: var(--oks-color-success-50, #ecfdf5);
+  color: var(--oks-color-success-700, #15803d);
+}
+.oks-admin .oks-wz-also,
+.oks-admin .oks-wz-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-wz-also li,
+.oks-admin .oks-wz-next a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-wz-also li > span:last-child,
+.oks-admin .oks-wz-next a > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.4;
+}
+.oks-admin .oks-wz-also b,
+.oks-admin .oks-wz-next b {
+  font-size: 14px;
+}
+.oks-admin .oks-wz-also li span span,
+.oks-admin .oks-wz-next a span span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-next a {
+  position: relative;
+  padding-inline-end: 40px;
+  color: inherit;
+  text-decoration: none;
+}
+.oks-admin .oks-wz-next a::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 20px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-block-start: 1.8px solid var(--oks-color-fg-muted, #6b7280);
+  border-inline-end: 1.8px solid var(--oks-color-fg-muted, #6b7280);
+  transform: rotate(45deg);
+}
+.oks-admin .oks-wz-next a:hover {
+  border-color: var(--oks-color-primary-600, #2453e0);
+}
+.oks-admin .oks-wz-ready {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 50%;
+  background: var(--oks-color-success-50, #ecfdf5);
+  color: var(--oks-color-success-700, #15803d);
+}
+.oks-admin .oks-wz-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-wz-note svg {
+  flex: 0 0 auto;
+  margin-block-start: 1px;
+}
+.oks-admin .oks-wz-privacy svg {
+  color: var(--oks-color-success-700, #15803d);
+}
+/* The logo. */
+.oks-admin .oks-wz-logo {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px dashed var(--oks-color-border-strong, #d1d5db);
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+  text-align: start;
+}
+.oks-admin .oks-wz-logo-pic {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 52px;
+  block-size: 52px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 20px;
+  font-weight: 700;
+}
+.oks-admin .oks-wz-logo-pic img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.oks-admin .oks-wz-logo-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.4;
+}
+.oks-admin .oks-wz-logo-text b {
+  font-size: 14px;
+}
+.oks-admin .oks-wz-logo-text span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-logo button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* The right side: a white card. */
+.oks-admin .oks-wz-aside {
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oks-color-surface, #fff);
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-admin .oks-wz-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oks-admin .oks-wz-card-head h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-card-head span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  text-align: end;
+}
+/* The site in a browser, and in search results. */
+.oks-admin .oks-wz-browser {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+}
+.oks-admin .oks-wz-browser-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 10px 0;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+}
+.oks-admin .oks-wz-browser-bar > i {
+  flex: 0 0 auto;
+  inline-size: 9px;
+  block-size: 9px;
+  margin-block-end: 14px;
+  border-radius: 50%;
+  background: var(--oks-color-neutral-300, #d1d5db);
+}
+.oks-admin .oks-wz-browser-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 70%;
+  margin-inline-start: 6px;
+  padding: 8px 12px;
+  border-radius: 9px 9px 0 0;
+  background: var(--oks-color-surface, #fff);
+  font-size: 12.5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-browser-tab b,
+.oks-admin .oks-wz-search-site b {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 4px;
+  background: var(--oks-color-neutral-900, #111827);
+  color: #fff;
+  font-size: 10px;
+}
+.oks-admin .oks-wz-browser-address {
+  margin: 8px 12px 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+  color: var(--oks-color-neutral-700, #374151);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-browser-page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 22px 26px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-browser-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block-end: 18px;
+  font-size: 12px;
+  color: var(--oks-color-neutral-700, #374151);
+}
+.oks-admin .oks-wz-browser-nav b {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--oks-color-fg, #111827);
+  font-size: 13.5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-browser-title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-browser-line {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 13px;
+}
+.oks-admin .oks-wz-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-search-label {
+  margin-block-end: 4px;
+  color: var(--oks-color-neutral-600, #4b5563);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.oks-admin .oks-wz-search-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.oks-admin .oks-wz-search-site b {
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+}
+.oks-admin .oks-wz-search-site > span {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-search-site small {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 11px;
+}
+.oks-admin .oks-wz-search-title {
+  color: #1a0dab;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-search-line {
+  color: var(--oks-color-neutral-700, #374151);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+/* How you sign in. */
+.oks-admin .oks-wz-how {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-wz-how li,
+.oks-admin .oks-wz-how-extra {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0;
+}
+.oks-admin .oks-wz-how li > span:last-child,
+.oks-admin .oks-wz-how-extra > span,
+.oks-admin .oks-wz-why > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.4;
+}
+.oks-admin .oks-wz-how b,
+.oks-admin .oks-wz-how-extra b,
+.oks-admin .oks-wz-why b {
+  font-size: 13.5px;
+}
+.oks-admin .oks-wz-how li span span,
+.oks-admin .oks-wz-how-extra span span,
+.oks-admin .oks-wz-why span span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-how-extra svg {
+  flex: 0 0 auto;
+  margin: 1px 3px 0;
+  color: var(--oks-color-fg-muted, #4b5563);
+}
+.oks-admin .oks-wz-num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  background: var(--oks-color-primary-50, #eef2ff);
+  color: var(--oks-color-primary-700, #1d4ed8);
+  font-size: 12px;
+  font-weight: 700;
+}
+.oks-admin .oks-wz-why {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--oks-color-neutral-50, #f9fafb);
+}
+.oks-admin .oks-wz-phone {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  inline-size: 88px;
+  block-size: 154px;
+  border: 5px solid var(--oks-color-neutral-900, #111827);
+  border-radius: 16px;
+  background: #fff;
+  color: #111827;
+}
+.oks-admin .oks-wz-phone small {
+  max-inline-size: 72px;
+  overflow: hidden;
+  color: #4b5563;
+  font-size: 9px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-phone b {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-phone i {
+  inline-size: 36px;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--oks-color-primary-500, #6b8cf5);
+  opacity: 0.5;
+}
+/* The small dashboard of the look step. */
+.oks-admin .oks-wz-dash {
+  --wz-accent: var(--oks-color-primary-600, #2453e0);
+  --wz-bg: #f6f7f9;
+  --wz-card: #fff;
+  --wz-line: #e5e7eb;
+  --wz-fg: #111827;
+  --wz-muted: #4b5563;
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  min-block-size: 380px;
+  overflow: hidden;
+  border: 1px solid var(--wz-line);
+  border-radius: 12px;
+  background: var(--wz-bg);
+  color: var(--wz-fg);
+}
+.oks-admin .oks-wz-dash[data-accent="blue"] {
+  --wz-accent: #0b57d0;
+}
+.oks-admin .oks-wz-dash[data-accent="green"] {
+  --wz-accent: #0f6e56;
+}
+.oks-admin .oks-wz-dash[data-accent="red"] {
+  --wz-accent: #c62828;
+}
+.oks-admin .oks-wz-dash[data-accent="purple"] {
+  --wz-accent: #7c3aed;
+}
+.oks-admin .oks-wz-dash[data-accent="orange"] {
+  --wz-accent: #b45309;
+}
+.oks-admin .oks-wz-dash[data-accent="teal"] {
+  --wz-accent: #0e7490;
+}
+.oks-admin .oks-wz-dash[data-dark="true"] {
+  --wz-bg: #111318;
+  --wz-card: #1b1e25;
+  --wz-line: #2b2f38;
+  --wz-fg: #f3f4f6;
+  --wz-muted: #a3a9b5;
+}
+.oks-admin .oks-wz-dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  border-inline-end: 1px solid var(--wz-line);
+  background: var(--wz-card);
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-dash-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+  font-size: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-dash-brand b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-dash-brand i,
+.oks-admin .oks-wz-dash-brand img {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 6px;
+  background: var(--wz-accent);
+  color: #fff;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  object-fit: contain;
+}
+.oks-admin .oks-wz-dash-item {
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--wz-muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-dash-item[data-on="true"] {
+  background: color-mix(in srgb, var(--wz-accent) 14%, transparent);
+  color: var(--wz-fg);
+  font-weight: 600;
+}
+.oks-admin .oks-wz-dash-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz-dash-search {
+  block-size: 24px;
+  border: 1px solid var(--wz-line);
+  border-radius: 7px;
+  background: var(--wz-card);
+}
+.oks-admin .oks-wz-dash-hello {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.oks-admin .oks-wz-dash-hello b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-dash-hello i {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--wz-accent);
+  color: #fff;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.oks-admin .oks-wz-dash-tiles > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 9px;
+  border: 1px solid var(--wz-line);
+  border-radius: 9px;
+  background: var(--wz-card);
+}
+.oks-admin .oks-wz-dash-tiles small {
+  overflow: hidden;
+  color: var(--wz-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-dash-chart {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 150px;
+  padding: 0 10px;
+  border: 1px solid var(--wz-line);
+  border-radius: 9px;
+  background: var(--wz-card);
+  color: var(--wz-muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+/* The website with the sample pages. */
+.oks-admin .oks-wz-site {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 12px;
+}
+.oks-admin .oks-wz-site-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-block-end: 1px solid var(--oks-color-border, #e5e7eb);
+  color: var(--oks-color-neutral-700, #374151);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-site-nav b {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--oks-color-fg, #111827);
+  font-size: 13.5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wz-site-nav [data-on="true"] {
+  color: var(--oks-color-fg, #111827);
+  font-weight: 600;
+}
+.oks-admin .oks-wz-site-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 26px 18px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+}
+.oks-admin .oks-wz-site-hero b {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-site-hero span {
+  color: var(--oks-color-neutral-700, #374151);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz-site-hero i {
+  margin-block-start: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: #1f2937;
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-site-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 18px 20px;
+}
+.oks-admin .oks-wz-site-cards i {
+  block-size: 66px;
+  border-radius: 8px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+}
+.oks-admin .oks-wz-site-empty {
+  padding: 60px 18px;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  text-align: center;
+}
+/* What you set up. */
+.oks-admin .oks-wz-said-list {
+  margin: 0;
+}
+.oks-admin .oks-wz-said {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 11px 0;
+  border-block-start: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-admin .oks-wz-said:first-child {
+  border-block-start: 0;
+}
+.oks-admin .oks-wz-said dt {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 13px;
+}
+.oks-admin .oks-wz-said dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  min-inline-size: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-admin .oks-wz-said dd > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-said-end {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-wz-on {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oks-color-success-50, #ecfdf5);
+  color: var(--oks-color-success-700, #15803d);
+  font-weight: 600;
+}
+/* The bar at the bottom. */
+.oks-admin .oks-wz-foot {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 4;
+  padding: 14px 28px;
+  border-block-start: 1px solid var(--oks-color-border, #e5e7eb);
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-wz-foot-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.oks-admin .oks-wz-foot-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.oks-admin .oks-wz-count {
+  margin: 0;
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-count b {
+  color: var(--oks-color-fg, #111827);
+}
+.oks-admin .oks-wz-foot button {
+  white-space: nowrap;
+}
+.oks-admin .oks-wz-foot button svg {
+  margin-inline-start: 6px;
+  vertical-align: -3px;
+}
+.oks-admin .oks-wz-foot .oks-wz-back svg {
+  margin-inline: 0 6px;
+}
+/* The two-factor step and the backup codes, in the middle column. */
+.oks-admin .oks-wz .oks-tfa {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--oks-color-surface, #fff);
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-admin .oks-wz .oks-tfa-scan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 180px;
+  font-size: 12.5px;
+  text-align: center;
+}
+.oks-admin .oks-wz .oks-tfa-scan code {
+  overflow-wrap: anywhere;
+  font-family: var(--oks-font-mono, monospace);
+  font-size: 12px;
+}
+.oks-admin .oks-wz .oks-tfa-do {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-wz .oks-tfa-do ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.oks-admin .oks-wz .oks-tfa-do li strong {
+  display: block;
+  font-size: 13.5px;
+}
+.oks-admin .oks-wz .oks-tfa-do li span {
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 12.5px;
+}
+.oks-admin .oks-wz .oks-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--oks-color-surface, #fff);
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  list-style: none;
+}
+.oks-admin .oks-wz .oks-codes code {
+  font-family: var(--oks-font-mono, monospace);
+  font-size: 14px;
+}
+.oks-admin .oks-wz .oks-codes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.oks-admin .oks-wz .oks-codes-actions p {
+  margin: 0;
+  font-size: 13px;
+}
+/* Narrower screens: the preview below the step. */
+@media (max-width: 1279px) {
+  .oks-admin .oks-wz,
+  .oks-admin .oks-wz[data-aside="false"] {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .oks-admin .oks-wz-aside {
+    grid-column: 2;
+  }
+}
+@media (max-width: 860px) {
+  .oks-admin .oks-wz-top {
+    padding: 0 18px;
+  }
+  .oks-admin .oks-wz-top-time {
+    display: none;
+  }
+  /* The words stay for screen readers; the question mark shows. */
+  .oks-admin .oks-wz-help-words {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .oks-admin .oks-wz-help-box {
+    margin-inline-start: 2px;
+  }
+  .oks-admin .oks-wz-help-box p {
+    inset-inline: 16px auto;
+  }
+  .oks-admin .oks-wz-body {
+    padding: 20px 18px 110px;
+  }
+  .oks-admin .oks-wz,
+  .oks-admin .oks-wz[data-aside="false"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .oks-admin .oks-wz-aside {
+    grid-column: auto;
+  }
+  .oks-admin .oks-wz-steps ol {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .oks-admin .oks-wz-steps li {
+    align-items: center;
+    padding: 6px;
+    border-radius: 999px;
+  }
+  .oks-admin .oks-wz-steps li[data-state="now"] {
+    padding-inline-end: 14px;
+  }
+  .oks-admin .oks-wz-steps li::after {
+    display: none;
+  }
+  .oks-admin .oks-wz-steps li:not([data-state="now"]) .oks-wz-step-text,
+  .oks-admin .oks-wz-steps li[data-state="now"] .oks-wz-step-note {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .oks-admin .oks-wz-step-name {
+    white-space: nowrap;
+  }
+  .oks-admin .oks-wz-main h1 {
+    font-size: 24px;
+  }
+  .oks-admin .oks-wz-pair,
+  .oks-admin .oks-wz-choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-wz-choice-grid:not(.oks-wz-starter) .oks-wz-choice {
+    flex-direction: row;
+    align-items: center;
+    padding-inline-end: 48px;
+  }
+  .oks-admin .oks-wz-choice-grid:not(.oks-wz-starter) .oks-wz-choice > input {
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
+  .oks-admin .oks-wz-choice-grid:not(.oks-wz-starter) .oks-wz-choice[data-disabled="true"] {
+    padding-inline-end: 72px;
+  }
+  .oks-admin .oks-wz-choice[data-disabled="true"] .oks-wz-later {
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
+  .oks-admin .oks-wz-foot {
+    padding: 12px 18px;
+  }
+  .oks-admin .oks-wz-count {
+    display: none;
+  }
+  .oks-admin .oks-wz-foot-in {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .oks-admin .oks-wz .oks-tfa {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .oks-admin .oks-wz-said {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+  .oks-admin .oks-wz-said dd {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .oks-admin .oks-wz-said-end {
+    text-align: start;
+  }
+  .oks-admin .oks-wz-why {
+    gap: 14px;
+    padding: 14px;
+  }
+  /* The logo: its words over the full width, the button under them. */
+  .oks-admin .oks-wz-logo {
+    flex-wrap: wrap;
+  }
+  .oks-admin .oks-wz-logo-text {
+    flex: 1 1 200px;
+  }
+  .oks-admin .oks-wz-logo button {
+    margin-inline-start: 66px;
+  }
+  /* The small dashboard: only its main part, which has room for its words. */
+  .oks-admin .oks-wz-dash {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .oks-admin .oks-wz-dash-side {
+    display: none;
+  }
+  .oks-admin .oks-wz-dash-chart {
+    min-block-size: 110px;
+  }
+}

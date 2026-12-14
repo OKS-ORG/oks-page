@@ -13,14 +13,14 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "./admin-request";
 import { ListRow, MARKS, SettingRow, SettingsCard } from "./settings-rows";
 
-const MODES: { value: AppearanceMode; label: string }[] = [
+export const MODES: { value: AppearanceMode; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
   { value: "system", label: "Same as device" },
 ];
 
 /** The six ready colours of the board, the same as Settings › Admin look; any other "#rrggbb" can be written. */
-const SWATCHES = [
+export const SWATCHES = [
   { key: "blue", name: "Blue", hex: "#0b57d0" },
   { key: "green", name: "Green", hex: "#0f6e56" },
   { key: "red", name: "Red", hex: "#c62828" },

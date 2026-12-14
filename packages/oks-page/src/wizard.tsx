@@ -1,38 +1,47 @@
 "use client";
-// The setup wizard (Batch 9 of the approved boards, "Installer and setup wizard"): five steps. 1 Your site (name, tagline,
-// language, what it is for); 2 Account (name, email, password, and two-factor offered there: its scan and its backup codes
-// follow as 2b and 2c); 3 Look (how the admin looks: a look, a colour, the logo, with a preview); 4 Content (sample pages or
-// an empty site); 5 Done. The site and the account are made when step 2 is sent, because two-factor sign-in, the admin's
+// The setup wizard (setup-site, setup-account, setup-look, setup-content and setup-done.html): five steps. 1 Your site
+// (name, tagline, language, what it is for, with how the site shows in a browser and in search); 2 Your account (name, email,
+// a password typed twice, and two-factor offered there: its scan and its backup codes follow as 2b and 2c); 3 Admin look
+// (light or dark, the colour, the logo, with a small dashboard); 4 Content (sample pages or an empty site); 5 Done, with what
+// was set up. The site and the account are made when step 2 is sent, because two-factor sign-in, the admin's
 // look and the logo belong to the account and the site; sample pages are added at step 4 by their own route.
 import type { SiteLanguageChoice } from "@oks-page/core";
 import { Alert, Button, PasswordField, SelectField, SwitchField, TextField } from "oks-ui";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { request } from "./admin-request";
 import { adminMove } from "./admin-navigation";
 import { ChoiceCard } from "./choice-card";
 import type { InstallerAnswers } from "./installer-answers";
+import { ConfirmPassword } from "./password-reset-forms";
 import { PasswordStrength } from "./password-strength";
-import { BackupStep, TwoFactorStep, WizardFoot, WizardFrame } from "./wizard-parts";
-import { LookStep } from "./wizard-look";
+import {
+  BackButton,
+  BackupStep,
+  Onward,
+  TwoFactorStep,
+  WizardFoot,
+  WizardFrame,
+} from "./wizard-parts";
+import { lookSummary, LookStep } from "./wizard-look";
 
 const PURPOSES: { label: string; note: string; value: string; d: string; soon?: boolean }[] = [
   {
     label: "Blog",
     note: "Posts and news",
     value: "blog",
-    d: "M5 4h14v16H5z M8 9h8 M8 13h8 M8 17h5",
+    d: "M6 4h12v16H6z M9 4v16 M12 8h3 M12 12h3",
   },
   {
     label: "Business",
     note: "Your services",
     value: "business",
-    d: "M4 8h16v11H4z M9 8V5h6v3 M4 13h16",
+    d: "M4 9l1.5-5h13L20 9 M4 9h16 M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0 M5 11v9h14v-9 M10 20v-5h4v5",
   },
   {
     label: "Portfolio",
     note: "Show your work",
     value: "portfolio",
-    d: "M4 5h16v14H4z M4 17l5-5 4 4 3-3 4 4",
+    d: "M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9.5h.01",
   },
   {
     label: "Shop",
@@ -65,11 +74,11 @@ interface ApiError {
   message: string;
 }
 
-function Icon({ d }: { d: string }) {
+function Icon({ d, size = 24 }: { d: string; size?: number }) {
   return (
     <svg
-      width="24"
-      height="24"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -92,11 +101,206 @@ function browserLanguage(languages: SiteLanguageChoice[]): string {
   return languages.some((l) => l.tag === base) ? base : "en";
 }
 
+const START_LINES = {
+  blog: "You can change all of this later in Settings › General.",
+} as const;
+
+/** The site as a visitor's browser and a search engine show it, from what was typed (setup-site.html). */
+function SitePreview({ name, tagline, host }: { name: string; tagline: string; host: string }) {
+  const shown = name.trim() || "Your site";
+  const initial = shown[0]!.toUpperCase();
+  return (
+    <div className="oks-wz-card">
+      <div className="oks-wz-card-head">
+        <h2>Preview</h2>
+        <span>Changes as you type</span>
+      </div>
+      <div className="oks-wz-browser" aria-hidden="true">
+        <div className="oks-wz-browser-bar">
+          <i />
+          <i />
+          <i />
+          <span className="oks-wz-browser-tab">
+            <b>{initial}</b>
+            {shown}
+          </span>
+        </div>
+        <span className="oks-wz-browser-address">{host}</span>
+        <div className="oks-wz-browser-page">
+          <span className="oks-wz-browser-nav">
+            <b>{shown}</b>
+            <span>Home</span>
+            <span>About</span>
+            <span>Contact</span>
+          </span>
+          <span className="oks-wz-browser-title">{shown}</span>
+          {tagline.trim() ? <span className="oks-wz-browser-line">{tagline}</span> : null}
+        </div>
+      </div>
+      <div className="oks-wz-search" aria-hidden="true">
+        <span className="oks-wz-search-label">In search results</span>
+        <span className="oks-wz-search-site">
+          <b>{initial}</b>
+          <span>
+            {shown}
+            <small>{host}</small>
+          </span>
+        </span>
+        <span className="oks-wz-search-title">{shown}</span>
+        {tagline.trim() ? <span className="oks-wz-search-line">{tagline}</span> : null}
+      </div>
+      <p className="oks-wz-note">
+        <Icon size={16} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01" />
+        Your website&apos;s look comes later, from Themes.
+      </p>
+    </div>
+  );
+}
+
+/** How the owner will sign in, beside the account form (setup-account.html). */
+function SignInHelp({ twoFactor, siteName }: { twoFactor: boolean; siteName: string }) {
+  return (
+    <div className="oks-wz-card">
+      <div className="oks-wz-card-head">
+        <h2>How you sign in</h2>
+        <span>Every time</span>
+      </div>
+      <ol className="oks-wz-how">
+        <li>
+          <span className="oks-wz-num" aria-hidden="true">
+            1
+          </span>
+          <span>
+            <b>Email and password</b>
+            <span>The ones you choose here.</span>
+          </span>
+        </li>
+        {twoFactor ? (
+          <li>
+            <span className="oks-wz-num" aria-hidden="true">
+              2
+            </span>
+            <span>
+              <b>A code from your phone</b>
+              <span>Six numbers from an authenticator app. The next screen shows how.</span>
+            </span>
+          </li>
+        ) : null}
+      </ol>
+      {twoFactor ? (
+        <>
+          <div className="oks-wz-why">
+            <span className="oks-wz-phone" aria-hidden="true">
+              <small>{siteName.trim() || "Your site"}</small>
+              <b>482 915</b>
+              <i />
+            </span>
+            <span>
+              <b>Why it helps</b>
+              <span>
+                Even if someone learns your password, they can&apos;t get in without your phone.
+              </span>
+            </span>
+          </div>
+          <p className="oks-wz-how-extra">
+            <Icon size={18} d="M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3 M16 7h.01" />
+            <span>
+              <b>Backup codes</b>
+              <span>You also get one-time codes, in case you lose your phone.</span>
+            </span>
+          </p>
+        </>
+      ) : (
+        <p className="oks-wz-how-extra">
+          <Icon size={18} d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+          <span>
+            <b>Two-factor sign-in is off</b>
+            <span>You can turn it on any time under Your account.</span>
+          </span>
+        </p>
+      )}
+      <p className="oks-wz-note">
+        <Icon size={16} d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+        Your password is stored scrambled, so nobody can read it.
+      </p>
+    </div>
+  );
+}
+
+/** The website as it starts, with the sample pages or empty (setup-content.html). */
+function ContentPreview({
+  name,
+  tagline,
+  sample,
+}: {
+  name: string;
+  tagline: string;
+  sample: boolean;
+}) {
+  const shown = name.trim() || "Your site";
+  return (
+    <div className="oks-wz-card">
+      <div className="oks-wz-card-head">
+        <h2>Preview</h2>
+        <span>{sample ? "Your website with sample pages" : "Your website, empty"}</span>
+      </div>
+      <div className="oks-wz-site" aria-hidden="true">
+        <span className="oks-wz-site-nav">
+          <b>{shown}</b>
+          {sample
+            ? ["Home", "About", "Blog", "Contact"].map((p, i) => (
+                <span key={p} data-on={i === 0}>
+                  {p}
+                </span>
+              ))
+            : null}
+        </span>
+        {sample ? (
+          <>
+            <span className="oks-wz-site-hero">
+              <b>{shown}</b>
+              <span>{tagline.trim() || "This is your home page."}</span>
+              <i>Get in touch</i>
+            </span>
+            <span className="oks-wz-site-cards">
+              <i />
+              <i />
+              <i />
+            </span>
+          </>
+        ) : (
+          <span className="oks-wz-site-empty">An empty page, ready for your own words.</span>
+        )}
+      </div>
+      <p className="oks-wz-note">
+        <Icon size={16} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01" />
+        {sample ? "Your first post shows under Blog." : "You add pages and posts yourself."}
+      </p>
+    </div>
+  );
+}
+
+/** One line of the last step's summary. */
+function Said({ label, value, end }: { label: string; value: string; end?: ReactNode }) {
+  return (
+    <div className="oks-wz-said">
+      <dt>{label}</dt>
+      <dd>
+        <span>{value}</span>
+        {end ? <span className="oks-wz-said-end">{end}</span> : null}
+      </dd>
+    </div>
+  );
+}
+
 export function SetupWizard({
   languages,
+  host = "",
   defaults = {},
 }: {
   languages: SiteLanguageChoice[];
+  /** The address the wizard was opened at, as the browser and search previews show it. */
+  host?: string;
   /** What the installer was told (.oks/setup.json): the name, and whether to add the sample pages. */
   defaults?: InstallerAnswers;
 }) {
@@ -104,6 +308,7 @@ export function SetupWizard({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [look, setLook] = useState(lookSummary({ mode: "system", accent: "" }));
   // The answers are kept here: only the fields of the step on screen exist.
   const [answers, setAnswers] = useState(() => ({
     siteName: defaults.siteName ?? "",
@@ -113,6 +318,7 @@ export function SetupWizard({
     name: "",
     email: "",
     password: "",
+    confirm: "",
     twoFactor: true,
     starter: defaults.samples === false ? "empty" : "sample",
   }));
@@ -123,6 +329,10 @@ export function SetupWizard({
 
   async function makeSite() {
     setProblem(null);
+    if (answers.password !== answers.confirm) {
+      setProblem("The two passwords are not the same. Type it again in both boxes.");
+      return;
+    }
     setBusy(true);
     const answer = await request<{ error?: ApiError }>("/api/setup", {
       json: {
@@ -174,6 +384,15 @@ export function SetupWizard({
 
   const step = STEP_OF[phase];
   const firstName = answers.name.trim().split(/\s+/)[0] ?? "";
+  const purpose = PURPOSES.find((p) => p.value === answers.purpose)!;
+  const sample = answers.starter === "sample";
+  const answered = [
+    answers.siteName.trim(),
+    answers.email.trim(),
+    look,
+    sample ? "Sample pages" : "Start empty",
+  ];
+  const plugins = answers.purpose === "business" ? "Forms, Business" : "Forms";
   const alert = problem ? (
     <Alert color="danger" title="Setup did not finish" description={problem} />
   ) : null;
@@ -182,19 +401,19 @@ export function SetupWizard({
     return (
       <WizardFrame
         step={step}
+        answered={answered}
         title="Set up two-factor sign-in"
         line="Use any authenticator app, for example one from your phone’s app store."
-        wide
       >
         <TwoFactorStep
           password={answers.password}
           onDone={(codes) => {
             setBackupCodes(codes);
-            set("password")("");
+            setAnswers((now) => ({ ...now, password: "", confirm: "" }));
             setPhase("codes");
           }}
           onSkip={() => {
-            set("password")("");
+            setAnswers((now) => ({ ...now, password: "", confirm: "" }));
             setPhase("look");
           }}
         />
@@ -205,6 +424,7 @@ export function SetupWizard({
     return (
       <WizardFrame
         step={step}
+        answered={answered}
         title="Save your backup codes"
         line="If you lose your phone, each code lets you in once. Keep them somewhere safe."
       >
@@ -214,81 +434,142 @@ export function SetupWizard({
 
   if (phase === "look")
     return (
-      <WizardFrame
-        step={step}
-        title="Choose how it looks"
-        line="Pick a look and a colour for your admin, and add your logo. The preview changes as you choose."
-        wide
-      >
-        <LookStep onDone={() => setPhase("content")} />
-      </WizardFrame>
+      <LookStep
+        answered={answered}
+        siteName={answers.siteName}
+        firstName={firstName}
+        onDone={(chosen) => {
+          setLook(chosen);
+          setPhase("content");
+        }}
+      />
     );
 
   if (phase === "done")
     return (
       <WizardFrame
         step={step}
+        answered={answered}
+        top={
+          <span className="oks-wz-ready" aria-hidden="true">
+            <Icon d="M5 12.5l4.5 4.5L19 7.5" />
+          </span>
+        }
         title="Your site is ready"
         line={
           backupCodes.length > 0
             ? `${firstName ? `${firstName}, your` : "Your"} account is set up and two-factor sign-in is on.`
             : `${firstName ? `${firstName}, your` : "Your"} account is set up. You can turn on two-factor sign-in any time under Your account.`
         }
+        asideLabel="What you set up"
+        aside={
+          <div className="oks-wz-card">
+            <div className="oks-wz-card-head">
+              <h2>What you set up</h2>
+              <span>Change any of it later</span>
+            </div>
+            <dl className="oks-wz-said-list">
+              <Said label="Site" value={answers.siteName.trim()} end={purpose.label} />
+              <Said label="Address" value={host} />
+              <Said label="Owner" value={answers.name.trim()} end={answers.email.trim()} />
+              <Said
+                label="Sign-in"
+                value={backupCodes.length > 0 ? "Password + code from phone" : "Password"}
+                end={backupCodes.length > 0 ? <span className="oks-wz-on">On</span> : undefined}
+              />
+              <Said label="Admin look" value={look} />
+              <Said
+                label="Content"
+                value={sample ? "Home, About, Contact, a first post" : "Start empty"}
+              />
+              <Said label="Plugins" value={plugins} end={<span className="oks-wz-on">On</span>} />
+            </dl>
+          </div>
+        }
       >
-        <ul className="oks-next-rows">
+        <h2 className="oks-wz-sub">Good first steps</h2>
+        <ul className="oks-wz-next">
           <li>
             <a href="/admin/posts/new">
-              <Icon d="M4 20l4-1 11-11-3-3L5 16z" />
+              <span className="oks-wz-next-icon">
+                <Icon size={20} d="M4 20l4-1 11-11-3-3L5 16z" />
+              </span>
               <span>
-                <span className="oks-next-title">Write your first post</span>
-                <span className="oks-next-note">Open the editor</span>
+                <b>Write your first post</b>
+                <span>Open the editor</span>
               </span>
             </a>
           </li>
           <li>
             <a href="/admin/pages">
-              <Icon d="M4 11l8-7 8 7v9H4z" />
+              <span className="oks-wz-next-icon">
+                <Icon size={20} d="M4 11l8-7 8 7v9H4z" />
+              </span>
               <span>
-                <span className="oks-next-title">Edit your home page</span>
-                <span className="oks-next-note">Change the words and pictures</span>
+                <b>Edit your home page</b>
+                <span>Change the words and pictures</span>
               </span>
             </a>
           </li>
           <li>
             <a href="/admin/users">
-              <Icon d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M17 14c2.5.3 4 2.3 4 5" />
+              <span className="oks-wz-next-icon">
+                <Icon
+                  size={20}
+                  d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M17 14c2.5.3 4 2.3 4 5"
+                />
+              </span>
               <span>
-                <span className="oks-next-title">Add your team</span>
-                <span className="oks-next-note">Add people and choose what they can do</span>
+                <b>Add your team</b>
+                <span>Add people and choose what they can do</span>
               </span>
             </a>
           </li>
         </ul>
-        <p className="oks-wizard-privacy">
+        <p className="oks-wz-note oks-wz-privacy">
+          <Icon size={16} d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
           Your data stays on your server. No tracking, and no cookies for visitors by default.
         </p>
-        <WizardFoot>
-          <span />
+        <WizardFoot step={step}>
           <Button color="primary" onPress={() => adminMove("/admin")}>
             Open the dashboard
+            <Onward />
           </Button>
         </WizardFoot>
       </WizardFrame>
     );
 
   const titles = {
-    site: ["Tell us about your site", "This picks sensible defaults. You can change them later."],
-    account: ["Create your admin account", "You use this to sign in and look after your site."],
+    site: ["Tell us about your site", START_LINES.blog],
+    account: [
+      "Make your account",
+      "You will be the owner of this site. You can add your team later.",
+    ],
     content: [
       "Add some starter content?",
       "Sample pages help you see how your site looks. Delete them in one click.",
     ],
   } as const;
   const [title, line] = titles[phase];
+  const aside =
+    phase === "site" ? (
+      <SitePreview name={answers.siteName} tagline={answers.tagline} host={host} />
+    ) : phase === "account" ? (
+      <SignInHelp twoFactor={answers.twoFactor} siteName={answers.siteName} />
+    ) : (
+      <ContentPreview name={answers.siteName} tagline={answers.tagline} sample={sample} />
+    );
   return (
-    <WizardFrame step={step} title={title} line={line}>
+    <WizardFrame
+      step={step}
+      answered={answered}
+      title={title}
+      line={line}
+      aside={aside}
+      asideLabel={phase === "account" ? "How you sign in" : "Preview"}
+    >
       {alert}
-      <form method="post" aria-label="Set up your site" onSubmit={onSubmit}>
+      <form method="post" aria-label="Set up your site" onSubmit={onSubmit} className="oks-wz-form">
         {phase === "site" ? (
           <>
             <TextField
@@ -296,62 +577,76 @@ export function SetupWizard({
               label="Site name"
               required
               autoFocus
+              description="Shown at the top of your website and in search results."
               value={answers.siteName}
               onChange={set("siteName")}
             />
-            <div className="oks-wizard-pair">
-              <TextField
-                name="tagline"
-                label="Tagline"
-                description="Optional. A short line about your site."
-                value={answers.tagline}
-                onChange={set("tagline")}
-              />
-              <SelectField
-                native
-                placeholderOption={null}
-                id="site-language"
-                label="Site language"
-                description="The language of your content. Built-in words, such as Search, stay in English for now."
-                value={answers.language}
-                onChange={(value) => set("language")(String(value))}
-                options={languages.map((l) => ({
-                  value: l.tag,
-                  label: l.native === l.name ? l.name : `${l.name} (${l.native})`,
-                }))}
-              />
-            </div>
-            <fieldset className="oks-choices">
-              <legend>What is this site for?</legend>
-              <div className="oks-choice-grid" data-columns="4">
+            <TextField
+              name="tagline"
+              label="Tagline"
+              description="Optional. A short line about your site."
+              value={answers.tagline}
+              onChange={set("tagline")}
+            />
+            <SelectField
+              native
+              placeholderOption={null}
+              id="site-language"
+              label="Site language"
+              description="The language you write in. Built-in words, such as Search, stay in English for now."
+              value={answers.language}
+              onChange={(value) => set("language")(String(value))}
+              options={languages.map((l) => ({
+                value: l.tag,
+                label: l.native === l.name ? l.name : `${l.name} (${l.native})`,
+              }))}
+            />
+            <fieldset className="oks-wz-choices">
+              <legend>What is it for?</legend>
+              <div className="oks-wz-choice-grid">
                 {PURPOSES.map((p) =>
                   p.soon ? (
-                    <div key={p.value} className="oks-choice" data-disabled="true">
-                      <Icon d={p.d} />
-                      <span className="oks-choice-name">{p.label}</span>
-                      <span className="oks-choice-note">{p.note}</span>
+                    <div key={p.value} className="oks-wz-choice" data-disabled="true">
+                      <span className="oks-wz-choice-icon">
+                        <Icon size={20} d={p.d} />
+                      </span>
+                      <span className="oks-wz-choice-text">
+                        <b>{p.label}</b>
+                        <span>{p.note}</span>
+                      </span>
+                      <span className="oks-wz-later">Later</span>
                     </div>
                   ) : (
                     <ChoiceCard
                       key={p.value}
+                      className="oks-wz-choice"
                       name="purpose"
                       value={p.value}
                       checked={answers.purpose === p.value}
                       onChange={set("purpose")}
                     >
-                      <Icon d={p.d} />
-                      <span className="oks-choice-name">{p.label}</span>
-                      <span className="oks-choice-note">{p.note}</span>
+                      <span className="oks-wz-choice-icon">
+                        <Icon size={20} d={p.d} />
+                      </span>
+                      <span className="oks-wz-choice-text">
+                        <b>{p.label}</b>
+                        <span>{p.note}</span>
+                      </span>
                     </ChoiceCard>
                   ),
                 )}
               </div>
+              <p className="oks-wz-help">
+                {answers.purpose === "business"
+                  ? "Business also turns on the Business plugin. Nothing is locked."
+                  : "This picks sensible starting settings. Nothing is locked."}
+              </p>
             </fieldset>
           </>
         ) : null}
         {phase === "account" ? (
           <>
-            <div className="oks-wizard-pair">
+            <div className="oks-wz-pair">
               <TextField
                 name="name"
                 label="Your name"
@@ -381,12 +676,27 @@ export function SetupWizard({
               />
               <PasswordStrength password={answers.password} />
             </div>
-            <div className="oks-wizard-offer">
+            <ConfirmPassword
+              password={answers.password}
+              value={answers.confirm}
+              onChange={set("confirm")}
+            />
+            <div className="oks-wz-offer">
+              <span className="oks-wz-offer-icon" aria-hidden="true">
+                <Icon
+                  size={20}
+                  d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M12 10v3 M12 16h.01"
+                />
+              </span>
+              <span className="oks-wz-offer-words">
+                <label htmlFor="wizard-two-factor">Add two-factor sign-in</label>
+                <span id="wizard-two-factor-help">
+                  Recommended. About one minute. You can skip it.
+                </span>
+              </span>
               <SwitchField
                 id="wizard-two-factor"
-                labelPlacement="left"
-                label="Add two-factor sign-in"
-                description="Recommended. About one minute. You can skip it."
+                aria-describedby="wizard-two-factor-help"
                 checked={answers.twoFactor}
                 onChange={set("twoFactor")}
               />
@@ -394,47 +704,93 @@ export function SetupWizard({
           </>
         ) : null}
         {phase === "content" ? (
-          <fieldset className="oks-choices oks-choices-quiet">
-            <legend>Add sample content?</legend>
-            <div className="oks-choice-grid" data-columns="2">
-              <ChoiceCard
-                name="starter"
-                value="sample"
-                checked={answers.starter === "sample"}
-                onChange={set("starter")}
-              >
-                <span className="oks-choice-name">Sample pages</span>
-                <span className="oks-sr-only">Home, About, Contact and Blog.</span>
-                <span className="oks-choice-chips" aria-hidden="true">
-                  {["Home", "About", "Contact", "Blog"].map((p) => (
-                    <span key={p}>{p}</span>
-                  ))}
-                </span>
-                <span className="oks-choice-help">Good for learning. Delete them any time.</span>
-              </ChoiceCard>
-              <ChoiceCard
-                name="starter"
-                value="empty"
-                checked={answers.starter === "empty"}
-                onChange={set("starter")}
-              >
-                <span className="oks-choice-name">Start empty</span>
-                <span className="oks-choice-note">A blank site</span>
-                <span className="oks-choice-help">You add your own pages.</span>
-              </ChoiceCard>
-            </div>
-          </fieldset>
+          <>
+            <fieldset className="oks-wz-choices">
+              <legend className="oks-sr-only">Add sample content?</legend>
+              <div className="oks-wz-choice-grid oks-wz-starter">
+                <ChoiceCard
+                  className="oks-wz-choice"
+                  name="starter"
+                  value="sample"
+                  checked={sample}
+                  onChange={set("starter")}
+                >
+                  <span className="oks-wz-choice-icon">
+                    <Icon size={20} d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6" />
+                  </span>
+                  <span className="oks-wz-choice-text">
+                    <b>Sample pages</b>
+                    <span>Good for learning</span>
+                  </span>
+                  <span className="oks-sr-only">Home, About, Contact and a first post.</span>
+                  <span className="oks-wz-chips" aria-hidden="true">
+                    {["Home", "About", "Contact", "A first post"].map((p) => (
+                      <span key={p}>{p}</span>
+                    ))}
+                  </span>
+                </ChoiceCard>
+                <ChoiceCard
+                  className="oks-wz-choice"
+                  name="starter"
+                  value="empty"
+                  checked={!sample}
+                  onChange={set("starter")}
+                >
+                  <span className="oks-wz-choice-icon">
+                    <Icon size={20} d="M6 3h8l4 4v14H6z M14 3v4h4" />
+                  </span>
+                  <span className="oks-wz-choice-text">
+                    <b>Start empty</b>
+                    <span>You add your own pages</span>
+                  </span>
+                  <span className="oks-wz-lines" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </ChoiceCard>
+              </div>
+            </fieldset>
+            <section aria-labelledby="wz-also">
+              <h2 className="oks-wz-sub" id="wz-also">
+                Also set up for you
+              </h2>
+              <ul className="oks-wz-also">
+                <li>
+                  <span className="oks-wz-also-icon" aria-hidden="true">
+                    <Icon size={18} d="M5 4h14v16H5z M8 9h8 M8 13h8 M8 17h4" />
+                  </span>
+                  <span>
+                    <b>Forms plugin</b>
+                    <span>Replies go to {answers.email.trim() || "your email"}</span>
+                  </span>
+                </li>
+                {answers.purpose === "business" ? (
+                  <li>
+                    <span className="oks-wz-also-icon" aria-hidden="true">
+                      <Icon size={18} d={PURPOSES[1]!.d} />
+                    </span>
+                    <span>
+                      <b>Business plugin</b>
+                      <span>Because you chose Business</span>
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          </>
         ) : null}
-        <WizardFoot>
-          {phase === "account" || phase === "content" ? (
-            <Button variant="ghost" onPress={() => setPhase(phase === "account" ? "site" : "look")}>
-              Back
-            </Button>
-          ) : (
-            <span />
-          )}
+        <WizardFoot
+          step={step}
+          back={
+            phase === "account" || phase === "content" ? (
+              <BackButton onPress={() => setPhase(phase === "account" ? "site" : "look")} />
+            ) : null
+          }
+        >
           <Button type="submit" color="primary" isDisabled={busy}>
             Continue
+            <Onward />
           </Button>
         </WizardFoot>
       </form>

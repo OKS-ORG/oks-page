@@ -234,7 +234,9 @@ export function lookVariables(look: Look, mode: "light" | "dark"): Record<string
   v["--oks-color-surface"] = c.card;
   v["--oks-color-fg"] = c.text;
   v["--oks-color-fg-muted"] = c.muted;
-  v["--oks-color-border"] = c.border;
+  // oks-ui has one edge colour, its hairline around cards and between rows (#e5e5e5 by default): the look's line, so a
+  // chosen colour keeps the cards as light as the default. The darker edge of a field stays the look's own (--adm-control).
+  v["--oks-color-border"] = c.line;
   // oks-ui reads its radius tokens too.
   v["--oks-radius-xs"] = "4px";
   v["--oks-radius-sm"] = `${Math.max(4, look.radius - 4)}px`;

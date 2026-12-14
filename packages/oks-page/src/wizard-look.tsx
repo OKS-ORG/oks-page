@@ -1,29 +1,116 @@
 "use client";
-// Step 3 of the setup wizard (Batch 9, "Setup / 3 Look"): how the admin looks. A look, a colour and the site's logo, with a
-// preview beside them that follows each choice. The look and the colour are the person's own (Your account, Appearance);
-// the logo is the site's (Settings, Look). The site's public theme is another matter and is not chosen here.
+// Step 3 of the setup wizard (setup-look.html): how the dashboard looks. Light, dark or the same as the device, the main
+// colour and the site's logo, with a small dashboard beside them that follows each choice. The light/dark and the colour are
+// the person's own (Your account, Appearance); the logo is the site's. The website's look is chosen later, in Themes.
 import {
   appearanceCss,
   DEFAULT_APPEARANCE,
   needsAppearanceCss,
   type Appearance,
+  type AppearanceMode,
 } from "@oks-page/core/appearance";
-import { LOOK_KEYS, LOOKS, type LookKey } from "@oks-page/core/looks";
-import { fontFaceCss } from "@oks-page/core/theme";
-import { Alert, Button, DropZone } from "oks-ui";
+import { Alert, Button, DropZone, RadioGroupField } from "oks-ui";
 import { useEffect, useState } from "react";
 import { request } from "./admin-request";
-import { ACCENTS } from "./appearance-screen";
-import { ChoiceCard } from "./choice-card";
-import { ColourDot, LookSwatches } from "./look-swatches";
+import { MODES, SWATCHES } from "./appearance-screen";
 import { uploadFile } from "./media-client";
 import { MediaPicker } from "./media-picker";
-import { WizardFoot } from "./wizard-parts";
+import { Onward, WizardFoot, WizardFrame } from "./wizard-parts";
 
 const LOGO_TYPES = "image/png,image/jpeg,image/svg+xml";
 const LOGO_MOST = 2 * 1024 * 1024;
 
-export function LookStep({ onDone }: { onDone: () => void }) {
+/** What the step says it chose, for the steps list and the last step: "Same as device · Blue". */
+export function lookSummary(a: Pick<Appearance, "mode" | "accent">): string {
+  const mode = MODES.find((m) => m.value === a.mode)?.label ?? "Same as device";
+  const colour = SWATCHES.find((c) => c.hex === a.accent.toLowerCase())?.name;
+  return `${mode} · ${colour ?? (a.accent ? "Your own colour" : "Standard colour")}`;
+}
+
+const MENU = ["Dashboard", "Pages", "Posts", "Media", "Themes", "Inbox"];
+
+function Preview({
+  a,
+  siteName,
+  firstName,
+  logo,
+}: {
+  a: Appearance;
+  siteName: string;
+  firstName: string;
+  logo: string | null;
+}) {
+  const [deviceDark, setDeviceDark] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => setDeviceDark(query.matches);
+    follow();
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
+  }, []);
+  const dark = a.mode === "dark" || (a.mode === "system" && deviceDark);
+  const swatch = SWATCHES.find((c) => c.hex === a.accent.toLowerCase());
+  return (
+    <div className="oks-wz-card">
+      <div className="oks-wz-card-head">
+        <h2>Preview</h2>
+        <span>Changes as you choose</span>
+      </div>
+      <div
+        className="oks-wz-dash"
+        data-dark={dark}
+        data-accent={swatch?.key ?? ""}
+        aria-hidden="true"
+      >
+        <div className="oks-wz-dash-side">
+          <span className="oks-wz-dash-brand">
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the uploaded logo, shown as it is
+              <img src={logo} alt="" />
+            ) : (
+              <i>{(siteName.trim()[0] ?? "S").toUpperCase()}</i>
+            )}
+            <b>{siteName.trim() || "Your site"}</b>
+          </span>
+          {MENU.map((m, i) => (
+            <span key={m} className="oks-wz-dash-item" data-on={i === 0}>
+              {m}
+            </span>
+          ))}
+        </div>
+        <div className="oks-wz-dash-main">
+          <span className="oks-wz-dash-search" />
+          <span className="oks-wz-dash-hello">
+            <b>{firstName ? `Good morning, ${firstName}` : "Good morning"}</b>
+            <i>New post</i>
+          </span>
+          <span className="oks-wz-dash-tiles">
+            {["Visitors", "Messages", "Pages"].map((t) => (
+              <span key={t}>
+                <small>{t}</small>
+                <b>0</b>
+              </span>
+            ))}
+          </span>
+          <span className="oks-wz-dash-chart">Your visits will show here</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LookStep({
+  answered,
+  siteName,
+  firstName,
+  onDone,
+}: {
+  answered: string[];
+  siteName: string;
+  firstName: string;
+  /** Called with what was chosen, as the steps list says it. */
+  onDone: (summary: string) => void;
+}) {
   const [a, setA] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [logo, setLogo] = useState<{ id: string; url: string } | null>(null);
   const [picking, setPicking] = useState(false);
@@ -35,6 +122,12 @@ export function LookStep({ onDone }: { onDone: () => void }) {
     const root = document.querySelector(".oks-admin");
     if (!root) return;
     root.setAttribute("data-look", a.look);
+    root.setAttribute("data-mode", a.mode);
+    // oks-ui's parts follow <html>, so it takes the mode too; "system" is what the device says now.
+    const dark =
+      a.mode === "dark" ||
+      (a.mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
     if (needsAppearanceCss(a)) root.setAttribute("data-appearance", "custom");
     else root.removeAttribute("data-appearance");
     // Kept in the page's head, so the colour stays for the steps after this one.
@@ -87,109 +180,106 @@ export function LookStep({ onDone }: { onDone: () => void }) {
     setBusy(false);
   }
 
-  const look = LOOKS[a.look];
+  async function keepDefault() {
+    const back = { mode: DEFAULT_APPEARANCE.mode, accent: DEFAULT_APPEARANCE.accent };
+    if (a.mode !== back.mode || a.accent !== back.accent) await change(back);
+    onDone(lookSummary(back));
+  }
+
+  const swatch = SWATCHES.find((c) => c.hex === a.accent.toLowerCase());
   return (
-    <>
-      <style
-        dangerouslySetInnerHTML={{
-          __html: fontFaceCss([...new Set([look.fonts.heading, look.fonts.text])]),
-        }}
+    <WizardFrame
+      step={3}
+      answered={answered}
+      title="How should your dashboard look?"
+      line="This is the place where you and your team work. Pick what feels good to you."
+      aside={<Preview a={a} siteName={siteName} firstName={firstName} logo={logo?.url ?? null} />}
+    >
+      <Alert
+        color="primary"
+        variant="soft"
+        description={
+          <>
+            This is only the dashboard. Your website&apos;s look is chosen later in <b>Themes</b>.
+            You can change this any time in Settings › Admin look.
+          </>
+        }
       />
       {problem ? <Alert color="danger" title="Not saved" description={problem} /> : null}
-      <div className="oks-wizard-look">
-        <div className="oks-wizard-look-choices">
-          <fieldset className="oks-choices">
-            <legend>Look</legend>
-            <div className="oks-choice-grid" data-columns="1">
-              {LOOK_KEYS.map((key: LookKey) => (
-                <ChoiceCard
-                  key={key}
-                  name="look"
-                  value={key}
-                  checked={a.look === key}
-                  onChange={(value) => void change({ look: value as LookKey })}
-                >
-                  <LookSwatches light={LOOKS[key].light} dark={LOOKS[key].dark} />
-                  <span className="oks-choice-name">{LOOKS[key].name}</span>
-                </ChoiceCard>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="oks-choices">
-            <legend>Colour</legend>
-            <div className="oks-accent-choices">
-              {ACCENTS.map((c) => (
-                <ChoiceCard
-                  key={c.value || "own"}
-                  name="accent"
-                  value={c.value}
-                  checked={a.accent === c.value}
-                  onChange={(value) => void change({ accent: value })}
-                  className="oks-accent-choice"
-                  label={c.label}
-                >
-                  <ColourDot colour={c.value || LOOKS[a.look].light.accent} />
-                </ChoiceCard>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="oks-choices">
-            <legend>Logo</legend>
-            <DropZone
-              className="oks-logo-drop"
-              label="Drop a logo here"
-              accept={LOGO_TYPES}
-              onDropFiles={(files) => void dropped(files)}
-            >
-              {logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- the uploaded logo, shown as it is
-                <img src={logo.url} alt="Your logo" className="oks-logo-drop-image" />
-              ) : null}
-              <span className="oks-logo-drop-text">
-                <span>{logo ? "Drop another logo here, or" : "Drop a logo here, or"}</span>{" "}
-                <Button variant="link" isDisabled={busy} onPress={() => setPicking(true)}>
-                  browse
-                </Button>
-              </span>
-              <span className="oks-choice-note">
-                PNG, JPG or SVG, up to 2 MB. You can skip this.
-              </span>
-            </DropZone>
-          </fieldset>
+      <section className="oks-wz-part" aria-labelledby="wz-mode">
+        <h2 id="wz-mode">Light or dark</h2>
+        <div className="oks-al-modes">
+          <RadioGroupField
+            label="Light or dark"
+            value={a.mode}
+            onChange={(mode) => void change({ mode: mode as AppearanceMode })}
+            options={MODES.map((m) => ({
+              value: m.value,
+              label: (
+                <span className="oks-al-mode">
+                  <span className={`oks-al-pic oks-al-pic-${m.value}`} aria-hidden="true">
+                    <i />
+                    <b />
+                    <b />
+                  </span>
+                  <span>{m.label}</span>
+                </span>
+              ),
+            }))}
+          />
         </div>
-        <div className="oks-wizard-look-preview">
-          <p className="oks-choices-label" id="look-preview">
-            Live preview
-          </p>
-          <div className="oks-look-preview" role="img" aria-labelledby="look-preview">
-            <div className="oks-look-preview-top">
-              {logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- the uploaded logo, shown as it is
-                <img src={logo.url} alt="" />
-              ) : (
-                <span className="oks-look-preview-mark" />
-              )}
-              <span className="oks-look-preview-line" data-size="short" />
-            </div>
-            <div className="oks-look-preview-body">
-              <div className="oks-look-preview-menu">
-                <span data-on="true" />
-                <span />
-                <span />
-                <span />
-              </div>
-              <div className="oks-look-preview-main">
-                <span className="oks-look-preview-title">Pages</span>
-                <div className="oks-look-preview-card">
-                  <span className="oks-look-preview-line" />
-                  <span className="oks-look-preview-line" data-size="short" />
-                  <span className="oks-look-preview-button">New page</span>
-                </div>
-              </div>
-            </div>
-          </div>
+      </section>
+      <section className="oks-wz-part" aria-labelledby="wz-colour">
+        <h2 id="wz-colour">Main colour</h2>
+        <div className="oks-al-swatches">
+          <RadioGroupField
+            label="Main colour"
+            value={swatch?.hex ?? ""}
+            onChange={(hex) => void change({ accent: String(hex) })}
+            options={SWATCHES.map((c) => ({
+              value: c.hex,
+              label: (
+                <span className={`oks-al-sw oks-al-sw-${c.key}`}>
+                  <span className="oks-al-name">{c.name}</span>
+                </span>
+              ),
+            }))}
+          />
         </div>
-      </div>
+        <p className="oks-wz-help">
+          {swatch ? swatch.name : a.accent ? "Your own colour" : "Standard colour"} · used for
+          buttons, links and the selected menu item
+        </p>
+      </section>
+      <section className="oks-wz-part" aria-labelledby="wz-logo">
+        <h2 id="wz-logo">Your logo</h2>
+        <DropZone
+          className="oks-wz-logo"
+          label="Drop a logo here"
+          accept={LOGO_TYPES}
+          onDropFiles={(files) => void dropped(files)}
+        >
+          <span className="oks-wz-logo-pic" aria-hidden="true">
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the uploaded logo, shown as it is
+              <img src={logo.url} alt="" />
+            ) : (
+              (siteName.trim()[0] ?? "S").toUpperCase()
+            )}
+          </span>
+          <span className="oks-wz-logo-text">
+            <b>{logo ? "Your logo" : "No logo yet"}</b>
+            <span>
+              {logo
+                ? "Shown on the dashboard and the sign-in page"
+                : "PNG, JPG or SVG, up to 2 MB. Drop it here, or skip this."}
+            </span>
+          </span>
+          <Button variant="bordered" isDisabled={busy} onPress={() => setPicking(true)}>
+            {logo ? "Change" : "Choose a logo"}
+          </Button>
+        </DropZone>
+      </section>
       <MediaPicker
         isOpen={picking}
         onClose={() => setPicking(false)}
@@ -200,12 +290,15 @@ export function LookStep({ onDone }: { onDone: () => void }) {
           void saveLogo(item.id, item.url);
         }}
       />
-      <WizardFoot>
-        <span />
-        <Button color="primary" onPress={onDone}>
+      <WizardFoot step={3}>
+        <Button variant="ghost" onPress={() => void keepDefault()}>
+          Keep the default
+        </Button>
+        <Button color="primary" onPress={() => onDone(lookSummary(a))}>
           Continue
+          <Onward />
         </Button>
       </WizardFoot>
-    </>
+    </WizardFrame>
   );
 }

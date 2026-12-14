@@ -1088,6 +1088,7 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.getByLabel("Your name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("short");
+    await page.getByLabel(/^Confirm password/).fill("short");
     await page.getByRole("button", { name: "Continue" }).click();
     await page
       .getByText(/at least 10 characters/i)
@@ -1110,6 +1111,17 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.getByLabel("Your name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("a-long-password");
+    // Typed differently the second time: the site is not made, and the step says why.
+    await page.getByLabel(/^Confirm password/).fill("a-long-passwort");
+    await page.getByText("The passwords are not the same yet.").waitFor();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "The two passwords are not the same" })
+      .waitFor();
+    expect(await count("sites")).toBe(0);
+    await page.getByLabel(/^Confirm password/).fill("a-long-password");
+    await page.getByText("Passwords match").waitFor();
     // Two-factor is offered on the account step, on unless the owner turns it off.
     expect(await page.getByRole("switch", { name: "Add two-factor sign-in" }).isChecked()).toBe(
       true,
@@ -1164,22 +1176,25 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     );
     await onwards.click();
     // The look of the admin: it shows at once and is kept for this person.
-    await heading("Choose how it looks");
+    await heading("How should your dashboard look?");
     await page.getByText("Step 3 of 5").waitFor();
     await clean("look");
+    // The board's choices (setup-look.html): light, dark or the device's, and six colours; no looks to pick from.
+    expect(await page.getByRole("radio", { name: /Pine/ }).count()).toBe(0);
+    expect(await page.getByRole("radio", { name: "Same as device" }).isChecked()).toBe(true);
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/admin/appearance") && r.ok()),
-      page.getByRole("radio", { name: /Pine/ }).check({ force: true }),
+      page.getByRole("radio", { name: "Dark", exact: true }).check({ force: true }),
     ]);
-    expect(await page.locator(".oks-admin").getAttribute("data-look")).toBe("pine");
-    // The look's colour is used at once, without loading the page again, and the admin's font is there in medium too.
-    await expect
-      .poll(() =>
-        page
-          .locator(".oks-admin")
-          .evaluate((el) => getComputedStyle(el).getPropertyValue("--adm-a1").trim()),
-      )
-      .toBe("#0f6b5c");
+    // The page turns dark at once, without loading it again.
+    expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBe("dark");
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/admin/appearance") && r.ok()),
+      page.getByRole("radio", { name: "Green", exact: true }).check({ force: true }),
+    ]);
+    await page.getByText("Green · used for buttons, links and the selected menu item").waitFor();
+    await clean("look, dark and green");
+    // The admin's font is there in medium too.
     await expect
       .poll(
         () =>
@@ -1203,6 +1218,16 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await heading("Your site is ready");
     await page.getByText("Step 5 of 5").waitFor();
     await page.getByText("Anna, your account is set up and two-factor sign-in is on.").waitFor();
+    const said = page.getByRole("complementary", { name: "What you set up" });
+    for (const text of [
+      "Anna's Garden",
+      "anna@example.com",
+      "Password + code from phone",
+      "Dark · Green",
+      "Forms",
+    ])
+      await said.getByText(text, { exact: true }).first().waitFor();
+    await page.getByRole("navigation", { name: "Setup steps" }).getByText("Dark · Green").waitFor();
     await clean("done");
     for (const [name, href] of [
       ["Write your first post", "/admin/posts/new"],
@@ -1222,7 +1247,7 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
       String(
         (await db.run("select value from settings where key like 'appearance:%'"))[0]!["value"],
       ),
-    ).toContain("pine");
+    ).toMatch(/"mode":"dark".*"accent":"#0f6e56"|"accent":"#0f6e56".*"mode":"dark"/);
 
     expect(await count("sites")).toBe(1);
     expect(await count("site_members")).toBe(1);
@@ -6125,8 +6150,16 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
       await page.keyboard.press("Escape");
       const tiles = page.locator(".oks-tile");
       if ((await tiles.count()) >= 2) {
-        const [a, b] = [(await tiles.nth(0).boundingBox())!, (await tiles.nth(1).boundingBox())!];
-        expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+        // Read once the tiles have settled into the phone's rows (GitHub's slower machines read them mid-way).
+        await expect
+          .poll(async () => {
+            const [a, b] = [
+              (await tiles.nth(0).boundingBox())!,
+              (await tiles.nth(1).boundingBox())!,
+            ];
+            return Math.abs(a.y - b.y);
+          })
+          .toBeLessThan(2);
       }
       expect(
         await page.evaluate(
@@ -7609,10 +7642,11 @@ describe.skipIf(!findBrowser())(
       await page.getByLabel("Your name").fill("Mira");
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
+      await page.getByLabel(/^Confirm password/).fill(owner.password);
       await page.getByRole("button", { name: "Continue" }).click();
       // Two-factor can be skipped (it never blocks the owner), and the look and the sample pages left as they are.
       await page.getByRole("button", { name: "Skip for now" }).click();
-      await page.getByRole("heading", { name: "Choose how it looks" }).waitFor();
+      await page.getByRole("heading", { name: "How should your dashboard look?" }).waitFor();
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByRole("heading", { name: "Add some starter content?" }).waitFor();
       await page.getByRole("button", { name: "Continue" }).click();
