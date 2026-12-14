@@ -7,12 +7,12 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { signedInMember } from "./admin-session";
 import { getRunner, getSiteId } from "./db";
+import { EntryFrame } from "./entry-frame";
 import { LockPage } from "./lock-screen";
 import { LoginScreen } from "./login-form";
 import { photoOf } from "./person-photo";
 import { passkeyOptions } from "./passkey-options";
 import { siteBase } from "./site-base";
-import { SignInLinkForm } from "./sign-in-link-form";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
@@ -44,15 +44,18 @@ export default async function LoginPage({ searchParams }: Props) {
   const ways = await loadSignUpSettings(getRunner(), siteId);
   const failed = (await searchParams).link === "failed";
   const passkeys = ways.passkeys && passkeyOptions(await siteBase()) !== null;
+  const general = await loadGeneralSettings(getRunner(), siteId).catch(() => null);
   return (
-    <main>
+    <EntryFrame>
       <LoginScreen
+        site={general?.siteName || "your site"}
         passkeys={passkeys}
         again={again}
         forgot={email}
-        after={email && !again && ways.signInLink ? <SignInLinkForm failed={failed} /> : null}
+        signInLink={email && ways.signInLink}
+        linkFailed={failed}
         join={email && !again && ways.join !== "invite"}
       />
-    </main>
+    </EntryFrame>
   );
 }

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getRunner, getSiteId } from "./db";
+import { EntryFrame } from "./entry-frame";
 import { ExpiredLink, ResetPasswordForm } from "./password-reset-forms";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
   const token = (await searchParams).token;
   return (
-    <main>
+    <EntryFrame>
       {typeof token === "string" && /^[A-Za-z0-9_-]{8,200}$/.test(token) ? (
         <ResetPasswordForm
           token={token}
@@ -29,6 +30,6 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
       ) : (
         <ExpiredLink />
       )}
-    </main>
+    </EntryFrame>
   );
 }

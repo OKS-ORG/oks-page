@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getRunner, getSiteId } from "./db";
+import { EntryFrame } from "./entry-frame";
 import { ForgotPasswordForm } from "./password-reset-forms";
 
 export const metadata: Metadata = { title: "Reset your password", robots: { index: false } };
@@ -14,8 +15,8 @@ export default async function ForgotPasswordPage() {
   if (!(await isSetupDone(getRunner()))) redirect("/admin/setup");
   const works = await emailWorks(getRunner(), await getSiteId());
   return (
-    <main>
+    <EntryFrame>
       <ForgotPasswordForm works={works} />
-    </main>
+    </EntryFrame>
   );
 }

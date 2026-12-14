@@ -1344,8 +1344,9 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const page = await browser.newPage();
     await page.goto(site.base + "/admin");
     await page.waitForURL("**/admin/login");
-    await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
-    expect(await page.getByText("Anna's Garden").count()).toBe(0);
+    await page.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
+    // Nothing of the admin is drawn: no menu and no header; the sign-in page names the site (sign-in.html).
+    expect(await page.locator(".oks-sidebar, .oks-header").count()).toBe(0);
     await page.close();
   });
 
@@ -1371,7 +1372,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       });
     });
     await page.goto(site.base + "/admin/login");
-    await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
     await interactive(page);
     const keep = page.getByRole("switch", { name: "Keep me signed in" });
     expect(await keep.isChecked()).toBe(false);
@@ -1415,7 +1416,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
       data: {},
     });
     await page.goto(site.base + "/admin/login");
-    await page.getByRole("heading", { name: "Sign in", level: 1, exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Welcome back", level: 1, exact: true }).waitFor();
     await page.close();
     // The two sign-ins here are not counted against the tests after this one (five tries per address in five minutes).
     await db.run("delete from rate_limits");
@@ -1537,7 +1538,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     await signIn(page);
     await page.getByRole("button", { name: /, account menu$/ }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
-    await page.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
     await page.goto(site.base + "/admin");
     await page.waitForURL("**/admin/login");
     await page.close();
@@ -1566,7 +1567,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const page = await context.newPage();
     await page.goto(site.base + "/admin");
     await page.waitForURL("**/admin/login");
-    expect(await page.getByText("Anna's Garden").count()).toBe(0);
+    expect(await page.locator(".oks-sidebar, .oks-header").count()).toBe(0);
     await context.close();
   });
 
@@ -3368,13 +3369,13 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await after.addCookies(kept);
       const signedOut = await after.newPage();
       await signedOut.goto(site.base + "/admin/login");
-      await signedOut.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      await signedOut.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
       expect(await signedOut.locator("[data-look]").first().getAttribute("data-look")).toBe("pine");
       // A browser new to the site, and one whose cookie holds something else, get the site's own look.
       const fresh = await browser.newContext();
       const first = await fresh.newPage();
       await first.goto(site.base + "/admin/login");
-      await first.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      await first.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
       expect(await first.locator("[data-look]").first().getAttribute("data-look")).toBe(
         "clear-sky",
       );
@@ -3386,7 +3387,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         },
       ]);
       await first.reload();
-      await first.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+      await first.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
       expect(await first.locator("[data-look]").first().getAttribute("data-look")).toBe(
         "clear-sky",
       );
@@ -8539,6 +8540,7 @@ describe.skipIf(!findBrowser())(
       // Back to a desktop width: on a phone the menu is folded away.
       await eli.setViewportSize({ width: 1280, height: 800 });
       await eli.getByLabel(/^Choose a password/).fill("short");
+      await eli.getByLabel(/^Confirm password/).fill("short");
       await eli.getByRole("button", { name: "Create my account" }).click();
       await eli
         .getByText(/at least 10 characters/)
@@ -8546,6 +8548,7 @@ describe.skipIf(!findBrowser())(
         .waitFor();
       await eli.getByLabel("Your name").fill("Eli Stone");
       await eli.getByLabel(/^Choose a password/).fill("eli-has-a-long-password");
+      await eli.getByLabel(/^Confirm password/).fill("eli-has-a-long-password");
       await eli.getByRole("button", { name: "Create my account" }).click();
       await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       // The link works once: opened again it says so, in one plain message.
@@ -15517,7 +15520,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     // Without email the sign-in page offers no reset, and the reset page says why.
     const visitor = await browser.newPage();
     await visitor.goto(site.base + "/admin/login");
-    await visitor.getByRole("heading", { name: "Sign in", level: 1 }).waitFor();
+    await visitor.getByRole("heading", { name: "Welcome back", level: 1 }).waitFor();
     expect(await visitor.getByRole("link", { name: "Forgot password?" }).count()).toBe(0);
     await visitor.goto(site.base + "/admin/forgot-password");
     await visitor.getByText("This site cannot send email yet", { exact: false }).waitFor();
@@ -15578,6 +15581,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await expect.poll(() => ben.getByLabel("Email").inputValue()).toBe("ben@example.com");
     // Ben joins; then an administrator sends him a link to choose a new password, from his page.
     await ben.getByLabel(/^Choose a password/).fill("ben-has-a-long-password");
+    await ben.getByLabel(/^Confirm password/).fill("ben-has-a-long-password");
     await ben.getByRole("button", { name: "Create my account" }).click();
     await ben.waitForURL((url) => !url.pathname.startsWith("/admin/invite"));
     await page.goto(site.base + "/admin/users");
@@ -15632,9 +15636,16 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await visitor.goto(resetLink.replace(/^https?:\/\/[^/]+/, site.base));
     await visitor.getByRole("heading", { name: "Choose a new password", level: 1 }).waitFor();
     expect(await axeViolations(visitor)).toEqual([]);
-    // One field, with the strength meter under it (the board's "Choose a new password").
+    // The new password with the strength meter under it, and the confirm box (password-new.html).
     await visitor.getByLabel(/^New password/).fill("a fresh long password");
     await visitor.getByText("Strong password").waitFor();
+    await visitor.getByLabel(/^Confirm password/).fill("a fresh long pass");
+    await visitor.getByLabel(/^Confirm password/).fill("not the same password");
+    await visitor.getByText("The passwords are not the same yet.").waitFor();
+    await visitor.getByRole("button", { name: "Save new password" }).click();
+    await visitor.getByText("The two passwords are not the same.", { exact: false }).waitFor();
+    await visitor.getByLabel(/^Confirm password/).fill("a fresh long password");
+    await visitor.getByText("Passwords match").waitFor();
     await visitor.getByRole("button", { name: "Save new password" }).click();
     await visitor.getByRole("heading", { name: "Password changed", level: 1 }).waitFor();
     await visitor.getByText("Was this not you?").waitFor();
@@ -15652,6 +15663,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await signedIn(owner);
     await visitor.goto(resetLink.replace(/^https?:\/\/[^/]+/, site.base));
     await visitor.getByLabel(/^New password/).fill("yet another long password");
+    await visitor.getByLabel(/^Confirm password/).fill("yet another long password");
     await visitor.getByRole("button", { name: "Save new password" }).click();
     // A used link gets the board's own screen, with a way to ask for a new one.
     await visitor.getByRole("heading", { name: "This link has expired", level: 1 }).waitFor();
@@ -15901,7 +15913,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(site.base + "/admin/login");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await page.getByRole("button", { name: "Email me a link" }).click();
     await page.getByLabel("Email for the link").fill(address);
     await page.getByRole("button", { name: "Send the link" }).click();
     await page
@@ -15943,7 +15955,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     // The owner has two-factor off but an unconfirmed address: no link, the reason instead.
     const ownerPage = await browser.newPage();
     await ownerPage.goto(site.base + "/admin/login");
-    await ownerPage.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await ownerPage.getByRole("button", { name: "Email me a link" }).click();
     await ownerPage.getByLabel("Email for the link").fill(owner.email);
     await ownerPage.getByRole("button", { name: "Send the link" }).click();
     const refused = await waitFor(owner.email, "About signing in to Anna's Garden");
@@ -16327,6 +16339,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     await visitor.goto(link);
     await visitor.getByRole("heading", { name: "You are invited", level: 1 }).waitFor();
     await visitor.getByLabel(/^Choose a password/).fill("dana-has-a-long-password");
+    await visitor.getByLabel(/^Confirm password/).fill("dana-has-a-long-password");
     await visitor.getByRole("button", { name: "Create my account" }).click();
     await visitor.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     const role = await db.run(
@@ -16405,7 +16418,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     const visitor = await (await browser.newContext()).newPage();
     await visitor.goto(site.base + "/admin/login");
     await visitor.getByRole("button", { name: "Sign in" }).waitFor();
-    expect(await visitor.getByRole("button", { name: "Email me a sign-in link" }).count()).toBe(0);
+    expect(await visitor.getByRole("button", { name: "Email me a link" }).count()).toBe(0);
     const link = await visitor.request.post(site.base + "/api/auth/sign-in/magic-link", {
       headers: { origin: site.base },
       data: { email: cara.email },
@@ -16419,7 +16432,7 @@ describe.skipIf(!findBrowser())("email settings (spec 13)", { timeout: 120_000 }
     // On again: the link form is back.
     expect((await put({ signInLink: true, passkeys: true })).status()).toBe(200);
     await visitor.goto(site.base + "/admin/login");
-    await visitor.getByRole("button", { name: "Email me a sign-in link" }).waitFor();
+    await visitor.getByRole("button", { name: "Email me a link" }).waitFor();
     await visitor.close();
   });
 
@@ -17752,6 +17765,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const cleo = await (await browser.newContext()).newPage();
     await cleo.goto(link);
     await cleo.getByLabel(/^Choose a password/).fill("cleo-has-a-long-password");
+    await cleo.getByLabel(/^Confirm password/).fill("cleo-has-a-long-password");
     await cleo.getByRole("button", { name: "Create my account" }).click();
     await cleo.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     // The menu is drawn a moment after the heading: wait for each link, then look at what is not there.
@@ -17843,6 +17857,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const dan = await (await browser.newContext()).newPage();
     await dan.goto(String(((await invited.json()) as { link: string }).link));
     await dan.getByLabel(/^Choose a password/).fill("dan-has-a-long-password");
+    await dan.getByLabel(/^Confirm password/).fill("dan-has-a-long-password");
     await dan.getByRole("button", { name: "Create my account" }).click();
     await dan.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
     expect((await dan.request.get(site.base + "/api/admin/bundle")).status()).toBe(403);
@@ -18022,6 +18037,7 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
     const eli = await (await browser.newContext()).newPage();
     await eli.goto(String(((await invited.json()) as { link: string }).link));
     await eli.getByLabel(/^Choose a password/).fill("eli-has-a-long-password");
+    await eli.getByLabel(/^Confirm password/).fill("eli-has-a-long-password");
     await eli.getByRole("button", { name: "Create my account" }).click();
     await eli.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
 
@@ -18818,7 +18834,7 @@ describe.skipIf(!findBrowser())("passkeys (spec 02, AU-09, AU-41)", { timeout: 1
       await held;
       await route.continue();
     });
-    await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await page.getByRole("button", { name: "Use a passkey" }).click();
     await page.getByRole("heading", { name: "Waiting for your passkey", level: 1 }).waitFor();
     await page.getByRole("button", { name: "Use your password instead" }).waitFor();
     expect(await page.getByLabel(/^Password/).count()).toBe(0);

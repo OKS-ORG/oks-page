@@ -4,11 +4,13 @@
 // back to the page that was open. When the account uses two-factor, a second step asks for the code from the
 // authenticator app, in six boxes (or a backup code).
 import { Alert, Button, PasswordField, SwitchField, TextField } from "oks-ui";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { request } from "./admin-request";
 import { CodeBoxes } from "./code-boxes";
 import { adminMove } from "./admin-navigation";
+import { Icon, ICONS } from "./entry-parts";
 import { PasskeySignIn } from "./passkey-sign-in";
+import { SignInLinkButton, SignInLinkForm } from "./sign-in-link-form";
 import { clock, LAST_PAGE_KEY, nextPage } from "./last-admin-page";
 
 const CODE_MESSAGES: Record<number, string> = {
@@ -25,21 +27,34 @@ const said = (answer: { status: number; message: string }, words: Record<number,
 
 type Problem = { kind: "wrong" | "other"; words?: string } | null;
 
+/** The key in a soft square above "Enter your code", as the other steps show their picture. */
+const EntryHeroIcon = () => (
+  <span className="oks-entry-hero" data-tone="accent">
+    <Icon d={ICONS.key} size={24} />
+  </span>
+);
+
 export function LoginScreen({
+  site,
   passkeys,
   again,
   forgot,
-  after,
+  signInLink = false,
+  linkFailed = false,
   join = false,
 }: {
+  /** The site's name: "Sign in to manage Rosa's Bakery." */
+  site: string;
   /** Whether this site can use passkeys (a real host name). */
   passkeys: boolean;
   /** The session ended on its own (a sign-in cookie is still there): "Sign in again". */
   again: boolean;
   /** Whether "Forgot password?" is offered. */
   forgot: boolean;
-  /** What stands below the form (the sign-in link by email); the other steps show none. */
-  after?: ReactNode;
+  /** "Email me a link" is offered (email works and the owner keeps it on). */
+  signInLink?: boolean;
+  /** A sign-in link that did not work brought the person here: the link form opens with a note. */
+  linkFailed?: boolean;
   /** The site takes sign-ups: a link to the join page under the form. */
   join?: boolean;
 }) {
@@ -54,6 +69,7 @@ export function LoginScreen({
   const [remember, setRemember] = useState(false);
   const [wait, setWait] = useState(0);
   const [waiting, setWaiting] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(linkFailed && signInLink);
 
   // The countdown of "Too many tries": one tick a second until the form opens again.
   useEffect(() => {
@@ -129,13 +145,19 @@ export function LoginScreen({
     };
     return (
       <>
+        <EntryHeroIcon />
         <h1>{backup ? "Use a backup code" : "Enter your code"}</h1>
-        <p>
+        <p className="oks-gate-lead">
           {backup
             ? "Type one of your backup codes. Each one works once."
             : "Open your authenticator app and type the 6 digits it shows."}
         </p>
-        <form method="post" onSubmit={submitCode} aria-label="Two-factor code">
+        <form
+          method="post"
+          onSubmit={submitCode}
+          aria-label="Two-factor code"
+          className="oks-gate-form"
+        >
           {codeProblem ? (
             <Alert color="danger" title="Not signed in" description={codeProblem} />
           ) : null}
@@ -151,7 +173,7 @@ export function LoginScreen({
           ) : (
             <CodeBoxes label="Code from your authenticator app" value={code} onChange={setCode} />
           )}
-          <Button type="submit" color="primary" isDisabled={busy}>
+          <Button type="submit" color="primary" className="oks-gate-main" isDisabled={busy}>
             Verify
           </Button>
           <div className="oks-entry-links">
@@ -174,20 +196,19 @@ export function LoginScreen({
   }
 
   const wrong = problem?.kind === "wrong";
+  if (linkOpen) return <SignInLinkForm failed={linkFailed} onBack={() => setLinkOpen(false)} />;
+  const ways = (passkeys && !again) || (signInLink && !again);
   // The passkey part keeps its place among the children, so it stays mounted while its waiting screen shows.
   return (
     <>
-      {waiting ? null : <h1>{again ? "Sign in again" : "Sign in"}</h1>}
+      {waiting ? null : <h1>{again ? "Sign in again" : "Welcome back"}</h1>}
       {waiting ? null : (
-        <p>
-          {again
-            ? "Welcome back. Sign in to carry on."
-            : "Welcome back. Sign in to look after your site."}
+        <p className="oks-gate-lead">
+          {again ? "Welcome back. Sign in to carry on." : `Sign in to manage ${site}.`}
         </p>
       )}
-      {passkeys && !again ? <PasskeySignIn onWaiting={setWaiting} onSignedIn={goOn} /> : null}
       {waiting ? null : (
-        <form method="post" onSubmit={submit} aria-label="Sign in">
+        <form method="post" onSubmit={submit} aria-label="Sign in" className="oks-gate-form">
           {again && !problem && wait <= 0 ? (
             <Alert
               color="info"
@@ -218,6 +239,7 @@ export function LoginScreen({
             defaultValue={email}
             autoComplete="username"
             placeholder="anna@example.com"
+            startIcon={<Icon d={ICONS.mailLine} size={18} />}
             error={wrong}
           />
           <div className="oks-entry-password">
@@ -227,6 +249,7 @@ export function LoginScreen({
               required
               autoComplete="current-password"
               placeholder="Your password"
+              startIcon={<Icon d={ICONS.lockLine} size={18} />}
               error={wrong}
             />
             {forgot ? (
@@ -245,20 +268,41 @@ export function LoginScreen({
             />
           )}
           {wait > 0 ? (
-            <Button type="submit" variant="bordered" isDisabled>
+            <Button type="submit" variant="bordered" className="oks-gate-main" isDisabled>
               {`Try again in ${clock(wait)}`}
             </Button>
           ) : (
-            <Button type="submit" color="primary" isDisabled={busy}>
+            <Button type="submit" color="primary" className="oks-gate-main" isDisabled={busy}>
               Sign in
+              <Icon d={ICONS.forward} size={18} />
             </Button>
           )}
         </form>
       )}
-      {waiting ? null : after}
-      {waiting || !join ? null : (
-        <p className="oks-entry-join">
-          New here? <a href="/admin/sign-up">Ask to join</a>
+      {ways && !waiting ? (
+        <div className="oks-gate-or" aria-hidden="true">
+          <span />
+          or
+          <span />
+        </div>
+      ) : null}
+      {ways ? (
+        <div className="oks-gate-ways">
+          {passkeys && !again ? <PasskeySignIn onWaiting={setWaiting} onSignedIn={goOn} /> : null}
+          {signInLink && !again && !waiting ? (
+            <SignInLinkButton onOpen={() => setLinkOpen(true)} />
+          ) : null}
+        </div>
+      ) : null}
+      {waiting || again ? null : (
+        <p className="oks-gate-note">
+          {join ? (
+            <>
+              New here? <a href="/admin/sign-up">Ask to join</a>
+            </>
+          ) : (
+            "New to the team? Use the invitation link you were sent."
+          )}
         </p>
       )}
     </>

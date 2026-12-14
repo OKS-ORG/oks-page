@@ -87,15 +87,10 @@ export function PasskeySignIn({
       <h2 id="passkey-sign-in" className="oks-sr-only">
         Sign in with a passkey
       </h2>
-      <Button variant="bordered" onPress={() => void signIn()}>
-        <Icon d={ICONS.key} size={18} />
-        Sign in with a passkey
+      <Button variant="bordered" className="oks-gate-way" onPress={() => void signIn()}>
+        <Icon d={ICONS.fingerprint} size={18} />
+        Use a passkey
       </Button>
-      <div className="oks-or" aria-hidden="true">
-        <span />
-        or
-        <span />
-      </div>
     </section>
   );
 }

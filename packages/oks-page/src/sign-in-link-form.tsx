@@ -1,12 +1,22 @@
 "use client";
-// "Email me a sign-in link" on the sign-in page (spec 13, section 5), shown only when email works. The answer is the
-// same for any address, so nobody can learn which addresses have an account.
-import { Alert, Button } from "oks-ui";
+// "Email me a link" on the sign-in page (spec 13, section 5; sign-in.html), shown only when email works and the owner
+// keeps it on (Settings › Users and sign-up). The button sits beside "Use a passkey"; pressed, the sign-in form steps
+// aside for the link form. The answer is the same for any address, so nobody can learn which addresses have an account.
+import { Alert, Button, TextField } from "oks-ui";
 import { useState, type FormEvent } from "react";
 import { request } from "./admin-request";
+import { Icon, ICONS } from "./entry-parts";
 
-export function SignInLinkForm({ failed }: { failed: boolean }) {
-  const [open, setOpen] = useState(failed);
+export function SignInLinkButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button variant="bordered" className="oks-gate-way" onPress={onOpen}>
+      <Icon d={ICONS.linkMail} size={18} />
+      Email me a link
+    </Button>
+  );
+}
+
+export function SignInLinkForm({ failed, onBack }: { failed: boolean; onBack: () => void }) {
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -31,46 +41,54 @@ export function SignInLinkForm({ failed }: { failed: boolean }) {
 
   return (
     <section aria-labelledby="sign-in-link">
-      {failed ? (
-        <Alert
-          color="warning"
-          title="That sign-in link did not work"
-          description="It was more than 15 minutes old or already used. Ask for a new one, or sign in with your password."
+      <h1 id="sign-in-link">Sign in with a link</h1>
+      <p className="oks-gate-lead">
+        We email you a link that signs you in. It works for 15 minutes.
+      </p>
+      <form
+        method="post"
+        className="oks-gate-form"
+        onSubmit={(event) => void send(event)}
+        aria-labelledby="sign-in-link"
+      >
+        {failed ? (
+          <Alert
+            color="warning"
+            title="That sign-in link did not work"
+            description="It was more than 15 minutes old or already used. Ask for a new one, or sign in with your password."
+          />
+        ) : null}
+        {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
+        <TextField
+          name="email"
+          label="Email for the link"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="anna@example.com"
+          startIcon={<Icon d={ICONS.mailLine} size={18} />}
+          value={email}
+          onChange={setEmail}
+          description="Links work for a confirmed address of an account without two-factor sign-in. Otherwise the email says how to sign in."
         />
-      ) : null}
-      {!open ? (
-        <p>
-          <Button onPress={() => setOpen(true)}>Email me a sign-in link</Button>
+        <Button
+          type="submit"
+          color="primary"
+          className="oks-gate-main"
+          isDisabled={busy || !email.trim()}
+        >
+          Send the link
+        </Button>
+        <p role="status" className="oks-status-line">
+          {note}
         </p>
-      ) : (
-        <form onSubmit={(event) => void send(event)} aria-labelledby="sign-in-link">
-          <h2 id="sign-in-link">Sign in with a link by email</h2>
-          {problem ? <Alert color="danger" title="Not sent" description={problem} /> : null}
-          <p>
-            <label htmlFor="sign-in-link-email">Email for the link</label>
-            <br />
-            <input
-              id="sign-in-link-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={{ minBlockSize: "32px", maxInlineSize: "28rem", inlineSize: "100%" }}
-            />
-          </p>
-          <p>
-            Sign-in links work for a confirmed address of an account without two-factor sign-in.
-            Otherwise the email says how to sign in.
-          </p>
-          <p>
-            <Button type="submit" isDisabled={busy || !email.trim()}>
-              Send the link
-            </Button>
-          </p>
-          <p role="status">{note}</p>
-        </form>
-      )}
+      </form>
+      <p className="oks-entry-back">
+        <Button variant="link" onPress={onBack}>
+          <Icon d={ICONS.back} size={16} />
+          Back to sign in
+        </Button>
+      </p>
     </section>
   );
 }

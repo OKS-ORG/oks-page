@@ -5979,3 +5979,526 @@
     display: none;
   }
 }
+/* Step 323: the pages before the admin (sign-in.html, password-*.html, invite-*.html, and the join page): the form in
+   the left half with the site's name above and the way back below, a calm panel on the right on wide screens. */
+.oks-admin .oks-gate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-gate-col {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 32px 48px;
+}
+.oks-admin .oks-gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-gate-logo {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: var(--oks-color-primary-600, #2453e0);
+  color: #fff;
+  font-weight: 700;
+  font-size: 17px;
+}
+.oks-admin .oks-gate-site {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.25;
+}
+.oks-admin .oks-gate-site b {
+  font-size: 15px;
+}
+.oks-admin .oks-gate-site small {
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.oks-admin .oks-gate-middle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+}
+.oks-admin .oks-gate-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  inline-size: 100%;
+  max-inline-size: 400px;
+}
+.oks-admin .oks-gate-box h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.oks-admin .oks-gate-lead {
+  margin: -8px 0 8px;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-gate-lead b {
+  color: var(--oks-color-fg, #111827);
+}
+.oks-admin .oks-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.oks-admin .oks-gate-box .oks-gate-main {
+  inline-size: 100%;
+  min-block-size: 48px;
+  gap: 8px;
+  font-size: 15px;
+}
+.oks-admin .oks-gate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--oks-color-border, #d1d5db);
+  border-radius: 10px;
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-fg, #111827);
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-admin .oks-gate-button[data-main="true"] {
+  border-color: var(--oks-color-primary-600, #2453e0);
+  background: var(--oks-color-primary-600, #2453e0);
+  color: #fff;
+}
+.oks-admin .oks-gate-button:hover {
+  background: var(--oks-color-neutral-50, #f9fafb);
+}
+.oks-admin .oks-gate-button[data-main="true"]:hover {
+  background: var(--oks-color-primary-700, #1d47c4);
+}
+.oks-admin .oks-gate-button:focus-visible {
+  outline: 2px solid var(--oks-color-primary-600, #2453e0);
+  outline-offset: 2px;
+}
+.oks-admin .oks-gate-button svg,
+.oks-admin .oks-gate-box button svg {
+  flex: 0 0 auto;
+}
+/* "Forgot password?" on the line of the Password label, at its right. */
+.oks-admin .oks-entry-password {
+  position: relative;
+}
+.oks-admin .oks-entry-forgot {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: var(--oks-color-primary-700, #1d47c4);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-admin .oks-entry-forgot:hover {
+  text-decoration: underline;
+}
+.oks-admin .oks-gate-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 13px;
+}
+.oks-admin .oks-gate-or span {
+  flex: 1;
+  block-size: 1px;
+  background: var(--oks-color-border, #e5e7eb);
+}
+.oks-admin .oks-gate-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.oks-admin .oks-gate-ways:has(.oks-entry-waiting) {
+  display: block;
+}
+.oks-admin .oks-gate-ways .oks-passkey {
+  display: contents;
+}
+.oks-admin .oks-gate-way {
+  inline-size: 100%;
+  min-block-size: 44px;
+  gap: 8px;
+}
+.oks-admin .oks-gate-note {
+  margin: 4px 0 0;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 13.5px;
+  text-align: center;
+}
+.oks-admin .oks-gate-note a {
+  color: var(--oks-color-primary-700, #1d47c4);
+  font-weight: 600;
+}
+.oks-admin .oks-gate-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 12.5px;
+}
+.oks-admin .oks-gate-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--oks-color-fg, #374151);
+  font-weight: 500;
+  text-decoration: none;
+}
+.oks-admin .oks-gate-foot a:hover {
+  text-decoration: underline;
+}
+.oks-admin .oks-gate svg:not([class]) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-gate-foot svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+/* The round picture above a title: green when done, the main colour when waiting, amber when the link no longer works. */
+.oks-admin .oks-entry-hero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 14px;
+  background: var(--oks-color-primary-50, #eef3ff);
+  color: var(--oks-color-primary-700, #1d47c4);
+}
+.oks-admin .oks-entry-hero[data-tone="ok"] {
+  background: var(--oks-color-success-50, #e8f6ef);
+  color: var(--oks-color-success-700, #0f6e44);
+}
+.oks-admin .oks-entry-hero[data-tone="warn"] {
+  background: var(--oks-color-warning-50, #fdf4dc);
+  color: var(--oks-color-warning-700, #a15c07);
+}
+.oks-admin .oks-entry-hero[data-big="true"] {
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 18px;
+}
+/* A soft box with an icon: a bold line, then a quieter one. */
+.oks-admin .oks-entry-info {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--oks-color-neutral-100, #f3f4f6);
+  color: var(--oks-color-fg-muted, #4b5563);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.oks-admin .oks-entry-info[data-tone="blue"] {
+  background: var(--oks-color-primary-50, #eef3ff);
+}
+.oks-admin .oks-entry-info[data-tone="blue"] > svg {
+  color: var(--oks-color-primary-700, #1d47c4);
+}
+.oks-admin .oks-entry-info[data-tone="amber"] {
+  background: var(--oks-color-warning-50, #fdf4dc);
+}
+.oks-admin .oks-entry-info[data-tone="amber"] > svg {
+  color: var(--oks-color-warning-700, #a15c07);
+}
+.oks-admin .oks-entry-info > svg {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+}
+.oks-admin .oks-entry-info > div {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.oks-admin .oks-entry-info strong {
+  color: var(--oks-color-fg, #111827);
+}
+.oks-admin .oks-entry-info code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-fg, #111827);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.oks-admin .oks-entry-back {
+  margin: 0;
+  text-align: center;
+}
+.oks-admin .oks-entry-back a,
+.oks-admin .oks-entry-back button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--oks-color-primary-700, #1d47c4);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.oks-admin .oks-entry-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oks-admin .oks-entry-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.oks-admin .oks-entry-waiting .oks-entry-wide {
+  inline-size: 100%;
+  min-block-size: 48px;
+}
+.oks-admin .oks-entry-waiting .oks-entry-center {
+  align-self: center;
+}
+/* Four bars and a word under a new password; "Passwords match" under the second box. */
+.oks-admin .oks-entry-field {
+  display: flex;
+  flex-direction: column;
+}
+.oks-admin .oks-strength {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 6px;
+  margin-block-start: 10px;
+}
+.oks-admin .oks-strength span {
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--oks-color-neutral-200, #e5e7eb);
+}
+.oks-admin .oks-strength[data-level="1"] span:nth-child(-n + 1) {
+  background: var(--oks-color-danger-600, #c62828);
+}
+.oks-admin .oks-strength[data-level="2"] span:nth-child(-n + 2) {
+  background: var(--oks-color-warning-600, #b45309);
+}
+.oks-admin .oks-strength[data-level="3"] span:nth-child(-n + 3),
+.oks-admin .oks-strength[data-level="4"] span {
+  background: var(--oks-color-success-600, #0f7a4c);
+}
+.oks-admin .oks-strength-word {
+  margin: 4px 0 0;
+  min-block-size: 18px;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: end;
+}
+.oks-admin .oks-entry-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  min-block-size: 18px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-entry-match[data-state="same"] {
+  color: var(--oks-color-success-700, #0f6e44);
+}
+.oks-admin .oks-entry-match[data-state="differs"] {
+  color: var(--oks-color-danger-700, #b42318);
+}
+/* The panel on the right: what the admin is for, a drawing of it, and two promises. */
+.oks-admin .oks-gate-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+  background: linear-gradient(160deg, #eef3ff 0%, #dbe6fd 55%, #c9d9fb 100%);
+  color: #172554;
+}
+.oks-admin .oks-gate-panel-in {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  inline-size: 100%;
+  max-inline-size: 560px;
+}
+.oks-admin .oks-gate-panel h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.oks-admin .oks-gate-panel p {
+  margin: 0;
+  color: #1e3a8a;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.oks-admin .oks-gate-shot {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  margin-block-start: 24px;
+  padding: 18px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 48px -18px rgb(30 58 138 / 35%);
+}
+.oks-admin .oks-gate-shot i {
+  display: block;
+  block-size: 8px;
+  border-radius: 4px;
+  background: #eceff4;
+}
+.oks-admin .oks-gate-shot-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.oks-admin .oks-gate-shot-menu i:first-child {
+  background: #c7d6fb;
+  inline-size: 70%;
+}
+.oks-admin .oks-gate-shot-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-gate-shot-title {
+  inline-size: 45%;
+  block-size: 12px !important;
+}
+.oks-admin .oks-gate-shot-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.oks-admin .oks-gate-shot-cards span {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f3f5f9;
+  color: #4b5563;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-gate-shot-cards b {
+  color: #111827;
+  font-size: 14px;
+}
+.oks-admin .oks-gate-shot-chart {
+  display: block;
+  inline-size: 100%;
+  block-size: 80px;
+  border-radius: 8px;
+  background: #f3f5f9;
+}
+.oks-admin .oks-gate-shot-chart path:first-child {
+  fill: #dfe7fb;
+}
+.oks-admin .oks-gate-shot-chart path:last-child {
+  fill: none;
+  stroke: #2453e0;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.oks-admin .oks-gate-promises {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+.oks-admin .oks-gate-promises li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.oks-admin .oks-gate-promises svg {
+  inline-size: 15px;
+  block-size: 15px;
+  color: #0f7a4c;
+}
+@media (max-width: 1100px) {
+  .oks-admin .oks-gate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-gate-panel {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-gate-col {
+    padding: 20px 20px 24px;
+  }
+  .oks-admin .oks-gate-middle {
+    align-items: flex-start;
+    padding: 48px 0 32px;
+  }
+  .oks-admin .oks-gate-box h1 {
+    font-size: 24px;
+  }
+  .oks-admin .oks-gate-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oks-admin .oks-gate-foot {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+/* Icons inside buttons: a little room from the words, on the same line. */
+.oks-admin .oks-gate-box button svg,
+.oks-admin .oks-gate-box .oks-gate-button svg {
+  margin-inline: 6px;
+  vertical-align: -3px;
+}
+.oks-admin .oks-gate-box > section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* The strength word sits at the end of the bars' line, as the board draws it. */
+.oks-admin .oks-entry-field .oks-strength {
+  margin-inline-end: 120px;
+}
+.oks-admin .oks-entry-field .oks-strength-word {
+  align-self: flex-end;
+  margin-block-start: -15px;
+  line-height: 16px;
+}
