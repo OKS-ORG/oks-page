@@ -253,7 +253,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               product={process.env["OKS_PRODUCT"] ?? ""}
               version={process.env["OKS_VERSION"] ?? ""}
             >
-              <AdminScreen skeleton>{children}</AdminScreen>
+              <AdminScreen>{children}</AdminScreen>
             </AdminMenu>
           ) : (
             <AdminScreen>{children}</AdminScreen>

@@ -9,19 +9,21 @@
 // - With changes that are not saved (a screen holds the page with `useLeaveGuard`), a move asks first, in the admin's own
 //   window; closing or reloading the tab gets the browser's own question.
 // - A link that opens elsewhere (a new tab, a download, a modifier key, another site, or the public site) is the browser's.
-// While the next screen loads, a thin bar shows across the top (audit Q2). Next.js keeps the screens left behind in the page,
-// hidden, ready for the Back button, so "the screen" here is always the main area that is shown.
-import { Modal, ShellScreen } from "@oks-page/admin";
+// No loading screen, ever (founder, 14 Dec 2026: "every page and section, no loading; one page"): a move keeps the screen
+// in view until the next one is ready and then swaps it in one step. The pressed item of the menu (or of a screen's own
+// list, such as Settings) is marked at once, so the click answers straight away; and the next screen is fetched while the
+// pointer rests on its link (or a finger touches it), so it is usually there by the time of the click. Next.js keeps the
+// screens left behind in the page, hidden, ready for the Back button, so "the screen" here is always the main area shown.
+import { Modal } from "@oks-page/admin";
 import { usePathname, useRouter } from "next/navigation";
-import { createPortal } from "react-dom";
-import { Button, Skeleton } from "oks-ui";
+import { Button } from "oks-ui";
 import {
   Fragment,
-  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
   type RefObject,
@@ -43,6 +45,61 @@ function redrawScreen() {
   screenKey += 1;
   for (const watcher of screenWatchers) watcher();
 }
+
+/** The address being opened, while it loads: the menu marks it at once (`usePendingPath`). */
+let pendingPath: string | null = null;
+const pendingWatchers = new Set<() => void>();
+function setPending(path: string | null) {
+  if (pendingPath === path) return;
+  pendingPath = path;
+  for (const watcher of pendingWatchers) watcher();
+}
+/** The address the person just chose, until its screen is shown; null otherwise. The menu marks it as the current one. */
+export function usePendingPath(): string | null {
+  return useSyncExternalStore(
+    (watch) => {
+      pendingWatchers.add(watch);
+      return () => pendingWatchers.delete(watch);
+    },
+    () => pendingPath,
+    () => null,
+  );
+}
+
+/**
+ * A screen's own list of places (the Settings list, a row of tabs drawn as links) marks the chosen one at once: the link
+ * pressed becomes the current one of its list. The new screen draws its list again when it arrives; the screen left
+ * behind is kept, hidden, for the Back button, so its marks are put back as they were (`unmarkChosen`).
+ */
+let unmark: (() => void) | null = null;
+function markChosen(path: string) {
+  unmarkChosen();
+  const main = shownMain();
+  if (!main) return;
+  const changed: [Element, string | null][] = [];
+  for (const link of main.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    if (new URL(link.href, window.location.href).pathname !== path) continue;
+    const list = link.closest("nav, ul, ol");
+    if (!list) continue;
+    for (const other of list.querySelectorAll("a[href]"))
+      changed.push([other, other.getAttribute("aria-current")]);
+    for (const other of list.querySelectorAll('a[aria-current="page"]'))
+      other.removeAttribute("aria-current");
+    link.setAttribute("aria-current", "page");
+  }
+  unmark = () => {
+    for (const [link, was] of changed)
+      if (was === null) link.removeAttribute("aria-current");
+      else link.setAttribute("aria-current", was);
+  };
+}
+function unmarkChosen() {
+  unmark?.();
+  unmark = null;
+}
+
+/** Addresses fetched ahead (when the pointer rested on their link), with the time: not again within 20 seconds. */
+const fetchedAhead = new Map<string, number>();
 
 /** The main area of the screen shown (the hidden ones Next.js keeps have their own). */
 const shownMain = (): HTMLElement | undefined =>
@@ -128,17 +185,10 @@ function watchChanges(): () => void {
  * Draws the screen under the current number, so `adminReload` and a move after a save draw it afresh. The number is plain
  * state, raised inside the same transition as the router's fetch: the fresh screen and the server's answer are drawn in
  * one step, never the answer first and a redraw a moment later (which wiped what was typed in between; step 292).
+ * There is no loading outline (founder, 14 Dec 2026): while the next screen loads, the one shown stays.
  */
-export function AdminScreen({
-  skeleton = false,
-  children,
-}: {
-  /** Beside the menu: while the next screen loads, its outline is shown (step 293). */
-  skeleton?: boolean;
-  children: ReactNode;
-}) {
+export function AdminScreen({ children }: { children: ReactNode }) {
   const [key, setKey] = useState(screenKey);
-  const path = usePathname();
   useEffect(() => {
     const watch = () => setKey(screenKey);
     screenWatchers.add(watch);
@@ -146,78 +196,7 @@ export function AdminScreen({
       screenWatchers.delete(watch);
     };
   }, []);
-  // The address the page was opened at. Until the first move the screen has no boundary of its own: the server sends it
-  // in one piece with the page, as before step 293. A boundary there made the server send the screen apart, hidden, to
-  // be put in place by a script; on a slow machine the page woke up first and drew it again, so for a moment it was
-  // there twice (three browser checks on GitHub, step 293).
-  const [opened] = useState(path);
-  const [moved, setMoved] = useState(false);
-  if (!moved && path !== opened) setMoved(true);
-  // After a move, a new boundary for each address: the outline shows at once, in the place of the screen, while the menu
-  // stays; the same address fetched again (a save) keeps the screen until the fresh one is ready.
-  return (
-    <Fragment key={key}>
-      {moved ? (
-        <Suspense key={path} fallback={skeleton ? <ScreenSkeleton /> : null}>
-          {children}
-        </Suspense>
-      ) : (
-        children
-      )}
-    </Fragment>
-  );
-}
-
-/**
- * The outline of a screen while it loads (the founder's choice, 7 Dec 2026): its top bar as it will be, then grey shapes for
- * the title, the line under it and a card, from oks-ui's Skeleton. Nothing covers the menu, which stays usable.
- */
-function ScreenSkeleton() {
-  return (
-    <ShellScreen title="" ownHead>
-      <SkeletonBody />
-    </ShellScreen>
-  );
-}
-
-function SkeletonBody() {
-  return (
-    <div className="oks-skeleton" role="status" aria-label="Opening the screen">
-      <Skeleton variant="text" width={280} height={28} />
-      <Skeleton variant="text" width={440} />
-      <div className="oks-skeleton-card">
-        <Skeleton variant="text" width="30%" height={20} />
-        <Skeleton variant="text" lines={2} />
-        <Skeleton variant="rect" height={44} />
-        <Skeleton variant="rect" height={44} />
-        <Skeleton variant="rect" height={44} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * When Next.js has nothing of the next screen yet (a link pressed before it was fetched ahead), it keeps the old screen
- * until the new one is ready. After a moment the outline is drawn in the old screen's place, so a move always shows it.
- */
-function MoveCover({ to }: { to: string | null }) {
-  const [main, setMain] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!to) return;
-    const wait = window.setTimeout(() => setMain(shownMain() ?? null), 120);
-    return () => {
-      window.clearTimeout(wait);
-      setMain(null);
-    };
-  }, [to]);
-  return to && main
-    ? createPortal(
-        <div className="oks-move-cover">
-          <SkeletonBody />
-        </div>,
-        main,
-      )
-    : null;
+  return <Fragment key={key}>{children}</Fragment>;
 }
 
 /** The click handler, placed once in the admin layout. */
@@ -227,14 +206,15 @@ export function AdminLinks() {
   const first = useRef(true);
   const [moving, startMoving] = useTransition();
   const [asking, setAsking] = useState<string | null>(null);
-  /** The other screen being opened, for the outline; a move within the same screen (a tab, a filter) keeps it. */
-  const [heading, setHeading] = useState<string | null>(null);
   const go = useCallback(
     (to: string) => {
       const saved = changedSinceMove;
       changedSinceMove = false;
       const target = new URL(to, window.location.href).pathname;
-      setHeading(target !== window.location.pathname ? target : null);
+      if (target !== window.location.pathname) {
+        setPending(target);
+        markChosen(target);
+      }
       startMoving(() => {
         router.push(to);
         // Something was saved: the layout (menu counts, site name, look) is fetched again, and the screen drawn afresh
@@ -249,8 +229,7 @@ export function AdminLinks() {
   );
   const reload = useCallback(() => {
     changedSinceMove = false;
-    // The same screen, fetched again: it stays in view, with no outline.
-    setHeading(null);
+    // The same screen, fetched again: it stays in view.
     startMoving(() => {
       router.refresh();
       redrawScreen();
@@ -272,27 +251,24 @@ export function AdminLinks() {
       stop();
     };
   }, []);
-  // After a move inside the app, the keyboard and a screen reader start at the new screen, as after a page load.
+  // After a move inside the app, the keyboard and a screen reader start at the new screen, as after a page load; the
+  // address chosen is no longer waiting.
   useEffect(() => {
+    setPending(null);
+    unmarkChosen();
     if (first.current) {
       first.current = false;
       return;
     }
-    const main = shownMain();
-    main?.focus({ preventScroll: true });
-    if (!main?.querySelector(".oks-skeleton")) return;
-    // The outline of the screen came first: the focus follows to the screen when it arrives, unless the person moved it.
-    const follow = new MutationObserver(() => {
-      const now = shownMain();
-      if (!now || now.querySelector(".oks-skeleton")) return;
-      follow.disconnect();
-      const active = document.activeElement;
-      if (!active || active === document.body || active === main)
-        now.focus({ preventScroll: true });
-    });
-    follow.observe(document.body, { childList: true, subtree: true });
-    return () => follow.disconnect();
+    shownMain()?.focus({ preventScroll: true });
   }, [path]);
+  // A move that ended without a new address (the same one, or one the server sent elsewhere) waits no more either.
+  useEffect(() => {
+    if (!moving) {
+      setPending(null);
+      unmarkChosen();
+    }
+  }, [moving]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (
@@ -319,16 +295,37 @@ export function AdminLinks() {
       event.preventDefault();
       moveOrAsk(url.pathname + url.search + url.hash);
     };
+    // The pointer resting on an admin link, or a finger on it: its screen is fetched ahead, all of it, so the click shows it
+    // at once. Kept for 20 seconds, so what is shown is never older than that (a save fetches everything again).
+    const ahead = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement)) return;
+      if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin || !isAdminPath(url.pathname)) return;
+      if (url.pathname === window.location.pathname) return;
+      const href = url.pathname + url.search;
+      const now = Date.now();
+      if (now - (fetchedAhead.get(href) ?? 0) < 20_000) return;
+      fetchedAhead.set(href, now);
+      router.prefetch(href, { kind: "full" } as unknown as Parameters<typeof router.prefetch>[1]);
+    };
     const onMove = (event: Event) => moveOrAsk((event as CustomEvent<string>).detail);
+    document.addEventListener("pointerover", ahead);
+    document.addEventListener("pointerdown", ahead);
+    document.addEventListener("focusin", ahead);
     document.addEventListener("click", onClick);
     window.addEventListener(MOVE, onMove);
     window.addEventListener(RELOAD, reload);
     return () => {
+      document.removeEventListener("pointerover", ahead);
+      document.removeEventListener("pointerdown", ahead);
+      document.removeEventListener("focusin", ahead);
       document.removeEventListener("click", onClick);
       window.removeEventListener(MOVE, onMove);
       window.removeEventListener(RELOAD, reload);
     };
-  }, [moveOrAsk, reload]);
+  }, [moveOrAsk, reload, router]);
   // While the next screen loads (or a saved screen is fetched again), the screen shown is marked busy for screen readers.
   useEffect(() => {
     const shown = moving ? shownMain() : undefined;
@@ -338,7 +335,6 @@ export function AdminLinks() {
   }, [moving]);
   return (
     <>
-      <MoveCover to={moving ? heading : null} />
       <Modal
         isOpen={asking !== null}
         onClose={() => setAsking(null)}

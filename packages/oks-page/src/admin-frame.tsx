@@ -26,7 +26,7 @@ import { useAdminAppearance, useMenuHints } from "./admin-appearance-context";
 import { request } from "./admin-request";
 import { useAdminBrand } from "./admin-brand-context";
 import { navHas, navLeaves, placeOf, withoutMenu, type NavItem } from "./admin-nav";
-import { adminMove, useAdminMove } from "./admin-navigation";
+import { adminMove, useAdminMove, usePendingPath } from "./admin-navigation";
 import type { NeedItem } from "./dashboard-needs";
 import { LockCard } from "./lock-screen";
 import { navIcon } from "./nav-icons";
@@ -292,7 +292,9 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
     shell.toggleAttribute("data-locked", locked);
   }, [locked]);
   const move = useAdminMove();
-  const place = placeOf(path);
+  // The item just pressed is marked at once, before its screen arrives.
+  const chosen = usePendingPath();
+  const place = placeOf(chosen ?? path);
   const shellNav = useMemo(
     () =>
       nav.map((n) => {

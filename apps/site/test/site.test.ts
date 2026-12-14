@@ -3117,18 +3117,20 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
-  // The founder's points of 7 Dec 2026, after beta.8 (step 293).
-  test("NAV-07 while the next screen loads its outline shows in the place of the screen, never a bar across the top", async () => {
+  // The founder, 14 Dec 2026: "every page and section, no loading; one page". Replaces the outline of 7 Dec (step 293).
+  test("NAV-07 a move never shows a loading screen: the screen stays until the next one is ready, and the item pressed is marked at once", async () => {
     const page = await browser.newPage();
     await signIn(page);
-    await page.goto(site.base + "/admin");
+    await page.goto(site.base + "/admin/settings/general");
     await hydrated(page);
     await page.evaluate(() => {
-      const seen = { outline: 0, bar: 0, menuGone: 0 };
+      const seen = { outline: 0, bar: 0, menuGone: 0, empty: 0 };
       Object.assign(window, { seen, stayed: true });
       new MutationObserver(() => {
-        if (document.querySelector(".oks-skeleton")) seen.outline++;
-        // The bar beta.8 drew across the top (the Media screen has a bar of its own, for the space used).
+        if (
+          document.querySelector('.oks-skeleton, [role="status"][aria-label="Opening the screen"]')
+        )
+          seen.outline++;
         if (
           document.querySelector(
             '.oks-moving, [role="progressbar"][aria-label="Opening the screen"]',
@@ -3136,31 +3138,78 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
         )
           seen.bar++;
         if (!document.querySelector(".oks-sidebar")) seen.menuGone++;
+        // The screen is never blank: a heading is always in view.
+        const main = [...document.querySelectorAll<HTMLElement>("main#main")].find((m) =>
+          m.checkVisibility(),
+        );
+        if (!main?.querySelector("h1")) seen.empty++;
       }).observe(document.body, { childList: true, subtree: true, attributes: true });
     });
-    // A slow connection: the answer for the next screen is held back a moment. The menu has already fetched what it
-    // could ahead of time, so the screen's own data is what is slow.
-    await page.route("**/admin/media**", async (route) => {
-      if (route.request().headers()["next-router-prefetch"]) return route.continue();
+    // A slow connection: the next screen's answer is held back a moment, and nothing was fetched ahead.
+    const slow = async (route: import("playwright-core").Route) => {
       await new Promise((r) => setTimeout(r, 1500));
       await route.continue().catch(() => undefined);
-    });
-    await page.locator('.oks-sidebar a[href="/admin/media"]').click();
-    await page.locator(".oks-skeleton").waitFor();
-    // The outline tells a screen reader what is happening.
-    expect(await page.getByRole("status", { name: "Opening the screen" }).count()).toBe(1);
-    await page.getByRole("heading", { level: 1, name: "Media" }).waitFor();
-    await page.unroute("**/admin/media**");
-    // The keyboard starts at the new screen, not at the outline that was there before it.
+    };
+    await page.route("**/admin/settings/reading**", slow);
+    await page
+      .locator('.oks-settings-links a[href="/admin/settings/reading"]')
+      .dispatchEvent("click");
+    // At once: Reading is the current item of the Settings list, while the General screen is still the one shown.
+    await page
+      .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Reading" })
+      .waitFor({ timeout: 500 });
+    expect(new URL(page.url()).pathname).toBe("/admin/settings/general");
+    await page.getByRole("heading", { level: 2, name: "Reading" }).waitFor();
+    await page.unroute("**/admin/settings/reading**");
+    // The same in the menu: Pages is marked as soon as it is pressed.
+    await page.route("**/admin/pages**", slow);
+    await page.locator('.oks-sidebar a[href="/admin/pages"]').dispatchEvent("click");
+    await page
+      .locator('.oks-sidebar a[href="/admin/pages"][aria-current="page"]')
+      .waitFor({ timeout: 500 });
+    await page.getByRole("heading", { level: 1, name: "Pages" }).waitFor();
+    await page.unroute("**/admin/pages**");
+    // The keyboard starts at the new screen.
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
     const seen = await page.evaluate(
       () => (window as unknown as { seen: Record<string, number> }).seen,
     );
-    expect(seen.outline).toBeGreaterThan(0);
-    expect(seen.bar).toBe(0);
-    expect(seen.menuGone).toBe(0);
-    expect(await page.locator(".oks-skeleton").count()).toBe(0);
+    expect(seen).toEqual({ outline: 0, bar: 0, menuGone: 0, empty: 0 });
     expect(await page.evaluate(() => "stayed" in window)).toBe(true);
+    await page.close();
+  });
+
+  test("NAV-07b the pointer resting on a link fetches its screen ahead, so the click shows it at once", async () => {
+    const page = await browser.newPage();
+    await signIn(page);
+    await page.goto(site.base + "/admin/settings/general");
+    await hydrated(page);
+    const link = page.locator('.oks-settings-links a[href="/admin/settings/writing"]');
+    const ahead = page.waitForRequest(
+      (r) =>
+        new URL(r.url()).pathname === "/admin/settings/writing" &&
+        Boolean(r.headers()["next-router-prefetch"] ?? r.headers()["rsc"]),
+    );
+    await link.hover();
+    await ahead;
+    await page.waitForLoadState("networkidle");
+    // The click is answered from what was fetched ahead: the screen is there at once, with no outline on the way.
+    const took = await page.evaluate(async () => {
+      const t0 = performance.now();
+      document
+        .querySelector<HTMLAnchorElement>('.oks-settings-links a[href="/admin/settings/writing"]')!
+        .click();
+      let outline = false;
+      while (location.pathname !== "/admin/settings/writing") {
+        if (document.querySelector('.oks-skeleton, [aria-label="Opening the screen"]'))
+          outline = true;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return outline ? -1 : performance.now() - t0;
+    });
+    await page.getByRole("heading", { level: 2, name: "Writing" }).waitFor();
+    expect(took).toBeGreaterThanOrEqual(0);
+    expect(took).toBeLessThan(400);
     await page.close();
   });
 
@@ -3600,8 +3649,16 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await find.press("Enter");
       await page.waitForURL("**/admin/settings/domains");
       await page
-        .locator('.oks-settings-links a[aria-current="page"]', { hasText: "Domains" })
+        .locator('.oks-settings-links a[aria-current="page"]:visible', { hasText: "Domains" })
         .waitFor();
+      // Back to General: it comes back as it was left (the words typed still filter the list), and the screen chosen
+      // from it is not marked there as the current one.
+      await page.goBack();
+      await page.waitForURL("**/admin/settings/general");
+      await page.getByRole("searchbox", { name: "Find a setting" }).waitFor();
+      expect(
+        await page.locator('.oks-settings-links a[aria-current="page"]:visible').allTextContents(),
+      ).toEqual([]);
     } finally {
       await page.close();
     }

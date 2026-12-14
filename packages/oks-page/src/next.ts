@@ -62,6 +62,9 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
     // one that cannot as an error, with the red badge. Every admin screen depends on who is signed in, so it waits by
     // design (and shows its outline meanwhile): only screens that ask for the check (`export const instant`) get it.
     experimental: {
+      // A screen fetched ahead (the pointer on its link) is used for 30 seconds, the shortest Next.js allows; a save
+      // fetches everything again.
+      staleTimes: { static: 30 },
       ...config.experimental,
       instantInsights: {
         validationLevel: "manual-warning",

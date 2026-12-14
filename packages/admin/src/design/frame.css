@@ -252,7 +252,9 @@ body:has(.oks-admin) {
 }
 
 /* An editor draws its own bar: no side menu beside it. */
-.oks-shell:has(> .oks-shell-body[data-bar="own"]) > .oks-sidebar {
+/* Only the screen shown counts: Next.js keeps the screens left behind in the page, hidden (display: none), ready for
+   the Back button, and an editor kept that way must not hide the menu of the list it went back to. */
+.oks-shell:has(> .oks-shell-body[data-bar="own"]:not([style*="none"])) > .oks-sidebar {
   display: none;
 }
 
@@ -1128,28 +1130,6 @@ html:has(.oks-admin .oks-header) {
 :where(.oks-admin main:not(.oks-site *)) svg:where(:not([width])) {
   width: 1.25em;
   height: 1.25em;
-}
-
-/* The outline of a screen while it loads (oks-ui Skeleton shapes): the title, its line and a card, never wider than the
-   screen (a fixed width stops at the edge on a phone). */
-.oks-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.oks-skeleton .oksSkeleton {
-  max-width: 100%;
-}
-.oks-skeleton-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 12px;
-  padding: 20px;
-  border: 1px solid var(--oks-color-border);
-  border-radius: 16px;
-  background: var(--oks-color-surface);
 }
 
 /* The bell (chosen by the founder, 11 Dec 2026): a round header button with a red dot while something waits, and a list of
