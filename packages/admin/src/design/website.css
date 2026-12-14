@@ -7976,3 +7976,134 @@
     align-self: stretch;
   }
 }
+
+/* ---- Step 326: what the release sweep found (design-src/sweep326-report.txt) ---- */
+/* Emails › the words of each email: the emails listed on the left, the one opened on the right, as the other settings. */
+.oks-admin .oks-set-mails {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-set-mails > nav,
+.oks-admin .oks-set-mails > section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.oks-admin .oks-set-mails .oks-set-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.oks-admin .oks-set-mails > nav .oks-set-card {
+  padding: 16px 12px;
+}
+.oks-admin .oks-set-mails > nav .oks-set-head {
+  padding-inline: 8px;
+}
+.oks-admin .oks-set-mails > nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-set-mails > nav .oksButton[data-size] {
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 0;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  text-align: start;
+  white-space: normal;
+}
+.oks-admin .oks-set-mails > nav .oksButton span:has(> strong) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-set-mails > nav .oksButton .oksButtonLabel {
+  min-width: 0;
+  white-space: normal;
+}
+.oks-admin .oks-set-mails > nav .oksButton strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.oks-admin .oks-set-mails > nav .oksButton small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-set-mail-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: 420px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 10px;
+  background: #fff;
+}
+.oks-admin .oks-set-mail-plain {
+  margin: 8px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 10px;
+  background: var(--oks-color-neutral-50);
+  font-family: var(--oks-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1279px) {
+  .oks-admin .oks-set-mails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Lists at 1180 (posts-list-1180.png): Category and Comments give way, the date and "Not in a menu" stay on one line,
+   and the buttons beside the title stay on one row. */
+.oks-admin .oks-l-date,
+.oks-admin .oks-l-muted {
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  .oks-admin main:has(.oks-list-filter) .oks-title-actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 1279px) {
+  .oks-admin .oks-col-wide-only {
+    display: none;
+  }
+}
+
+/* Phone: a row's button goes under its words before the words get narrow; a "Later" mark goes on its own line. */
+@media (max-width: 760px) {
+  .oks-admin .oks-set-item-words {
+    flex-basis: 200px;
+  }
+  .oks-admin .oks-set-later {
+    flex-wrap: wrap;
+  }
+  .oks-admin .oks-set-later-words {
+    flex: 1 1 180px;
+  }
+  /* Themes › Menus: the menus side by side in one strip that scrolls, never two rows. */
+  .oks-admin .oks-mn-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 2px 16px 6px;
+    scrollbar-width: none;
+  }
+  .oks-admin .oks-mn-chips > * {
+    flex: none;
+  }
+}

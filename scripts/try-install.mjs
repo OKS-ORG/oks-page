@@ -115,11 +115,14 @@ try {
   await page.getByLabel("Your name").fill("Anna");
   await page.getByLabel("Email").fill("anna@example.com");
   await page.getByLabel(/^Password/).fill("a-long-password");
+  await page.getByLabel(/^Confirm password/).fill("a-long-password");
+  // The account step makes the site (step 324's wizard). Two-factor sign-in is skipped here, and the look and the
+  // sample pages are left as they are.
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Create my site" }).click();
-  // Two-factor sign-in is skipped here, and the look is left as it is.
   await page.getByRole("button", { name: "Skip for now" }).click();
-  await page.getByRole("heading", { name: "Choose how the admin looks" }).waitFor();
+  await page.getByRole("heading", { name: "How should your dashboard look?" }).waitFor();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("heading", { name: "Add some starter content?" }).waitFor();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("heading", { name: "Your site is ready" }).waitFor();
   const home = await (await fetch(base + "/")).text();
@@ -129,16 +132,16 @@ try {
   await page
     .getByRole("heading", { name: /^(Good (morning|afternoon|evening)|Welcome back), /, level: 1 })
     .waitFor();
-  // The style sheets and pictures of the packages arrived with them: the admin has its logo, the site its font.
+  // The style sheets of the packages arrived with them: the admin's menu is drawn as a narrow column (frame.css),
+  // and the site has its font.
   // The side menu is drawn once the page runs in the browser, which may be after the heading shows.
-  await page.locator(".oks-sidebar-top").waitFor();
+  await page.locator(".oks-sidebar").waitFor();
   /* global document, getComputedStyle -- the functions given to the page run in the browser */
-  const logo = await page.evaluate(
-    () => getComputedStyle(document.querySelector(".oks-sidebar-top"), "::before").backgroundImage,
+  const menu = await page.evaluate(
+    () => document.querySelector(".oks-sidebar").getBoundingClientRect().width,
   );
-  const address = /url\("([^"]+logo[^"]*)"\)/.exec(logo)?.[1];
-  if (!address || !(await page.request.get(address)).ok())
-    throw new Error(`the admin's logo is not served: ${logo}`);
+  if (!(menu > 150 && menu < 400))
+    throw new Error(`the admin's style sheets did not arrive: the menu is ${menu}px wide`);
   await page.goto(base + "/");
   const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   if (!font.includes("system-ui")) throw new Error(`the public pages have no font: ${font}`);

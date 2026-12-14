@@ -807,6 +807,9 @@ export function ContentList({
         {
           key: "categories",
           header: "Category",
+          // Below 1280 px the column gives way (posts-list-1180.png).
+          headerClassName: "oks-col-wide-only",
+          cellClassName: "oks-col-wide-only",
           render: (row) =>
             row.categories.length === 0 && !extra(row).tag ? (
               none
@@ -824,6 +827,9 @@ export function ContentList({
         {
           key: "comments",
           header: "Comments",
+          // Below 1280 px the column gives way (posts-list-1180.png).
+          headerClassName: "oks-col-wide-only",
+          cellClassName: "oks-col-wide-only",
           render: (row) =>
             row.comments === 0 ? (
               none
