@@ -30,6 +30,8 @@ export interface LockCardProps {
   keeps: boolean;
   /** Called once the admin is unlocked. */
   onUnlocked: () => void;
+  /** The admin locked itself after these minutes without use (admin-lock.html: "Locked after 15 minutes away."). */
+  awayFor?: number;
   /** The card is the page's own title (h1), not a window over a screen that has one. */
   page?: boolean;
 }
@@ -45,7 +47,15 @@ const initials = (name: string) =>
     .map((w) => w.slice(0, 1).toUpperCase())
     .join("") || "?";
 
-export function LockCard({ siteName, person, passkeys, keeps, onUnlocked, page }: LockCardProps) {
+export function LockCard({
+  siteName,
+  person,
+  passkeys,
+  keeps,
+  awayFor,
+  onUnlocked,
+  page,
+}: LockCardProps) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
@@ -140,7 +150,9 @@ export function LockCard({ siteName, person, passkeys, keeps, onUnlocked, page }
       </Title>
       <p className="oks-lock-why">
         {svg(LOCK, "oks-lock-icon")}
-        Locked. You are still signed in.
+        {awayFor
+          ? `Locked after ${awayFor} ${awayFor === 1 ? "minute" : "minutes"} away. You are still signed in.`
+          : "Locked. You are still signed in."}
       </p>
       {problem ? <Alert color="danger" title={problem} /> : null}
       <form ref={form} className="oks-lock-form" onSubmit={(e) => void unlock(e)}>

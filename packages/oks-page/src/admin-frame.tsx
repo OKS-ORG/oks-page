@@ -235,9 +235,13 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
   const colorMode = useColorModeSwitch();
   const bell = useBell(hints.commentsWaiting, hints.updateWaiting);
   const [locked, setLocked] = useState(false);
-  const lockNow = useCallback(() => {
+  // After how many minutes away the admin locked itself (the card says so); none after Lock now.
+  const [awayFor, setAwayFor] = useState<number | null>(null);
+  const lockNow = useCallback((minutes: number | null = null) => {
     void request("/api/admin/lock", { json: {} }).then((answer) => {
-      if (answer.ok) setLocked(true);
+      if (!answer.ok) return;
+      setAwayFor(minutes);
+      setLocked(true);
     });
   }, []);
   // Lock when away (Settings › Security): after the chosen minutes without a key, a click, a touch or a scroll, the admin
@@ -271,7 +275,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
         } catch {
           // Storage may be off: only this tab's own use counts.
         }
-        if (Date.now() - Math.max(last, other) >= wait) lockNow();
+        if (Date.now() - Math.max(last, other) >= wait) lockNow(lockAfter);
       },
       Math.min(15_000, wait / 2),
     );
@@ -338,7 +342,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
         {
           key: "lock",
           label: "Lock now",
-          onSelect: lockNow,
+          onSelect: () => lockNow(),
           icon: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2",
         },
         {
@@ -429,6 +433,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
                 person={user}
                 passkeys={hints.passkeys}
                 keeps
+                {...(awayFor ? { awayFor } : {})}
                 onUnlocked={() => setLocked(false)}
               />
             </div>,
@@ -493,20 +498,37 @@ export function AdminFrame({
 }
 
 /**
- * A message that takes the place of a screen (a page that is not there, an error). Beside the menu it is drawn as a
- * screen; without the menu (nobody signed in) as the admin's one card, like the sign-in.
+ * A message that takes the place of a screen (a page that is not there, an error; admin-not-found.html, admin-error.html):
+ * one white card over the whole screen, with its picture, the title, the words and the buttons in the middle. Beside the
+ * menu it is the screen; without the menu (nobody signed in) it is the whole page.
  */
-export function AdminMessage({ title, children }: { title: string; children: ReactNode }) {
-  if (useInShellFrame())
+export function AdminMessage({
+  title,
+  art,
+  children,
+}: {
+  title: string;
+  /** What stands above the title: the big "404", or an icon. */
+  art?: ReactNode;
+  children: ReactNode;
+}) {
+  const inFrame = useInShellFrame();
+  const card = (
+    <section className="oks-msg" aria-labelledby="oks-msg-title">
+      {art}
+      <h1 id="oks-msg-title">{title}</h1>
+      {children}
+    </section>
+  );
+  if (inFrame)
     return (
-      <ShellScreen title={title} breadcrumbs={[{ label: title }]}>
-        {children}
+      <ShellScreen title={title} ownHead>
+        {card}
       </ShellScreen>
     );
   return (
-    <main id="main" tabIndex={-1}>
-      <h1>{title}</h1>
-      {children}
+    <main id="main" tabIndex={-1} className="oks-msg-page">
+      {card}
     </main>
   );
 }

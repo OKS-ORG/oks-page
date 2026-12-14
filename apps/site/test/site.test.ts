@@ -3735,14 +3735,15 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.goto(site.base + "/admin/pages");
       await hydrated(page);
       await page.clock.fastForward("04:00");
-      expect(await page.getByText("Locked. You are still signed in.").count()).toBe(0);
+      expect(await page.getByText(/You are still signed in/).count()).toBe(0);
       // A key press is use: the five minutes start again.
       await page.keyboard.press("Shift");
       await page.clock.fastForward("04:30");
-      expect(await page.getByText("Locked. You are still signed in.").count()).toBe(0);
+      expect(await page.getByText(/You are still signed in/).count()).toBe(0);
       await page.clock.fastForward("01:00");
       const card = page.getByRole("dialog");
-      await card.getByText("Locked. You are still signed in.").waitFor();
+      // The card says why: the minutes chosen in Settings › Security (admin-lock.html).
+      await card.getByText("Locked after 5 minutes away. You are still signed in.").waitFor();
       expect(await page.locator(".oks-shell[inert][data-locked]").count()).toBe(1);
       expect((await page.request.get(site.base + "/api/admin/attention")).status()).toBe(401);
       await card.getByLabel(/^Password/).fill(owner.password);

@@ -7838,3 +7838,141 @@
     min-block-size: 110px;
   }
 }
+
+/* ---- Step 325: a message in place of a screen (admin-not-found.html, admin-error.html) ---- */
+/* One white card over the whole screen; the picture, title, words and buttons in its middle. */
+.oks-admin .oks-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-block-size: calc(100dvh - 210px);
+  padding: 48px 24px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 16px;
+  background: var(--oks-color-surface);
+  text-align: center;
+}
+.oks-admin .oks-msg > h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-msg > p {
+  margin: 14px 0 0;
+  max-inline-size: 520px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--oks-color-fg-muted);
+}
+/* The big 404, in the admin's main colour. */
+.oks-admin .oks-msg > .oks-msg-code {
+  margin: 0 0 12px;
+  max-inline-size: none;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, var(--oks-color-primary-600), var(--oks-color-primary-400));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* The warning sign of an error, in a soft red square. */
+.oks-admin .oks-msg-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 60px;
+  block-size: 60px;
+  margin-block-end: 20px;
+  border-radius: 14px;
+  background: var(--oks-color-danger-50);
+  color: var(--oks-color-danger-700);
+}
+.oks-admin .oks-msg-mark-icon {
+  inline-size: 28px;
+  block-size: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-msg-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.oks-admin .oks-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-block-start: 28px;
+}
+.oks-admin .oks-msg > .oks-msg-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 20px;
+  margin-block-start: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-msg > .oks-msg-note[data-tone="yes"] {
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-msg-details {
+  max-inline-size: 100%;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 10px;
+  background: var(--oks-color-neutral-50);
+  font-family: var(--oks-font-mono);
+  font-size: 12px;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Nobody signed in: the card stands alone on the grey page. */
+.oks-admin .oks-msg-page {
+  display: grid;
+  min-block-size: 100dvh;
+  padding: 24px;
+  background: var(--oks-color-canvas);
+}
+.oks-admin .oks-msg-page > .oks-msg {
+  min-block-size: 0;
+  align-self: center;
+  justify-self: center;
+  inline-size: min(640px, 100%);
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-msg {
+    min-block-size: calc(100dvh - 190px);
+    padding: 40px 20px;
+  }
+  .oks-admin .oks-msg > h1 {
+    font-size: 21px;
+  }
+  .oks-admin .oks-msg > .oks-msg-code {
+    font-size: 76px;
+  }
+  /* The buttons one under the other, each the card's width. */
+  .oks-admin .oks-msg-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+}

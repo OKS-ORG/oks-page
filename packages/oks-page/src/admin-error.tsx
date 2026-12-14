@@ -9,6 +9,15 @@ import { useEffect, useState, useTransition } from "react";
 import { AdminMessage } from "./admin-frame";
 
 const TITLE = "This screen could not be opened";
+const svg = (d: string, className = "oks-msg-icon") => (
+  <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true" className={className}>
+    <path d={d} />
+  </svg>
+);
+const WARNING = "M12 4 2.5 20h19zM12 10v4M12 17h.01";
+const AGAIN = "M20 11a8 8 0 0 0-14.8-3.5M4 4v4h4M4 13a8 8 0 0 0 14.8 3.5M20 20v-4h-4";
+const COPY = "M8 8h11v11H8zM5 16V5h11";
+const DONE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.5l2.5 2.5 4.5-5";
 
 export default function AdminError({
   error,
@@ -55,17 +64,21 @@ export default function AdminError({
   }
 
   return (
-    <AdminMessage title={TITLE}>
+    <AdminMessage
+      title={TITLE}
+      art={<span className="oks-msg-mark">{svg(WARNING, "oks-msg-mark-icon")}</span>}
+    >
       <title data-oks-error="">{TITLE}</title>
       <p>
         Something went wrong on the site while making this screen. Nothing you saved is lost. Try
         again; if it keeps happening, copy the details and send them to whoever looks after the
         site.
       </p>
-      <div className="oks-error-actions">
+      <div className="oks-msg-actions">
         <Button
           color="primary"
           isDisabled={trying}
+          startContent={svg(AGAIN)}
           onPress={() =>
             startTrying(() => {
               router.refresh();
@@ -78,18 +91,21 @@ export default function AdminError({
         <Button variant="bordered" href="/admin">
           Go to the dashboard
         </Button>
-        <Button variant="bordered" onPress={() => void copy()}>
+        <Button variant="bordered" startContent={svg(COPY)} onPress={() => void copy()}>
           Copy the details
         </Button>
       </div>
-      <p role="status" className="oks-error-note">
-        {copied === "yes"
-          ? "The details are copied."
-          : copied === "no"
-            ? "They could not be copied. Select them below instead."
-            : null}
+      <p role="status" className="oks-msg-note" data-tone={copied ?? undefined}>
+        {copied === "yes" ? (
+          <>
+            {svg(DONE)}
+            The details are copied.
+          </>
+        ) : copied === "no" ? (
+          "They could not be copied. Select them below instead."
+        ) : null}
       </p>
-      {copied === "no" ? <pre className="oks-error-details">{details()}</pre> : null}
+      {copied === "no" ? <pre className="oks-msg-details">{details()}</pre> : null}
     </AdminMessage>
   );
 }
