@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { newId, type SqlRunner } from "@oks-page/db";
 import type { StorageAdapter } from "@oks-page/media";
 import type { Actor } from "./content.js";
+import { fontFaceCss } from "./font-library.js";
 import { tokensToCss, type ThemeTokens } from "./theme.js";
 import {
   checkThemePackage,
@@ -263,6 +264,10 @@ function buildCss(
         `@font-face{font-family:"${font.family}";src:url("${url}") format("woff2");font-weight:${font.weight};font-style:${font.style};font-display:swap}`,
       );
   }
+  // A font of the built-in library named in the tokens ("inter") is served by the site itself, like the owner's choice
+  // in the customiser; its @font-face rules are written from the library's list, never from the package (step 329).
+  const library = fontFaceCss(Object.values(tokens.font ?? {}));
+  if (library) parts.push(library);
   const values = tokensToCss(tokens);
   if (values) parts.push(values);
   // The checker allowed only plain addresses (letters, digits, "_ - . / space") inside url(), so they are found exactly.

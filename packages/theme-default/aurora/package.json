@@ -1,0 +1,8 @@
+{
+  "name": "@oks-page/theme-aurora",
+  "version": "1.0.0",
+  "license": "MIT",
+  "oksPage": {
+    "type": "theme"
+  }
+}

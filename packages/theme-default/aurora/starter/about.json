@@ -1,0 +1,288 @@
+{
+  "title": "About us",
+  "blocks": [
+    {
+      "id": "a0157",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0156",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0154",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0151",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "How it started",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0152",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Tell visitors who you are, when you started and what makes you different.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0155",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0153",
+                  "type": "quote",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We bake what we like to eat, and we eat it every day.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0118",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0104",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "From our oven",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0117",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0114",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0105",
+                  "type": "icon",
+                  "props": {
+                    "name": "star",
+                    "size": 32
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0106",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bread",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0107",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Slow sourdough, baked every morning.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0115",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0108",
+                  "type": "icon",
+                  "props": {
+                    "name": "heart",
+                    "size": 32
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0109",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pastries",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0110",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Butter croissants and seasonal tarts.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0116",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0111",
+                  "type": "icon",
+                  "props": {
+                    "name": "check",
+                    "size": 32
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0112",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Cakes",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0113",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Celebration cakes made to order.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0136",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "tone": "dark"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0134",
+          "type": "quote",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "The best croissant in Lisbon, and the kindest people.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0135",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Maria, regular since 2020",
+              "styles": {}
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,8 @@ import { visitorAddress } from "./visitor";
 import { getRunner } from "./db";
 import { saveSiteAddress } from "./site-address";
 import { installDefaultPlugins } from "./first-party-plugins";
+import { designSamplePages, installDefaultTheme } from "./first-party-theme";
+import { mediaContext } from "./uploads";
 import { pluginSettingsService } from "./plugin-runtime";
 
 const STATUS = { invalid: 400, already_set_up: 409, account: 422 } as const;
@@ -61,6 +63,16 @@ export async function POST(request: Request) {
     );
     if (!plugins.ok)
       console.error("[oks] The Forms plugin could not be installed:", plugins.message);
+    // New sites start with the Aurora theme (step 329), so the website is never unstyled; the sample pages, when asked
+    // for, get Aurora's designed sections and the main menu its four links.
+    const theme = await installDefaultTheme(
+      getRunner(),
+      mediaContext().storage,
+      made.siteId,
+      made.userId,
+    );
+    if (!theme.ok) console.error("[oks] The Aurora theme could not be installed:", theme.message);
+    else if (input.starterContent) await designSamplePages(getRunner(), made.siteId, made.userId);
     const signedIn: Response = await auth.api.signInEmail!({
       body: { email: input.admin.email, password: input.admin.password },
       asResponse: true,

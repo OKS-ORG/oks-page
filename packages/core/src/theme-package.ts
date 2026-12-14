@@ -611,6 +611,25 @@ const BUILT_IN_TYPES = new Set([
   "file",
   "bookmark",
   "columns",
+  // The layout and media blocks of the page builder (spec 06, pull request 114), which the site draws too; the list
+  // was older than them, so a theme's sections were reported as "not drawn" (found in step 329).
+  "column",
+  "container",
+  "spacer",
+  "button",
+  "buttonGroup",
+  "gallery",
+  "audio",
+  "icon",
+  "socialLinks",
+  "form",
+  "openingHours",
+  "map",
+  "accordion",
+  "tabs",
+  "tab",
+  "slider",
+  "slide",
 ]);
 const isBuiltIn = (type: string): boolean =>
   BUILT_IN_TYPES.has(type) || (SITE_BLOCKS as readonly string[]).includes(type);

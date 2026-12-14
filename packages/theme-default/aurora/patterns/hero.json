@@ -1,0 +1,88 @@
+{
+  "title": "Large photo with heading",
+  "group": "hero",
+  "blocks": [
+    {
+      "id": "a0094",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "tone": "dark"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0088",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Fresh every morning",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0089",
+          "type": "heading",
+          "props": {
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Baked slowly, by hand",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0090",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Bread, pastries and cakes from our oven in the old town.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0093",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0091",
+              "type": "button",
+              "props": {
+                "text": "See what we bake",
+                "href": "/menu",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a0092",
+              "type": "button",
+              "props": {
+                "text": "Visit us",
+                "href": "/contact",
+                "variant": "outline"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

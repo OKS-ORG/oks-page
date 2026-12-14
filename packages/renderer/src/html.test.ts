@@ -230,6 +230,35 @@ describe("media and other blocks", () => {
     );
   });
 
+  test("a section's background picture comes only from this site's uploads, and a tone names the band (step 329)", () => {
+    expect(
+      html(
+        block("section", {
+          props: { width: "full", picture: "/uploads/2026/12/shelf.jpg", tone: "dark" },
+        }),
+      ),
+    ).toBe(
+      '<section class="section section-full section-has-picture section-dark"><img class="section-bg" src="/uploads/2026/12/shelf.jpg" alt="" loading="lazy"></section>',
+    );
+    for (const bad of ["https://example.com/a.jpg", "/uploads/../secret", "javascript:alert(1)", 7])
+      expect(html(block("section", { props: { picture: bad } }))).toBe(
+        '<section class="section section-boxed"></section>',
+      );
+    expect(html(block("section", { props: { tone: "loud" } }))).toBe(
+      '<section class="section section-boxed"></section>',
+    );
+    expect(html(block("section", { props: { tone: "soft" } }))).toBe(
+      '<section class="section section-boxed section-soft"></section>',
+    );
+    const checked = checkBlocks({
+      version: 1,
+      blocks: [
+        block("section", { props: { picture: "https://evil.example/x.jpg", tone: "loud" } }),
+      ],
+    });
+    expect(checked.body.blocks[0]!.props).toEqual({});
+  });
+
   test("a bad anchor, an unknown spacer size and an empty button are handled", () => {
     expect(html(block("section", { props: { anchor: 'x" onload="y' } }))).toBe(
       '<section class="section section-boxed"></section>',

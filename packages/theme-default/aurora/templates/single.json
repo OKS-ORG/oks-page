@@ -1,0 +1,166 @@
+{
+  "title": "Blog post",
+  "blocks": [
+    {
+      "id": "a0040",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "a0055",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0044",
+          "type": "section",
+          "props": {
+            "name": "band",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0041",
+              "type": "breadcrumbs",
+              "props": {},
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a0042",
+              "type": "post-title",
+              "props": {},
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a0043",
+              "type": "post-meta",
+              "props": {
+                "readingTime": true
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0051",
+          "type": "section",
+          "props": {
+            "name": "article",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0047",
+              "type": "section",
+              "props": {
+                "name": "article-main",
+                "tag": "div"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "a0045",
+                  "type": "post-featured-image",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0046",
+                  "type": "post-content",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0050",
+              "type": "section",
+              "props": {
+                "name": "aside",
+                "tag": "div"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "a0048",
+                  "type": "table-of-contents",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0049",
+                  "type": "search-form",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a0054",
+          "type": "section",
+          "props": {
+            "name": "more",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0052",
+              "type": "heading",
+              "props": {
+                "level": 2
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Keep reading",
+                  "styles": {}
+                }
+              ],
+              "children": []
+            },
+            {
+              "id": "a0053",
+              "type": "query-loop",
+              "props": {
+                "count": 3,
+                "pictures": true,
+                "categories": true
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0056",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

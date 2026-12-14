@@ -1,0 +1,290 @@
+{
+  "title": "Contact",
+  "blocks": [
+    {
+      "id": "a0150",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0149",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0146",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0137",
+                  "type": "icon",
+                  "props": {
+                    "name": "map-pin",
+                    "size": 28
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0138",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Visit us",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0139",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Rua das Flores 12, Lisbon",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0147",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0140",
+                  "type": "icon",
+                  "props": {
+                    "name": "phone",
+                    "size": 28
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0141",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Call or message",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0142",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "+351 000 000 000",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0148",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0143",
+                  "type": "icon",
+                  "props": {
+                    "name": "mail",
+                    "size": 28
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0144",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Write to us",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0145",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "hello@example.com",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0133",
+      "type": "section",
+      "props": {
+        "width": "boxed",
+        "tone": "soft"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0132",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0130",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0124",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Visit us",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0125",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Rua das Flores 12, Lisbon",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0128",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "a0126",
+                      "type": "button",
+                      "props": {
+                        "text": "Get directions",
+                        "href": "/contact",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    },
+                    {
+                      "id": "a0127",
+                      "type": "button",
+                      "props": {
+                        "text": "Call us",
+                        "href": "/contact",
+                        "variant": "outline"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a0131",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0129",
+                  "type": "openingHours",
+                  "props": {
+                    "title": "Opening hours",
+                    "tz": "Europe/Lisbon",
+                    "week": [
+                      {
+                        "day": 0,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 1,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 2,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 3,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 4,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 5,
+                        "times": [["08:00", "14:00"]]
+                      }
+                    ]
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

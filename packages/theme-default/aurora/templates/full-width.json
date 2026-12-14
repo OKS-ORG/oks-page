@@ -1,0 +1,52 @@
+{
+  "title": "Full width (no title band)",
+  "blocks": [
+    {
+      "id": "a0030",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "a0033",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0032",
+          "type": "section",
+          "props": {
+            "name": "wide",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0031",
+              "type": "post-content",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0034",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

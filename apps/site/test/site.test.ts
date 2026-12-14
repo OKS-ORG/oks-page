@@ -48,6 +48,31 @@ import {
   type TestGithubServer,
 } from "@oks-page/core/testing/github-server";
 import { buildExport, buildSite, findBrowser, seed, siteDir, startSite } from "./helpers";
+
+/** What a page shows inside <main>: the header and footer menus left out (a new site's menus are filled, step 329). */
+function mainOf(html: string): string {
+  return /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html;
+}
+
+/** A list page up to the theme's side column ("Latest posts" in Aurora), so only the list under test is read. */
+function listOf(html: string): string {
+  return html.split("oks-section-aside")[0]!;
+}
+
+/** Empties a menu through the admin's own route (new sites start with Aurora's sample menus, step 329). */
+async function emptyMenu(
+  page: { request: import("playwright-core").APIRequestContext },
+  base: string,
+  place: string,
+) {
+  const got = await page.request.get(`${base}/api/admin/menus/${place}`);
+  const { menu } = (await got.json()) as { menu: { updatedAt: number } };
+  const put = await page.request.put(`${base}/api/admin/menus/${place}`, {
+    headers: { origin: base, "content-type": "application/json" },
+    data: { updatedAt: menu.updatedAt, items: [] },
+  });
+  expect(put.status()).toBe(200);
+}
 // The attacks of the December audit (SEC-10 to SEC-15), on their own site, sharing this file's build.
 import "./security.cases";
 // The main journeys in Firefox and WebKit (XB-01 to XB-04, step 288), sharing this file's build too.
@@ -1258,9 +1283,9 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
 
     // The sample content is on the site, as the wizard's default.
     for (const [path, text] of [
-      ["/", "This is your home page"],
+      ["/", "Baked slowly, by hand"],
       ["/about", "Tell visitors who you are"],
-      ["/contact", "Say how people can reach you"],
+      ["/contact", "Call or message"],
       ["/blog/hello-world", "This is your first post"],
     ] as const) {
       const response = await fetch(site.base + path);
@@ -1910,7 +1935,12 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await second.getByRole("heading", { name: "Edit: Contact", level: 1 }).waitFor();
     await first.getByLabel(/^Title/).fill("Contact us");
     await first.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
-    await expect.poll(() => status(first).textContent()).toBe("Saved.");
+    // The sample Contact page holds Aurora's sections, so it opens in the layout editor: wait for the save itself.
+    await expect
+      .poll(async () =>
+        String((await db.run("select title from entries where slug = 'contact'"))[0]!["title"]),
+      )
+      .toBe("Contact us");
     await second.getByLabel(/^Title/).fill("Contact them");
     await second.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
     await second
@@ -2254,11 +2284,13 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       expect(body, path).not.toContain("Unfinished train notes");
     }
     const trainsPage = await text("/category/trains");
-    expect(trainsPage.body).toContain("<h1>Category: Trains</h1>");
+    expect(trainsPage.body).toMatch(/<h1[^>]*>Category: Trains<\/h1>/);
     expect(trainsPage.body).toMatch(/<title>Category: Trains – Anna(?:.|&#x27;)s Garden<\/title>/);
-    expect((await text("/tag/window-seat")).body).toContain("<h1>Tag: Window Seat</h1>");
+    expect((await text("/tag/window-seat")).body).toMatch(/<h1[^>]*>Tag: Window Seat<\/h1>/);
     // Not in another category.
-    expect((await text("/category/uncategorised")).body).not.toContain("Night train to Vienna");
+    expect(listOf((await text("/category/uncategorised")).body)).not.toContain(
+      "Night train to Vienna",
+    );
     // A tag with no posts is an empty page, not a 404.
     await call("POST", "/api/admin/taxonomies/tag", { name: "Empty One" });
     const empty = await text("/tag/empty-one");
@@ -2289,6 +2321,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
   test("menus: tick pages and a category, add a link in a new tab, change, move and drag items, Undo a removal; every change saves itself; an old version is refused; a new menu takes a place and is deleted; signed-out is refused", async () => {
     const page = await browser.newPage();
     await signIn(page);
+    // A new site's main menu holds Aurora's sample links; this test builds one from empty.
+    await emptyMenu(page, site.base, "primary");
+    await emptyMenu(page, site.base, "footer");
     await page.goto(site.base + "/admin/menus");
     await page.getByRole("heading", { name: "Themes", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Main menu", level: 2 }).waitFor();
@@ -2474,7 +2509,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const links = (html: string, label: string) =>
       [
         ...(
-          new RegExp(`<nav aria-label="${label}">(.*?)</nav>`, "s").exec(html)?.[1] ?? ""
+          new RegExp(`<nav aria-label="${label}"[^>]*>(.*?)</nav>`, "s").exec(html)?.[1] ?? ""
         ).matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g),
       ].map((m) => `${m[2]} -> ${m[1]}`);
 
@@ -2504,8 +2539,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       ],
     });
     expect(saved.status).toBe(200);
+    const footerBefore = await call("GET", "/api/admin/menus/footer");
     const footerSaved = await call("PUT", "/api/admin/menus/footer", {
-      updatedAt: 0,
+      updatedAt: (footerBefore.json!["menu"] as { updatedAt: number }).updatedAt,
       items: [{ id: "f1", label: "Privacy", kind: "url", url: "/privacy", children: [] }],
     });
     expect(footerSaved.status).toBe(200);
@@ -2644,7 +2680,8 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     expect(links(body)).toEqual([starter.slug, notes.slug]);
     expect(body).toContain("<mark>sourdough</mark>");
     expect(body).not.toContain("Secret sourdough plans");
-    expect(body).toContain("2 results");
+    // The count matches the list shown (a new site's sample pages mention sourdough too).
+    expect(body).toContain(`${[...mainOf(body).matchAll(/<li><h2>/g)].length} results`);
     // Accents are ignored both ways; the end of the last word may be missing.
     expect(links(await results("cafe"))).toEqual([starter.slug]);
     expect(links(await results("CAFÉ paris"))).toEqual([starter.slug]);
@@ -5432,6 +5469,12 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     const rows = await db.run("select storage_key from media");
     const variants = await db.run("select storage_key from media_variants");
     const known = new Set([...rows, ...variants].map((r) => String(r["storage_key"])));
+    // The theme in use keeps its files there too (Aurora on every new site, step 329): the themes table names them.
+    for (const theme of await db.run("select settings from themes"))
+      for (const key of JSON.stringify(theme["settings"] ?? "").match(
+        /theme(?:s|-packages)\/[0-9a-f]{64}\.[a-z0-9]+/g,
+      ) ?? [])
+        known.add(key);
     const onDisk: string[] = [];
     const walk = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -6619,7 +6662,7 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
 
     // The signed-in administrator sees the real site.
     await page.goto(site.base + "/");
-    await page.getByRole("heading", { name: "Home", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Baked slowly, by hand", level: 1 }).waitFor();
     expect(await page.getByText("Back at five.").count()).toBe(0);
     const real = await page.goto(site.base + "/about");
     expect(real!.status()).toBe(200);
@@ -6646,7 +6689,7 @@ describe.skipIf(!findBrowser())("maintenance mode", { timeout: 120_000 }, () => 
     await page.getByText("Saved. The site is open to everyone.").waitFor();
     const open = await visit("/about");
     expect(open.response.status).toBe(200);
-    expect(open.body).toContain("<h1>About</h1>");
+    expect(open.body).toMatch(/<h1[^>]*>About<\/h1>/);
     await page.close();
   });
 
@@ -7685,7 +7728,7 @@ describe.skipIf(!findBrowser())(
     const navLinks = (html: string, label: string) =>
       [
         ...(
-          new RegExp(`<nav aria-label="${label}">(.*?)</nav>`, "s").exec(html)?.[1] ?? ""
+          new RegExp(`<nav aria-label="${label}"[^>]*>(.*?)</nav>`, "s").exec(html)?.[1] ?? ""
         ).matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g),
       ].map((m) => `${m[2]} -> ${m[1]}`);
 
@@ -7716,7 +7759,7 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("heading", { name: GREETING, level: 1 }).waitFor();
       await page.getByText("Maple Street Bakery").first().waitFor();
       // The site is live with its sample content.
-      expect((await get("/")).body).toContain("This is your home page");
+      expect((await get("/")).body).toContain("Baked slowly, by hand");
     });
 
     test("3. the owner makes a category, and posts can be organised with it", async () => {
@@ -7756,7 +7799,7 @@ describe.skipIf(!findBrowser())(
       // The public page: the title, the text and the picture, which is a real file that is served.
       const post = await get("/blog/sourdough-for-beginners");
       expect(post.response.status).toBe(200);
-      expect(post.body).toContain("<h1>Sourdough for beginners</h1>");
+      expect(post.body).toMatch(/<h1[^>]*>Sourdough for beginners<\/h1>/);
       expect(post.body).toContain("Mix flour and water");
       const src = /src="(\/uploads\/[^"]*Starter-jar\.png)"/.exec(post.body)?.[1];
       expect(src).toBeTruthy();
@@ -7780,7 +7823,7 @@ describe.skipIf(!findBrowser())(
       await publishNow();
       const hours = await get("/opening-hours");
       expect(hours.response.status).toBe(200);
-      expect(hours.body).toContain("<h1>Opening hours</h1>");
+      expect(hours.body).toMatch(/<h1[^>]*>Opening hours<\/h1>/);
       expect(hours.body).toContain("Open every day from seven until three.");
     });
 
@@ -7837,6 +7880,9 @@ describe.skipIf(!findBrowser())(
     });
 
     test("4. build the main menu: a page, a category and a link; and a footer menu", async () => {
+      // A new site's menus hold Aurora's sample links; the owner clears them and builds their own.
+      await emptyMenu(page, site.base, "primary");
+      await emptyMenu(page, site.base, "footer");
       await page.goto(`${site.base}/admin/menus`);
       await page
         .getByRole("heading", { name: "Main menu", level: 2 })
@@ -8088,7 +8134,7 @@ describe.skipIf(!findBrowser())(
         expect(shown.body, path).toContain("h1 { letter-spacing: 0.2em }");
         expect(shown.body, path).not.toContain("wider letters");
         expect(shown.body, path).toMatch(
-          /<header><a href="\/"[^>]*><img src="\/uploads\/[^"]*Maple-logo\.png"[^>]*alt="Maple Street Bakery[^"]*"/,
+          /<header[^>]*>[\s\S]*?<a href="\/"[^>]*><img src="\/uploads\/[^"]*Maple-logo\.png"[^>]*alt="Maple Street Bakery[^"]*"/,
         );
       }
       const logo = /<img src="(\/uploads\/[^"]*Maple-logo\.png)"/.exec((await get("/")).body)?.[1];
@@ -9076,6 +9122,30 @@ describe.skipIf(!findBrowser())(
         "insert into site_members (site_id, user_id, role_id, created_at) values (?, ?, ?, ?)",
         [siteId, caraId, role, new Date()],
       );
+      // New sites start with the Aurora theme (step 329). These tests upload and use themes from scratch, so they start
+      // from the built-in design with no theme installed.
+      const signedInOwner = await fetch(site.base + "/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: site.base },
+        body: JSON.stringify(owner),
+      });
+      const cookie = signedInOwner.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+      const asOwner = { cookie, origin: site.base, "content-type": "application/json" };
+      const builtIn = await fetch(site.base + "/api/admin/themes/default", {
+        method: "POST",
+        headers: asOwner,
+        body: JSON.stringify({ action: "use" }),
+      });
+      expect(builtIn.status).toBe(200);
+      const aurora = String((await db.run("select id from themes where key = 'aurora'"))[0]!["id"]);
+      const removed = await fetch(`${site.base}/api/admin/themes/${aurora}`, {
+        method: "DELETE",
+        headers: asOwner,
+      });
+      expect(removed.status).toBe(200);
       browser = await launchBrowser();
     }, 300_000);
 
@@ -10230,7 +10300,7 @@ describe.skipIf(!findBrowser())(
       expect((await fetch(site.base + `/page-style/${link![2]}/x.css`)).status).toBe(404);
       expect((await fetch(site.base + "/page-style/nope/0000000000000000.css")).status).toBe(404);
       // A page without styled blocks has no link.
-      const plain = await (await fetch(site.base + "/")).text();
+      const plain = await (await fetch(site.base + "/blog/hello-world")).text();
       expect(plain).not.toContain("/page-style/");
     });
 
@@ -16610,7 +16680,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
 
   test("Reading: the home page shows the latest posts or a chosen page, a posts page, posts per page, and feeds with a summary only", async () => {
     // Before: "/" is the Home page; feeds carry the full text.
-    expect((await visible("/")).html).toContain("This is your home page.");
+    expect((await visible("/")).html).toContain("Baked slowly, by hand");
     expect(await (await fetch(site.base + "/feed.xml")).text()).toContain("content:encoded");
     // Two more posts, so the list and its length show.
     const page = await browser.newPage();
@@ -16675,7 +16745,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
     let home = (await visible("/")).html;
     expect(home).toContain("Summer pots");
     expect(home).toContain("Spring planting");
-    expect(home).not.toContain("Hello world");
+    expect(listOf(home)).not.toContain("Hello world");
     expect(home).toContain("About Summer pots.");
     const feed = await (await fetch(site.base + "/feed.xml")).text();
     expect(feed).not.toContain("content:encoded");
@@ -16725,7 +16795,7 @@ describe.skipIf(!findBrowser())("reading and language settings", { timeout: 150_
         ).status,
     );
     expect(reset).toBe(200);
-    expect((await visible("/")).html).toContain("This is your home page.");
+    expect((await visible("/")).html).toContain("Baked slowly, by hand");
   });
 
   test("Post addresses: /blog lists the newest posts; a new shape moves every post, and old addresses lead to the new ones", async () => {
@@ -18565,7 +18635,9 @@ describe.skipIf(!findBrowser())("site search statistics", { timeout: 150_000 }, 
   test("searches are counted by word and day only; Tools > Site search lists them; Hide from site search (SEO-75)", async () => {
     const about = (await db.run("select id, title from entries where slug = 'about'"))[0]!;
     const title = String(about["title"]);
-    const search = async (query: string) => (await fetch(site.base + "/search?" + query)).text();
+    // The results only: the menus link to /about on every page.
+    const search = async (query: string) =>
+      mainOf(await (await fetch(site.base + "/search?" + query)).text());
     expect(await search("q=" + encodeURIComponent(title))).toContain('href="/about"');
     await search("q=" + encodeURIComponent(title.toUpperCase()));
     await search("q=zzqqxx");
@@ -19079,7 +19151,7 @@ describe.skipIf(!findBrowser())(
       const get = (path: string) => fetch(site.base + path, { redirect: "manual" });
       const post = (n: number) => `Post ${String(n).padStart(2, "0")}`;
       const titles = (html: string) =>
-        [...html.matchAll(/<a href="\/blog\/post-\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
+        [...listOf(html).matchAll(/<a href="\/blog\/post-\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
 
       // Page 1: the newest 10 (posts 25 down to 16), "Older posts" to /page/2, no "Newer posts".
       const first = await (await get("/")).text();
@@ -19171,7 +19243,7 @@ describe.skipIf(!findBrowser())(
         .poll(async () => (await (await get("/category/news")).text()).includes("Page 1 of 3"))
         .toBe(true);
       const catTitles = (html: string) =>
-        [...html.matchAll(/<a href="\/blog\/post-\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
+        [...listOf(html).matchAll(/<a href="\/blog\/post-\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
       expect(catTitles(await (await get("/category/news")).text())).toEqual([
         "Post 12",
         "Post 11",
@@ -19245,7 +19317,10 @@ describe.skipIf(!findBrowser())(
       expect((await get("/journal/page/1")).status).toBe(308);
       // The home page now shows a page, so "/page/3" is no list any more.
       expect((await get("/page/3")).status).toBe(404);
-      expect(await (await get("/")).text()).toContain("Welcome");
+      // The chosen page is the home page: its own words, not the list (a theme's home layout may leave its title out).
+      const home = mainOf(await (await get("/")).text());
+      expect(home).toContain("<p>x</p>");
+      expect(home).not.toContain("Page 1 of");
       await page.close();
     });
   },
@@ -20204,6 +20279,13 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();
       await hydrated(page);
+      if (path === "/admin/settings/site-editor") {
+        // With a theme in use (Aurora on every new site, step 329) the site editor is a full-screen tool with its own
+        // bar, which on a phone says it needs a wider screen.
+        await page.getByText(/needs a wider screen/).waitFor();
+        expect(await sideways(), path).toBeLessThanOrEqual(0);
+        continue;
+      }
       // The header's last part (the account) ends inside the screen.
       const me = await page.locator(".oks-header > :last-child").boundingBox();
       expect(me!.x + me!.width, path).toBeLessThanOrEqual(390);

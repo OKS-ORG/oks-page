@@ -5,6 +5,7 @@ import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
+import { designSamplePages } from "./first-party-theme";
 import { refreshTags } from "./refresh-cache";
 
 const STATUS = { forbidden: 403, has_content: 409 } as const;
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
     member.user.id,
   );
   if (!done.ok) return reply(done, STATUS[done.code]);
+  // The wizard's samples get Aurora's designed sections when Aurora is the theme in use (step 329).
+  await designSamplePages(getRunner(), member.siteId, member.user.id);
   refreshTags("archive:posts", "sitemap", "feed");
   return Response.json({ added: done.added });
 }

@@ -1,0 +1,54 @@
+{
+  "title": "Footer",
+  "blocks": [
+    {
+      "id": "a0013",
+      "type": "section",
+      "props": {
+        "name": "foot",
+        "tag": "footer"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0010",
+          "type": "section",
+          "props": {
+            "name": "foot-brand",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0009",
+              "type": "site-title",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0012",
+          "type": "section",
+          "props": {
+            "name": "foot-menu",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0011",
+              "type": "menu",
+              "props": {
+                "place": "footer"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

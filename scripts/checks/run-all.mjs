@@ -5,6 +5,7 @@ import { checkBrandName } from "./brand-name.mjs";
 import { checkFieldQueries } from "./field-queries.mjs";
 import { checkFullLoads } from "./full-loads.mjs";
 import { checkFirstPartyPlugins } from "./first-party-plugins.mjs";
+import { checkFirstPartyTheme } from "./first-party-theme.mjs";
 import { checkNoBlocksToHtml } from "./no-blocks-to-html.mjs";
 import { checkOneReact } from "./one-react.mjs";
 import { checkUiRules } from "./ui-rules.mjs";
@@ -15,6 +16,7 @@ export const checks = {
   "product name only in brand.json (D84)": checkBrandName,
   "custom field queries only through the builder (DM-19)": checkFieldQueries,
   "shipped plugin files match their source (spec 16)": checkFirstPartyPlugins,
+  "the shipped theme file matches its source (step 329)": checkFirstPartyTheme,
   "oks-ui parts and the spacing scale in the admin": checkUiRules,
   "admin screens ask the server through one helper (audit Q6)": checkAdminRequests,
   "the admin is one page: no full page loads (step 292)": checkFullLoads,

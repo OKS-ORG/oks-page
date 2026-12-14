@@ -1,0 +1,77 @@
+{
+  "title": "Page",
+  "blocks": [
+    {
+      "id": "a0022",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "a0028",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0025",
+          "type": "section",
+          "props": {
+            "name": "band",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0024",
+              "type": "breadcrumbs",
+              "props": {},
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a0023",
+              "type": "post-title",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0027",
+          "type": "section",
+          "props": {
+            "name": "wide",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0026",
+              "type": "post-content",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0029",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

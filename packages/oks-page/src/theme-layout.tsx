@@ -10,6 +10,8 @@ import {
   type PublicMenuItem,
 } from "@oks-page/core";
 import { Fragment, type ReactNode } from "react";
+import { BlockBehaviour } from "./block-behaviour";
+import { ConsentNotice } from "./consent-notice";
 import { HIDE_CSS } from "./hide-css";
 import type { Look, PictureView, PostSummary } from "./data/types";
 import { PostsList } from "./posts-list";
@@ -349,8 +351,11 @@ export async function ThemedPage({
           <style dangerouslySetInnerHTML={{ __html: HIDE_CSS }} />
         )
       ) : null}
+      {editor ? null : <BlockBehaviour />}
       {before}
       {drawn}
+      {/* Like the built-in frame: sliders, galleries and videos work, and the consent notice asks first (spec 18). */}
+      {editor ? null : <ConsentNotice />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ packages/core/src/font-files.ts
 .oks/
 packages/oks-page/src/forms-plugin-file.json
 packages/oks-page/src/business-plugin-file.json
+packages/oks-page/src/aurora-theme-file.json
 packages/admin/src/looks.css
 
 # Written by scripts/design-tokens.mjs

@@ -1,0 +1,135 @@
+{
+  "title": "Visit us: hours and address",
+  "group": "contact",
+  "blocks": [
+    {
+      "id": "a0133",
+      "type": "section",
+      "props": {
+        "width": "boxed",
+        "tone": "soft"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0132",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0130",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0124",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Visit us",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0125",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Rua das Flores 12, Lisbon",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0128",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "a0126",
+                      "type": "button",
+                      "props": {
+                        "text": "Get directions",
+                        "href": "/contact",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    },
+                    {
+                      "id": "a0127",
+                      "type": "button",
+                      "props": {
+                        "text": "Call us",
+                        "href": "/contact",
+                        "variant": "outline"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a0131",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0129",
+                  "type": "openingHours",
+                  "props": {
+                    "title": "Opening hours",
+                    "tz": "Europe/Lisbon",
+                    "week": [
+                      {
+                        "day": 0,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 1,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 2,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 3,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 4,
+                        "times": [["07:00", "18:00"]]
+                      },
+                      {
+                        "day": 5,
+                        "times": [["08:00", "14:00"]]
+                      }
+                    ]
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

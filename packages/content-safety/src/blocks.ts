@@ -146,6 +146,19 @@ function checkKnownTypeProps(type: string, props: Record<string, unknown>, repai
     delete props.backgroundColor;
     repairs.add("removed_color");
   }
+  if (type === "section" && "picture" in props) {
+    const picture = props.picture;
+    if (
+      typeof picture !== "string" ||
+      !/^\/uploads\/[\w./-]{1,200}$/.test(picture) ||
+      picture.includes("..")
+    ) {
+      delete props.picture;
+      repairs.add("removed_url");
+    }
+  }
+  if (type === "section" && "tone" in props && props.tone !== "dark" && props.tone !== "soft")
+    delete props.tone;
   if (type === "gallery" && "images" in props)
     props.images = cleanItems(props.images, ["src", "alt", "caption"], "src", repairs);
   if (type === "socialLinks" && "items" in props)

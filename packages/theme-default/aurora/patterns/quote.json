@@ -1,0 +1,43 @@
+{
+  "title": "A customer's words",
+  "group": "reviews",
+  "blocks": [
+    {
+      "id": "a0136",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "tone": "dark"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0134",
+          "type": "quote",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "The best croissant in Lisbon, and the kindest people.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0135",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Maria, regular since 2020",
+              "styles": {}
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

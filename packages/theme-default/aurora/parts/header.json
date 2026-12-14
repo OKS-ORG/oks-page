@@ -1,0 +1,82 @@
+{
+  "title": "Header",
+  "blocks": [
+    {
+      "id": "a0008",
+      "type": "section",
+      "props": {
+        "name": "head",
+        "tag": "header"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0002",
+          "type": "section",
+          "props": {
+            "name": "head-start",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0001",
+              "type": "menu",
+              "props": {
+                "place": "primary"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0005",
+          "type": "section",
+          "props": {
+            "name": "brand",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0003",
+              "type": "site-logo",
+              "props": {},
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a0004",
+              "type": "site-title",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0007",
+          "type": "section",
+          "props": {
+            "name": "head-end",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0006",
+              "type": "menu",
+              "props": {
+                "place": "header-right",
+                "label": "More"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

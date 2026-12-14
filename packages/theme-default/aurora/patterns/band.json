@@ -1,0 +1,64 @@
+{
+  "title": "Dark band with one line and a button",
+  "group": "call-to-action",
+  "blocks": [
+    {
+      "id": "a0123",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "tone": "dark"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0119",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Christmas orders are open",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0120",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Order by 20 December and collect on the 24th.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a0122",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0121",
+              "type": "button",
+              "props": {
+                "text": "Order now",
+                "href": "/contact",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

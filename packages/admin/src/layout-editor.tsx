@@ -20,7 +20,7 @@ import {
   type TreeResult,
 } from "@oks-page/content-safety";
 import { ICON_NAMES, pageCss, writeBlocks } from "@oks-page/renderer";
-import { Button } from "oks-ui";
+import { Button, SelectField, TextField } from "oks-ui";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import {
   cloneElement,
@@ -857,6 +857,31 @@ export function LayoutEditor(props: LayoutEditorProps) {
             </select>,
           )
         : null}
+      {place.block.type === "section" ? (
+        <>
+          {field(
+            "Band colour",
+            <SelectField
+              native
+              placeholderOption={null}
+              value={String(place.block.props["tone"] ?? "")}
+              onChange={(value) => setProp("tone", value)}
+              options={[
+                { value: "", label: "None" },
+                { value: "soft", label: "Soft grey" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />,
+          )}
+          {field(
+            "Background photo (an address from Media, like /uploads/...)",
+            <TextField
+              value={String(place.block.props["picture"] ?? "")}
+              onChange={(value) => setProp("picture", value)}
+            />,
+          )}
+        </>
+      ) : null}
       {place.block.type === "spacer"
         ? field(
             "Height",

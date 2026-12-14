@@ -1,0 +1,124 @@
+{
+  "title": "Blog",
+  "blocks": [
+    {
+      "id": "a0057",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "a0067",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0059",
+          "type": "section",
+          "props": {
+            "name": "band",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0058",
+              "type": "post-title",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0066",
+          "type": "section",
+          "props": {
+            "name": "blog",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0061",
+              "type": "section",
+              "props": {
+                "name": "blog-main",
+                "tag": "div"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "a0060",
+                  "type": "post-content",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0065",
+              "type": "section",
+              "props": {
+                "name": "aside",
+                "tag": "div"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "a0062",
+                  "type": "search-form",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a0063",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Latest posts",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0064",
+                  "type": "query-loop",
+                  "props": {
+                    "count": 4,
+                    "pictures": true
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0068",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

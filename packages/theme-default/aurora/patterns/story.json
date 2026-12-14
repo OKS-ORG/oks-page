@@ -1,0 +1,105 @@
+{
+  "title": "Our story with text and photo",
+  "group": "text",
+  "blocks": [
+    {
+      "id": "a0103",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0102",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "a0100",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0095",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Our story",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0096",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Since 2019, one oven at a time",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0097",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Write a few lines about how you started and what you care about.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "a0098",
+                  "type": "button",
+                  "props": {
+                    "text": "Read more",
+                    "href": "/about",
+                    "variant": "link"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a0101",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "a0099",
+                  "type": "quote",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A good loaf takes three days. We give every one of them the time.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

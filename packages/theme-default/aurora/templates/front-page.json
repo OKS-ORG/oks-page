@@ -1,0 +1,52 @@
+{
+  "title": "Home page",
+  "blocks": [
+    {
+      "id": "a0035",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "a0038",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "a0037",
+          "type": "section",
+          "props": {
+            "name": "wide",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "a0036",
+              "type": "post-content",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a0039",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

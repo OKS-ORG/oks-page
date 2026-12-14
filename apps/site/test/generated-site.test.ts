@@ -92,7 +92,7 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
     await page.getByRole("heading", { name: "Your site is ready" }).waitFor();
 
     for (const [path, text] of [
-      ["/", "This is your home page"],
+      ["/", "Baked slowly, by hand"],
       ["/about", "Tell visitors who you are"],
       ["/blog/hello-world", "This is your first post"],
     ] as const) {
@@ -131,7 +131,7 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
       );
       expect(code, lines.join("\n")).toBe(0);
       for (const [path, text] of [
-        ["index.html", "This is your home page"],
+        ["index.html", "Baked slowly, by hand"],
         ["about.html", "Tell visitors who you are"],
         ["blog/hello-world.html", "This is your first post"],
       ] as const) {
@@ -147,7 +147,7 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
       const published: string[] = [];
       expect(await runCli(["publish", out, "--folder", live], (t) => published.push(t))).toBe(0);
       expect(published.join("\n")).toMatch(/^Published: \d+ files sent, 0 removed\.$/);
-      expect(readFileSync(join(live, "index.html"), "utf8")).toContain("This is your home page");
+      expect(readFileSync(join(live, "index.html"), "utf8")).toContain("Baked slowly, by hand");
     } finally {
       rmSync(out, { recursive: true, force: true });
       rmSync(join(live, ".."), { recursive: true, force: true });

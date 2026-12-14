@@ -44,6 +44,12 @@ const SOCIAL: Record<string, string> = {
 const SPACER_SIZES = new Set(["xs", "sm", "md", "lg", "xl"]);
 const BUTTON_STYLES = new Set(["solid", "outline", "link"]);
 
+/** A section's background picture: a file of this site's uploads, or "" (step 329). */
+export const sectionPicture = (raw: unknown): string =>
+  typeof raw === "string" && /^\/uploads\/[\w./-]{1,200}$/.test(raw) && !raw.includes("..")
+    ? raw
+    : "";
+
 // An anchor name is a short word: letters, digits, dash and underscore, starting with a letter.
 const anchorAttribute = (p: Record<string, unknown>): string => {
   const anchor = typeof p["anchor"] === "string" ? p["anchor"] : "";
@@ -398,7 +404,14 @@ function blockHtml(block: Block, ctx: Context): string {
       return `<div class="column">${children}</div>`;
     case "section": {
       const width = p["width"] === "full" ? "full" : "boxed";
-      return `<section${anchorAttribute(p)} class="section section-${width}">${children}</section>`;
+      // A background picture from the site's own uploads (never another host), drawn behind the content; a band with
+      // a tone ("dark" or "soft") lets the theme colour it when there is no picture (step 329).
+      const picture = sectionPicture(p["picture"]);
+      const tone = p["tone"] === "dark" || p["tone"] === "soft" ? ` section-${p["tone"]}` : "";
+      const back = picture
+        ? `<img class="section-bg" src="${escapeHtml(picture)}" alt="" loading="lazy">`
+        : "";
+      return `<section${anchorAttribute(p)} class="section section-${width}${picture ? " section-has-picture" : ""}${tone}">${back}${children}</section>`;
     }
     case "container":
       return `<div${anchorAttribute(p)} class="container">${children}</div>`;

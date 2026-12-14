@@ -1,0 +1,75 @@
+{
+  "key": "aurora",
+  "name": "Aurora",
+  "version": "1.0.0",
+  "description": "A calm, professional look for shops, cafés and small businesses: large photos, white space, tracked capitals and square buttons.",
+  "author": "oks-page",
+  "license": "MIT",
+  "rtl": "untested",
+  "tokens": {
+    "font": {
+      "body": "inter",
+      "heading": "inter"
+    },
+    "color": {
+      "primary-50": "#faf7f1",
+      "primary-100": "#f3ece0",
+      "primary-200": "#e6d7bd",
+      "primary-300": "#d6bf97",
+      "primary-400": "#c9ab78",
+      "primary-500": "#b8965f",
+      "primary-600": "#a8864f",
+      "primary-700": "#8a6c3e",
+      "primary-800": "#6b5431",
+      "primary-900": "#4d3d24",
+      "primary-950": "#2e2416"
+    },
+    "dark": {
+      "color": {
+        "primary-50": "#2e2416",
+        "primary-100": "#4d3d24",
+        "primary-200": "#6b5431",
+        "primary-300": "#8a6c3e",
+        "primary-400": "#a8864f",
+        "primary-500": "#b8965f",
+        "primary-600": "#c9ab78",
+        "primary-700": "#d6bf97",
+        "primary-800": "#e6d7bd",
+        "primary-900": "#f3ece0",
+        "primary-950": "#faf7f1"
+      }
+    },
+    "radius": {
+      "sm": "0px",
+      "md": "2px",
+      "lg": "4px"
+    }
+  },
+  "options": ["mainColor", "bodyFont", "headingFont"],
+  "presets": [
+    {
+      "name": "Gold",
+      "values": {
+        "mainColor": "#a8864f"
+      }
+    },
+    {
+      "name": "Sage",
+      "values": {
+        "mainColor": "#5f7a5e"
+      }
+    },
+    {
+      "name": "Terracotta",
+      "values": {
+        "mainColor": "#b0603f"
+      }
+    },
+    {
+      "name": "Ink",
+      "values": {
+        "mainColor": "#333333"
+      }
+    }
+  ]
+}
