@@ -23,21 +23,41 @@ export async function mayPreview(
     // entry that is gone gets a real 404 and not a "not found" page with status 200.
     if (token && checkPreviewToken(process.env["OKS_SECRET"] ?? "", id, token, Date.now()))
       return (await loadPreviewEntry(getRunner(), await getSiteId(), id)) !== null;
-    const origin = `${headers.get("x-forwarded-proto") ?? "http"}://${headers.get("host") ?? "localhost"}`;
-    const session = await getAuth(origin).auth.api.getSession!({ headers });
-    if (!session?.user) return false;
-    const siteId = await getSiteId();
-    const userId = (session.user as { id: string }).id;
-    // An administrator who still has to set up two-factor is treated as signed out everywhere (AU-37).
-    if (await mustSetUpTwoFactor(getRunner(), siteId, userId)) return false;
-    const caps = await capabilitiesOf(getRunner(), siteId, userId);
-    const actor = {
-      userId,
-      can: (capability: string, typeKey?: string) => caps.can(capability, typeKey),
-    };
+    const signedIn = await memberOf(headers);
+    if (!signedIn) return false;
+    const { siteId, actor } = signedIn;
     return (
       (await loadForEdit(getRunner(), actor, siteId, id)).ok ||
       (await maySeePrivateEntry(getRunner(), actor, siteId, id))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The signed-in member asking, as an actor, or null (signed out, or an administrator who must still set up two-factor). */
+async function memberOf(headers: Headers) {
+  const origin = `${headers.get("x-forwarded-proto") ?? "http"}://${headers.get("host") ?? "localhost"}`;
+  const session = await getAuth(origin).auth.api.getSession!({ headers });
+  if (!session?.user) return null;
+  const siteId = await getSiteId();
+  const userId = (session.user as { id: string }).id;
+  // An administrator who still has to set up two-factor is treated as signed out everywhere (AU-37).
+  if (await mustSetUpTwoFactor(getRunner(), siteId, userId)) return null;
+  const caps = await capabilitiesOf(getRunner(), siteId, userId);
+  const actor = {
+    userId,
+    can: (capability: string, typeKey?: string) => caps.can(capability, typeKey),
+  };
+  return { siteId, actor };
+}
+
+/** Whether a signed-in member may edit this entry: the page builder's canvas is only for them. Any error means "no". */
+export async function mayEditEntry(headers: Headers, id: string): Promise<boolean> {
+  try {
+    const signedIn = await memberOf(headers);
+    return (
+      signedIn !== null && (await loadForEdit(getRunner(), signedIn.actor, signedIn.siteId, id)).ok
     );
   } catch {
     return false;

@@ -57,6 +57,7 @@ export function EditorBar({
   other,
   panelOpen,
   onPanel,
+  slot,
 }: {
   back: { href: string; label: string };
   previewHref: string;
@@ -79,6 +80,8 @@ export function EditorBar({
   /** Whether the settings panel is shown, and its switch (computers and tablets). */
   panelOpen: boolean;
   onPanel: () => void;
+  /** A place in the middle of the bar for the page builder's tools (screen sizes, undo, redo, Structure). */
+  slot?: (element: HTMLElement | null) => void;
 }) {
   const inBrowser = useInBrowser();
   const { primary, secondary } = buttons;
@@ -124,6 +127,12 @@ export function EditorBar({
         </div>
       ) : null}
       <div className="oks-editbar-grow" />
+      {slot ? (
+        <>
+          <div className="oks-editbar-tools" ref={slot} />
+          <div className="oks-editbar-grow" />
+        </>
+      ) : null}
       {other ? (
         <span className="oks-editbar-who" role="status">
           <Avatar size="sm" name={other} fallback={initials(other)} color="success" />

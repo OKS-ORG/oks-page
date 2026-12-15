@@ -1,6 +1,9 @@
-// The layout editor (spec 06): a page as a tree of blocks. An outline to choose and move blocks (with buttons, so it
-// works from the keyboard), a preview in an iframe so the screen sizes answer to the frame's width (section 8), a panel
-// for the settings of the chosen block, undo and redo (200 steps), and the design lock. Every change goes through the
+// The layout editor (spec 06), drawn as the page builder (builder-editor.html, approved 15 Dec 2026): a page as a tree
+// of blocks. On the left the widgets to add, the page's settings, or the settings of the chosen block (Content, Style,
+// Advanced); in the middle the page itself in an iframe, so the screen sizes answer to the frame's width (section 8):
+// with the screen's `frameSrc` it is the real page in the theme in use, and the content is written into it in place
+// on every change; a click on the page chooses the block under it. A floating Structure window holds the outline to
+// choose and move blocks (with buttons too, so it works from the keyboard). Undo and redo (200 steps), the design lock. Every change goes through the
 // tree rules of the content-safety package, so a refused change says why in a plain sentence and changes nothing.
 import {
   applyOp,
@@ -20,7 +23,8 @@ import {
   type TreeResult,
 } from "@oks-page/content-safety";
 import { ICON_NAMES, pageCss, writeBlocks } from "@oks-page/renderer";
-import { Button, SelectField, TextField } from "oks-ui";
+import { Button, SelectField, Tab, Tabs, TextField } from "oks-ui";
+import { createPortal } from "react-dom";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import {
   cloneElement,
@@ -172,6 +176,111 @@ const NAMES: Record<string, string> = {
   slide: "Slide",
 };
 
+/**
+ * The groups of the Add panel, in the board's order. Every list in the builder is open (BUILDER-FLOW.md, section 9):
+ * a plugin names the group of its blocks, and a group nobody named before is added after these.
+ */
+const GROUPS = ["Layout", "Basic", "Media", "Business", "Site"];
+const GROUP_OF: Record<string, string> = {
+  section: "Layout",
+  container: "Layout",
+  columns: "Layout",
+  spacer: "Layout",
+  divider: "Layout",
+  tabs: "Layout",
+  accordion: "Layout",
+  heading: "Basic",
+  paragraph: "Basic",
+  quote: "Basic",
+  button: "Basic",
+  buttonGroup: "Basic",
+  icon: "Basic",
+  image: "Media",
+  gallery: "Media",
+  video: "Media",
+  audio: "Media",
+  slider: "Media",
+  map: "Media",
+  socialLinks: "Site",
+};
+
+/** The builder's icons, as lines in the text colour (Tabler's outline set, as on the boards). */
+const ICONS: Record<string, string> = {
+  section: "M4 4h16v16H4zM4 12h16",
+  container: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",
+  columns: "M4 4h6v16H4zM14 4h6v16h-6z",
+  spacer: "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+  divider: "M4 12h16",
+  tabs: "M4 7h6l2 2h8v10H4zM4 7V5h6",
+  accordion: "M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01",
+  heading: "M7 12h10M7 5v14M17 5v14M15 19h4M15 5h4M5 19h4M5 5h4",
+  paragraph: "M4 6h16M4 12h10M4 18h14",
+  quote:
+    "M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.7-1.3 4.3-4 5M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.7-1.3 4.3-4 5",
+  button: "M4 8h16v8H4zM9 12h6",
+  buttonGroup: "M3 8h8v8H3zM13 8h8v8h-8z",
+  icon: "M12 17.75l-6.17 3.24 1.18-6.87-5-4.87 6.9-1L12 2l3.09 6.25 6.9 1-5 4.87 1.18 6.87z",
+  image:
+    "M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 16l5-5c.9-.9 2.1-.9 3 0l5 5M14 14l1-1c.9-.9 2.1-.9 3 0l3 3",
+  gallery: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  video: "M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 16h4M4 12h16M16 8h4M16 16h4",
+  audio: "M3 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0M13 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0M9 17V4h10v13M9 8h10",
+  slider: "M3 5h18v11H3zM8 20h.01M12 20h.01M16 20h.01",
+  map: "M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z",
+  socialLinks:
+    "M3 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0M15 6a3 3 0 1 0 6 0a3 3 0 0 0-6 0M15 18a3 3 0 1 0 6 0a3 3 0 0 0-6 0M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4",
+  plugin:
+    "M4 7h3a1 1 0 0 0 1-1V5a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1",
+  back: "M5 12h14M5 12l6 6M5 12l6-6",
+  plus: "M12 5v14M5 12h14",
+  up: "M12 5v14M18 11l-6-6M6 11l6-6",
+  down: "M12 5v14M18 13l-6 6M6 13l6 6",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  trash:
+    "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
+  structure: "M9 6h11M12 12h8M15 18h5M5 6v.01M8 12v.01M11 18v.01",
+  close: "M18 6L6 18M6 6l12 12",
+  search: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6",
+  undo: "M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1",
+  redo: "M15 14l4-4-4-4M19 10H8a4 4 0 1 0 0 8h1",
+  desktop:
+    "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM7 20h10M9 16v4M15 16v4",
+  tablet:
+    "M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM11 17a1 1 0 1 0 2 0a1 1 0 0 0-2 0",
+  phone: "M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM11 4h2M12 17v.01",
+  wide: "M2 6h20v11H2zM7 20h10",
+};
+/** The icon of each screen size (Settings › Screen sizes). */
+const SIZE_ICON: Record<string, string> = {
+  base: "phone",
+  "mobile-lg": "phone",
+  tablet: "tablet",
+  "tablet-lg": "tablet",
+  laptop: "desktop",
+  desktop: "desktop",
+  widescreen: "wide",
+};
+function Icon({ name }: { name: string }) {
+  return (
+    <svg
+      className="oks-lay-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={ICONS[name] ?? ICONS["plugin"]} />
+    </svg>
+  );
+}
+
+/** The outline of the canvas: a dashed line under the pointer, a solid one round the chosen block. */
+const OUTLINE_CSS =
+  "[data-oks-id]{cursor:default}[data-oks-id]:hover{outline:1px dashed rgba(36,83,224,.55);outline-offset:-1px}[data-selected]{outline:2px solid #2453e0!important;outline-offset:-2px}";
+
 const wordsOf = (b: Block): string => {
   if (b.type === "button") return String(b.props["text"] ?? "");
   if (b.type === "image") return String(b.props["alt"] ?? "");
@@ -256,6 +365,8 @@ export interface PluginBlockInfo {
   fields: PluginBlockField[];
   /** Ready-made versions: each is in the list of blocks to add, and starts a block with these settings. */
   presets?: { label: string; settings: Record<string, unknown> }[];
+  /** The group of the Add panel it is shown in ("Business"); "More" when left out. */
+  group?: string;
 }
 
 /** What a new block of a plugin starts with: the values its settings say. */
@@ -287,6 +398,12 @@ export interface LayoutEditorProps {
   registerReplace?: (replace: (blocks: Block[]) => void) => void;
   /** The screen saves with buttons of its own: it is handed the save, and no Save button is drawn here. */
   registerSave?: (save: () => Promise<void>) => void;
+  /** The page in the theme in use (/admin/builder/frame?entry=…): the canvas loads it once and writes the content into it. */
+  frameSrc?: string;
+  /** A place in the screen's top bar for the builder's tools (screen sizes, undo, redo, Structure). */
+  barSlot?: HTMLElement | null;
+  /** What a phone shows instead of the builder (it needs a wider screen). */
+  narrow?: ReactNode;
 }
 
 export function LayoutEditor(props: LayoutEditorProps) {
@@ -305,12 +422,13 @@ export function LayoutEditor(props: LayoutEditorProps) {
     : devices[devices.length - 1]!.key;
   const catalogue = useMemo(
     () => [
-      ...CATALOGUE.map((c) => ({ ...c, key: c.type })),
+      ...CATALOGUE.map((c) => ({ ...c, key: c.type, group: GROUP_OF[c.type] ?? "More" })),
       ...(props.pluginBlocks ?? []).flatMap((p) => [
         {
           key: p.type,
           type: p.type,
           label: p.label,
+          group: p.group ?? "More",
           make: () => block(p.type, startOf(p.fields)),
         },
         // A ready-made version is its own entry in the list: the same block, started with its own settings.
@@ -318,13 +436,28 @@ export function LayoutEditor(props: LayoutEditorProps) {
           key: `${p.type}#${i}`,
           type: p.type,
           label: `${p.label}: ${preset.label}`,
+          group: p.group ?? "More",
           make: () => block(p.type, { ...startOf(p.fields), ...structuredClone(preset.settings) }),
         })),
       ]),
     ],
     [props.pluginBlocks],
   );
-  const [adding, setAdding] = useState(CATALOGUE[0]!.type);
+  // The left panel: what to add or the page's settings when nothing is chosen; else the chosen block's tabs.
+  const [panelTab, setPanelTab] = useState("add");
+  // The chosen block's Add button shows the widgets while the block stays chosen: what is added goes into it or after it.
+  const [picking, setPicking] = useState(false);
+  const [blockTab, setBlockTab] = useState("content");
+  const [query, setQuery] = useState("");
+  // A blue + between two sections adds the next block at that place of the page.
+  const [insertAt, setInsertAt] = useState<number | null>(null);
+  // The Structure window: "auto" follows the screen (open when it is wider than 1200 px, closed on a tablet, as the board draws it) until
+  // the person opens or closes it.
+  const [structure, setStructure] = useState<"auto" | "open" | "closed">("auto");
+  const structureShown = () =>
+    structure === "auto"
+      ? typeof window !== "undefined" && window.matchMedia("(min-width: 1201px)").matches
+      : structure === "open";
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
 
@@ -387,23 +520,33 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const place = findPlace(tree, selected);
 
   // ---- adding ----
-  function add() {
-    const entry = catalogue.find((c) => c.key === adding);
+  function add(key: string) {
+    const entry = catalogue.find((c) => c.key === key);
     if (!entry) return;
     const fresh = entry.make();
-    // Inside the chosen block if it takes this one; else after it, or after the block that holds it, and so on up.
+    // At the place of the + that was pressed; else inside the chosen block if it takes this one; else after it, or
+    // after the block that holds it, and so on up; else at the end of the page.
     const tries: { parentId: string | null; index: number }[] = [];
-    if (place) tries.push({ parentId: place.block.id, index: place.block.children.length });
-    let at: Place | null = place;
-    while (at) {
-      tries.push({ parentId: at.parent?.id ?? null, index: at.index + 1 });
-      at = findPlace(tree, at.parent?.id ?? null);
+    if (insertAt !== null) tries.push({ parentId: null, index: Math.min(insertAt, tree.length) });
+    else {
+      if (place) tries.push({ parentId: place.block.id, index: place.block.children.length });
+      let at: Place | null = place;
+      while (at) {
+        tries.push({ parentId: at.parent?.id ?? null, index: at.index + 1 });
+        at = findPlace(tree, at.parent?.id ?? null);
+      }
     }
     tries.push({ parentId: null, index: tree.length });
     let last = "";
     for (const t of tries) {
       const result = insertBlock(tree, t.parentId, t.index, fresh);
-      if (result.ok) return void run(result, fresh.id);
+      if (result.ok) {
+        setInsertAt(null);
+        setPicking(false);
+        setQuery("");
+        setBlockTab("content");
+        return void run(result, fresh.id);
+      }
       last = result.message;
     }
     setMessage(last);
@@ -491,15 +634,21 @@ export function LayoutEditor(props: LayoutEditorProps) {
     setStyle(style);
   };
 
-  // ---- the preview ----
-  const document = useMemo(() => {
-    const written = writeBlocks(tree, { ids: true });
-    const css = pageCss(tree, sizes);
-    return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui,sans-serif;margin:0;padding:1rem}img{max-inline-size:100%}[data-oks-id]{cursor:default}[data-selected]{outline:2px solid #2563eb;outline-offset:2px}${css}</style><body>${written.html}`;
-  }, [tree, sizes.join()]);
+  // ---- the canvas ----
+  const live = props.frameSrc !== undefined;
+  const written = useMemo(() => writeBlocks(tree, { ids: true }), [tree]);
+  const css = useMemo(() => pageCss(tree, sizes), [tree, sizes.join()]);
+  // Without the screen's page (a test, say) the blocks are drawn alone, in plain type.
+  const srcDoc = useMemo(
+    () =>
+      live
+        ? undefined
+        : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui,sans-serif;margin:0;padding:1rem}img{max-inline-size:100%}${OUTLINE_CSS}${css}</style><body>${written.html}`,
+    [live, written, css],
+  );
 
-  // A click in the preview chooses the block under it. The frame has no script (it only shares its origin, so this page
-  // can read it); the click is caught here, and links in the preview do nothing.
+  // A click in the canvas chooses the block under it. The frame has no script (it only shares its origin, so this page
+  // can read it); the click is caught here, and links and forms in the canvas do nothing.
   const frame = useRef<HTMLIFrameElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -512,25 +661,89 @@ export function LayoutEditor(props: LayoutEditorProps) {
     watch.observe(element);
     return () => watch.disconnect();
   }, []);
+  // Where the chosen block and the sections are on the canvas, for the outline's name and tools and the blue + buttons.
+  const [marks, setMarks] = useState<{
+    chosen: { top: number; left: number; width: number; height: number } | null;
+    gaps: { index: number; top: number }[];
+  }>({ chosen: null, gaps: [] });
+  const measure = useCallback(() => {
+    const doc = frame.current?.contentDocument;
+    const view = frame.current;
+    if (!doc || !view) return;
+    const zoom = view.getBoundingClientRect().width / Math.max(view.offsetWidth, 1);
+    const at = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return {
+        top: view.offsetTop + r.top * zoom,
+        left: view.offsetLeft + r.left * zoom,
+        width: r.width * zoom,
+        height: r.height * zoom,
+      };
+    };
+    const chosenEl = selected ? doc.querySelector(`[data-oks-id="${selected}"]`) : null;
+    const gaps = treeRef.current.flatMap((b, i) => {
+      const el = doc.querySelector(`[data-oks-id="${b.id}"]`);
+      if (!el) return [];
+      const r = at(el);
+      return [{ index: i + 1, top: r.top + r.height }];
+    });
+    setMarks({ chosen: chosenEl ? at(chosenEl) : null, gaps });
+  }, [selected]);
   const markSelected = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
     doc.querySelectorAll("[data-selected]").forEach((el) => el.removeAttribute("data-selected"));
     if (selected)
       doc.querySelector(`[data-oks-id="${selected}"]`)?.setAttribute("data-selected", "");
-  }, [selected]);
+    measure();
+  }, [selected, measure]);
+  // The real page: the content and its styles are written into it in place, so a change shows at once. Only once the
+  // page says it is ready (React has taken it over), so nothing is drawn over what is written.
+  const fill = useCallback(() => {
+    const doc = frame.current?.contentDocument;
+    const win = frame.current?.contentWindow as (Window & { oksBuilderReady?: boolean }) | null;
+    if (!live || !doc || !win?.oksBuilderReady) return;
+    const slot = doc.querySelector("[data-oks-builder-content]");
+    if (slot) slot.innerHTML = written.html;
+    let sheet = doc.getElementById("oks-builder-css");
+    if (!sheet && doc.head) {
+      sheet = doc.createElement("style");
+      sheet.id = "oks-builder-css";
+      doc.head.append(sheet);
+    }
+    if (sheet) sheet.textContent = OUTLINE_CSS + css;
+    markSelected();
+  }, [live, written, css, markSelected]);
+  useEffect(fill, [fill]);
+  // The canvas's own handlers come first (capture), so a link, a form or a script of the page never leaves the page.
+  const choose = useCallback((event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const hit = (event.target as Element | null)?.closest?.("[data-oks-id]");
+    const id = hit?.getAttribute("data-oks-id");
+    if (id) {
+      setSelected(id);
+      setPicking(false);
+      setBlockTab("content");
+    }
+  }, []);
+  const fillRef = useRef(fill);
+  useEffect(() => {
+    fillRef.current = fill;
+  }, [fill]);
   const wireFrame = useCallback(() => {
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
-    doc.onclick = (event) => {
-      event.preventDefault();
-      const hit = (event.target as Element | null)?.closest?.("[data-oks-id]");
-      const id = hit?.getAttribute("data-oks-id");
-      if (id) setSelected(id);
-    };
+    const win = frame.current?.contentWindow;
+    if (!doc || !win) return;
+    win.addEventListener("click", choose, true);
+    win.addEventListener("submit", (event) => event.preventDefault(), true);
+    win.addEventListener("scroll", () => measure(), { passive: true });
+    win.addEventListener("oks-builder-ready", () => fillRef.current());
+    fill();
     markSelected();
-  }, [markSelected]);
+  }, [choose, fill, markSelected, measure]);
   useEffect(markSelected, [markSelected]);
+  useEffect(measure, [measure, box.width, box.height]);
 
   // ---- dragging in the list: before, after or inside the block it is dropped on ----
   const [drag, setDrag] = useState<string | null>(null);
@@ -563,6 +776,10 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const target = event.target as HTMLElement;
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
       return;
+    if (event.key === "Escape" && selected) {
+      setSelected(null);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) redo();
@@ -622,11 +839,10 @@ export function LayoutEditor(props: LayoutEditorProps) {
     run(updateProps(tree, parent.id, { ...parent.props, style: next }));
   };
   const deviceWidth = devices.find((d) => d.key === device)!.width;
-  const panel = { flex: "1 1 16rem", minWidth: 0 } as const;
   const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
 
   const outline = (list: Block[], depth: number): ReactNode => (
-    <ul style={{ listStyle: "none", margin: 0, paddingInlineStart: depth === 0 ? 0 : "1rem" }}>
+    <ul className="oks-lay-list" data-depth={depth}>
       {list.map((b) => (
         <li key={b.id}>
           <button
@@ -653,27 +869,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
               e.preventDefault();
               drop();
             }}
-            onClick={() => setSelected(b.id)}
-            aria-current={selected === b.id ? "true" : undefined}
-            style={{
-              display: "block",
-              width: "100%",
-              textAlign: "start",
-              padding: "0.25rem 0.5rem",
-              border: "1px solid transparent",
-              borderColor: selected === b.id ? "currentColor" : "transparent",
-              borderTopColor: hint?.id === b.id && hint.where === "before" ? "#2563eb" : undefined,
-              borderBottomColor:
-                hint?.id === b.id && hint.where === "after" ? "#2563eb" : undefined,
-              boxShadow:
-                hint?.id === b.id && hint.where === "inside"
-                  ? "inset 0 0 0 2px #2563eb"
-                  : undefined,
-              background: selected === b.id ? "rgba(127,127,127,0.18)" : "none",
-              color: "inherit",
-              font: "inherit",
-              cursor: "pointer",
+            onClick={() => {
+              setSelected(b.id);
+              setPicking(false);
+              setBlockTab("content");
             }}
+            aria-current={selected === b.id ? "true" : undefined}
+            data-hint={hint?.id === b.id ? hint.where : undefined}
+            data-depth={depth}
           >
             {b.props["locked"] === true ? "🔒 " : ""}
             {labelOf(b)}
@@ -1160,276 +1363,449 @@ export function LayoutEditor(props: LayoutEditorProps) {
     </>
   ) : null;
 
-  return (
-    <div
-      role="group"
-      aria-label={props.label ?? "Layout editor"}
-      onKeyDown={onKey}
-      className="oks-lay"
-      style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
+  const nameOf = (b: Block) =>
+    NAMES[b.type] ?? catalogue.find((c) => c.type === b.type)?.label ?? b.type;
+  const groups = [...GROUPS, ...catalogue.map((c) => c.group)].filter(
+    (g, i, all) => all.indexOf(g) === i,
+  );
+  const wanted = query.trim().toLowerCase();
+  const shown = catalogue.filter((c) => c.label.toLowerCase().includes(wanted));
+  const toAdding = () => {
+    setSelected(null);
+    setPicking(false);
+    setPanelTab("add");
+  };
+
+  // The tools in the screen's top bar: the screen sizes, undo, redo and the Structure window.
+  const tools = (
+    <div role="toolbar" aria-label="Layout tools" className="oks-editor-bar oks-lay-tools">
+      <span role="radiogroup" aria-label="Preview size" className="oks-editor-sizes oks-lay-sizes">
+        {[...devices].reverse().map((d) => (
+          <label key={d.key} className="oks-lay-size" title={d.label}>
+            <input
+              type="radio"
+              name="layout-device"
+              checked={device === d.key}
+              onChange={() => setDevice(d.key)}
+            />
+            <Icon name={SIZE_ICON[d.key] ?? "desktop"} />
+            <span className="oks-sr-only">{d.label}</span>
+          </label>
+        ))}
+      </span>
+      <span className="oks-editor-bar-end oks-lay-history">
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Undo"
+          isDisabled={past.length === 0}
+          onPress={undo}
+        >
+          <Icon name="undo" />
+        </Button>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Redo"
+          isDisabled={future.length === 0}
+          onPress={redo}
+        >
+          <Icon name="redo" />
+        </Button>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Structure"
+          aria-pressed={structure === "auto" ? undefined : structure === "open"}
+          onPress={() => setStructure(structureShown() ? "closed" : "open")}
+        >
+          <Icon name="structure" />
+        </Button>
+        {props.registerSave ? null : (
+          <Button color="primary" isDisabled={saving} onPress={() => void save()}>
+            Save
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+
+  // Add: the widgets in their groups, found by name.
+  const addPanel = (
+    <div className="oks-lay-add">
+      <TextField
+        className="oks-lay-find"
+        type="search"
+        aria-label="Find a widget"
+        placeholder="Find a widget"
+        startIcon={<Icon name="search" />}
+        value={query}
+        onChange={setQuery}
+      />
+      {insertAt !== null || (picking && place) ? (
+        <p className="oks-lay-where" role="status">
+          <span>
+            {insertAt !== null
+              ? "It goes where you pressed +."
+              : `It goes into or after ${place ? nameOf(place.block) : ""}.`}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onPress={() => {
+              setInsertAt(null);
+              setPicking(false);
+            }}
+          >
+            Cancel
+          </Button>
+        </p>
+      ) : null}
+      {groups.map((g) => {
+        const items = shown.filter((c) => c.group === g);
+        if (items.length === 0) return null;
+        return (
+          <section key={g} aria-label={g} className="oks-lay-group">
+            <h3>{g}</h3>
+            <div className="oks-lay-tiles">
+              {items.map((c) => (
+                <Button
+                  key={c.key}
+                  variant="bordered"
+                  className="oks-lay-tile"
+                  onPress={() => add(c.key)}
+                >
+                  <span className="oks-lay-tile-in">
+                    <Icon name={ICONS[c.type] ? c.type : "plugin"} />
+                    <span>{c.label}</span>
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {shown.length === 0 ? <p className="oks-lay-none">No widget has that name.</p> : null}
+    </div>
+  );
+
+  // Nothing chosen: what to add, or the page's own settings.
+  const startPanel = (
+    <Tabs
+      aria-label="Add or page settings"
+      className="oks-lay-tabs"
+      variant="underlined"
+      color="primary"
+      selectedKey={panelTab}
+      onSelectionChange={(key) => setPanelTab(String(key))}
     >
-      <div
-        role="toolbar"
-        aria-label="Layout tools"
-        className="oks-editor-bar"
-        style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}
-      >
-        <span role="radiogroup" aria-label="Preview size" className="oks-editor-sizes">
-          {devices.map((d) => (
-            <label key={d.key} style={{ marginInlineEnd: "0.5rem" }}>
-              <input
-                type="radio"
-                name="layout-device"
-                checked={device === d.key}
-                onChange={() => setDevice(d.key)}
-              />{" "}
-              {d.label}
-            </label>
-          ))}
+      <Tab key="add" title="Add">
+        {panelTab === "add" ? <div className="oks-lay-scroll">{addPanel}</div> : null}
+      </Tab>
+      <Tab key="page" title="Page">
+        {panelTab === "page" ? <div className="oks-lay-scroll">{props.side}</div> : null}
+      </Tab>
+    </Tabs>
+  );
+
+  // A block chosen: its name, then Content, Style and Advanced.
+  const blockPanel = place ? (
+    <section aria-label="Settings of the chosen block" className="oks-lay-block">
+      <header className="oks-lay-head">
+        <Button isIconOnly variant="ghost" aria-label="Back to the widgets" onPress={toAdding}>
+          <Icon name="back" />
+        </Button>
+        <span className="oks-lay-name">
+          <b>{nameOf(place.block)}</b>
+          {place.parent ? <small>in {nameOf(place.parent)}</small> : null}
         </span>
-        <div className="oks-editor-bar-end">
-          <Button isDisabled={past.length === 0} onPress={undo}>
-            Undo
-          </Button>
-          <Button isDisabled={future.length === 0} onPress={redo}>
-            Redo
-          </Button>
-          {props.registerSave ? null : (
-            <Button color="primary" isDisabled={saving} onPress={() => void save()}>
-              Save
-            </Button>
-          )}
-        </div>
-      </div>
+        <Button
+          variant="bordered"
+          size="sm"
+          startContent={<Icon name="plus" />}
+          onPress={() => {
+            setPicking(true);
+            setPanelTab("add");
+          }}
+        >
+          Add
+        </Button>
+      </header>
+      <Tabs
+        aria-label="Settings"
+        className="oks-lay-tabs"
+        variant="underlined"
+        color="primary"
+        selectedKey={blockTab}
+        onSelectionChange={(key) => setBlockTab(String(key))}
+      >
+        <Tab key="content" title="Content">
+          {blockTab === "content" ? (
+            <div className="oks-lay-scroll">
+              <p className="oks-lay-label">{labelOf(place.block)}</p>
+              {typeSettings}
+            </div>
+          ) : null}
+        </Tab>
+        <Tab key="style" title="Style">
+          {blockTab === "style" ? (
+            <div className="oks-lay-scroll">
+              <StyleBox
+                key={`${place.block.id}-${device}`}
+                screenName={devices.find((d) => d.key === device)!.label.toLowerCase()}
+                declarations={style[device as keyof Style] ?? {}}
+                onSet={(property, value) => setDeclaration(device, property, value)}
+              />
+            </div>
+          ) : null}
+        </Tab>
+        <Tab key="advanced" title="Advanced">
+          {blockTab === "advanced" ? (
+            <div className="oks-lay-scroll">
+              <div role="group" aria-label="Move or remove" className="oks-lay-moves">
+                <Button onPress={() => moveBy(-1)}>Move up</Button>
+                <Button onPress={() => moveBy(1)}>Move down</Button>
+                <Button onPress={moveOut}>Move out</Button>
+                <Button onPress={moveIn}>Move into the block above</Button>
+                <Button onPress={duplicate}>Duplicate</Button>
+                <Button color="danger" onPress={remove}>
+                  Delete
+                </Button>
+              </div>
+              <fieldset className="oks-lay-set">
+                <legend>Hide on</legend>
+                {devices.map((d) => (
+                  <label key={d.key}>
+                    <input
+                      type="checkbox"
+                      checked={hiddenOn(d.key)}
+                      onChange={(e) => setHidden(d.key, e.target.checked)}
+                    />{" "}
+                    {d.label}
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset className="oks-lay-set">
+                <legend>
+                  Free position on {devices.find((d) => d.key === device)!.label.toLowerCase()}
+                </legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={freeOn}
+                    onChange={(e) =>
+                      e.target.checked
+                        ? setMany(device, {
+                            position: "absolute",
+                            top: here["top"] ?? "0px",
+                            "inset-inline-start": here["inset-inline-start"] ?? "0px",
+                            width: here["width"] ?? "200px",
+                            height: here["height"] ?? "100px",
+                          })
+                        : setMany(device, {
+                            position: null,
+                            top: null,
+                            bottom: null,
+                            "inset-inline-start": null,
+                            "inset-inline-end": null,
+                          })
+                    }
+                  />{" "}
+                  Place this block freely on this screen size
+                </label>
+                {freeOn
+                  ? (
+                      [
+                        ["top", "From the top"],
+                        ["inset-inline-start", "From the start"],
+                        ["width", "Width"],
+                        ["height", "Height"],
+                      ] as const
+                    ).map(([property, label]) => (
+                      <p key={`${device}-${property}-${here[property] ?? ""}`}>
+                        <label>
+                          {label}{" "}
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            defaultValue={here[property] ?? ""}
+                            style={{ inlineSize: "7rem" }}
+                            onBlur={(e) => {
+                              const raw = e.target.value.trim();
+                              if (raw === "") return;
+                              setMany(device, {
+                                [property]: /^-?\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw,
+                              });
+                            }}
+                          />
+                        </label>
+                      </p>
+                    ))
+                  : null}
+                {warnings.length > 0 ? (
+                  <ul aria-label="Warnings about this position">
+                    {warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {freeOn && place.parent ? (
+                  <p>
+                    <Button onPress={makeContainerRelative}>
+                      Make the block it sits in relative
+                    </Button>
+                  </p>
+                ) : null}
+              </fieldset>
+              {props.canLock ? (
+                <fieldset className="oks-lay-set">
+                  <legend>Design lock</legend>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={locked}
+                      onChange={(e) => setProp("locked", e.target.checked)}
+                    />{" "}
+                    Locked: your client cannot change this part
+                  </label>
+                  {locked
+                    ? field(
+                        "What a client may still do",
+                        <select
+                          value={String(place.block.props["lockMode"] ?? "")}
+                          onChange={(e) => setProp("lockMode", e.target.value)}
+                        >
+                          <option value="">Nothing</option>
+                          <option value="content">Change the words</option>
+                        </select>,
+                      )
+                    : null}
+                </fieldset>
+              ) : null}
+            </div>
+          ) : null}
+        </Tab>
+      </Tabs>
+    </section>
+  ) : null;
+
+  // The page itself, with the chosen block's outline, name and tools, and a blue + under each section.
+  const stage = (
+    <section aria-label="Preview" className="oks-lay-stage">
+      {props.toolbar ? <div className="oks-lay-notes">{props.toolbar}</div> : null}
       {message ? (
-        <p role="alert" style={{ margin: 0 }}>
+        <p role="alert" className="oks-lay-toast" data-tone="danger">
           {message}
         </p>
       ) : null}
       {saved ? (
-        <p role="status" style={{ margin: 0 }}>
+        <p role="status" className="oks-lay-toast">
           {saved}
         </p>
       ) : null}
-      <div
-        className="oks-lay-cols"
-        style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-start" }}
-      >
-        <div className="oks-lay-left oks-editor-panel" style={panel}>
-          <div className="oks-lay-add">
-            <label>
-              Add a block{" "}
-              <select value={adding} onChange={(e) => setAdding(e.target.value)}>
-                {catalogue.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button onPress={add}>Add</Button>
+      <div ref={holder} className="oks-lay-holder">
+        <iframe
+          ref={frame}
+          title="Page preview"
+          className="oks-lay-frame"
+          onLoad={wireFrame}
+          // The real page is the site's own admin address and needs its scripts; blocks drawn alone run none.
+          {...(live ? { src: props.frameSrc } : { srcDoc, sandbox: "allow-same-origin" })}
+          style={{
+            left: Math.max(0, (box.width - deviceWidth * scale) / 2),
+            width: `${deviceWidth}px`,
+            height: Math.max(box.height, 300) / scale,
+            transform: scale < 1 ? `scale(${scale})` : undefined,
+          }}
+        />
+        {marks.chosen && place ? (
+          <div
+            className="oks-lay-chosen"
+            style={{
+              top: marks.chosen.top,
+              left: marks.chosen.left,
+              width: marks.chosen.width,
+              height: marks.chosen.height,
+            }}
+          >
+            <span className="oks-lay-bar">
+              <span className="oks-lay-tag">{nameOf(place.block)}</span>
+              <span role="group" aria-label="Quick tools" className="oks-lay-quick">
+                <Button isIconOnly size="sm" aria-label="Move this up" onPress={() => moveBy(-1)}>
+                  <Icon name="up" />
+                </Button>
+                <Button isIconOnly size="sm" aria-label="Move this down" onPress={() => moveBy(1)}>
+                  <Icon name="down" />
+                </Button>
+                <Button isIconOnly size="sm" aria-label="Copy this" onPress={duplicate}>
+                  <Icon name="copy" />
+                </Button>
+                <Button isIconOnly size="sm" aria-label="Delete this" onPress={remove}>
+                  <Icon name="trash" />
+                </Button>
+              </span>
+            </span>
           </div>
-          <section aria-label="Blocks on this page">
-            <h3 style={{ marginTop: 0 }}>Blocks</h3>
+        ) : null}
+        {marks.gaps.map((g) => (
+          <Button
+            key={g.index}
+            isIconOnly
+            size="sm"
+            radius="full"
+            color="primary"
+            className="oks-lay-gap"
+            aria-label={`Add a section after ${labelOf(tree[g.index - 1]!)}`}
+            style={{ top: g.top }}
+            onPress={() => {
+              setInsertAt(g.index);
+              toAdding();
+            }}
+          >
+            <Icon name="plus" />
+          </Button>
+        ))}
+      </div>
+      {structure !== "closed" ? (
+        <div className="oks-lay-structure">
+          <header>
+            <h3>Structure</h3>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label="Close Structure"
+              onPress={() => setStructure("closed")}
+            >
+              <Icon name="close" />
+            </Button>
+          </header>
+          <section aria-label="Blocks on this page" className="oks-lay-tree">
             {tree.length === 0 ? (
               <p>The page is empty. Add a section to start.</p>
             ) : (
               outline(tree, 0)
             )}
           </section>
-          {props.toolbar}
         </div>
-        <section
-          aria-label="Preview"
-          className="oks-lay-stage"
-          style={{ flex: "3 1 24rem", minWidth: 0 }}
-        >
-          <h3 style={{ marginTop: 0 }}>Preview ({deviceWidth} px wide)</h3>
-          {/* The preview is drawn at the real width of the screen size, and scaled down to fit. */}
-          <div
-            ref={holder}
-            style={{
-              position: "relative",
-              overflow: "hidden",
-              direction: "ltr",
-              height: "calc(100vh - 15rem)",
-              minHeight: "26rem",
-            }}
-          >
-            <iframe
-              ref={frame}
-              title="Page preview"
-              sandbox="allow-same-origin"
-              onLoad={wireFrame}
-              srcDoc={document}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: Math.max(0, (box.width - deviceWidth * scale) / 2),
-                width: `${deviceWidth}px`,
-                height: Math.max(box.height, 300) / scale,
-                transform: scale < 1 ? `scale(${scale})` : undefined,
-                transformOrigin: "0 0",
-                border: "1px solid rgba(127,127,127,0.5)",
-                background: "#fff",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-        </section>
-        <div className="oks-lay-right" style={{ ...panel, flex: "1 1 18rem" }}>
-          <section aria-label="Settings of the chosen block" className="oks-editor-panel">
-            <h3 style={{ marginTop: 0 }}>Settings</h3>
-            {!place ? (
-              <p>Choose a block in the list to change it.</p>
-            ) : (
-              <>
-                <p style={{ margin: "0 0 0.5rem" }}>
-                  <strong>{labelOf(place.block)}</strong>
-                </p>
-                <div
-                  role="group"
-                  aria-label="Move or remove"
-                  style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}
-                >
-                  <Button onPress={() => moveBy(-1)}>Move up</Button>
-                  <Button onPress={() => moveBy(1)}>Move down</Button>
-                  <Button onPress={moveOut}>Move out</Button>
-                  <Button onPress={moveIn}>Move into the block above</Button>
-                  <Button onPress={duplicate}>Duplicate</Button>
-                  <Button color="danger" onPress={remove}>
-                    Delete
-                  </Button>
-                </div>
-                {typeSettings}
-                <fieldset style={{ margin: "0.75rem 0" }}>
-                  <legend>Hide on</legend>
-                  {devices.map((d) => (
-                    <label key={d.key} style={{ marginInlineEnd: "0.75rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={hiddenOn(d.key)}
-                        onChange={(e) => setHidden(d.key, e.target.checked)}
-                      />{" "}
-                      {d.label}
-                    </label>
-                  ))}
-                </fieldset>
-                <StyleBox
-                  key={`${place.block.id}-${device}`}
-                  screenName={devices.find((d) => d.key === device)!.label.toLowerCase()}
-                  declarations={style[device as keyof Style] ?? {}}
-                  onSet={(property, value) => setDeclaration(device, property, value)}
-                />
-                <fieldset style={{ margin: "0.75rem 0" }}>
-                  <legend>
-                    Free position on {devices.find((d) => d.key === device)!.label.toLowerCase()}
-                  </legend>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={freeOn}
-                      onChange={(e) =>
-                        e.target.checked
-                          ? setMany(device, {
-                              position: "absolute",
-                              top: here["top"] ?? "0px",
-                              "inset-inline-start": here["inset-inline-start"] ?? "0px",
-                              width: here["width"] ?? "200px",
-                              height: here["height"] ?? "100px",
-                            })
-                          : setMany(device, {
-                              position: null,
-                              top: null,
-                              bottom: null,
-                              "inset-inline-start": null,
-                              "inset-inline-end": null,
-                            })
-                      }
-                    />{" "}
-                    Place this block freely on this screen size
-                  </label>
-                  {freeOn
-                    ? (
-                        [
-                          ["top", "From the top"],
-                          ["inset-inline-start", "From the start"],
-                          ["width", "Width"],
-                          ["height", "Height"],
-                        ] as const
-                      ).map(([property, label]) => (
-                        <p
-                          key={`${device}-${property}-${here[property] ?? ""}`}
-                          style={{ margin: "0.5rem 0" }}
-                        >
-                          <label>
-                            {label}{" "}
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              defaultValue={here[property] ?? ""}
-                              style={{ inlineSize: "7rem" }}
-                              onBlur={(e) => {
-                                const raw = e.target.value.trim();
-                                if (raw === "") return;
-                                setMany(device, {
-                                  [property]: /^-?\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw,
-                                });
-                              }}
-                            />
-                          </label>
-                        </p>
-                      ))
-                    : null}
-                  {warnings.length > 0 ? (
-                    <ul
-                      aria-label="Warnings about this position"
-                      style={{ margin: "0.5rem 0", paddingInlineStart: "1.25rem" }}
-                    >
-                      {warnings.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {freeOn && place.parent ? (
-                    <p style={{ margin: "0.5rem 0 0" }}>
-                      <Button onPress={makeContainerRelative}>
-                        Make the block it sits in relative
-                      </Button>
-                    </p>
-                  ) : null}
-                </fieldset>
-                {props.canLock ? (
-                  <fieldset style={{ margin: "0.75rem 0" }}>
-                    <legend>Design lock</legend>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={locked}
-                        onChange={(e) => setProp("locked", e.target.checked)}
-                      />{" "}
-                      Locked: your client cannot change this part
-                    </label>
-                    {locked
-                      ? field(
-                          "What a client may still do",
-                          <select
-                            value={String(place.block.props["lockMode"] ?? "")}
-                            onChange={(e) => setProp("lockMode", e.target.value)}
-                          >
-                            <option value="">Nothing</option>
-                            <option value="content">Change the words</option>
-                          </select>,
-                        )
-                      : null}
-                  </fieldset>
-                ) : null}
-              </>
-            )}
-          </section>
-          {props.side}
-        </div>
+      ) : null}
+    </section>
+  );
+
+  return (
+    <div
+      role="group"
+      aria-label={props.label ?? "Layout editor"}
+      onKeyDown={onKey}
+      className="oks-lay"
+      data-structure={structure}
+    >
+      {props.barSlot ? createPortal(tools, props.barSlot) : tools}
+      <div className="oks-lay-panel oks-editor-panel">
+        {place && !picking ? blockPanel : startPanel}
       </div>
+      {stage}
+      {props.narrow ? <div className="oks-lay-narrow">{props.narrow}</div> : null}
     </div>
   );
 }

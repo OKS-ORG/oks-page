@@ -195,6 +195,7 @@ describe("the place of each screen in the menu", () => {
     expect(routes.length).toBeGreaterThan(40);
     const bare = routes.filter(withoutMenu).sort();
     expect(bare).toEqual([
+      "/admin/builder/frame",
       "/admin/forgot-password",
       "/admin/invite/x",
       "/admin/login",

@@ -100,8 +100,41 @@ async function tick(page: import("playwright-core").Page, label: string, on = tr
     .toBe(on);
 }
 
+/** Shows the page's own settings (title, address, layout) in the page builder: they are in its panel's Page tab. */
+async function pageSettings(page: import("playwright-core").Page): Promise<void> {
+  await page.locator(".oks-lay").waitFor();
+  const back = page.getByRole("button", { name: "Back to the widgets" });
+  if (await back.isVisible()) await back.click();
+  const pageTab = page.getByRole("tab", { name: "Page", exact: true });
+  if ((await pageTab.getAttribute("aria-selected")) !== "true") await pageTab.click();
+}
+
+/** Adds a widget in the page builder: finds it by name and presses its tile, from the keyboard when `keys` is set. */
+async function addWidget(
+  page: import("playwright-core").Page,
+  label: string,
+  keys = false,
+): Promise<void> {
+  await page.locator(".oks-lay").waitFor();
+  const find = page.getByLabel("Find a widget");
+  if (!(await find.isVisible())) {
+    const chosen = page.getByRole("region", { name: "Settings of the chosen block" });
+    if (await chosen.isVisible())
+      await chosen.getByRole("button", { name: "Add", exact: true }).click();
+    else await page.getByRole("tab", { name: "Add", exact: true }).click();
+  }
+  await find.fill(label);
+  const tile = page.locator(".oks-lay-add").getByRole("button", { name: label, exact: true });
+  if (keys) {
+    await tile.focus();
+    await page.keyboard.press("Enter");
+  } else await tile.click();
+}
+
 /** Opens a closed section of the editors' right panel ("Search and sharing"), unless it is open already. */
 async function openSection(page: import("playwright-core").Page, name: string): Promise<void> {
+  // The page builder (step 330) keeps the page's own settings in its panel's Page tab.
+  if ((await page.locator(".oks-lay").count()) > 0) await pageSettings(page);
   // The panel's cards above fill in as they load and change height; a press while they do can land on the wrong spot.
   await expect
     .poll(
@@ -1933,6 +1966,9 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     const url = first.url();
     await second.goto(url);
     await second.getByRole("heading", { name: "Edit: Contact", level: 1 }).waitFor();
+    // The sample Contact page holds Aurora's sections, so it opens in the page builder, title in its Page tab.
+    await pageSettings(first);
+    await pageSettings(second);
     await first.getByLabel(/^Title/).fill("Contact us");
     await first.getByRole("button", { name: /^(Save draft|Update)$/ }).click();
     // The sample Contact page holds Aurora's sections, so it opens in the layout editor: wait for the save itself.
@@ -1948,6 +1984,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       .first()
       .waitFor();
     await second.reload();
+    await pageSettings(second);
     expect(await second.getByLabel(/^Title/).inputValue()).toBe("Contact us");
     await first.close();
     await second.close();
@@ -10324,7 +10361,7 @@ describe.skipIf(!findBrowser())(
         w.layoutRedrawn = 0;
         let seen: Element | null = null;
         new MutationObserver(() => {
-          const now = document.querySelector(".oks-lay-add");
+          const now = document.querySelector(".oks-lay");
           if (seen && now !== seen) w.layoutRedrawn += 1;
           if (now) seen = now;
         }).observe(document.body, { childList: true, subtree: true });
@@ -10333,13 +10370,7 @@ describe.skipIf(!findBrowser())(
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
-      const add = async (label: string) => {
-        await page.getByLabel("Add a block").selectOption({ label });
-        await page
-          .locator(".oks-lay-add")
-          .getByRole("button", { name: "Add", exact: true })
-          .click();
-      };
+      const add = (label: string) => addWidget(page, label);
       await add("Section");
       await add("Columns (two)");
       await expect.poll(() => blocks.getByRole("button").count()).toBe(4);
@@ -10350,10 +10381,12 @@ describe.skipIf(!findBrowser())(
       await add("Paragraph");
       await blocks.getByRole("button", { name: /^Paragraph/ }).click();
       // Moving it into the block above (the columns) is refused in plain words, and changes nothing.
+      await page.getByRole("tab", { name: "Advanced", exact: true }).click();
       await page.getByRole("button", { name: "Move into the block above" }).click();
       await page.getByRole("alert").filter({ hasText: "Put it inside a column" }).waitFor();
       expect(await blocks.getByRole("button").count()).toBe(5);
       // Words, then undo and redo.
+      await page.getByRole("tab", { name: "Content", exact: true }).click();
       const words = page.getByLabel("Text", { exact: true });
       await words.fill("Hello builder");
       await blocks.getByRole("button", { name: "Paragraph: Hello builder" }).waitFor();
@@ -10362,7 +10395,9 @@ describe.skipIf(!findBrowser())(
       await tools.getByRole("button", { name: "Redo" }).click();
       await blocks.getByRole("button", { name: "Paragraph: Hello builder" }).waitFor();
       // Hide on phone: the style on the phone shows display: none.
+      await page.getByRole("tab", { name: "Advanced", exact: true }).click();
       await page.getByRole("group", { name: "Hide on" }).getByLabel("Phone").check();
+      await page.getByRole("tab", { name: "Style", exact: true }).click();
       await tools.getByRole("radio", { name: "Phone" }).check();
       await page.getByText("display: none").first().waitFor();
       // Publish and save.
@@ -10406,15 +10441,8 @@ describe.skipIf(!findBrowser())(
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
-      // From the keyboard: choose in the list, move to Add, press Enter (PB-63).
-      const add = async (label: string) => {
-        await page.getByLabel("Add a block").selectOption({ label });
-        await page
-          .locator(".oks-lay-add")
-          .getByRole("button", { name: "Add", exact: true })
-          .focus();
-        await page.keyboard.press("Enter");
-      };
+      // From the keyboard: find the widget, move to its tile, press Enter (PB-63).
+      const add = (label: string) => addWidget(page, label, true);
       await add("Section");
       await add("Tabs");
       // A tab can only go inside tabs: asking for one anywhere else is refused in plain words.
@@ -10474,14 +10502,7 @@ describe.skipIf(!findBrowser())(
       const tools = page.getByRole("toolbar", { name: "Layout tools" });
       await tools.waitFor();
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
-      const add = async (label: string) => {
-        await page.getByLabel("Add a block").selectOption({ label });
-        await page
-          .locator(".oks-lay-add")
-          .getByRole("button", { name: "Add", exact: true })
-          .focus();
-        await page.keyboard.press("Enter");
-      };
+      const add = (label: string) => addWidget(page, label, true);
       const order = async () =>
         (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim());
       await add("Section");
@@ -10571,6 +10592,15 @@ describe.skipIf(!findBrowser())(
           await context.addCookies(await setup.context().cookies());
           const page = await context.newPage();
           await page.goto(site.base + `/admin/pages/${made.id}`);
+          // A phone gets a note instead of the builder (the approved board).
+          if (width < 761) {
+            await page
+              .getByRole("heading", { name: "The page builder needs a wider screen" })
+              .waitFor();
+            expect(await axeViolations(page), `the phone note, ${colorScheme}`).toEqual([]);
+            await context.close();
+            continue;
+          }
           const blocks = page.getByRole("region", { name: "Blocks on this page" });
           await blocks.getByRole("button", { name: /^Section/ }).waitFor();
           expect(await axeViolations(page), `nothing chosen, ${colorScheme} ${width}px`).toEqual(
@@ -10796,9 +10826,7 @@ describe.skipIf(!findBrowser())(
       await tools.waitFor();
       const blocks = page.getByRole("region", { name: "Blocks on this page" });
       await blocks.getByRole("button", { name: /^Section/ }).click();
-      await page.getByLabel("Add a block").selectOption({ label: "Video" });
-      await page.locator(".oks-lay-add").getByRole("button", { name: "Add", exact: true }).focus();
-      await page.keyboard.press("Enter");
+      await addWidget(page, "Video", true);
       await page
         .getByLabel("Video address (YouTube or Vimeo)")
         .fill("https://youtu.be/dQw4w9WgXcQ");
@@ -10884,6 +10912,7 @@ describe.skipIf(!findBrowser())(
         await page.getByRole("radio", { name: "Laptop" }).waitFor();
         // Place the paragraph freely: the container is not set up for it, and the screen says so.
         await blocks.getByRole("button", { name: /^Paragraph/ }).click();
+        await page.getByRole("tab", { name: "Advanced", exact: true }).click();
         await page.getByRole("checkbox", { name: /Place this block freely/ }).check();
         const warnings = page.getByRole("list", { name: "Warnings about this position" });
         await warnings.waitFor();
@@ -11561,9 +11590,7 @@ describe.skipIf(!findBrowser())(
         revision: 2,
       });
       await page.goto(site.base + `/admin/pages/${id}`);
-      await page.getByLabel("Add a block").waitFor();
-      await page.getByLabel("Add a block").selectOption({ label: "Greeting (blocky)" });
-      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await addWidget(page, "Greeting (blocky)");
       await page.getByLabel("Name", { exact: true }).fill("Grace");
       await page
         .getByRole("button", { name: /^(Save draft|Update)$/ })
@@ -12607,9 +12634,7 @@ describe.skipIf(!findBrowser())(
         });
         expect(saved.status, JSON.stringify(saved.json)).toBe(200);
         await page.goto(site.base + `/admin/pages/${id}`);
-        await page.getByLabel("Add a block").waitFor();
-        await page.getByLabel("Add a block").selectOption({ label: "Form (forms)" });
-        await page.getByRole("button", { name: "Add", exact: true }).click();
+        await addWidget(page, "Form (forms)");
 
         // A new form starts with the three standard fields, each with its question, kind and required box.
         await page.getByRole("group", { name: "Form fields" }).waitFor();
@@ -12694,9 +12719,11 @@ describe.skipIf(!findBrowser())(
         });
         expect(saved.status, JSON.stringify(saved.json)).toBe(200);
         await page.goto(site.base + `/admin/pages/${id}`);
-        await page.getByLabel("Add a block").waitFor();
+        await page.getByLabel("Find a widget").fill("Form (forms)");
         // The plain Form block and the four ready-made forms are in the list, each under its own name.
-        const names = await page.getByLabel("Add a block").locator("option").allInnerTexts();
+        const names = (await page.locator(".oks-lay-add .oks-lay-tile").allInnerTexts()).map((n) =>
+          n.trim(),
+        );
         expect(names.filter((n) => n.startsWith("Form (forms)"))).toEqual([
           "Form (forms)",
           "Form (forms): Contact form",
@@ -12704,8 +12731,7 @@ describe.skipIf(!findBrowser())(
           "Form (forms): Call me back",
           "Form (forms): Newsletter sign-up",
         ]);
-        await page.getByLabel("Add a block").selectOption({ label: "Form (forms): Call me back" });
-        await page.getByRole("button", { name: "Add", exact: true }).click();
+        await addWidget(page, "Form (forms): Call me back");
         // The block starts as the ready-made form: its fields, its title and its button.
         await page.getByRole("group", { name: "Form fields" }).waitFor();
         expect(await page.getByLabel("Question (field 1)").inputValue()).toBe("Name");
@@ -15340,6 +15366,7 @@ describe.skipIf(!findBrowser())(
         (await db.run("select id from entries where slug = 'about'"))[0]!["id"],
       );
       await page.goto(site.base + `/admin/pages/${aboutId}`);
+      await pageSettings(page);
       const box = page.getByRole("region", { name: "Page layout" });
       await box.getByLabel("How this page is laid out").selectOption({ label: "Landing page" });
       await saveEditor(page, "layout");

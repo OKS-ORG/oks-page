@@ -561,6 +561,8 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   });
 
   const layout = props.editor === "layout";
+  // The page builder puts its tools (screen sizes, undo, redo, Structure) in the middle of the top bar.
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const isPage = props.showTerms !== true;
   const menus = props.menus ?? [];
   // The settings of the page, in the board's order (page-editor.html): Publishing, Address, Menus, Search and sharing,
@@ -780,7 +782,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         panelOpen={panelOpen}
         onPanel={() => setPanelOpen((open) => !open)}
         {...(layout
-          ? {}
+          ? { slot: setBarSlot }
           : {
               size: paperSize,
               onSize: setPaperSize,
@@ -830,11 +832,32 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
       <div className="oks-edit" data-editor={layout ? "layout" : "writing"}>
         <div className="oks-edit-main">
           <div className={layout ? "oks-layout-wrap" : "oks-paper"} data-size={paperSize}>
-            {layout ? titleField : null}
             {layout ? (
               <LayoutEditor
                 label="Content"
-                side={side}
+                frameSrc={`/admin/builder/frame?entry=${encodeURIComponent(props.id)}`}
+                barSlot={barSlot}
+                narrow={
+                  <div className="oks-lay-narrow-card">
+                    <h2>The page builder needs a wider screen</h2>
+                    <p>
+                      Open this page on a tablet or a computer to change its layout. On your phone
+                      you can preview the draft.
+                    </p>
+                    <Button color="primary" href={`/preview/${props.id}`} target="_blank">
+                      Preview the page
+                    </Button>
+                    <Button variant="bordered" href={props.listHref}>
+                      {`Back to ${props.listLabel}`}
+                    </Button>
+                  </div>
+                }
+                side={
+                  <aside className="oks-edit-side" aria-label="Settings for this page">
+                    {titleField}
+                    {panel}
+                  </aside>
+                }
                 initialBlocks={props.blocks as unknown as LayoutBlocks}
                 canLock={props.canLock === true}
                 {...(props.screens ? { screens: props.screens } : {})}

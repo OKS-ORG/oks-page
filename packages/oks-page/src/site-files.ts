@@ -254,6 +254,8 @@ export const SITE_FILES: Record<string, string> = {
     'export { default, metadata } from "oks-page/theme-preview-page";\n',
   "app/admin/themes/[id]/preview/frame/page.tsx":
     'export { default, metadata } from "oks-page/theme-preview-frame-page";\n',
+  "app/admin/builder/frame/page.tsx":
+    'export { default, metadata } from "oks-page/builder-frame-page";\n',
   "app/admin/settings/site-editor/page.tsx":
     'export { default, metadata } from "oks-page/site-editor-page";\n',
   "app/admin/site-editor/preview/page.tsx":

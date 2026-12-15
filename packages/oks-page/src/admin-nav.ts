@@ -197,13 +197,14 @@ export function placeOf(pathname: string): string {
 
 /**
  * Addresses of the admin drawn without the menu: signing in, setting up, the password and invitation links, the previews
- * shown inside a frame of another screen, and the agency's report for a client (a page of its own, to print or send).
+ * shown inside a frame of another screen (the page builder's canvas too), and the agency's report for a client (a page of its own, to print or send).
  */
 export function withoutMenu(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
   return (
     /^\/admin\/(login|setup|forgot-password|reset-password|invite|sign-up)(\/|$)/.test(path) ||
     /^\/admin\/site-editor\/preview(\/|$)/.test(path) ||
+    /^\/admin\/builder\/frame(\/|$)/.test(path) ||
     /^\/admin\/tools\/agency\/report(\/|$)/.test(path) ||
     /^\/admin\/themes\/[^/]+\/preview\/frame(\/|$)/.test(path)
   );
