@@ -23,7 +23,17 @@ import {
   type TreeResult,
 } from "@oks-page/content-safety";
 import { ICON_NAMES, pageCss, writeBlocks } from "@oks-page/renderer";
-import { Button, SelectField, Tab, Tabs, TextField } from "oks-ui";
+import {
+  Button,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+  SelectField,
+  Tab,
+  Tabs,
+  TextField,
+} from "oks-ui";
 import { createPortal } from "react-dom";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import {
@@ -129,7 +139,7 @@ function ListBox({
 }) {
   const [draft, setDraft] = useState(value);
   return (
-    <p style={{ margin: "0.5rem 0" }}>
+    <p>
       <span aria-hidden="true">{label}</span>
       <br />
       <textarea
@@ -240,6 +250,8 @@ const ICONS: Record<string, string> = {
     "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
   structure: "M9 6h11M12 12h8M15 18h5M5 6v.01M8 12v.01M11 18v.01",
   close: "M18 6L6 18M6 6l12 12",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  drag: "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
   search: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6",
   undo: "M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1",
   redo: "M15 14l4-4-4-4M19 10H8a4 4 0 1 0 0 8h1",
@@ -279,7 +291,7 @@ function Icon({ name }: { name: string }) {
 
 /** The outline of the canvas: a dashed line under the pointer, a solid one round the chosen block. */
 const OUTLINE_CSS =
-  "[data-oks-id]{cursor:default}[data-oks-id]:hover{outline:1px dashed rgba(36,83,224,.55);outline-offset:-1px}[data-selected]{outline:2px solid #2453e0!important;outline-offset:-2px}";
+  "[data-oks-id]{cursor:default}[data-oks-id]:hover{outline:1px dashed rgba(36,83,224,.55);outline-offset:-1px}[data-selected]{outline:2px solid #2453e0!important;outline-offset:-2px}[data-oks-typing]{cursor:text}[data-oks-typing]:focus{outline:2px solid #2453e0!important;caret-color:currentColor}";
 
 const wordsOf = (b: Block): string => {
   if (b.type === "button") return String(b.props["text"] ?? "");
@@ -291,6 +303,54 @@ const wordsOf = (b: Block): string => {
   return Array.isArray(b.content)
     ? b.content.map((r) => String((r as { text?: unknown }).text ?? "")).join("")
     : "";
+};
+/** Blocks whose words are typed right on the page (step 331); a block with bold, links or the like keeps the panel. */
+const TYPED_ON_PAGE = new Set(["heading", "paragraph", "button"]);
+const typedOnPage = (b: Block): boolean =>
+  TYPED_ON_PAGE.has(b.type) &&
+  (b.type === "button" ||
+    !Array.isArray(b.content) ||
+    b.content.every((r) => {
+      const run = r as { type?: unknown; styles?: unknown };
+      return (
+        run.type === "text" && Object.keys((run.styles as object | undefined) ?? {}).length === 0
+      );
+    }));
+/** The words typed in a block on the page as they were typed: the page's own look (capitals, say) is left out, and a
+ * line break stays one. */
+const typedWords = (el: Element): string => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+  return copy.textContent ?? "";
+};
+/** Blocks that hold others: a drop in their middle puts the block inside. */
+const HOLDS = new Set([
+  "section",
+  "container",
+  "column",
+  "tab",
+  "buttonGroup",
+  "accordion",
+  "tabs",
+  "columns",
+]);
+/** Copy and paste work across pages and tabs of the same admin: what was copied is kept in the browser. */
+const CLIP_BLOCK = "oks-builder-block";
+const CLIP_STYLE = "oks-builder-style";
+const readClip = <T,>(key: string): T | null => {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+};
+const writeClip = (key: string, value: unknown) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // A browser that keeps nothing (private mode, full): copy and paste then work in this tab only, through state.
+  }
 };
 const labelOf = (b: Block): string => {
   const words = wordsOf(b).trim();
@@ -523,13 +583,21 @@ export function LayoutEditor(props: LayoutEditorProps) {
   function add(key: string) {
     const entry = catalogue.find((c) => c.key === key);
     if (!entry) return;
-    const fresh = entry.make();
+    if (placeBlock(entry.make(), true)) {
+      setPicking(false);
+      setQuery("");
+    }
+  }
+  /** Puts a new block in: where + was pressed; else inside the chosen block (when `into`) or after it, or after the
+   * block that holds it, and so on up; else at the end of the page. */
+  function placeBlock(fresh: Block, into: boolean): boolean {
     // At the place of the + that was pressed; else inside the chosen block if it takes this one; else after it, or
     // after the block that holds it, and so on up; else at the end of the page.
     const tries: { parentId: string | null; index: number }[] = [];
     if (insertAt !== null) tries.push({ parentId: null, index: Math.min(insertAt, tree.length) });
     else {
-      if (place) tries.push({ parentId: place.block.id, index: place.block.children.length });
+      if (place && into)
+        tries.push({ parentId: place.block.id, index: place.block.children.length });
       let at: Place | null = place;
       while (at) {
         tries.push({ parentId: at.parent?.id ?? null, index: at.index + 1 });
@@ -542,14 +610,13 @@ export function LayoutEditor(props: LayoutEditorProps) {
       const result = insertBlock(tree, t.parentId, t.index, fresh);
       if (result.ok) {
         setInsertAt(null);
-        setPicking(false);
-        setQuery("");
         setBlockTab("content");
-        return void run(result, fresh.id);
+        return run(result, fresh.id);
       }
       last = result.message;
     }
     setMessage(last);
+    return false;
   }
 
   // ---- moving and removing the chosen block ----
@@ -580,6 +647,52 @@ export function LayoutEditor(props: LayoutEditorProps) {
     if (!place) return;
     run(removeBlock(tree, place.block.id), null);
   };
+
+  // ---- the More menu (also on a right-click): copy, paste, styles, moving, hiding ----
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [clipBlock, setClipBlock] = useState<{ block: Block; label: string } | null>(null);
+  const [clipStyle, setClipStyle] = useState<{ style: Style; from: string } | null>(null);
+  const refreshClips = () => {
+    setClipBlock(readClip(CLIP_BLOCK) ?? clipBlock);
+    setClipStyle(readClip(CLIP_STYLE) ?? clipStyle);
+  };
+  const copyBlock = () => {
+    if (!place) return;
+    const kept = { block: place.block, label: labelOf(place.block) };
+    writeClip(CLIP_BLOCK, kept);
+    setClipBlock(kept);
+    setNote(`Copied: ${kept.label}. Choose a block on any page and paste it below.`);
+  };
+  const pasteBlock = () => {
+    const kept = readClip<{ block: Block; label: string }>(CLIP_BLOCK) ?? clipBlock;
+    if (!kept) return setMessage("Nothing is copied yet.");
+    if (placeBlock(duplicateBlock(kept.block), false)) setNote(`Pasted: ${kept.label}.`);
+  };
+  const ownStyle = (b: Block): Style => readStyle(b, sizes);
+  const copyStyle = () => {
+    if (!place) return;
+    const style = ownStyle(place.block);
+    if (Object.keys(style).length === 0)
+      return setMessage("This block has no style of its own to copy.");
+    const kept = { style, from: labelOf(place.block) };
+    writeClip(CLIP_STYLE, kept);
+    setClipStyle(kept);
+    setNote(`Style copied from ${kept.from}. Right-click another block and choose Paste style.`);
+  };
+  const pasteStyle = () => {
+    const kept = readClip<{ style: Style; from: string }>(CLIP_STYLE) ?? clipStyle;
+    if (!place || !kept) return;
+    setStyle(JSON.parse(JSON.stringify(kept.style)) as Style);
+    setNote(`Style pasted from ${kept.from}.`);
+  };
+  const moveInto = (sectionId: string) => {
+    if (!place) return;
+    const section = findPlace(treeRef.current, sectionId);
+    if (!section) return;
+    run(moveBlock(treeRef.current, place.block.id, sectionId, section.block.children.length));
+  };
+  const phone = devices[0]?.key ?? "base";
 
   // ---- settings of the chosen block ----
   const setProp = (key: string, value: unknown) => {
@@ -693,8 +806,21 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
     doc.querySelectorAll("[data-selected]").forEach((el) => el.removeAttribute("data-selected"));
-    if (selected)
-      doc.querySelector(`[data-oks-id="${selected}"]`)?.setAttribute("data-selected", "");
+    doc.querySelectorAll("[data-oks-typing]").forEach((el) => {
+      el.removeAttribute("data-oks-typing");
+      el.removeAttribute("contenteditable");
+    });
+    const el = selected ? doc.querySelector(`[data-oks-id="${selected}"]`) : null;
+    if (el) {
+      el.setAttribute("data-selected", "");
+      // The chosen heading, paragraph or button takes typing right where it is.
+      const chosen = findPlace(treeRef.current, selected);
+      if (chosen && typedOnPage(chosen.block)) {
+        el.setAttribute("contenteditable", "plaintext-only");
+        el.setAttribute("data-oks-typing", "");
+        el.setAttribute("spellcheck", "true");
+      }
+    }
     measure();
   }, [selected, measure]);
   // The real page: the content and its styles are written into it in place, so a change shows at once. Only once the
@@ -731,6 +857,12 @@ export function LayoutEditor(props: LayoutEditorProps) {
   useEffect(() => {
     fillRef.current = fill;
   }, [fill]);
+  // What the canvas's own listeners call; kept current so they always act on the page as it is now.
+  const actions = useRef<{
+    typed: (id: string, words: string) => void;
+    menuAt: (id: string) => void;
+    key: (event: KeyboardEvent) => void;
+  }>({ typed: () => {}, menuAt: () => {}, key: () => {} });
   const wireFrame = useCallback(() => {
     const doc = frame.current?.contentDocument;
     const win = frame.current?.contentWindow;
@@ -739,6 +871,29 @@ export function LayoutEditor(props: LayoutEditorProps) {
     win.addEventListener("submit", (event) => event.preventDefault(), true);
     win.addEventListener("scroll", () => measure(), { passive: true });
     win.addEventListener("oks-builder-ready", () => fillRef.current());
+    // Typing on the page is kept when the block is left (another click, Tab, Escape or Enter in a one-line block).
+    win.addEventListener(
+      "focusout",
+      (event) => {
+        const el = (event.target as Element | null)?.closest?.("[data-oks-typing]");
+        const id = el?.getAttribute("data-oks-id");
+        if (el && id) actions.current.typed(id, typedWords(el));
+      },
+      true,
+    );
+    win.addEventListener(
+      "contextmenu",
+      (event) => {
+        const id = (event.target as Element | null)
+          ?.closest?.("[data-oks-id]")
+          ?.getAttribute("data-oks-id");
+        if (!id) return;
+        event.preventDefault();
+        actions.current.menuAt(id);
+      },
+      true,
+    );
+    win.addEventListener("keydown", (event) => actions.current.key(event), true);
     fill();
     markSelected();
   }, [choose, fill, markSelected, measure]);
@@ -752,10 +907,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
   );
   const drop = () => {
     if (!drag || !hint) return;
-    const target = findPlace(tree, hint.id);
-    const from = findPlace(tree, drag);
     setDrag(null);
     setHint(null);
+    moveTo(drag, hint);
+  };
+  // Moves a block before, after or inside another, from the list or from the page.
+  const moveTo = (dragId: string, to: { id: string; where: "before" | "after" | "inside" }) => {
+    const target = findPlace(treeRef.current, to.id);
+    const from = findPlace(treeRef.current, dragId);
+    const hint = to;
+    const drag = dragId;
     if (!target || !from) return;
     let parentId: string | null;
     let index: number;
@@ -768,8 +929,132 @@ export function LayoutEditor(props: LayoutEditorProps) {
     }
     // The block leaves its old place first, so a place further down in the same list moves up by one.
     if ((from.parent?.id ?? null) === parentId && from.index < index) index -= 1;
-    run(moveBlock(tree, drag, parentId, index));
+    run(moveBlock(treeRef.current, drag, parentId, index));
   };
+
+  // ---- dragging on the page: the handle in the chosen block's tools ----
+  const [pageDrop, setPageDrop] = useState<{
+    id: string;
+    where: "before" | "after" | "inside";
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const dropUnder = (clientX: number, clientY: number) => {
+    const view = frame.current;
+    const doc = view?.contentDocument;
+    if (!view || !doc || !selected) return null;
+    const rect = view.getBoundingClientRect();
+    const zoom = rect.width / Math.max(view.offsetWidth, 1);
+    const x = (clientX - rect.left) / zoom;
+    const y = (clientY - rect.top) / zoom;
+    // Near the top or the bottom of the canvas the page scrolls, so a block can go anywhere on a long page.
+    if (y < 48) view.contentWindow?.scrollBy(0, -24);
+    else if (y > view.offsetHeight - 48) view.contentWindow?.scrollBy(0, 24);
+    const moving = doc.querySelector(`[data-oks-id="${selected}"]`);
+    const el = doc.elementFromPoint(x, y)?.closest("[data-oks-id]");
+    if (!el || !moving || moving.contains(el)) return null;
+    const id = el.getAttribute("data-oks-id")!;
+    const target = findPlace(treeRef.current, id);
+    if (!target) return null;
+    const r = el.getBoundingClientRect();
+    const at = (y - r.top) / Math.max(r.height, 1);
+    const where: "before" | "after" | "inside" = HOLDS.has(target.block.type)
+      ? at < 0.25
+        ? "before"
+        : at > 0.75
+          ? "after"
+          : "inside"
+      : at < 0.5
+        ? "before"
+        : "after";
+    return {
+      id,
+      where,
+      top: view.offsetTop + r.top * zoom,
+      left: view.offsetLeft + r.left * zoom,
+      width: r.width * zoom,
+      height: r.height * zoom,
+    };
+  };
+  const dragOnPage = (event: React.PointerEvent<HTMLElement>) => {
+    if (!selected || event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const moving = selected;
+    let last: ReturnType<typeof dropUnder> = null;
+    const onMove = (e: PointerEvent) => {
+      last = dropUnder(e.clientX, e.clientY);
+      setPageDrop(last);
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      setPageDrop(null);
+      if (last) moveTo(moving, { id: last.id, where: last.where });
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+
+  // ---- keys: the menu's shortcuts, also while the page has the focus ----
+  /** Runs the shortcut this key press asks for; true when it did something. */
+  const shortcut = (event: KeyboardEvent): boolean => {
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (!place) return mod && key === "v" ? (pasteBlock(), true) : false;
+    if (mod && key === "d") return (duplicate(), true);
+    if (mod && key === "c" && !String(window.getSelection?.() ?? "")) return (copyBlock(), true);
+    if (mod && key === "v") return (pasteBlock(), true);
+    if (mod && event.altKey && key === "c") return (copyStyle(), true);
+    if (mod && event.altKey && key === "v") return (pasteStyle(), true);
+    if (!mod && (event.key === "Delete" || event.key === "Backspace")) return (remove(), true);
+    return false;
+  };
+  useEffect(() => {
+    actions.current = {
+      // Words typed on the page become the block's words; the same change as the Text box, so undo takes it back.
+      typed: (id, words) => {
+        const at = findPlace(treeRef.current, id);
+        if (!at) return;
+        const value = words.replace(/\n+$/, "");
+        if (value === wordsOf(at.block)) return;
+        if (at.block.type === "button")
+          run(updateProps(treeRef.current, id, { ...at.block.props, text: value }));
+        else run(updateProps(treeRef.current, id, at.block.props, text(value)));
+      },
+      menuAt: (id) => {
+        setSelected(id);
+        setPicking(false);
+        refreshClips();
+        setMenuOpen(true);
+      },
+      key: (event) => {
+        const typing = (event.target as Element | null)?.closest?.("[data-oks-typing]");
+        if (typing) {
+          // Enter ends a one-line block; Escape keeps what was typed and leaves.
+          const oneLine = typing.tagName !== "P";
+          if (event.key === "Escape" || (event.key === "Enter" && oneLine && !event.shiftKey)) {
+            event.preventDefault();
+            (typing as HTMLElement).blur();
+          }
+          return;
+        }
+        if (event.key === "Escape") return setSelected(null);
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+          event.preventDefault();
+          if (event.shiftKey) redo();
+          else undo();
+          return;
+        }
+        if (shortcut(event)) event.preventDefault();
+      },
+    };
+  });
 
   // ---- keys: undo and redo ----
   const onKey = (event: React.KeyboardEvent) => {
@@ -780,6 +1065,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
       setSelected(null);
       return;
     }
+    if (shortcut(event.nativeEvent)) event.preventDefault();
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) redo();
@@ -874,6 +1160,10 @@ export function LayoutEditor(props: LayoutEditorProps) {
               setPicking(false);
               setBlockTab("content");
             }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              actions.current.menuAt(b.id);
+            }}
             aria-current={selected === b.id ? "true" : undefined}
             data-hint={hint?.id === b.id ? hint.where : undefined}
             data-depth={depth}
@@ -889,7 +1179,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
 
   // The label is the control's own name (aria-label), so a field's value is never read out as part of its name.
   const field = (label: string, input: ReactElement<Record<string, unknown>>) => (
-    <p style={{ margin: "0.5rem 0" }}>
+    <p>
       <span aria-hidden="true">{label}</span>
       <br />
       {cloneElement(input, { "aria-label": label })}
@@ -903,7 +1193,6 @@ export function LayoutEditor(props: LayoutEditorProps) {
             "Text",
             <textarea
               rows={3}
-              style={{ width: "100%" }}
               value={wordsOf(place.block)}
               onChange={(e) => setWords(e.target.value)}
             />,
@@ -1376,6 +1665,103 @@ export function LayoutEditor(props: LayoutEditorProps) {
     setPanelTab("add");
   };
 
+  // The chosen block's More menu, the same one a right-click opens (builder-menu.html).
+  const sections = tree.filter((b) => b.type === "section" && b.id !== place?.block.id);
+  const hiddenOnPhone =
+    place !== null && readStyle(place.block, sizes)[phone as keyof Style]?.["display"] === "none";
+  const blockMenu = place ? (
+    <Dropdown
+      placement="bottom-start"
+      isOpen={menuOpen}
+      onOpenChange={(open) => {
+        if (open) refreshClips();
+        setMenuOpen(open);
+      }}
+    >
+      <DropdownTrigger>
+        <Button isIconOnly size="sm" aria-label="More for this block">
+          <Icon name="more" />
+        </Button>
+      </DropdownTrigger>
+      <DropdownMenu
+        aria-label={`More for ${labelOf(place.block)}`}
+        classNames={{ base: "oks-lay-menu" }}
+      >
+        <DropdownItem
+          key="edit"
+          shortcut="Enter"
+          onAction={() => {
+            setBlockTab("content");
+            setPicking(false);
+          }}
+        >
+          Edit
+        </DropdownItem>
+        <DropdownItem key="duplicate" shortcut="Ctrl D" onAction={duplicate}>
+          Duplicate
+        </DropdownItem>
+        <DropdownItem key="copy" shortcut="Ctrl C" onAction={copyBlock}>
+          Copy
+        </DropdownItem>
+        <DropdownItem
+          key="paste"
+          shortcut="Ctrl V"
+          isDisabled={!clipBlock}
+          onAction={pasteBlock}
+          showDivider
+        >
+          Paste below
+        </DropdownItem>
+        <DropdownItem key="copy-style" shortcut="Ctrl Alt C" onAction={copyStyle}>
+          Copy style
+        </DropdownItem>
+        <DropdownItem
+          key="paste-style"
+          shortcut="Ctrl Alt V"
+          isDisabled={!clipStyle}
+          description={clipStyle ? `from ${clipStyle.from}` : undefined}
+          onAction={pasteStyle}
+        >
+          Paste style
+        </DropdownItem>
+        <DropdownItem
+          key="reset-style"
+          isDisabled={Object.keys(ownStyle(place.block)).length === 0}
+          onAction={() => setStyle({})}
+          showDivider
+        >
+          Reset style
+        </DropdownItem>
+        {sections.length > 0 ? (
+          <DropdownItem key="move-to" textValue="Move to">
+            Move to
+            <DropdownMenu aria-label="Move it into a section">
+              {sections.map((sec) => (
+                <DropdownItem key={sec.id} onAction={() => moveInto(sec.id)}>
+                  {labelOf(sec)}
+                </DropdownItem>
+              ))}
+            </DropdownMenu>
+          </DropdownItem>
+        ) : null}
+        <DropdownItem key="hide-phone" onAction={() => setHidden(phone, !hiddenOnPhone)}>
+          {hiddenOnPhone ? "Show on phone" : "Hide on phone"}
+        </DropdownItem>
+        <DropdownItem key="structure" onAction={() => setStructure("open")} showDivider>
+          Show in Structure
+        </DropdownItem>
+        <DropdownItem
+          key="delete"
+          shortcut="Del"
+          classNames={{ base: "oks-lay-danger" }}
+          onAction={remove}
+        >
+          Delete
+        </DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  ) : null;
+
   // The tools in the screen's top bar: the screen sizes, undo, redo and the Structure window.
   const tools = (
     <div role="toolbar" aria-label="Layout tools" className="oks-editor-bar oks-lay-tools">
@@ -1698,9 +2084,9 @@ export function LayoutEditor(props: LayoutEditorProps) {
           {message}
         </p>
       ) : null}
-      {saved ? (
+      {saved || note ? (
         <p role="status" className="oks-lay-toast">
-          {saved}
+          {saved || note}
         </p>
       ) : null}
       <div ref={holder} className="oks-lay-holder">
@@ -1731,6 +2117,13 @@ export function LayoutEditor(props: LayoutEditorProps) {
             <span className="oks-lay-bar">
               <span className="oks-lay-tag">{nameOf(place.block)}</span>
               <span role="group" aria-label="Quick tools" className="oks-lay-quick">
+                <span
+                  className="oks-lay-handle"
+                  title="Drag to move it on the page"
+                  onPointerDown={dragOnPage}
+                >
+                  <Icon name="drag" />
+                </span>
                 <Button isIconOnly size="sm" aria-label="Move this up" onPress={() => moveBy(-1)}>
                   <Icon name="up" />
                 </Button>
@@ -1743,9 +2136,22 @@ export function LayoutEditor(props: LayoutEditorProps) {
                 <Button isIconOnly size="sm" aria-label="Delete this" onPress={remove}>
                   <Icon name="trash" />
                 </Button>
+                {blockMenu}
               </span>
             </span>
           </div>
+        ) : null}
+        {pageDrop ? (
+          <div
+            className="oks-lay-drop"
+            data-where={pageDrop.where}
+            style={{
+              top: pageDrop.top,
+              left: pageDrop.left,
+              width: pageDrop.width,
+              height: pageDrop.height,
+            }}
+          />
         ) : null}
         {marks.gaps.map((g) => (
           <Button

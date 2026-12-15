@@ -10571,6 +10571,85 @@ describe.skipIf(!findBrowser())(
     ) => ({ id: `chk${++uid}x`, type, props, content, children });
     const words = (value: string) => [{ type: "text", text: value, styles: {} }];
 
+    test("PB-102: editing on the page (step 331): words typed on the page, a right-click menu with hide on phone, copy and paste style, copy and paste across pages, and dragging a block on the page", async () => {
+      const page = await signedIn(owner);
+      const first = await layoutPage(page, "Typed page", [
+        b("section", {}, [
+          b("heading", { level: 2 }, [], words("First words")),
+          b("paragraph", {}, [], words("Red text")),
+          b("paragraph", {}, [], words("Plain text")),
+        ]),
+      ]);
+      const second = await layoutPage(page, "Pasted page", [
+        b("section", {}, [
+          b("paragraph", {}, [], words("Alpha")),
+          b("paragraph", {}, [], words("Beta")),
+        ]),
+      ]);
+      await page.goto(site.base + `/admin/pages/${first.id}`);
+      const tools = page.getByRole("toolbar", { name: "Layout tools" });
+      const blocks = page.getByRole("region", { name: "Blocks on this page" });
+      const preview = page.frameLocator('iframe[title="Page preview"]');
+      const menuItem = (name: RegExp) => page.getByRole("menuitem", { name });
+
+      // Words typed right on the page: a click chooses the heading, the next one puts the cursor in it.
+      const heading = preview.getByText("First words");
+      await heading.click();
+      await expect.poll(() => heading.getAttribute("contenteditable")).toBe("plaintext-only");
+      await heading.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" here");
+      await page.keyboard.press("Enter");
+      await blocks.getByRole("button", { name: "Heading: First words here" }).waitFor();
+      expect(await page.getByLabel("Text", { exact: true }).inputValue()).toBe("First words here");
+      await tools.getByRole("button", { name: "Undo" }).click();
+      await blocks.getByRole("button", { name: "Heading: First words", exact: true }).waitFor();
+      await tools.getByRole("button", { name: "Redo" }).click();
+      await blocks.getByRole("button", { name: "Heading: First words here" }).waitFor();
+
+      // A right-click opens the block's menu: hide it on phones, then copy its style.
+      await preview.getByText("Red text").click({ button: "right" });
+      await menuItem(/^Hide on phone$/).click();
+      await preview.getByText("Red text").click({ button: "right" });
+      await menuItem(/^Show on phone$/).waitFor();
+      await menuItem(/^Copy style/).click();
+      await page
+        .getByRole("status")
+        .filter({ hasText: "Style copied from Paragraph: Red text" })
+        .waitFor();
+      // Pasted on the other paragraph, it is hidden on phones too.
+      await preview.getByText("Plain text").click({ button: "right" });
+      await menuItem(/^Paste style/).click();
+      await preview.getByText("Plain text").click({ button: "right" });
+      await menuItem(/^Show on phone$/).waitFor();
+      await page.keyboard.press("Escape");
+
+      // Copy the heading, save, and paste it on another page.
+      await preview.getByText("First words here").click({ button: "right" });
+      await menuItem(/^Copy\s*(Ctrl C)?$/).click();
+      await saveEditor(page);
+      await page.goto(site.base + `/admin/pages/${second.id}`);
+      await preview.getByText("Beta").click({ button: "right" });
+      await menuItem(/^Paste below/).click();
+      await expect
+        .poll(async () => (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim()))
+        .toEqual(["Section", "Paragraph: Alpha", "Paragraph: Beta", "Heading: First words here"]);
+
+      // Drag a block on the page by its handle: Beta goes above Alpha.
+      await blocks.getByRole("button", { name: "Paragraph: Beta" }).click();
+      const handle = page.locator(".oks-lay-handle");
+      const from = (await handle.boundingBox())!;
+      const to = (await preview.getByText("Alpha").boundingBox())!;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + 20, to.y + 3, { steps: 8 });
+      await page.locator(".oks-lay-drop[data-where='before']").waitFor();
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim()))
+        .toEqual(["Section", "Paragraph: Beta", "Paragraph: Alpha", "Heading: First words here"]);
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

@@ -1573,3 +1573,53 @@
   outline: 2px solid var(--oks-color-primary);
   outline-offset: 0;
 }
+/* Step 331: editing on the page. */
+.oks-admin .oks-lay-handle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.oks-admin .oks-lay-handle:active {
+  cursor: grabbing;
+}
+.oks-admin .oks-lay-quick .oks-lay-icon {
+  stroke-width: 2.4;
+}
+.oks-admin .oks-lay-drop {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 4px;
+}
+.oks-admin .oks-lay-drop[data-where="before"] {
+  border-top: 3px solid var(--oks-color-primary);
+}
+.oks-admin .oks-lay-drop[data-where="after"] {
+  border-bottom: 3px solid var(--oks-color-primary);
+}
+.oks-admin .oks-lay-drop[data-where="inside"] {
+  outline: 2px dashed var(--oks-color-primary);
+  outline-offset: -2px;
+  background: var(--oks-color-primary-soft);
+  opacity: 0.6;
+}
+/* The menu opens above everything, outside the screen's own box. */
+.oks-lay-menu {
+  min-width: 288px;
+}
+.oks-lay-menu [role="menuitem"] {
+  gap: 16px;
+}
+.oks-lay-menu kbd {
+  flex: none;
+  white-space: nowrap;
+}
+.oks-admin .oks-lay-danger,
+.oks-lay-danger {
+  color: var(--oks-color-danger-600);
+}
