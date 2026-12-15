@@ -10638,7 +10638,6 @@ describe.skipIf(!findBrowser())(
       // Drag a block on the page by its handle: Beta goes above Alpha.
       await blocks.getByRole("button", { name: "Paragraph: Beta" }).click();
       const handle = page.locator(".oks-lay-handle");
-      const from = (await handle.boundingBox())!;
       const to = (await preview.getByText("Alpha").boundingBox())!;
       // Every pointer event the builder gets during the drag, for the report below.
       await page.evaluate(() => {
@@ -10664,7 +10663,8 @@ describe.skipIf(!findBrowser())(
             true,
           );
       });
-      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      // Point at the handle once it has settled (its tool bar follows the chosen block), as a person would.
+      await handle.hover();
       await page.mouse.down();
       // Over the upper part of Alpha: the blue line shows it goes before Alpha.
       await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
