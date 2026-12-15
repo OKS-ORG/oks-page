@@ -995,6 +995,9 @@ export function LayoutEditor(props: LayoutEditorProps) {
     event.preventDefault();
     const moving = selected;
     let last: ReturnType<typeof dropUnder> = null;
+    // The browser's own text selection and drag would take the pointer away (pointercancel), so neither starts.
+    window.getSelection()?.removeAllRanges();
+    frame.current?.contentWindow?.getSelection()?.removeAllRanges();
     setDragging(true);
     const onMove = (e: PointerEvent) => {
       last = dropUnder(e.clientX, e.clientY);
@@ -2147,6 +2150,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
                 <span
                   className="oks-lay-handle"
                   title="Drag to move it on the page"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
                   onPointerDown={dragOnPage}
                 >
                   <Icon name="drag" />

@@ -1585,6 +1585,7 @@
   color: #fff;
   cursor: grab;
   touch-action: none;
+  user-select: none;
 }
 .oks-admin .oks-lay-handle:active {
   cursor: grabbing;

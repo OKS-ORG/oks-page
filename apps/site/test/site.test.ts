@@ -10640,6 +10640,30 @@ describe.skipIf(!findBrowser())(
       const handle = page.locator(".oks-lay-handle");
       const from = (await handle.boundingBox())!;
       const to = (await preview.getByText("Alpha").boundingBox())!;
+      // Every pointer event the builder gets during the drag, for the report below.
+      await page.evaluate(() => {
+        const log: string[] = [];
+        (window as unknown as { oksDragLog: string[] }).oksDragLog = log;
+        for (const type of [
+          "pointerdown",
+          "pointermove",
+          "pointerup",
+          "pointercancel",
+          "dragstart",
+          "lostpointercapture",
+        ])
+          window.addEventListener(
+            type,
+            (e) => {
+              if (
+                log.length < 40 &&
+                (type !== "pointermove" || log[log.length - 1] !== "pointermove")
+              )
+                log.push(`${type}:${(e.target as Element | null)?.nodeName ?? "?"}`);
+            },
+            true,
+          );
+      });
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
       // Over the upper part of Alpha: the blue line shows it goes before Alpha.
@@ -10676,6 +10700,7 @@ describe.skipIf(!findBrowser())(
                 shield: !!document.querySelector(".oks-lay-shield"),
                 drop: document.querySelector(".oks-lay-drop")?.getAttribute("data-where") ?? null,
                 top: document.elementFromPoint(x, y)?.className ?? null,
+                log: (window as unknown as { oksDragLog?: string[] }).oksDragLog ?? null,
                 onHandle: (() => {
                   const h = document.querySelector(".oks-lay-handle")?.getBoundingClientRect();
                   return h
