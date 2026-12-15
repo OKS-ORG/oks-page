@@ -10676,6 +10676,14 @@ describe.skipIf(!findBrowser())(
                 shield: !!document.querySelector(".oks-lay-shield"),
                 drop: document.querySelector(".oks-lay-drop")?.getAttribute("data-where") ?? null,
                 top: document.elementFromPoint(x, y)?.className ?? null,
+                onHandle: (() => {
+                  const h = document.querySelector(".oks-lay-handle")?.getBoundingClientRect();
+                  return h
+                    ? String(
+                        document.elementFromPoint(h.x + h.width / 2, h.y + h.height / 2)?.className,
+                      )
+                    : null;
+                })(),
               };
             },
             { x: to.x + to.width / 2, y: to.y + to.height * 0.2 },

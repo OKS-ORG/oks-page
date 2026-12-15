@@ -1439,9 +1439,11 @@
   margin: 8px;
   color: var(--oks-color-fg-muted);
 }
+/* Notes sit at the foot of the canvas (builder-menu.html) and never stand in the way of a click. */
 .oks-admin .oks-lay-toast {
   position: absolute;
-  top: 28px;
+  bottom: 24px;
+  pointer-events: none;
   left: 50%;
   z-index: 5;
   max-width: 70%;

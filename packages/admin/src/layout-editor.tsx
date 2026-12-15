@@ -654,6 +654,12 @@ export function LayoutEditor(props: LayoutEditorProps) {
   // ---- the More menu (also on a right-click): copy, paste, styles, moving, hiding ----
   const [menuOpen, setMenuOpen] = useState(false);
   const [note, setNote] = useState("");
+  // A note (copied, pasted) says what happened and goes after a few seconds.
+  useEffect(() => {
+    if (!note) return;
+    const timer = window.setTimeout(() => setNote(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const [clipBlock, setClipBlock] = useState<{ block: Block; label: string } | null>(null);
   const [clipStyle, setClipStyle] = useState<{ style: Style; from: string } | null>(null);
   const refreshClips = () => {
