@@ -10764,6 +10764,12 @@ describe.skipIf(!findBrowser())(
       await expect.poll(sizeOf).toBe("31px");
       await page.getByRole("note").filter({ hasText: "1 change for phone only" }).waitFor();
       await blocks.getByText("changed for phone").waitFor();
+      // A block hidden on phones stays on the phone view as a dashed box, so it is not lost.
+      await preview.getByText("Beta words").click({ button: "right" });
+      await page.getByRole("menuitem", { name: /^Hide on phone$/ }).click();
+      await blocks.getByText("· hidden on phone").waitFor();
+      const box = preview.locator("p", { hasText: "Beta words" });
+      await expect.poll(async () => ((await box.boundingBox())?.height ?? 0) > 20).toBe(true);
       await page.getByRole("radio", { name: "Desktop" }).click();
       await expect.poll(sizeOf).toBe("47px");
 

@@ -453,7 +453,8 @@ function screenMarks(
       if (effectiveValues(style, order, "display")[at] === "none") {
         hidden.add(b.id);
         const name = `${shownName(b)} · hidden on ${label}`.replace(/["\\\n]/g, " ");
-        const on = `[data-oks-id="${b.id}"]`.repeat(4);
+        // Stronger than the block's own rule (its class four times), which holds the display: none.
+        const on = `[data-oks-id="${b.id}"]`.repeat(6);
         rules.push(
           `${on}{display:block!important;visibility:visible!important;position:static!important;margin:0 22px 28px!important;padding:14px!important;border:1px dashed #bbb!important;border-radius:8px!important;background:none!important;min-height:0!important;height:auto!important;font-size:0!important}`,
           `${on}>*{display:none!important}`,
