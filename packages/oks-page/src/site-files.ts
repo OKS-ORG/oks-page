@@ -245,6 +245,10 @@ export const SITE_FILES: Record<string, string> = {
   "app/api/admin/fonts/[key]/route.ts": 'export { DELETE } from "oks-page/api-owner-font";\n',
   "app/api/admin/settings/theme/route.ts":
     'export { GET, PUT } from "oks-page/api-settings-theme";\n',
+  "app/api/admin/settings/site-styles/route.ts":
+    'export { GET, PUT } from "oks-page/api-site-styles";\n',
+  "app/api/admin/settings/saved-styles/route.ts":
+    'export { GET, PUT } from "oks-page/api-saved-styles";\n',
   "app/admin/settings/themes/page.tsx":
     'export { default, metadata } from "oks-page/settings-themes-page";\n',
   "app/admin/themes/page.tsx": 'export { default, metadata } from "oks-page/themes-page";\n',

@@ -19,6 +19,7 @@ import {
   type ThemeLayout,
   type ThemePreset,
 } from "./theme-package.js";
+import type { SiteStyles } from "@oks-page/content-safety";
 import { switchOffCustomCss } from "./theme-settings.js";
 import { addStarterPages } from "./theme-starter.js";
 
@@ -78,6 +79,8 @@ export interface ThemeVersion {
   /** Added in pull request 112: older stored versions have neither. */
   presets?: ThemePreset[];
   starter?: ThemeLayout[];
+  /** Added in step 332: older stored versions have none (the built-in site styles are used). */
+  siteStyles?: SiteStyles | null;
   report: PackageReport;
   installedAt: number;
   installedBy: string;
@@ -405,6 +408,7 @@ export async function installTheme(
     patterns: theme.patterns,
     presets: theme.presets,
     starter: theme.starter,
+    siteStyles: theme.siteStyles,
     report,
     installedAt: now,
     installedBy: actor.userId,

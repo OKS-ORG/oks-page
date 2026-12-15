@@ -10399,6 +10399,8 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("group", { name: "Hide on" }).getByLabel("Phone").check();
       await page.getByRole("tab", { name: "Style", exact: true }).click();
       await tools.getByRole("radio", { name: "Phone" }).check();
+      // Every setting of the screen is listed under "Any setting" (step 332).
+      await page.getByRole("button", { name: "Any setting" }).click();
       await page.getByText("display: none").first().waitFor();
       // Publish and save.
       await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -10720,6 +10722,107 @@ describe.skipIf(!findBrowser())(
       await expect
         .poll(async () => (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim()))
         .toEqual(["Section", "Paragraph: Beta", "Paragraph: Alpha", "Heading: First words here"]);
+    });
+
+    test("PB-103: the Style tab (step 332): a size of its own marked against the site style, a change for phones only marked purple, and a saved style given to two sections, kept on the public page", async () => {
+      const page = await signedIn(owner);
+      const made = await layoutPage(
+        page,
+        "Styled page",
+        [
+          b("section", { style: { base: { "background-color": "var(--oks-c-soft)" } } }, [
+            b("heading", { level: 2 }, [], words("Alpha heading")),
+            b("paragraph", {}, [], words("Alpha words")),
+          ]),
+          b("section", {}, [b("paragraph", {}, [], words("Beta words"))]),
+        ],
+        true,
+      );
+      await page.goto(site.base + `/admin/pages/${made.id}`);
+      const blocks = page.getByRole("region", { name: "Blocks on this page" });
+      const preview = page.frameLocator('iframe[title="Page preview"]');
+      const sizeOf = () =>
+        preview.getByText("Alpha heading").evaluate((e) => getComputedStyle(e).fontSize);
+
+      // A size of the heading's own: Enter sets it, the page shows it at once, and the field is marked.
+      await preview.getByText("Alpha heading").click();
+      await page.getByRole("tab", { name: "Style" }).click();
+      const size = page.getByRole("textbox", { name: "Size", exact: true });
+      await size.fill("47");
+      await size.press("Enter");
+      await expect.poll(sizeOf).toBe("47px");
+      await page
+        .getByRole("note")
+        .filter({ hasText: "Size differs from the site style" })
+        .waitFor();
+
+      // On the phone, another size for phones only: marked purple, the computer keeps 47.
+      await page.getByRole("radio", { name: "Phone" }).click();
+      await page.getByText("Phone view · Changes here apply to phones only").waitFor();
+      await size.fill("31");
+      await size.press("Enter");
+      await expect.poll(sizeOf).toBe("31px");
+      await page.getByRole("note").filter({ hasText: "1 change for phone only" }).waitFor();
+      await blocks.getByText("changed for phone").waitFor();
+      await page.getByRole("radio", { name: "Desktop" }).click();
+      await expect.poll(sizeOf).toBe("47px");
+
+      // The first section's look is saved as a style and given to the second section.
+      const pick = page.locator(".oks-sty-savedpick");
+      const openPick = () => pick.locator("button, [role=combobox]").first().click();
+      await blocks
+        .getByRole("button", { name: /^Section/ })
+        .first()
+        .click();
+      await page.getByRole("tab", { name: "Style" }).click();
+      await openPick();
+      await page.getByRole("option", { name: /Save this look as a new style/ }).click();
+      await page.getByRole("textbox", { name: "Name of the new style" }).fill("Soft band");
+      const stored = page.waitForResponse(
+        (r) =>
+          r.request().method() === "PUT" && r.url().endsWith("/api/admin/settings/saved-styles"),
+      );
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const answer = await stored;
+      expect(answer.status(), await answer.text()).toBe(200);
+      await expect.poll(() => pick.innerText()).toMatch(/Soft band\s*·\s*1 place/);
+      await blocks
+        .getByRole("button", { name: /^Section/ })
+        .nth(1)
+        .click();
+      await page.getByRole("tab", { name: "Style" }).click();
+      await openPick();
+      await page.getByRole("option", { name: /Soft band/ }).click();
+      await expect.poll(() => pick.innerText()).toMatch(/Soft band\s*·\s*2 places/);
+      const id = (
+        await preview.getByText("Beta words").evaluate((e) => e.closest("section")!.className)
+      ).match(/oks-saved-([a-z0-9]{8})/)?.[1];
+      expect(id).toBeTruthy();
+
+      // Site styles lists it with its places.
+      await page.getByRole("button", { name: "Site styles" }).click();
+      await page.getByRole("tab", { name: "Saved" }).click();
+      await page.getByRole("button", { name: /Soft band\s*For sections\s*2 places/ }).waitFor();
+
+      // Saved, the public page carries the class on both sections and the site's style sheet its rule.
+      await saveEditor(page);
+      const html = await (await fetch(site.base + `/${made.slug}`)).text();
+      // Counted in the page's class attributes (the page's data repeats the words once more).
+      expect(html.match(new RegExp(`class="[^"]*oks-saved-${id}`, "g"))?.length).toBe(2);
+      const sheet = /href="(\/site-style\/[0-9a-f]{16}\.css)"/.exec(html)?.[1];
+      expect(sheet).toBeTruthy();
+      expect(await (await fetch(site.base + sheet!)).text()).toContain(
+        `.oks-saved-${id}.oks-saved-${id}.oks-saved-${id}{background-color:var(--oks-c-soft)!important}`,
+      );
+
+      // A saved style needs a name, and only people who manage the settings may change them.
+      const empty = await call(page, "PUT", "/api/admin/settings/saved-styles", [
+        { id: "abcd1234", name: " ", kind: "section", style: {} },
+      ]);
+      expect(empty.status).toBe(400);
+      expect((empty.json!["error"] as { message: string }).message).toBe(
+        "Give the saved style a name.",
+      );
     });
 
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {

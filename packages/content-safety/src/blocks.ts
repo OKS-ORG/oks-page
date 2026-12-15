@@ -1,4 +1,5 @@
 // Checking one block and its children (spec 03, sections 3 and 4).
+import { SAVED_STYLE_ID } from "./saved-styles.js";
 import { checkContent, type Repairs } from "./content.js";
 import { sanitizeProps } from "./props.js";
 import { checkStyle, convertPhysicalStyle } from "./styles.js";
@@ -193,6 +194,12 @@ export interface Budget {
 
 /** Checks the responsive style of a block: only allowed properties and values are kept (spec 06, section 4.2). */
 function checkStyleProp(props: Record<string, unknown>, budget: Budget, repairs: Repairs): void {
+  // A saved style is named by its tag only (step 332).
+  if (
+    "savedStyle" in props &&
+    !(typeof props.savedStyle === "string" && SAVED_STYLE_ID.test(props.savedStyle))
+  )
+    delete props.savedStyle;
   if (!("style" in props)) return;
   const { style, messages } = checkStyle(props.style, budget.breakpoints);
   if (Object.keys(style).length > 0) props.style = style;

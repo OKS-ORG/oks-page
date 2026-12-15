@@ -20,10 +20,10 @@ import {
   loadActiveThemeLayouts,
   type ThemeLayouts,
   loadThemeStyles,
-  stylesToCss,
   pageParts,
   readEntryCard,
   readEntrySeo,
+  loadLookCss,
   readingMinutes,
   type PublicMenuItem,
 } from "@oks-page/core";
@@ -74,7 +74,8 @@ export async function loadLook(themeId?: string): Promise<Look> {
   const themeCssKey = themeId
     ? ((await loadThemeVersion(runner, siteId, themeId))?.version.cssKey ?? null)
     : await loadActiveThemeCssKey(runner, siteId);
-  const css = stylesToCss(styles);
+  // The same sheet /site-style/<fingerprint>.css serves: site styles, saved styles, then the owner's look.
+  const css = await loadLookCss(runner, siteId);
   return {
     themeCssUrl: themeCssKey ? mediaContext().storage.publicUrl(themeCssKey) : null,
     css,

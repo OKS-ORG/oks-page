@@ -78,16 +78,43 @@ type Check = (value: string) => string | null;
 
 const LENGTH = /^-?\d{1,4}(\.\d{1,3})?(px|rem|em|%|vh|vw|ch)$/;
 const POSITIVE_LENGTH = /^\d{1,4}(\.\d{1,3})?(px|rem|em|%|vh|vw|ch)$/;
-const SPACE_TOKEN = /^space\.(\d{1,2})$/;
+// Tokens are accepted as typed (`space.4`) and as written (`var(--oks-space-4)`), so a saved style checks again unchanged.
+const SPACE_TOKEN = /^(?:space\.(\d{1,2})|var\(--oks-space-(\d{1,2})\))$/;
+/** The site's spacing sizes (step 332): `gap.m` is written as `var(--oks-gap-m)`. */
+const GAP_TOKEN = /^(?:gap\.(s|m|l|xl)|var\(--oks-gap-(s|m|l|xl)\))$/;
+/** The site's named colours (step 332): `color.main` is written as `var(--oks-c-main)`. */
+const COLOR_TOKEN = /^(?:color\.([a-z][a-z0-9-]{0,19})|var\(--oks-c-([a-z][a-z0-9-]{0,19})\))$/;
+/** The site's text styles (step 332). */
+export const TEXT_STYLE_NAMES = ["display", "title", "subtitle", "body", "small", "label"] as const;
+const TEXT_PART: Record<string, string> = {
+  "font-size": "size",
+  "font-weight": "weight",
+  "letter-spacing": "tracking",
+  "line-height": "leading",
+  "text-transform": "case",
+};
 
-/** A length, `0`, or a space token (`space.4`, written as `var(--oks-space-4)`). */
+/** `text.display` for one of the five text properties: the value of that text style, `var(--oks-t-display-size)`. */
+const textToken = (property: string, v: string): string | null => {
+  const part = TEXT_PART[property];
+  if (!part) return null;
+  const m = new RegExp(`^(?:text\\.([a-z]+)|var\\(--oks-t-([a-z]+)-${part}\\))$`).exec(v);
+  const name = m?.[1] ?? m?.[2];
+  return name && (TEXT_STYLE_NAMES as readonly string[]).includes(name)
+    ? `var(--oks-t-${name}-${part})`
+    : null;
+};
+
+/** A length, `0`, a space token (`space.4`, written as `var(--oks-space-4)`) or a spacing size (`gap.m`). */
 const length =
   (opts: { auto?: boolean; negative?: boolean } = {}): Check =>
   (v) => {
     if (v === "0") return "0";
     if (opts.auto && v === "auto") return "auto";
     const token = SPACE_TOKEN.exec(v);
-    if (token) return `var(--oks-space-${token[1]})`;
+    if (token) return `var(--oks-space-${token[1] ?? token[2]})`;
+    const gap = GAP_TOKEN.exec(v);
+    if (gap) return `var(--oks-gap-${gap[1] ?? gap[2]})`;
     return (opts.negative ? LENGTH : POSITIVE_LENGTH).test(v) ? v : null;
   };
 
@@ -96,7 +123,11 @@ const oneOf =
   (v) =>
     words.includes(v) ? v : null;
 
-const colour: Check = (v) => (isSafeColor(v) ? v.trim() : null);
+const colour: Check = (v) => {
+  const token = COLOR_TOKEN.exec(v);
+  if (token) return `var(--oks-c-${token[1] ?? token[2]})`;
+  return isSafeColor(v) ? v.trim() : null;
+};
 const number =
   (min: number, max: number): Check =>
   (v) => {
@@ -184,6 +215,10 @@ const ALLOWED: Record<string, Check> = {
   // colours and borders
   color: colour,
   "background-color": colour,
+  // the colours on hover (step 332): written as a `:hover` rule of the same class
+  "hover-color": colour,
+  "hover-background-color": colour,
+  "hover-border-color": colour,
   "background-image": gradient,
   "border-color": colour,
   "border-width": length(),
@@ -215,9 +250,16 @@ const ALLOWED: Record<string, Check> = {
   "grid-template-columns": gridColumns,
   // text
   "text-align": oneOf("start", "end", "center", "justify"),
-  "font-size": length(),
-  "font-weight": (v) => (/^[1-9]00$/.test(v) || v === "normal" || v === "bold" ? v : null),
+  "font-size": (v) => textToken("font-size", v) ?? length()(v),
+  "font-weight": (v) =>
+    textToken("font-weight", v) ??
+    (/^[1-9]00$/.test(v) || v === "normal" || v === "bold" ? v : null),
   "font-family": fontFamily,
+  "letter-spacing": (v) =>
+    textToken("letter-spacing", v) ??
+    (v === "0" || /^-?(?:0|0?\.\d{1,3}|1)em$/.test(v) || /^-?\d{1,2}(\.\d)?px$/.test(v) ? v : null),
+  "line-height": (v) => textToken("line-height", v) ?? number(0.8, 3)(v),
+  "text-transform": (v) => textToken("text-transform", v) ?? oneOf("none", "uppercase")(v),
   // free positioning (7)
   position: oneOf("relative", "absolute"),
   top: length({ auto: true, negative: true }),
@@ -360,33 +402,53 @@ export function generateCss(
   styles: Style[],
   enabled: readonly string[] = DEFAULT_BREAKPOINTS,
 ): string {
-  const ranges = breakpointRanges(enabled);
   const seen = new Set<string>();
   const out: string[] = [];
   for (const style of styles) {
     const cls = styleClass(style);
     if (!cls || seen.has(cls)) continue;
     seen.add(cls);
-    for (const range of ranges) {
-      const declarations = style[range.name];
-      if (!declarations) continue;
-      const body = Object.keys(declarations)
-        .sort()
-        .map((p) => `${p}:${declarations[p]}`)
-        .join(";");
-      out.push(
-        range.from === 0
-          ? `.${cls}{${body}}`
-          : `@media (min-width:${range.from}px){.${cls}{${body}}}`,
-      );
-    }
+    // What the owner set on a block wins over the theme (step 332): the theme's rules name an element inside the
+    // site (`.oks-site h1`) or mark a colour important, so the block's rule repeats its class and is important too.
+    // A saved style (three times its class) is below the block's own settings (four times).
+    out.push(...styleRules(`.${cls}`.repeat(4), style, enabled));
   }
-  // Base rules first (they carry no media query), then the larger sizes from small to large.
+  return sortRules(out);
+}
+
+/** Base rules first (they carry no media query), then the larger sizes from small to large. */
+export function sortRules(rules: string[]): string {
   const order = (rule: string): number =>
     rule.startsWith("@media") ? Number(/min-width:(\d+)px/.exec(rule)![1]) : 0;
-  return out
+  return rules
     .map((rule, i) => ({ rule, i }))
     .sort((a, b) => order(a.rule) - order(b.rule) || a.i - b.i)
     .map((r) => r.rule)
     .join("\n");
+}
+
+/** The rules of one style for a selector: each screen size in its own media query, hover in a `:hover` rule. */
+export function styleRules(
+  selector: string,
+  style: Style,
+  enabled: readonly string[] = DEFAULT_BREAKPOINTS,
+): string[] {
+  const out: string[] = [];
+  for (const range of breakpointRanges(enabled)) {
+    const declarations = style[range.name];
+    if (!declarations) continue;
+    const names = Object.keys(declarations).sort();
+    const plain = names.filter((p) => !p.startsWith("hover-"));
+    const hover = names.filter((p) => p.startsWith("hover-"));
+    const rules: string[] = [];
+    if (plain.length > 0)
+      rules.push(`${selector}{${plain.map((p) => `${p}:${declarations[p]}!important`).join(";")}}`);
+    if (hover.length > 0)
+      rules.push(
+        `${selector}:hover{${hover.map((p) => `${p.slice(6)}:${declarations[p]}!important`).join(";")}}`,
+      );
+    for (const rule of rules)
+      out.push(range.from === 0 ? rule : `@media (min-width:${range.from}px){${rule}}`);
+  }
+  return out;
 }

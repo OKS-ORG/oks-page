@@ -1,6 +1,6 @@
 {
   "packages/admin/src/entry-editor.tsx": 5,
-  "packages/admin/src/layout-editor.tsx": 65,
+  "packages/admin/src/layout-editor.tsx": 60,
   "packages/admin/src/plugin-list-editor.tsx": 9,
   "packages/admin/src/sidebar.tsx": 1,
   "packages/admin/src/tabs.tsx": 4,

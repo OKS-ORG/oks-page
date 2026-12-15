@@ -15,9 +15,16 @@ import {
   insertBlock,
   moveBlock,
   removeBlock,
-  STYLE_PROPERTIES,
   updateProps,
+  hexOf,
+  mergeSiteStyles,
+  newSavedStyleId,
+  savedStylesCss,
+  type SavedStyle,
+  siteStylesToCss,
   type Block,
+  type SiteStyleChanges,
+  type SiteTextKey,
   type Style,
   type TreeOp,
   type TreeResult,
@@ -36,6 +43,9 @@ import {
 } from "oks-ui";
 import { createPortal } from "react-dom";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
+import { SavedStylePicker } from "./saved-style-picker.js";
+import { SiteStylesPanel, type SiteStylesData } from "./site-styles-panel.js";
+import { effectiveValues, isOnlyHere, StylePanel } from "./style-panel.js";
 import {
   cloneElement,
   useCallback,
@@ -249,6 +259,8 @@ const ICONS: Record<string, string> = {
   trash:
     "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
   structure: "M9 6h11M12 12h8M15 18h5M5 6v.01M8 12v.01M11 18v.01",
+  palette:
+    "M12 21a9 9 0 0 1 0-18c4.97 0 9 3.58 9 8a5 5 0 0 1-5 5h-1.5a1.5 1.5 0 0 0-1 2.6a1.5 1.5 0 0 1-1.5 2.4M7.5 10.5v.01M12 7.5v.01M16.5 10.5v.01",
   close: "M18 6L6 18M6 6l12 12",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   drag: "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
@@ -381,6 +393,90 @@ function findPlace(tree: Block[], id: string | null): Place | null {
   return walk(tree, null);
 }
 
+/** How many blocks of a page use each saved style. */
+function countSaved(tree: Block[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  const walk = (list: Block[]) => {
+    for (const b of list) {
+      const id = b.props["savedStyle"];
+      if (typeof id === "string") out[id] = (out[id] ?? 0) + 1;
+      walk(b.children);
+    }
+  };
+  walk(tree);
+  return out;
+}
+
+/** Two styles together, screen by screen; the second wins where both set a property. */
+function mergeStyles(a: Style, b: Style): Style {
+  const out: Style = {};
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Style>)
+    out[key] = { ...(a[key] ?? {}), ...(b[key] ?? {}) };
+  return out;
+}
+
+/** A block's name with its first words, or the first heading inside it (a section: Section "Our team"). */
+const shownName = (b: Block): string => {
+  if (wordsOf(b).trim()) return labelOf(b);
+  const heading = (list: Block[]): string => {
+    for (const c of list) {
+      if (c.type === "heading" && wordsOf(c).trim()) return wordsOf(c).trim();
+      const inside = heading(c.children);
+      if (inside) return inside;
+    }
+    return "";
+  };
+  const words = heading(b.children);
+  const name = NAMES[b.type] ?? b.type;
+  return words ? `${name} “${words.length > 28 ? `${words.slice(0, 28)}…` : words}”` : name;
+};
+
+/**
+ * What the chosen smaller screen does differently (step 332, board builder-phone.html): the blocks with a value of their
+ * own there get a purple dot, and the blocks hidden there show as a dashed box, so nothing is lost from view.
+ */
+function screenMarks(
+  tree: Block[],
+  sizes: readonly string[],
+  order: readonly string[],
+  device: string,
+  label: string,
+) {
+  const changed = new Set<string>();
+  const hidden = new Set<string>();
+  const at = order.indexOf(device);
+  if (at < 0 || at === order.length - 1) return { changed, hidden, css: "" };
+  const rules: string[] = [];
+  const walk = (list: Block[]) => {
+    for (const b of list) {
+      const style = readStyle(b, sizes);
+      if (effectiveValues(style, order, "display")[at] === "none") {
+        hidden.add(b.id);
+        const name = `${shownName(b)} · hidden on ${label}`.replace(/["\\\n]/g, " ");
+        const on = `[data-oks-id="${b.id}"]`.repeat(4);
+        rules.push(
+          `${on}{display:block!important;visibility:visible!important;position:static!important;margin:0 22px 28px!important;padding:14px!important;border:1px dashed #bbb!important;border-radius:8px!important;background:none!important;min-height:0!important;height:auto!important;font-size:0!important}`,
+          `${on}>*{display:none!important}`,
+          `${on}::before{content:"${name}";display:block;font:12px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#888}`,
+        );
+        continue;
+      }
+      const properties = new Set(Object.values(style).flatMap((d) => Object.keys(d ?? {})));
+      if ([...properties].some((p) => p !== "display" && isOnlyHere(style, order, p, device))) {
+        changed.add(b.id);
+        const on = `[data-oks-id="${b.id}"]`;
+        rules.push(
+          `${on}{position:relative}`,
+          `${on}${on}::after{content:""!important;position:absolute!important;inset:4px 4px auto auto!important;width:9px!important;height:9px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:#7c3aed!important;box-shadow:0 0 0 2px #fff!important;transform:none!important;opacity:1!important;pointer-events:none}`,
+        );
+      }
+      walk(b.children);
+    }
+  };
+  walk(tree);
+  return { changed, hidden, css: rules.join("") };
+}
+
 /** The screen sizes that are on, each with its name and the width its preview is drawn at. */
 const devicesOf = (sizes: readonly string[]) =>
   screenSizesOf(sizes).map((s) => ({
@@ -508,6 +604,92 @@ export function LayoutEditor(props: LayoutEditorProps) {
   );
   // The left panel: what to add or the page's settings when nothing is chosen; else the chosen block's tabs.
   const [panelTab, setPanelTab] = useState("add");
+  // Site styles (step 332): the site's colours, text styles and spacing, read when the builder opens on the real page.
+  const [siteData, setSiteData] = useState<SiteStylesData | null>(null);
+  const [siteOpen, setSiteOpen] = useState(false);
+  const [usesKey, setUsesKey] = useState<string | null>(null);
+  const siteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Saved styles (step 332): looks saved once and given to other blocks of the same kind.
+  const [savedData, setSavedData] = useState<{
+    list: SavedStyle[];
+    places: Record<string, number>;
+    canChange: boolean;
+  } | null>(null);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (props.frameSrc === undefined) return;
+    let gone = false;
+    void fetch("/api/admin/settings/site-styles", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: SiteStylesData | null) => {
+        if (!gone && d) setSiteData(d);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [props.frameSrc]);
+  useEffect(() => {
+    if (props.frameSrc === undefined) return;
+    let gone = false;
+    void fetch("/api/admin/settings/saved-styles", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: typeof savedData) => {
+        if (!gone && d) setSavedData(d);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [props.frameSrc]);
+  /** A change of the saved styles shows on the page at once and is saved a moment later. */
+  const changeSaved = (list: SavedStyle[]) => {
+    setSavedData((d) => (d ? { ...d, list } : d));
+    if (savedTimer.current) clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => {
+      void fetch("/api/admin/settings/saved-styles", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(list),
+      })
+        .then(async (r) => {
+          const body = (await r.json()) as {
+            error?: { message?: string };
+            places?: Record<string, number>;
+          };
+          if (!r.ok) setMessage(body.error?.message ?? "The saved styles were not saved.");
+          else if (body.places) setSavedData((d) => (d ? { ...d, places: body.places! } : d));
+        })
+        .catch(() =>
+          setMessage("The saved styles were not saved. Check the connection and try again."),
+        );
+    }, 500);
+  };
+  /** A change of the site styles shows on the page at once and is saved a moment later. */
+  const changeSite = (changes: SiteStyleChanges) => {
+    setSiteData((d) => (d ? { ...d, changes, styles: mergeSiteStyles(d.defaults, changes) } : d));
+    if (siteTimer.current) clearTimeout(siteTimer.current);
+    siteTimer.current = setTimeout(() => {
+      void fetch("/api/admin/settings/site-styles", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(changes),
+      })
+        .then(async (r) => {
+          if (!r.ok)
+            setMessage(
+              ((await r.json()) as { error?: { message?: string } }).error?.message ??
+                "The site styles were not saved.",
+            );
+        })
+        .catch(() =>
+          setMessage("The site styles were not saved. Check the connection and try again."),
+        );
+    }, 500);
+  };
   // The chosen block's Add button shows the widgets while the block stays chosen: what is added goes into it or after it.
   const [picking, setPicking] = useState(false);
   const [blockTab, setBlockTab] = useState("content");
@@ -722,20 +904,88 @@ export function LayoutEditor(props: LayoutEditorProps) {
     else delete next["style"];
     run(updateProps(tree, place.block.id, next));
   };
-  const setDeclaration = (screen: string, property: string, value: string | null) => {
+  // ---- saved styles (step 332) ----
+  const pickSaved = (id: string | null) => {
     if (!place) return;
-    const style: Style = JSON.parse(JSON.stringify(readStyle(place.block, sizes)));
-    const declarations = { ...(style[screen as keyof Style] ?? {}) };
-    if (value === null) delete declarations[property];
-    else {
-      const checked = checkStyle({ [screen]: { [property]: value } }, sizes);
-      if (checked.messages.length > 0) return setMessage(checked.messages[0]!);
-      Object.assign(declarations, checked.style[screen as keyof Style] ?? {});
-    }
-    if (Object.keys(declarations).length > 0) style[screen as keyof Style] = declarations;
-    else delete style[screen as keyof Style];
-    setStyle(style);
+    const next = { ...place.block.props };
+    if (id) next["savedStyle"] = id;
+    else delete next["savedStyle"];
+    run(updateProps(tree, place.block.id, next));
   };
+  /** The block's look becomes a new saved style, and the block uses it. */
+  const saveNewLook = (name: string) => {
+    if (!place || !savedData) return;
+    const id = newSavedStyleId(savedData.list.map((s) => s.id));
+    const look = readStyle(place.block, sizes);
+    changeSaved([...savedData.list, { id, name, kind: place.block.type, style: look }]);
+    const next: Record<string, unknown> = { ...place.block.props, savedStyle: id };
+    delete next["style"];
+    run(updateProps(tree, place.block.id, next));
+  };
+  /** What the block changed goes into its saved style, for every place that uses it. */
+  const updateSavedLook = () => {
+    if (!place || !savedData) return;
+    const id = place.block.props["savedStyle"];
+    const own = readStyle(place.block, sizes);
+    changeSaved(
+      savedData.list.map((s) => (s.id === id ? { ...s, style: mergeStyles(s.style, own) } : s)),
+    );
+    const next = { ...place.block.props };
+    delete next["style"];
+    run(updateProps(tree, place.block.id, next));
+  };
+  /** What the page shows now for a property of the chosen block (the theme's value where the block sets none). */
+  const measureProperty = (property: string): string | null => {
+    const doc = frame.current?.contentDocument;
+    const el = place ? doc?.querySelector(`[data-oks-id="${place.block.id}"]`) : null;
+    const view = doc?.defaultView;
+    if (!el || !view) return null;
+    const computed = view.getComputedStyle(el);
+    const name = property.startsWith("hover-") ? property.slice(6) : property;
+    const raw = computed.getPropertyValue(name).trim();
+    if (!raw) return null;
+    if (name.endsWith("color")) return hexOf(raw);
+    if (name === "letter-spacing") {
+      if (raw === "normal") return "0";
+      const size = parseFloat(computed.fontSize) || 16;
+      return `${Math.round((parseFloat(raw) / size) * 100) / 100}em`;
+    }
+    if (name === "line-height") {
+      if (raw === "normal") return "1.2";
+      return String(
+        Math.round((parseFloat(raw) / (parseFloat(computed.fontSize) || 16)) * 100) / 100,
+      );
+    }
+    if (name === "font-size") return `${Math.round(parseFloat(raw))}px`;
+    return raw;
+  };
+  /** "Make it a site style": the text style takes the value for every block that uses it. */
+  const toSiteText = (key: SiteTextKey, property: string, value: string) => {
+    if (!siteData) return;
+    const part =
+      property === "font-size"
+        ? "size"
+        : property === "font-weight"
+          ? "weight"
+          : property === "letter-spacing"
+            ? "tracking"
+            : property === "line-height"
+              ? "leading"
+              : "caps";
+    const changes = siteData.changes;
+    changeSite({
+      ...changes,
+      text: {
+        ...changes.text,
+        [key]: {
+          ...(changes.text[key] ?? {}),
+          [part]: part === "caps" ? value === "uppercase" : value,
+        },
+      },
+    });
+    setMessage(`The site style was changed: every block with this text style follows.`);
+  };
+
   /** "Hide on phone / tablet / desktop" uses display: none on those screens, and puts the usual display back after. */
   const setHidden = (screen: string, hidden: boolean) => {
     if (!place) return;
@@ -832,6 +1082,48 @@ export function LayoutEditor(props: LayoutEditorProps) {
     }
     measure();
   }, [selected, measure]);
+  // The site styles as they are now (a change shows before it is saved), and the outline of the blocks that use the one
+  // chosen in Site styles.
+  const siteCss = useMemo(() => (siteData ? siteStylesToCss(siteData.styles) : ""), [siteData]);
+  const usesOf = useCallback(
+    (key: string): string[] => {
+      const token = key.startsWith("t-") ? `var(--oks-${key}-` : `var(--oks-${key})`;
+      const ids: string[] = [];
+      const walk = (list: Block[]) =>
+        list.forEach((b) => {
+          if (JSON.stringify(b.props["style"] ?? "").includes(token)) ids.push(b.id);
+          walk(b.children ?? []);
+        });
+      walk(tree);
+      return ids;
+    },
+    [tree],
+  );
+  const usesCss = useMemo(
+    () =>
+      usesKey && usesOf(usesKey).length > 0
+        ? `${usesOf(usesKey)
+            .map((id) => `[data-oks-id="${id}"]`)
+            .join(",")}{outline:2px dashed #7c3aed!important;outline-offset:3px}`
+        : "",
+    [usesKey, usesOf],
+  );
+  const hereDevice = devices.find((d) => d.key === device)!;
+  const onLargestScreen = device === devices[devices.length - 1]!.key;
+  const screenMark = screenMarks(
+    tree,
+    sizes,
+    devices.map((d) => d.key),
+    device,
+    hereDevice.label.toLowerCase(),
+  );
+  const marksCss = screenMark.css;
+  const savedCss = savedData ? savedStylesCss(savedData.list) : "";
+  // How many blocks use each saved style: the site's other pages, and this page as it is now.
+  const [startPlaces] = useState(() => countSaved(tree));
+  const livePlaces = countSaved(tree);
+  const placesOf = (id: string) =>
+    Math.max(0, (savedData?.places[id] ?? 0) - (startPlaces[id] ?? 0)) + (livePlaces[id] ?? 0);
   // The real page: the content and its styles are written into it in place, so a change shows at once. Only once the
   // page says it is ready (React has taken it over), so nothing is drawn over what is written.
   const fill = useCallback(() => {
@@ -846,9 +1138,9 @@ export function LayoutEditor(props: LayoutEditorProps) {
       sheet.id = "oks-builder-css";
       doc.head.append(sheet);
     }
-    if (sheet) sheet.textContent = OUTLINE_CSS + css;
+    if (sheet) sheet.textContent = OUTLINE_CSS + siteCss + savedCss + usesCss + marksCss + css;
     markSelected();
-  }, [live, written, css, markSelected]);
+  }, [live, written, css, siteCss, savedCss, usesCss, marksCss, markSelected]);
   useEffect(fill, [fill]);
   // The canvas's own handlers come first (capture), so a link, a form or a script of the page never leaves the page.
   const choose = useCallback((event: Event) => {
@@ -866,6 +1158,12 @@ export function LayoutEditor(props: LayoutEditorProps) {
   useEffect(() => {
     fillRef.current = fill;
   }, [fill]);
+  // The page's scroll is listened to once, when the page loads; it measures with what is chosen now (step 332: the
+  // block's tools stayed hidden after a scroll).
+  const measureRef = useRef(measure);
+  useEffect(() => {
+    measureRef.current = measure;
+  }, [measure]);
   // What the canvas's own listeners call; kept current so they always act on the page as it is now.
   const actions = useRef<{
     typed: (id: string, words: string) => void;
@@ -878,7 +1176,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
     if (!doc || !win) return;
     win.addEventListener("click", choose, true);
     win.addEventListener("submit", (event) => event.preventDefault(), true);
-    win.addEventListener("scroll", () => measure(), { passive: true });
+    win.addEventListener("scroll", () => measureRef.current(), { passive: true });
     win.addEventListener("oks-builder-ready", () => fillRef.current());
     // Typing on the page is kept when the block is left (another click, Tab, Escape or Enter in a one-line block).
     win.addEventListener(
@@ -905,7 +1203,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
     win.addEventListener("keydown", (event) => actions.current.key(event), true);
     fill();
     markSelected();
-  }, [choose, fill, markSelected, measure]);
+  }, [choose, fill, markSelected]);
   useEffect(markSelected, [markSelected]);
   useEffect(measure, [measure, box.width, box.height]);
 
@@ -1142,6 +1440,12 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const deviceWidth = devices.find((d) => d.key === device)!.width;
   const scale = box.width > 0 ? Math.min(1, box.width / deviceWidth) : 1;
 
+  // A block chosen in the list is scrolled into view on the page (only as far as needed).
+  const reveal = (id: string) => {
+    frame.current?.contentDocument
+      ?.querySelector(`[data-oks-id="${id}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  };
   const outline = (list: Block[], depth: number): ReactNode => (
     <ul className="oks-lay-list" data-depth={depth}>
       {list.map((b) => (
@@ -1174,17 +1478,32 @@ export function LayoutEditor(props: LayoutEditorProps) {
               setSelected(b.id);
               setPicking(false);
               setBlockTab("content");
+              reveal(b.id);
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              actions.current.menuAt(b.id);
+              // The block is brought into view first, so its menu opens beside it on the screen.
+              setSelected(b.id);
+              reveal(b.id);
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => actions.current.menuAt(b.id)),
+              );
             }}
             aria-current={selected === b.id ? "true" : undefined}
             data-hint={hint?.id === b.id ? hint.where : undefined}
             data-depth={depth}
+            data-off={screenMark.hidden.has(b.id) ? "" : undefined}
           >
             {b.props["locked"] === true ? "🔒 " : ""}
             {labelOf(b)}
+            {screenMark.hidden.has(b.id) ? (
+              <span className="oks-lay-off"> · hidden on {hereDevice.label.toLowerCase()}</span>
+            ) : null}
+            {screenMark.changed.has(b.id) ? (
+              <span className="oks-lay-dot">
+                <span className="oks-sr-only"> · changed for {hereDevice.label.toLowerCase()}</span>
+              </span>
+            ) : null}
           </button>
           {b.children.length > 0 ? outline(b.children, depth + 1) : null}
         </li>
@@ -1193,12 +1512,12 @@ export function LayoutEditor(props: LayoutEditorProps) {
   );
 
   // The label is the control's own name (aria-label), so a field's value is never read out as part of its name.
+  // A box, not a paragraph: some controls (the band colour's segmented control) are boxes themselves.
   const field = (label: string, input: ReactElement<Record<string, unknown>>) => (
-    <p>
+    <div className="oks-lay-field">
       <span aria-hidden="true">{label}</span>
-      <br />
       {cloneElement(input, { "aria-label": label })}
-    </p>
+    </div>
   );
 
   const typeSettings = place ? (
@@ -1837,6 +2156,20 @@ export function LayoutEditor(props: LayoutEditorProps) {
         >
           <Icon name="structure" />
         </Button>
+        {siteData ? (
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="Site styles"
+            aria-pressed={siteOpen}
+            onPress={() => {
+              setSiteOpen((o) => !o);
+              setUsesKey(null);
+            }}
+          >
+            <Icon name="palette" />
+          </Button>
+        ) : null}
         {props.registerSave ? null : (
           <Button color="primary" isDisabled={saving} onPress={() => void save()}>
             Save
@@ -1966,12 +2299,45 @@ export function LayoutEditor(props: LayoutEditorProps) {
         <Tab key="style" title="Style">
           {blockTab === "style" ? (
             <div className="oks-lay-scroll">
-              <StyleBox
-                key={`${place.block.id}-${device}`}
-                screenName={devices.find((d) => d.key === device)!.label.toLowerCase()}
-                declarations={style[device as keyof Style] ?? {}}
-                onSet={(property, value) => setDeclaration(device, property, value)}
-              />
+              <StylePanel
+                key={place.block.id}
+                block={place.block}
+                style={style}
+                devices={devices}
+                device={device}
+                site={siteData?.styles ?? null}
+                onStyle={setStyle}
+                {...(siteData?.canChange ? { onSiteText: toSiteText } : {})}
+                measure={measureProperty}
+                onMessage={setMessage}
+              >
+                {savedData ? (
+                  <SavedStylePicker
+                    kind={place.block.type}
+                    colourOf={(value) => {
+                      const key = /^var\(--oks-c-([a-z0-9-]+)\)$/.exec(value)?.[1];
+                      const c = key ? siteData?.styles.colors.find((x) => x.key === key) : null;
+                      return c ? c.light : value;
+                    }}
+                    list={savedData.list.filter((s) => s.kind === place.block.type)}
+                    placesOf={placesOf}
+                    current={
+                      typeof place.block.props["savedStyle"] === "string"
+                        ? place.block.props["savedStyle"]
+                        : null
+                    }
+                    canChange={savedData.canChange}
+                    changedHere={[
+                      ...new Set(Object.values(style).flatMap((d) => Object.keys(d ?? {}))),
+                    ].filter((p) => p !== "display")}
+                    kept={kept.has(place.block.id)}
+                    onPick={pickSaved}
+                    onSaveNew={saveNewLook}
+                    onUpdate={updateSavedLook}
+                    onKeep={() => setKept((k) => new Set(k).add(place.block.id))}
+                  />
+                ) : null}
+              </StylePanel>
             </div>
           ) : null}
         </Tab>
@@ -2119,6 +2485,18 @@ export function LayoutEditor(props: LayoutEditorProps) {
           {saved || note}
         </p>
       ) : null}
+      {onLargestScreen ? null : (
+        <p className="oks-lay-devbar">
+          <Icon name={SIZE_ICON[device] ?? "phone"} />
+          <span>
+            {hereDevice.label} view · Changes here apply to {hereDevice.label.toLowerCase()}s only
+          </span>
+          <span className="oks-lay-legend">
+            <i aria-hidden="true" />
+            Changed for {hereDevice.label.toLowerCase()}
+          </span>
+        </p>
+      )}
       <div ref={holder} className="oks-lay-holder">
         <iframe
           ref={frame}
@@ -2241,67 +2619,35 @@ export function LayoutEditor(props: LayoutEditorProps) {
     >
       {props.barSlot ? createPortal(tools, props.barSlot) : tools}
       <div className="oks-lay-panel oks-editor-panel">
-        {place && !picking ? blockPanel : startPanel}
+        {siteOpen && siteData ? (
+          <SiteStylesPanel
+            data={siteData}
+            onChange={changeSite}
+            onShow={setUsesKey}
+            onPage={(key) => usesOf(key).length}
+            saved={
+              savedData
+                ? {
+                    list: savedData.list,
+                    placesOf,
+                    canChange: savedData.canChange,
+                    onChange: changeSaved,
+                  }
+                : null
+            }
+            onClose={() => {
+              setSiteOpen(false);
+              setUsesKey(null);
+            }}
+          />
+        ) : place && !picking ? (
+          blockPanel
+        ) : (
+          startPanel
+        )}
       </div>
       {stage}
       {props.narrow ? <div className="oks-lay-narrow">{props.narrow}</div> : null}
     </div>
-  );
-}
-
-/** The style of the chosen block on one screen size: the values set, and a way to add one. */
-function StyleBox({
-  screenName,
-  declarations,
-  onSet,
-}: {
-  screenName: string;
-  declarations: Record<string, string>;
-  onSet: (property: string, value: string | null) => void;
-}) {
-  const [property, setProperty] = useState("padding");
-  const [value, setValue] = useState("");
-  return (
-    <fieldset style={{ margin: "0.75rem 0" }}>
-      <legend>Style on {screenName}</legend>
-      {Object.keys(declarations).length === 0 ? (
-        <p style={{ margin: 0 }}>Nothing set. The theme&rsquo;s look is used.</p>
-      ) : (
-        <ul style={{ margin: 0, paddingInlineStart: "1.25rem" }}>
-          {Object.entries(declarations).map(([p, v]) => (
-            <li key={p}>
-              {p}: {v}{" "}
-              <Button aria-label={`Remove ${p}`} onPress={() => onSet(p, null)}>
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p style={{ margin: "0.5rem 0 0" }}>
-        <label>
-          Setting{" "}
-          <select value={property} onChange={(e) => setProperty(e.target.value)}>
-            {STYLE_PROPERTIES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        <label>
-          Value <input value={value} onChange={(e) => setValue(e.target.value)} />
-        </label>{" "}
-        <Button
-          isDisabled={value.trim() === ""}
-          onPress={() => {
-            onSet(property, value.trim());
-            setValue("");
-          }}
-        >
-          Set
-        </Button>
-      </p>
-    </fieldset>
   );
 }

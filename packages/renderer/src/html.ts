@@ -17,6 +17,8 @@ import {
   readForm,
   readHours,
   styleClass,
+  SAVED_STYLE_ID,
+  savedStyleClass,
   type Block,
   type Style,
 } from "@oks-page/content-safety";
@@ -543,8 +545,13 @@ function withId(html: string, id: string | null): string {
 }
 
 /** Puts the style class on the first element of a written block. */
-function withStyleClass(html: string, style: Style): string {
-  const cls = styleClass(style);
+function withStyleClass(html: string, style: Style, saved: unknown): string {
+  const cls = [
+    typeof saved === "string" && SAVED_STYLE_ID.test(saved) ? savedStyleClass(saved) : null,
+    styleClass(style),
+  ]
+    .filter(Boolean)
+    .join(" ");
   if (!cls) return html;
   const open = /^<([a-z][a-z0-9]*)([^>]*)>/.exec(html);
   if (!open) return html;
@@ -595,6 +602,7 @@ function blocksHtml(blocks: Block[] | undefined, parent: Context): string {
             ctx,
           ),
           blockStyle(block),
+          props(block)["savedStyle"],
         ),
         ctx.ids ? block.id : null,
       );

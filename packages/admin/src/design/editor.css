@@ -1541,10 +1541,12 @@
 }
 /* The settings of a block until each gets oks-ui fields (step 332): drawn like them. */
 .oks-admin .oks-lay-scroll > p,
-.oks-admin .oks-lay-scroll > div > p {
+.oks-admin .oks-lay-scroll > div > p,
+.oks-admin .oks-lay-field {
   margin: 0 0 12px;
 }
-.oks-admin .oks-lay-scroll p > span[aria-hidden="true"] {
+.oks-admin .oks-lay-scroll p > span[aria-hidden="true"],
+.oks-admin .oks-lay-field > span[aria-hidden="true"] {
   display: block;
   margin-bottom: 4px;
   color: var(--oks-color-fg-muted);
@@ -1626,4 +1628,669 @@
 .oks-admin .oks-lay-danger,
 .oks-lay-danger {
   color: var(--oks-color-danger-600);
+}
+
+/* ---- Style tab (step 332, board builder-style.html) ---- */
+.oks-admin .oks-sty {
+  display: flex;
+  flex-direction: column;
+}
+.oks-admin .oks-sty-group {
+  border-block-end: 1px solid var(--oks-color-default-200);
+  margin-inline: -14px;
+  padding: 4px 14px 16px;
+}
+.oks-admin .oks-sty-head {
+  margin: 0;
+  block-size: 40px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-sty-field {
+  display: block;
+  margin-block-start: 12px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-sty-head + .oks-sty-field,
+.oks-admin .oks-sty-head + .oks-sty-two > .oks-sty-field:first-child {
+  margin-block-start: 4px;
+}
+.oks-admin .oks-sty-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oks-color-fg-muted, var(--oks-color-default-600));
+  margin-block-end: 6px;
+  white-space: nowrap;
+}
+.oks-admin .oks-sty-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.oks-admin .oks-sty-unit {
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-sty-warn input,
+.oks-admin .oks-sty-warn [data-slot="input-wrapper"] {
+  background: var(--oks-color-warning-50);
+}
+.oks-admin .oks-sty-differs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--oks-color-warning-50);
+  color: var(--oks-color-warning-800);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.oks-admin .oks-sty-differs .oks-button {
+  color: var(--oks-color-warning-800);
+  min-block-size: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+/* phone or tablet only: purple */
+.oks-admin .oks-sty-only {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--oks-palette-purple-700);
+  background: var(--oks-palette-purple-50);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.oks-admin .oks-sty-field.is-only .oksTextFieldControl,
+.oks-admin .oks-sty-side.is-only .oksTextFieldControl {
+  box-shadow: inset 0 0 0 1px var(--oks-palette-purple-600);
+  background: var(--oks-palette-purple-50);
+}
+.oks-admin .oks-sty-onlynote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oks-palette-purple-50);
+  color: var(--oks-palette-purple-800);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.oks-admin .oks-sty-onlynote .oks-button {
+  color: var(--oks-palette-purple-800);
+  min-block-size: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+.oks-admin .oks-sty-foot {
+  margin: 0 -14px -14px;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--oks-color-default-200);
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-sty-foot.is-only {
+  color: var(--oks-palette-purple-700);
+  font-weight: 500;
+}
+.oks-admin .oks-sty-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+  line-height: 1.45;
+}
+/* colours */
+.oks-admin .oks-sty-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oksButton.oks-sty-swatch {
+  inline-size: 28px;
+  block-size: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--oks-sty-swatch, transparent);
+  box-shadow: inset 0 0 0 1px rgb(17 19 24 / 0.15);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--oks-color-default-500);
+  font-size: 15px;
+}
+.oks-admin .oksButton.oks-sty-swatch[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--oks-color-surface, #fff),
+    0 0 0 4px var(--oks-color-primary-600);
+}
+.oks-admin .oksButton.oks-sty-swatch:focus-visible {
+  outline: 2px solid var(--oks-color-primary-600);
+  outline-offset: 3px;
+}
+.oks-admin .oksButton.oks-sty-none {
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--oks-color-danger-500) 46% 54%,
+    transparent 55%
+  );
+}
+.oks-admin .oks-sty-swatches .oks-color-field,
+.oks-admin .oks-sty-swatches > div:last-child:not(.oks-sty-swatch) {
+  flex-basis: 100%;
+}
+/* the spacing box: Outside round Inside */
+.oks-admin .oks-sty-box {
+  position: relative;
+  block-size: 176px;
+  border: 1px dashed var(--oks-color-default-300);
+  border-radius: 10px;
+  background: var(--oks-color-default-50);
+  margin-block-start: 4px;
+}
+.oks-admin .oks-sty-inner {
+  position: absolute;
+  inset: 38px 58px;
+  border: 1px solid var(--oks-color-default-300);
+  border-radius: 8px;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-sty-core {
+  position: absolute;
+  inset: 34px 54px;
+  border-radius: 6px;
+  background: var(--oks-color-primary-50);
+  color: var(--oks-color-primary-700);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  overflow: hidden;
+}
+.oks-admin .oks-sty-box-name {
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block-start: 5px;
+  font-size: 11px;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-sty-side {
+  position: absolute;
+  inline-size: 44px;
+}
+.oks-admin .oks-sty-side input {
+  text-align: center;
+  padding-inline: 2px;
+  font-weight: 500;
+}
+.oks-admin .oks-sty-side [data-slot="input-wrapper"] {
+  min-block-size: 26px;
+  block-size: 26px;
+  padding-inline: 2px;
+}
+.oks-admin .oks-sty-top {
+  inset-block-start: 4px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+.oks-admin .oks-sty-bottom {
+  inset-block-end: 4px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+.oks-admin .oks-sty-left {
+  inset-inline-start: 6px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+.oks-admin .oks-sty-right {
+  inset-inline-end: 6px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+.oks-admin .oks-sty-inner .oks-sty-top {
+  inset-block-start: 3px;
+}
+.oks-admin .oks-sty-inner .oks-sty-bottom {
+  inset-block-end: 3px;
+}
+.oks-admin .oks-sty-inner .oks-sty-left {
+  inset-inline-start: 4px;
+}
+.oks-admin .oks-sty-inner .oks-sty-right {
+  inset-inline-end: 4px;
+}
+.oks-admin .oks-sty-more {
+  margin-block-start: 8px;
+}
+.oks-admin .oks-sty-any ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.oks-admin .oks-sty-any li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---- Site styles (step 332, board builder-site-styles.html) ---- */
+.oks-admin .oks-ss {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.oks-admin .oks-ss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 0;
+}
+.oks-admin .oks-ss-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.oks-admin .oks-ss-note {
+  margin: 4px 14px 8px;
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+  line-height: 1.5;
+}
+.oks-admin .oks-ss-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px 14px;
+}
+.oks-admin .oks-ss-item {
+  border-radius: 10px;
+}
+.oks-admin .oks-ss-item.is-open {
+  background: var(--oks-color-default-50);
+  box-shadow: inset 0 0 0 1px var(--oks-color-default-200);
+}
+.oks-admin .oksButton.oks-ss-row {
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.oks-admin .oksButton.oks-ss-row:hover {
+  background: var(--oks-color-default-100);
+}
+.oks-admin .oksButton.oks-ss-row:focus-visible {
+  outline: 2px solid var(--oks-color-primary-600);
+  outline-offset: 1px;
+}
+.oks-admin .oks-ss-dot {
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 8px;
+  background: var(--oks-ss-dot, transparent);
+  box-shadow: inset 0 0 0 1px rgb(17 19 24 / 0.15);
+}
+.oks-admin .oks-ss-main {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+.oks-admin .oks-ss-main b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-ss-main small,
+.oks-admin .oks-ss-side small {
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-ss-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.oks-admin .oks-ss-side code {
+  font-size: 12px;
+}
+.oks-admin .oks-ss-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 10px 12px;
+}
+.oks-admin .oks-ss-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.oks-admin .oks-ss-wide {
+  grid-column: 1 / -1;
+}
+.oks-admin .oks-ss-check {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-success-700);
+}
+.oks-admin .oks-ss-check.is-low {
+  color: var(--oks-color-warning-800);
+}
+.oks-admin .oks-ss-onpage {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-palette-purple-700);
+}
+.oks-admin .oks-ss-foot {
+  margin-block-start: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--oks-color-default-200);
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+}
+
+/* oks-ui fields in the builder panel keep their own look (the panel's plain inputs are styled above) */
+.oks-admin .oks-lay-scroll .oksTextField input.oksTextFieldInput {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.oks-admin .oks-lay-scroll .oksTextField input.oksTextFieldInput:focus {
+  outline: none;
+}
+.oks-admin .oks-sty-enter {
+  display: block;
+  min-inline-size: 0;
+}
+
+.oks-admin .oks-sty-differs,
+.oks-admin .oks-sty-onlynote {
+  display: block;
+}
+.oks-admin .oks-sty-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-block-start: 2px;
+}
+.oks-admin .oks-sty-links button {
+  min-block-size: 0;
+  block-size: auto;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.oks-admin .oks-lay-scroll .oks-sty-field.is-only select {
+  border-color: var(--oks-palette-purple-600);
+  background: var(--oks-palette-purple-50);
+}
+
+.oks-admin .oks-lay-scroll .oksSelectField select {
+  padding-inline: 10px 26px;
+  text-overflow: ellipsis;
+}
+
+.oks-admin .oks-sty-side .oksTextFieldControl {
+  min-block-size: 0;
+  block-size: 24px;
+  padding-inline: 2px;
+  border-radius: 6px;
+}
+.oks-admin .oks-lay-scroll .oks-sty-side input.oksTextFieldInput {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+}
+.oks-admin .oks-sty-side .oksTextFieldInputSlot {
+  padding: 0;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.oks-admin .oks-lay-scroll .oks-sty-side input.oksTextFieldInput {
+  inline-size: 100%;
+}
+/* the closed groups under Spacing (board: soft grey rows, 40px) */
+.oks-admin .oks-sty-more .oksAccordionItem {
+  background: var(--oks-color-default-50);
+  border: 0;
+  border-radius: 10px;
+  margin-block-start: 6px;
+}
+.oks-admin .oks-sty-more .oksAccordionHeading {
+  margin: 0;
+  font-size: 13px;
+}
+.oks-admin .oks-sty-more .oksAccordionTrigger {
+  min-block-size: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-sty-more .oksAccordionPanelInner {
+  padding: 0 12px 12px;
+}
+.oks-admin .oks-lay-panel [role="tablist"] {
+  z-index: var(--oks-z-sticky);
+}
+.oks-admin .oks-sty-more .oksButton.oks-sty-swatches {
+  gap: 6px;
+}
+.oks-admin .oks-sty-more .oksButton.oks-sty-swatch {
+  inline-size: 26px;
+  block-size: 26px;
+}
+/* step 332: the purple marks of a smaller screen (board builder-phone.html) */
+.oks-admin .oks-lay-devbar {
+  align-self: center;
+  max-inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--oks-palette-purple-50);
+  color: var(--oks-palette-purple-800);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.oks-admin .oks-lay-devbar > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-lay-legend {
+  margin-inline-start: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+.oks-admin .oks-lay-legend i,
+.oks-admin .oks-lay-dot {
+  display: inline-block;
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--oks-palette-purple-600);
+}
+.oks-admin .oks-lay-item .oks-lay-dot {
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+.oks-admin .oks-lay-item[data-off] {
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-lay-off {
+  font-style: italic;
+}
+.oks-admin .oks-lay-holder .oks-lay-chosen {
+  z-index: 4;
+}
+.oks-admin .oks-sty-newname {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+.oks-admin .oks-sty-newname > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+/* Saved style menu (step 332, board builder-saved-styles.html). */
+.oks-admin .oks-sty-glyph {
+  flex: none;
+}
+.oks-admin .oks-sty-pickval {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-sty-pickval .oks-sty-glyph {
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-sty-pickval > span {
+  color: var(--oks-color-fg-muted);
+}
+.oks-sty-opt {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.oks-sty-opt > .oks-sty-glyph:last-child {
+  margin-inline-start: auto;
+  color: var(--oks-color-primary);
+}
+.oks-sty-opt.is-new {
+  gap: 10px;
+  color: var(--oks-color-primary);
+}
+.oks-sty-opt.is-new b {
+  font-weight: 500;
+}
+.oks-sty-swatch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--oks-sty-swatch, var(--oks-color-bg));
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 6px;
+  background: var(--oks-color-bg);
+}
+.oks-sty-swatch.is-none {
+  border: 0;
+  background: transparent;
+  color: var(--oks-color-fg-muted);
+}
+.oks-sty-optmain {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.oks-sty-optmain b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-sty-optmain small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-sty-opthead {
+  color: var(--oks-color-fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.oks-admin .oks-lay-scroll p.oks-sty-savednote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.oks-admin .oks-sty-savednote > .oks-sty-glyph {
+  margin-block-start: 1px;
+}
+/* Five tabs (Colours, Text, Spacing, Buttons, Saved) fit the 320 px panel. */
+.oks-admin .oks-ss-tab {
+  padding-inline: 6px;
+}
+.oks-admin .oks-ss-tablist {
+  gap: 0;
+}
+/* Swatches and list rows are oks-ui buttons drawn as the boards draw them: the button's label holds the parts. */
+.oks-admin .oksButton.oks-sty-swatch,
+.oks-admin .oksButton.oks-ss-row {
+  min-inline-size: 0;
+  min-block-size: 0;
+  font-weight: inherit;
+  line-height: inherit;
+  white-space: normal;
+  transform: none;
+}
+.oks-admin .oksButton.oks-ss-row {
+  block-size: auto;
+  justify-content: flex-start;
+}
+.oks-admin .oksButton.oks-ss-row > .oksButtonLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+}
+.oks-admin .oksButton.oks-sty-swatch > .oksButtonLabel {
+  display: grid;
+  place-items: center;
 }

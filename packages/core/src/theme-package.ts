@@ -4,6 +4,7 @@
 // refused, the checked theme.
 import { checkBlocks, type Block } from "@oks-page/content-safety";
 import { checkThemeCss, describeCssProblems, THEME_CSS_MAX_BYTES } from "./css-check.js";
+import { checkSiteStyleDefaults, type SiteStyles } from "@oks-page/content-safety";
 import { readTarGz } from "./tar.js";
 import { FONT_CHOICES, checkTokens, isLibraryFont, parseHex, type ThemeTokens } from "./theme.js";
 
@@ -149,6 +150,8 @@ export interface CheckedTheme {
   options: string[];
   /** Named sets of option values the owner can start from. */
   presets: ThemePreset[];
+  /** The site styles the theme starts from (step 332), or null: the built-in ones. */
+  siteStyles: SiteStyles | null;
   /** Sample pages the owner may add as drafts when using the theme. */
   starter: ThemeLayout[];
   /** The checked CSS, without comments (empty when the theme has none). */
@@ -344,6 +347,14 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
       }
   }
 
+  // The theme's starting site styles (step 332): colours, text styles and spacing sizes the owner may change.
+  let siteStyles: SiteStyles | null = null;
+  if (manifest["siteStyles"] !== undefined) {
+    const checked = checkSiteStyleDefaults(manifest["siteStyles"]);
+    if (!checked.ok) for (const error of checked.errors) refuse(error);
+    else siteStyles = checked.styles;
+  }
+
   const presets: ThemePreset[] = [];
   if (manifest["presets"] !== undefined) {
     if (!Array.isArray(manifest["presets"]) || manifest["presets"].length > MAX_PRESETS)
@@ -440,6 +451,7 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
     "options",
     "presets",
     "fonts",
+    "siteStyles",
   ]);
   for (const k of Object.keys(manifest))
     if (!known.has(k)) warn(`theme.json: "${k}" is not used by this version.`);
@@ -582,6 +594,7 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
       fonts,
       options,
       presets,
+      siteStyles,
       starter,
       css,
       templates,

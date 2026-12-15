@@ -164,7 +164,9 @@ describe("generated CSS (PB-13, PB-14, PB-16)", () => {
   test("base rules have no media query; larger sizes use min-width, ascending; never max-width", () => {
     const css = generateCss([a, { tablet: { gap: "4px" }, base: { gap: "2px" } }]);
     const rules = css.split("\n");
-    expect(rules[0]).toMatch(/^\.oks-s-[0-9a-f]{10}\{color:#fff;gap:8px\}$/);
+    expect(rules[0]).toMatch(
+      /^(\.oks-s-[0-9a-f]{10}){4}\{color:#fff!important;gap:8px!important\}$/,
+    );
     expect(css).toContain("@media (min-width:768px){");
     expect(css).toContain("@media (min-width:1025px){");
     expect(css).not.toContain("max-width");

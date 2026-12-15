@@ -814,6 +814,14 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET, PUT } from ${from("api-settings-theme")};\n`,
     },
     {
+      path: "app/api/admin/settings/site-styles/route.ts",
+      content: `export { GET, PUT } from ${from("api-site-styles")};\n`,
+    },
+    {
+      path: "app/api/admin/settings/saved-styles/route.ts",
+      content: `export { GET, PUT } from ${from("api-saved-styles")};\n`,
+    },
+    {
       path: "app/admin/settings/themes/page.tsx",
       content: `export { default, metadata } from ${from("settings-themes-page")};\n`,
     },
