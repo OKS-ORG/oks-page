@@ -1590,6 +1590,12 @@
 .oks-admin .oks-lay-quick .oks-lay-icon {
   stroke-width: 2.4;
 }
+.oks-admin .oks-lay-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: grabbing;
+}
 .oks-admin .oks-lay-drop {
   position: absolute;
   z-index: 3;
@@ -1608,16 +1614,11 @@
   background: var(--oks-color-primary-soft);
   opacity: 0.6;
 }
-/* The menu opens above everything, outside the screen's own box. */
-.oks-lay-menu {
-  min-width: 288px;
-}
-.oks-lay-menu [role="menuitem"] {
+/* The block's More menu: each line is wide enough for its words and its shortcut. */
+.oks-lay-mi {
+  box-sizing: border-box;
+  min-width: 272px;
   gap: 16px;
-}
-.oks-lay-menu kbd {
-  flex: none;
-  white-space: nowrap;
 }
 .oks-admin .oks-lay-danger,
 .oks-lay-danger {

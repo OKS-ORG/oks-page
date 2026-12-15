@@ -10642,8 +10642,12 @@ describe.skipIf(!findBrowser())(
       const to = (await preview.getByText("Alpha").boundingBox())!;
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
-      await page.mouse.move(to.x + 20, to.y + 3, { steps: 8 });
-      await page.locator(".oks-lay-drop[data-where='before']").waitFor();
+      // Over the upper part of Alpha: the blue line shows it goes before Alpha.
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.2, { steps: 4 });
+      await expect
+        .poll(() => page.locator(".oks-lay-drop").getAttribute("data-where"))
+        .toBe("before");
       await page.mouse.up();
       await expect
         .poll(async () => (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim()))

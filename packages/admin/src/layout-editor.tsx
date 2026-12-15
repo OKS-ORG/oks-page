@@ -323,6 +323,9 @@ const typedWords = (el: Element): string => {
   copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
   return copy.textContent ?? "";
 };
+/** Each line of the block's menu is wide enough for its words and shortcut (oks-ui 1.7.0 passes no class to the
+ * menu's box, so the lines set its width). */
+const MENU_ITEM = { base: "oks-lay-mi" };
 /** Blocks that hold others: a drop in their middle puts the block inside. */
 const HOLDS = new Set([
   "section",
@@ -978,27 +981,30 @@ export function LayoutEditor(props: LayoutEditorProps) {
       height: r.height * zoom,
     };
   };
+  // While a block is dragged a clear cover lies over the canvas, so the pointer stays with the builder (never with the
+  // page inside the frame) wherever it goes.
+  const [dragging, setDragging] = useState(false);
   const dragOnPage = (event: React.PointerEvent<HTMLElement>) => {
     if (!selected || event.button !== 0) return;
     event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
     const moving = selected;
     let last: ReturnType<typeof dropUnder> = null;
+    setDragging(true);
     const onMove = (e: PointerEvent) => {
       last = dropUnder(e.clientX, e.clientY);
       setPageDrop(last);
     };
     const onUp = () => {
-      handle.removeEventListener("pointermove", onMove);
-      handle.removeEventListener("pointerup", onUp);
-      handle.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      setDragging(false);
       setPageDrop(null);
       if (last) moveTo(moving, { id: last.id, where: last.where });
     };
-    handle.addEventListener("pointermove", onMove);
-    handle.addEventListener("pointerup", onUp);
-    handle.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   // ---- keys: the menu's shortcuts, also while the page has the focus ----
@@ -1683,11 +1689,9 @@ export function LayoutEditor(props: LayoutEditorProps) {
           <Icon name="more" />
         </Button>
       </DropdownTrigger>
-      <DropdownMenu
-        aria-label={`More for ${labelOf(place.block)}`}
-        classNames={{ base: "oks-lay-menu" }}
-      >
+      <DropdownMenu aria-label={`More for ${labelOf(place.block)}`}>
         <DropdownItem
+          classNames={MENU_ITEM}
           key="edit"
           shortcut="Enter"
           onAction={() => {
@@ -1697,13 +1701,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
         >
           Edit
         </DropdownItem>
-        <DropdownItem key="duplicate" shortcut="Ctrl D" onAction={duplicate}>
+        <DropdownItem classNames={MENU_ITEM} key="duplicate" shortcut="Ctrl D" onAction={duplicate}>
           Duplicate
         </DropdownItem>
-        <DropdownItem key="copy" shortcut="Ctrl C" onAction={copyBlock}>
+        <DropdownItem classNames={MENU_ITEM} key="copy" shortcut="Ctrl C" onAction={copyBlock}>
           Copy
         </DropdownItem>
         <DropdownItem
+          classNames={MENU_ITEM}
           key="paste"
           shortcut="Ctrl V"
           isDisabled={!clipBlock}
@@ -1712,10 +1717,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
         >
           Paste below
         </DropdownItem>
-        <DropdownItem key="copy-style" shortcut="Ctrl Alt C" onAction={copyStyle}>
+        <DropdownItem
+          classNames={MENU_ITEM}
+          key="copy-style"
+          shortcut="Ctrl Alt C"
+          onAction={copyStyle}
+        >
           Copy style
         </DropdownItem>
         <DropdownItem
+          classNames={MENU_ITEM}
           key="paste-style"
           shortcut="Ctrl Alt V"
           isDisabled={!clipStyle}
@@ -1725,6 +1736,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
           Paste style
         </DropdownItem>
         <DropdownItem
+          classNames={MENU_ITEM}
           key="reset-style"
           isDisabled={Object.keys(ownStyle(place.block)).length === 0}
           onAction={() => setStyle({})}
@@ -1733,27 +1745,36 @@ export function LayoutEditor(props: LayoutEditorProps) {
           Reset style
         </DropdownItem>
         {sections.length > 0 ? (
-          <DropdownItem key="move-to" textValue="Move to">
+          <DropdownItem classNames={MENU_ITEM} key="move-to" textValue="Move to">
             Move to
             <DropdownMenu aria-label="Move it into a section">
               {sections.map((sec) => (
-                <DropdownItem key={sec.id} onAction={() => moveInto(sec.id)}>
+                <DropdownItem classNames={MENU_ITEM} key={sec.id} onAction={() => moveInto(sec.id)}>
                   {labelOf(sec)}
                 </DropdownItem>
               ))}
             </DropdownMenu>
           </DropdownItem>
         ) : null}
-        <DropdownItem key="hide-phone" onAction={() => setHidden(phone, !hiddenOnPhone)}>
+        <DropdownItem
+          classNames={MENU_ITEM}
+          key="hide-phone"
+          onAction={() => setHidden(phone, !hiddenOnPhone)}
+        >
           {hiddenOnPhone ? "Show on phone" : "Hide on phone"}
         </DropdownItem>
-        <DropdownItem key="structure" onAction={() => setStructure("open")} showDivider>
+        <DropdownItem
+          classNames={MENU_ITEM}
+          key="structure"
+          onAction={() => setStructure("open")}
+          showDivider
+        >
           Show in Structure
         </DropdownItem>
         <DropdownItem
           key="delete"
           shortcut="Del"
-          classNames={{ base: "oks-lay-danger" }}
+          classNames={{ base: "oks-lay-mi oks-lay-danger" }}
           onAction={remove}
         >
           Delete
@@ -2141,6 +2162,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
             </span>
           </div>
         ) : null}
+        {dragging ? <div className="oks-lay-shield" aria-hidden="true" /> : null}
         {pageDrop ? (
           <div
             className="oks-lay-drop"
