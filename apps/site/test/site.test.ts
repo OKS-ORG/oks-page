@@ -10645,9 +10645,44 @@ describe.skipIf(!findBrowser())(
       // Over the upper part of Alpha: the blue line shows it goes before Alpha.
       await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
       await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.2, { steps: 4 });
-      await expect
-        .poll(() => page.locator(".oks-lay-drop").getAttribute("data-where"))
-        .toBe("before");
+      const where = async () => {
+        for (let i = 0; i < 40; i += 1) {
+          const now = await page
+            .locator(".oks-lay-drop")
+            .getAttribute("data-where", { timeout: 250 })
+            .catch(() => null);
+          if (now === "before") return now;
+          await page.waitForTimeout(250);
+        }
+        // What the builder sees, to tell why no line showed (a browser that differs from the local one).
+        return JSON.stringify(
+          await page.evaluate(
+            ({ x, y }) => {
+              const view = document.querySelector<HTMLIFrameElement>(
+                'iframe[title="Page preview"]',
+              )!;
+              const r = view.getBoundingClientRect();
+              const zoom = r.width / Math.max(view.offsetWidth, 1);
+              const fx = (x - r.left) / zoom;
+              const fy = (y - r.top) / zoom;
+              const hit = view.contentDocument?.elementFromPoint(fx, fy);
+              return {
+                frame: [r.left, r.top, r.width, r.height, view.offsetWidth, view.offsetHeight],
+                zoom,
+                at: [fx, fy],
+                hit: hit
+                  ? `${hit.tagName} ${hit.closest("[data-oks-id]")?.textContent?.slice(0, 20)}`
+                  : null,
+                shield: !!document.querySelector(".oks-lay-shield"),
+                drop: document.querySelector(".oks-lay-drop")?.getAttribute("data-where") ?? null,
+                top: document.elementFromPoint(x, y)?.className ?? null,
+              };
+            },
+            { x: to.x + to.width / 2, y: to.y + to.height * 0.2 },
+          ),
+        );
+      };
+      expect(await where()).toBe("before");
       await page.mouse.up();
       await expect
         .poll(async () => (await blocks.getByRole("button").allInnerTexts()).map((t) => t.trim()))
