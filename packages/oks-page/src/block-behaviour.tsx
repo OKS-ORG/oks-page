@@ -462,6 +462,167 @@ export function enhanceStickyHeaders(root: ParentNode): void {
   mark();
 }
 
+// Popups (Site parts › Popups, step 338). Each one comes hidden with when it opens (after some seconds, half way down
+// the page, when the mouse leaves the top of the page on a computer, or only from a link to #popup-<name>), how often
+// (once, once a day, every visit), its first and last day and whether it shows on phones. Visitors close it with ×,
+// Esc, a click outside or a link to #close inside it; the focus goes into the box and back afterwards.
+const POPUP_SEEN = "oks-popup:";
+let openPopup: { pop: HTMLElement; back: Element | null } | null = null;
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const store = (kind: "localStorage" | "sessionStorage"): Storage | null => {
+  try {
+    return window[kind];
+  } catch {
+    return null;
+  }
+};
+/** Whether the visitor has already seen it as often as it may show. */
+function popupSeen(pop: HTMLElement): boolean {
+  const name = POPUP_SEEN + (pop.dataset["oksPopup"] ?? "");
+  const often = pop.dataset["often"];
+  if (often === "visit") {
+    const visit = store("sessionStorage");
+    return visit ? visit.getItem(name) !== null : false;
+  }
+  const at = Number(store("localStorage")?.getItem(name) ?? "");
+  if (!at) return false;
+  return often === "day" ? Date.now() - at < 86_400_000 : true;
+}
+function markPopupSeen(pop: HTMLElement): void {
+  const name = POPUP_SEEN + (pop.dataset["oksPopup"] ?? "");
+  try {
+    store("sessionStorage")?.setItem(name, "1");
+    store("localStorage")?.setItem(name, String(Date.now()));
+  } catch {
+    // A full or blocked store: it may show again, which is all right.
+  }
+}
+const popupDue = (pop: HTMLElement) => {
+  const day = today();
+  const { from, to } = pop.dataset;
+  return (!from || day >= from) && (!to || day <= to);
+};
+const isPhone = () => window.matchMedia("(max-width: 640px)").matches;
+const focusables = (box: HTMLElement) =>
+  [
+    ...box.querySelectorAll<HTMLElement>(
+      'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+export function showPopup(pop: HTMLElement): void {
+  // One at a time; one left behind by a page that moved away no longer counts.
+  if (openPopup?.pop.isConnected) return;
+  openPopup = { pop, back: document.activeElement };
+  pop.hidden = false;
+  pop.setAttribute("data-open", "");
+  // On a phone it is a bar at the bottom and the page stays usable.
+  pop.setAttribute("aria-modal", isPhone() ? "false" : "true");
+  pop.querySelector<HTMLElement>(".oks-popup-box")?.focus();
+}
+export function closePopup(): void {
+  if (!openPopup) return;
+  const { pop, back } = openPopup;
+  openPopup = null;
+  pop.hidden = true;
+  pop.removeAttribute("data-open");
+  if (back instanceof HTMLElement) back.focus();
+}
+function popupKeys(event: KeyboardEvent): void {
+  if (!openPopup?.pop.isConnected) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closePopup();
+    return;
+  }
+  if (event.key !== "Tab" || openPopup.pop.getAttribute("aria-modal") !== "true") return;
+  // Keep the keyboard inside the box while it covers the page.
+  const box = openPopup.pop.querySelector<HTMLElement>(".oks-popup-box");
+  if (!box) return;
+  const all = focusables(box);
+  if (all.length === 0) return;
+  const first = all[0]!;
+  const last = all[all.length - 1]!;
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === box)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+function popupClicks(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  if (openPopup?.pop.isConnected) {
+    const { pop } = openPopup;
+    if (target === pop || target.closest(".oks-popup-close")) {
+      closePopup();
+      return;
+    }
+    const link = target.closest("a[href]");
+    if (link && pop.contains(link)) {
+      // "No thanks" closes it; any other link closes it too and goes on (the website moves without a page load).
+      if (link.getAttribute("href") === "#close") event.preventDefault();
+      closePopup();
+    }
+    return;
+  }
+  const link = target.closest("a[href^='#popup-']");
+  if (!link) return;
+  const pop = document.querySelector<HTMLElement>(
+    `.oks-popup[data-oks-popup="${CSS.escape(link.getAttribute("href")!.slice(1))}"]`,
+  );
+  if (!pop || !popupDue(pop) || (isPhone() && pop.dataset["phone"] === "no")) return;
+  event.preventDefault();
+  showPopup(pop);
+}
+let popupsListening = false;
+
+export function enhancePopups(root: ParentNode): void {
+  const pops = [...root.querySelectorAll<HTMLElement>(".oks-popup:not([data-popup-ready])")];
+  if (pops.length === 0) return;
+  if (!popupsListening) {
+    popupsListening = true;
+    document.addEventListener("keydown", popupKeys);
+    document.addEventListener("click", popupClicks);
+  }
+  for (const pop of pops) {
+    pop.setAttribute("data-popup-ready", "");
+    const how = pop.dataset["open"];
+    if (how === "click" || !popupDue(pop) || popupSeen(pop)) continue;
+    if (isPhone() && pop.dataset["phone"] === "no") continue;
+    const open = () => {
+      if (openPopup?.pop.isConnected || !pop.isConnected || popupSeen(pop)) return false;
+      markPopupSeen(pop);
+      showPopup(pop);
+      return true;
+    };
+    if (how === "scroll") {
+      const check = () => {
+        const room = document.documentElement.scrollHeight - window.innerHeight;
+        if (room > 0 && window.scrollY / room >= 0.5 && open())
+          window.removeEventListener("scroll", check);
+      };
+      window.addEventListener("scroll", check, { passive: true });
+    } else if (how === "leave") {
+      // Computers only: a phone has no mouse to leave with.
+      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) continue;
+      const leave = (event: MouseEvent) => {
+        if (event.relatedTarget === null && event.clientY <= 0 && open())
+          document.removeEventListener("mouseout", leave);
+      };
+      document.addEventListener("mouseout", leave);
+    } else {
+      const seconds = Number(pop.dataset["seconds"]) || 8;
+      window.setTimeout(open, seconds * 1000);
+    }
+  }
+}
+
 export function enhanceBlocks(root: ParentNode = document): void {
   // The click that loads a video is handled for the whole page; the mark only says the page has started.
   root
@@ -476,6 +637,7 @@ export function enhanceBlocks(root: ParentNode = document): void {
   enhanceCounters(root);
   enhanceMotion(root);
   enhanceStickyHeaders(root);
+  enhancePopups(root);
 }
 
 /** Put once in the public frame: it adds the behaviour to what is on the page now and to pages that arrive later. */

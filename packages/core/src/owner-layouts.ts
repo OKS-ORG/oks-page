@@ -33,6 +33,55 @@ const blank = (): Block[] => [
   { id: "content", type: "post-content", props: {}, content: null, children: [] },
 ];
 
+const words = (text: string) => [{ type: "text", text, styles: {} }];
+/** What a new popup starts with (step 338): a heading, a line, a button and a "No thanks" link that closes it. */
+const popupStart = (): Block[] => [
+  {
+    id: "popup",
+    type: "section",
+    props: {},
+    content: null,
+    children: [
+      {
+        id: "popup-title",
+        type: "heading",
+        props: { level: 2 },
+        content: words("A short title"),
+        children: [],
+      },
+      {
+        id: "popup-line",
+        type: "paragraph",
+        props: {},
+        content: words("One or two lines about what you offer."),
+        children: [],
+      },
+      {
+        id: "popup-buttons",
+        type: "buttonGroup",
+        props: {},
+        content: null,
+        children: [
+          {
+            id: "popup-button",
+            type: "button",
+            props: { text: "Find out more", href: "/", variant: "solid" },
+            content: null,
+            children: [],
+          },
+        ],
+      },
+      {
+        id: "popup-no",
+        type: "paragraph",
+        props: {},
+        content: [{ type: "link", text: "No thanks", href: "#close" }],
+        children: [],
+      },
+    ],
+  },
+];
+
 /** "Landing page!" → "landing-page" (at most 50 characters, never empty). */
 function slugOf(name: string): string {
   const slug = name
@@ -95,14 +144,15 @@ export async function createOwnerLayout(
   if (!theme.ok) return theme;
   const rows = await overridesOf(runner, themeId);
   // A variant of a part ("Header · on the photo", step 337): a copy of the part, shown where its rules say.
-  if (typeof input.for === "string" && input.for.startsWith("part:"))
+  // A popup (step 338) is made the same way: a part named "popup-…" that opens where its rules say.
+  if (input.for === "popup" || (typeof input.for === "string" && input.for.startsWith("part:")))
     return createPartVariant(
       runner,
       actor,
       themeId,
       theme.version,
       rows,
-      input.for.slice(5),
+      input.for === "popup" ? "popup" : input.for.slice(5),
       input.name,
       now,
     );
@@ -204,11 +254,16 @@ async function createPartVariant(
 ): Promise<ThemeActionResult<{ layout: LayoutInfo }>> {
   const from = `parts/${base}`;
   const row = rows.get(from);
-  const start = row?.draft ?? row?.published ?? themeLayoutOf(version, from)?.blocks ?? null;
+  const start =
+    base === "popup"
+      ? popupStart()
+      : (row?.draft ?? row?.published ?? themeLayoutOf(version, from)?.blocks ?? null);
   if (!TYPE.test(base) || !start) return invalid("Choose a part to start from.");
   const title = typeof rawName === "string" ? rawName.replace(/\s+/g, " ").trim() : "";
   if (!title || title.length > LAYOUT_NAME_MAX)
-    return invalid(`Give the part a name of 1 to ${LAYOUT_NAME_MAX} characters.`);
+    return invalid(
+      `Give the ${base === "popup" ? "popup" : "part"} a name of 1 to ${LAYOUT_NAME_MAX} characters.`,
+    );
   const taken = (name: string) =>
     rows.has(`parts/${name}`) || version.parts.some((p) => p.name === name);
   const stem = `${base}-${slugOf(title)}`.slice(0, 60).replace(/-+$/g, "");

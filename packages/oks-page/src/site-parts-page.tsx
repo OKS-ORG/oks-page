@@ -30,6 +30,7 @@ export const metadata: Metadata = { title: "Site parts", robots: { index: false 
 /** Where a layout shows by its name, before any rule. */
 function usualWords(key: string, typeLabels: Map<string, string>): string {
   const name = key.slice(key.indexOf("/") + 1);
+  if (key.startsWith("parts/popup-")) return "Not shown yet: add a rule";
   if (key.startsWith("parts/")) return "Whole site";
   if (name === "single" || name === "single-post") return "All posts";
   if (name.startsWith("single-")) return `All ${typeLabels.get(name.slice(7)) ?? name.slice(7)}`;
@@ -103,6 +104,7 @@ export default async function SitePartsPage({
   const order = (r: PartRow) => {
     const n = r.key.slice(r.key.indexOf("/") + 1);
     const family = r.replaces ?? n;
+    if (n.startsWith("popup-")) return 50;
     if (r.key.startsWith("parts/"))
       return (family.includes("footer") ? 20 : 0) + (r.replaces ? 1 : 0);
     if (n === "single" || n.startsWith("single-")) return 30;

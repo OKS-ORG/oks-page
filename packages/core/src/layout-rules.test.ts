@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   checkPlace,
+  checkPopup,
   checkRules,
   partsFor,
   planLayout,
+  popupsFor,
   ruledCandidates,
   ruleScore,
   rulesNeedFacts,
@@ -156,5 +158,73 @@ describe("where a layout shows", () => {
         "templates/single": { show: [{ kind: "posts" }], except: [{ kind: "tag", value: "x" }] },
       }),
     ).toBe(true);
+  });
+
+  test("a popup's settings are cleaned, and a new one starts off", () => {
+    expect(checkPopup({})).toEqual({
+      on: false,
+      open: "time",
+      seconds: 8,
+      often: "once",
+      phone: true,
+    });
+    expect(
+      checkPopup({
+        on: true,
+        open: "leave",
+        seconds: 7,
+        often: "day",
+        phone: false,
+        from: "2026-12-01",
+        to: "2026-11-30",
+      }),
+    ).toEqual({
+      on: true,
+      open: "leave",
+      seconds: 8,
+      often: "day",
+      phone: false,
+      from: "2026-12-01",
+    });
+    expect(checkPopup({ open: "shake", often: "always", from: "1 Dec" })).toEqual(checkPopup({}));
+    expect(checkPlace({ show: [], except: [], popup: { on: true } }).popup?.on).toBe(true);
+  });
+
+  test("a popup opens only where it is on and its rules fit, after the page's own blocks", () => {
+    const withPopup = (rules: LayoutRules): ThemeLayouts => {
+      const all = layouts(rules);
+      return { ...all, parts: { ...all.parts, "popup-christmas": html("christmas") } };
+    };
+    const on = { on: true, open: "time" as const, seconds: 3, often: "once" as const, phone: true };
+    const rules: LayoutRules = {
+      "parts/popup-christmas": {
+        show: [{ kind: "posts" }],
+        except: [],
+        popup: { ...on, to: "2026-12-23" },
+      },
+    };
+    const drawn = planLayout(withPopup(rules), post)!;
+    expect(drawn.layout.slice(0, -1)).toEqual(html("blog post"));
+    expect(drawn.layout.at(-1)).toEqual({
+      kind: "site",
+      type: "popup",
+      props: {
+        name: "popup-christmas",
+        open: "time",
+        seconds: 3,
+        often: "once",
+        phone: true,
+        to: "2026-12-23",
+      },
+      children: html("christmas"),
+    });
+    // Off, without rules, or where the rules do not fit: nothing.
+    const off: LayoutRules = {
+      "parts/popup-christmas": { ...rules["parts/popup-christmas"]!, popup: { ...on, on: false } },
+    };
+    expect(popupsFor(withPopup(off), post, {})).toEqual([]);
+    const nowhere: LayoutRules = { "parts/popup-christmas": { show: [], except: [], popup: on } };
+    expect(popupsFor(withPopup(nowhere), post, {})).toEqual([]);
+    expect(popupsFor(withPopup(rules), { kind: "search" }, {})).toEqual([]);
   });
 });

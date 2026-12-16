@@ -5,6 +5,7 @@ import {
   createOwnerLayout,
   listLayouts,
   loadThemeVersion,
+  POPUP_START,
   publishLayouts,
   saveLayoutPlace,
   typesWithoutLayout,
@@ -61,6 +62,20 @@ export async function POST(request: Request, context: Context) {
           show: [],
           except: [],
           replaces: input.for.slice(5),
+        },
+      );
+    // A popup starts off and shows nowhere until the owner turns it on and says where.
+    if (input.for === "popup")
+      await saveLayoutPlace(
+        getRunner(),
+        await actorOf(member),
+        member.siteId,
+        id,
+        made.layout.key,
+        {
+          show: [],
+          except: [],
+          popup: POPUP_START,
         },
       );
     // A layout for a content type is used by its entries at once.

@@ -3431,7 +3431,7 @@
 }
 .oks-sp-head small,
 .oks-sp-intro {
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
   font-size: 13px;
   line-height: 1.45;
 }
@@ -3440,7 +3440,7 @@
 }
 .oks-sp-side h3 {
   margin: 14px 2px 6px;
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -3479,7 +3479,7 @@
   border: 1px solid var(--oks-color-border, #e5e7eb);
   border-radius: 8px;
   background: var(--oks-color-surface, #fff);
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
 }
 .oks-sp-row[data-editing] .oks-sp-icon {
   color: var(--oks-color-primary, #2563eb);
@@ -3501,7 +3501,7 @@
 }
 .oks-sp-words small {
   overflow: hidden;
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3523,7 +3523,7 @@
   padding: 12px 14px;
   border-radius: 10px;
   background: var(--oks-color-surface-muted, #f3f4f6);
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -3577,7 +3577,7 @@
 .oks-sp-usual,
 .oks-sp-note {
   margin: 8px 0;
-  color: var(--oks-color-foreground-muted, #6b7280);
+  color: var(--oks-color-fg-muted, #6b7280);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -3641,4 +3641,43 @@
   .oks-sp .oks-editbar .oks-sp-publish {
     display: none;
   }
+}
+
+/* Site parts › Popups (step 338, board builder-popup): the popup's own settings card and the list's empty line. */
+.oks-sp-popup header {
+  gap: 8px;
+}
+.oks-sp-popup header h2 {
+  flex: 1;
+}
+.oks-sp-popup > .oks-sp-group:first-of-type {
+  margin-top: 12px;
+}
+.oks-sp-note code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--oks-color-surface-muted, #f3f4f6);
+  font-size: 12px;
+}
+.oks-sp-note button {
+  display: flex;
+  margin-top: 8px;
+}
+.oks-sp-phone {
+  margin-top: 16px;
+}
+.oks-sp-info {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oks-color-surface-muted, #f3f4f6);
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-sp-none {
+  margin: 0 0 8px;
+  padding: 0 10px;
+  color: var(--oks-color-fg-muted, #6b7280);
+  font-size: 12.5px;
 }

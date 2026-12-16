@@ -4,6 +4,8 @@
 // specific one wins: chosen pages beat a category or tag, which beat a writer, which beats a kind, which beats the whole
 // site. A page's own chosen layout still wins over every rule. A part (a header, a footer) may be a variant of another
 // ("Header · on the photo" replaces "header" where its rules match), and a header may stick to the top of the screen.
+// A popup (step 338, board builder-popup) is a part named "popup-…" that opens over the pages its rules fit; when,
+// how often, between which dates and whether on phones is kept with its rules.
 // The rules of a theme's layouts are kept in the site setting `layout-rules:<themeId>`, so a theme update never touches
 // them and they come back with the theme. The list of rule kinds is open: more kinds can be added here later.
 import type { SqlRunner } from "@oks-page/db";
@@ -39,7 +41,65 @@ export interface LayoutPlace {
   options?: { sticky?: boolean; shrink?: boolean };
   /** For a page layout: listed in the New page window as a template. */
   offer?: boolean;
+  /** For a popup (a part named "popup-…"): when, how often and where it opens. */
+  popup?: PopupSettings;
 }
+
+/** When a popup opens. The list is open: more ways can be added here later. */
+export const POPUP_OPENS = ["time", "scroll", "leave", "click"] as const;
+export type PopupOpen = (typeof POPUP_OPENS)[number];
+export const POPUP_SECONDS = [3, 8, 15, 30] as const;
+export const POPUP_OFTEN = ["once", "day", "visit"] as const;
+export type PopupOften = (typeof POPUP_OFTEN)[number];
+
+export interface PopupSettings {
+  /** Off: never shown, whatever the rules say. */
+  on: boolean;
+  /** After some time, after scrolling half way down, when the mouse leaves the page (computers), or from a link. */
+  open: PopupOpen;
+  seconds: number;
+  /** Once for each visitor, at most once a day, or on every visit. */
+  often: PopupOften;
+  /** First and last day (YYYY-MM-DD, the visitor's own calendar), both included. */
+  from?: string;
+  to?: string;
+  /** Shown on phones too, as a bar at the bottom. */
+  phone: boolean;
+}
+
+/** A new popup: off, after 8 seconds, once, on phones too. */
+export const POPUP_START: PopupSettings = {
+  on: false,
+  open: "time",
+  seconds: 8,
+  often: "once",
+  phone: true,
+};
+
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** A popup's settings, cleaned; anything unknown falls back to the start values. */
+export function checkPopup(raw: unknown): PopupSettings {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const open = POPUP_OPENS.find((o) => o === r["open"]) ?? POPUP_START.open;
+  const seconds = POPUP_SECONDS.find((n) => n === r["seconds"]) ?? POPUP_START.seconds;
+  const often = POPUP_OFTEN.find((o) => o === r["often"]) ?? POPUP_START.often;
+  const out: PopupSettings = {
+    on: r["on"] === true,
+    open,
+    seconds,
+    often,
+    phone: r["phone"] !== false,
+  };
+  const from = typeof r["from"] === "string" && DAY.test(r["from"]) ? r["from"] : undefined;
+  const to = typeof r["to"] === "string" && DAY.test(r["to"]) ? r["to"] : undefined;
+  if (from) out.from = from;
+  if (to && (!from || to >= from)) out.to = to;
+  return out;
+}
+
+/** A popup's own name: "popup-christmas-orders". */
+export const isPopupName = (name: string) => name.startsWith("popup-");
 
 /** The rules of a theme's layouts, by layout key ("templates/single", "parts/header-photo"). */
 export type LayoutRules = Record<string, LayoutPlace>;
@@ -98,6 +158,7 @@ export function checkPlace(raw: unknown): LayoutPlace {
     if (sticky) place.options = shrink ? { sticky, shrink } : { sticky };
   }
   if (typeof r["offer"] === "boolean") place.offer = r["offer"];
+  if (r["popup"] && typeof r["popup"] === "object") place.popup = checkPopup(r["popup"]);
   return place;
 }
 
@@ -201,6 +262,7 @@ export function partsFor(
       : nodes;
   };
   for (const base of Object.keys(layouts.parts)) {
+    if (isPopupName(base)) continue;
     if (rules[`parts/${base}`]?.replaces) continue;
     let pick: string | null = null;
     let best = 0;
@@ -239,7 +301,47 @@ export function planLayout(
     ...facts,
   };
   const layout = pickLayout(layouts, ruledCandidates(layouts, page, facts));
-  return layout ? { layout, parts: partsFor(layouts, page, facts) } : null;
+  return layout
+    ? {
+        layout: [...layout, ...popupsFor(layouts, page, facts)],
+        parts: partsFor(layouts, page, facts),
+      }
+    : null;
+}
+
+/**
+ * The popups that may open on a page: each popup that is on and whose rules fit, as a "popup" block holding its own
+ * blocks. A popup without rules shows nowhere. The dates and how often are left to the visitor's browser, so a page
+ * kept in the cache stays right.
+ */
+export function popupsFor(
+  layouts: ThemeLayouts & { rules?: LayoutRules },
+  page: PageKind,
+  facts: PageFacts,
+): DrawNode[] {
+  const rules = layouts.rules ?? {};
+  const out: DrawNode[] = [];
+  for (const name of Object.keys(layouts.parts).sort()) {
+    if (!isPopupName(name)) continue;
+    const place = rules[`parts/${name}`];
+    if (!place?.popup?.on || (ruleScore(place, page, facts) ?? 0) <= 0) continue;
+    const p = place.popup;
+    out.push({
+      kind: "site",
+      type: "popup",
+      props: {
+        name,
+        open: p.open,
+        seconds: p.seconds,
+        often: p.often,
+        phone: p.phone,
+        ...(p.from ? { from: p.from } : {}),
+        ...(p.to ? { to: p.to } : {}),
+      },
+      children: layouts.parts[name]!,
+    });
+  }
+  return out;
 }
 
 /** True when any rule needs the page's categories, tags or writer (so they are read only when needed). */
@@ -310,13 +412,16 @@ export async function saveLayoutPlace(
   const place = checkPlace(raw);
   if (key.startsWith("templates/")) delete place.options;
   if (key.startsWith("parts/")) delete place.offer;
+  if (!key.startsWith("parts/popup-")) delete place.popup;
+  else delete place.options;
   if (place.replaces && (!key.startsWith("parts/") || place.replaces === key.slice(6)))
     delete place.replaces;
   if (
     place.show.length + place.except.length === 0 &&
     !place.replaces &&
     !place.options &&
-    !place.offer
+    !place.offer &&
+    !place.popup
   )
     delete rules[key];
   else rules[key] = place;

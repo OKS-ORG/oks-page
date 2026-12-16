@@ -40,6 +40,7 @@ export const EDITOR_ICONS = {
   page: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   header: "M4 5h16v14H4zM4 9h16",
   footer: "M4 5h16v14H4zM4 15h16",
+  popup: "M3 4h18v16H3zM7 8h10v8H7zM15 9.5l1 1",
   layout: "M4 5h16v14H4zM8 9h8M8 12h8M8 15h5",
   home: "M4 11l8-7 8 7M6 9.5V20h12V9.5",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",

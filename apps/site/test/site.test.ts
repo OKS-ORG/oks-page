@@ -11408,6 +11408,158 @@ describe.skipIf(!findBrowser())(
       }
     });
 
+    test("PB-109: Popups (step 338): a popup made in Site parts opens after some seconds where its rules say, once, closes with Esc, a click outside or No thanks, and opens from a link to it", async () => {
+      const page = await signedIn(owner);
+      // A small theme with a header, a footer and a post layout (the test site uses the built-in design).
+      const block = (id: string, type: string, props: Record<string, unknown> = {}) => ({
+        id,
+        type,
+        props,
+        content: null,
+        children: [],
+      });
+      await page.goto(site.base + "/admin/themes");
+      await openInstall(page);
+      await page.getByLabel("Theme file (.tgz)").setInputFiles({
+        name: "popups-1.0.0.tgz",
+        mimeType: "application/gzip",
+        buffer: tgz({
+          "theme.json": JSON.stringify({ key: "popups", name: "Popups", version: "1.0.0" }),
+          "parts/header.json": JSON.stringify({
+            title: "Header",
+            blocks: [block("h1", "site-title")],
+          }),
+          "parts/footer.json": JSON.stringify({
+            title: "Footer",
+            blocks: [block("f1", "site-title")],
+          }),
+          "templates/index.json": JSON.stringify({
+            title: "Default",
+            blocks: [
+              block("i1", "part", { name: "header" }),
+              block("i2", "post-content"),
+              block("i3", "part", { name: "footer" }),
+            ],
+          }),
+          "templates/single.json": JSON.stringify({
+            title: "Blog post",
+            blocks: [
+              block("s1", "part", { name: "header" }),
+              block("s2", "post-title"),
+              block("s3", "post-content"),
+              block("s4", "part", { name: "footer" }),
+            ],
+          }),
+        }),
+      });
+      await page.getByRole("button", { name: "Upload and check" }).click();
+      await page.getByText("Popups 1.0.0 is installed. It is not in use yet.").waitFor();
+      await useTheme(page, "Popups");
+      await page.getByRole("button", { name: "Yes, switch to Popups" }).click();
+      await page.getByText("Your site uses Popups now.").waitFor();
+      const themeId = (
+        (await call(page, "GET", "/api/admin/themes")).json as {
+          themes: { id: string; name: string }[];
+        }
+      ).themes.find((t) => t.name === "Popups")!.id;
+      const rules = async (key: string) =>
+        (
+          (await (
+            await page.request.fetch(
+              site.base + `/api/admin/themes/${themeId}/layout?key=${encodeURIComponent(key)}`,
+            )
+          ).json()) as {
+            place: {
+              show: unknown[];
+              popup?: { on: boolean; open: string; seconds: number; often: string };
+            } | null;
+          }
+        ).place;
+      const visitor = await (await browser.newContext()).newPage();
+      const key = "parts/popup-christmas-orders";
+      const dialog = visitor.getByRole("dialog", { name: "Christmas orders" });
+      try {
+        await page.goto(site.base + "/admin/site-parts?key=parts/header");
+        await page.getByRole("toolbar", { name: "Layout tools" }).waitFor();
+        const parts = page.getByRole("navigation", { name: "Site parts" });
+        await parts.getByText("None yet. New › A popup makes one.").waitFor();
+
+        // A new popup: it starts with a title, a line, a button and No thanks, and it is off.
+        await parts.getByRole("button", { name: "New", exact: true }).click();
+        const making = page.getByRole("dialog", { name: "New site part" });
+        await making.getByText("A popup", { exact: true }).click();
+        await making.getByRole("textbox", { name: "Name" }).fill("Christmas orders");
+        await making.getByRole("button", { name: "Make it" }).click();
+        await page.getByRole("heading", { name: "Popup · Christmas orders" }).waitFor();
+        const frame = page.frameLocator("iframe").first();
+        await frame.locator('[data-oks-id="popup-title"]').waitFor();
+        await parts.getByRole("button", { name: /^Christmas orders/ }).waitFor();
+        const card = page.getByRole("region", { name: "Popup settings" });
+        await card.getByText("Off", { exact: true }).waitFor();
+
+        // On, after 3 seconds, on the whole site.
+        await card.getByText("Show this popup").click();
+        await card.getByText("3 s", { exact: true }).click();
+        await card.getByRole("button", { name: "Add a rule" }).click();
+        await page.getByRole("menuitem", { name: "Show on…" }).click();
+        await expect
+          .poll(async () => {
+            const p = await rules(key);
+            return `${p?.popup?.on} ${p?.popup?.open} ${p?.popup?.seconds} ${p?.show.length}`;
+          })
+          .toBe("true time 3 1");
+        await card.getByText("On", { exact: true }).waitFor();
+
+        // A visitor: hidden at first, open after 3 seconds with the focus inside, closed with Esc.
+        await expect
+          .poll(async () => (await fetch(site.base + "/")).text())
+          .toContain('data-oks-popup="popup-christmas-orders"');
+        await visitor.goto(site.base + "/");
+        expect(await dialog.isVisible()).toBe(false);
+        await dialog.waitFor({ state: "visible", timeout: 10_000 });
+        expect(
+          await visitor.evaluate(() => document.activeElement?.closest(".oks-popup") !== null),
+        ).toBe(true);
+        await visitor.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        // Once: not again on the next visit to the page.
+        await visitor.reload();
+        await visitor.waitForTimeout(4500);
+        expect(await dialog.isVisible()).toBe(false);
+
+        // From a button: a link to #popup-christmas-orders opens it; No thanks and a click outside close it.
+        await card.getByText("When a button is clicked", { exact: true }).click();
+        await card.getByText("#popup-christmas-orders").waitFor();
+        await expect.poll(async () => (await rules(key))?.popup?.open).toBe("click");
+        await expect
+          .poll(async () => (await fetch(site.base + "/")).text())
+          .toContain('data-open="click"');
+        await visitor.goto(site.base + "/");
+        await visitor.evaluate(() => {
+          const a = document.createElement("a");
+          a.href = "#popup-christmas-orders";
+          a.textContent = "Order a Christmas cake";
+          document.body.prepend(a);
+        });
+        await visitor.getByRole("link", { name: "Order a Christmas cake" }).click();
+        await dialog.waitFor({ state: "visible" });
+        await dialog.getByRole("link", { name: "No thanks" }).click();
+        await dialog.waitFor({ state: "hidden" });
+        await visitor.getByRole("link", { name: "Order a Christmas cake" }).click();
+        await dialog.waitFor({ state: "visible" });
+        await visitor.mouse.click(5, 5);
+        await dialog.waitFor({ state: "hidden" });
+      } finally {
+        await visitor.context().close();
+        await page.goto(site.base + "/admin/themes");
+        await useTheme(page, "The built-in design");
+        await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
+        await page.getByText("Your site uses the built-in design now.").waitFor();
+        await deleteTheme(page, "Popups");
+        await page.getByText("Popups is removed.").waitFor();
+      }
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

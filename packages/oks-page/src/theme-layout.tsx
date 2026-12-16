@@ -13,6 +13,7 @@ import { Fragment, type ReactNode } from "react";
 import { BlockBehaviour } from "./block-behaviour";
 import { ConsentNotice } from "./consent-notice";
 import { HIDE_CSS } from "./hide-css";
+import { POPUP_CSS } from "./popup-css";
 import { STICKY_CSS } from "./sticky-css";
 import type { Look, PictureView, PostSummary } from "./data/types";
 import { PostsList } from "./posts-list";
@@ -140,6 +141,8 @@ export async function ThemedPage({
   let hiding = false;
   // A header kept at the top of the screen (Site parts › Header options).
   let sticking = false;
+  // A popup on the page (Site parts › Popups, step 338).
+  let popping = false;
   const draw = (nodes: DrawNode[], depth: number, stack: string[]): ReactNode[] =>
     nodes.map((node, i) => {
       let drawn = drawNode(node, i, depth, stack);
@@ -295,6 +298,42 @@ export async function ThemedPage({
           </Tag>
         );
       }
+      case "popup": {
+        // Hidden until block-behaviour opens it: when, how often and between which dates come with it as data.
+        const name =
+          typeof props["name"] === "string" && NAME.test(props["name"]) ? props["name"] : null;
+        if (!name || editor) return null;
+        popping = true;
+        const label = name.slice("popup-".length).replace(/-\d+$/, "").replace(/-/g, " ");
+        const word = (key: string) =>
+          typeof props[key] === "string" ? String(props[key]) : undefined;
+        return (
+          <div
+            key={i}
+            className="oks-popup"
+            hidden
+            role="dialog"
+            aria-modal="true"
+            aria-label={label.charAt(0).toUpperCase() + label.slice(1)}
+            data-oks-popup={name}
+            data-open={word("open")}
+            data-seconds={
+              typeof props["seconds"] === "number" ? String(props["seconds"]) : undefined
+            }
+            data-often={word("often")}
+            data-from={word("from")}
+            data-to={word("to")}
+            data-phone={props["phone"] === false ? "no" : "yes"}
+          >
+            <div className="oks-popup-box" tabIndex={-1}>
+              <button type="button" className="oks-popup-close" aria-label="Close">
+                ×
+              </button>
+              {draw(node.children, depth, stack)}
+            </div>
+          </div>
+        );
+      }
       case "part": {
         const name = props["name"];
         if (
@@ -362,6 +401,13 @@ export async function ThemedPage({
           <link rel="stylesheet" href={styleFileUrl(STICKY_CSS)} />
         ) : (
           <style dangerouslySetInnerHTML={{ __html: STICKY_CSS }} />
+        )
+      ) : null}
+      {popping ? (
+        look.styleFiles ? (
+          <link rel="stylesheet" href={styleFileUrl(POPUP_CSS)} />
+        ) : (
+          <style dangerouslySetInnerHTML={{ __html: POPUP_CSS }} />
         )
       ) : null}
       {editor ? null : <BlockBehaviour />}

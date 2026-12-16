@@ -4,16 +4,20 @@
 // Middle: the part or layout drawn by the server in the theme, filled from a real item ("Preview with"); every change is
 // kept as a draft a moment later and the canvas is drawn again in place. A card says where it shows: "Show on" and
 // "Except" rules, header options, the item it is previewed with, and (for a layout pages may choose) whether new pages
-// are offered it. Publish shows all changed parts at once. Opening another part never reloads the page.
+// are offered it. Publish shows all changed parts at once. Opening another part never reloads the page. A popup (step
+// 338, board builder-popup) is drawn over a dimmed page; its card says when it opens, where, how often, between which
+// dates and whether on phones.
 import { Modal } from "@oks-page/admin";
 import {
   Button,
   Chip,
+  DatePickerField,
   Dropdown,
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
   RadioGroupField,
+  SegmentedControl,
   SelectField,
   SwitchField,
   TextField,
@@ -59,7 +63,24 @@ interface Place {
   replaces?: string;
   options?: { sticky?: boolean; shrink?: boolean };
   offer?: boolean;
+  popup?: Popup;
 }
+interface Popup {
+  on: boolean;
+  open: "time" | "scroll" | "leave" | "click";
+  seconds: number;
+  often: "once" | "day" | "visit";
+  from?: string;
+  to?: string;
+  phone: boolean;
+}
+const POPUP_START: Popup = { on: false, open: "time", seconds: 8, often: "once", phone: true };
+const OPEN_WORDS: Record<Popup["open"], string> = {
+  time: "after some time",
+  scroll: "half way down",
+  leave: "when leaving",
+  click: "from a button",
+};
 interface Props {
   themeId: string;
   themeName: string;
@@ -85,6 +106,7 @@ const frameOf = (key: string, item: string) =>
 const nameOf = (key: string) => key.slice(key.indexOf("/") + 1);
 const isFooter = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("footer");
 const isHeader = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("header");
+const isPopup = (key: string) => key.startsWith("parts/popup-");
 
 /** The kind of item a page layout is filled with (as the frame picks it). */
 function itemType(key: string): string {
@@ -200,6 +222,13 @@ export function SitePartsScreen(props: Props) {
   /** "Whole site except Home", "All posts · 48 posts". */
   const lineOf = (r: PartRow) => {
     const p = rules[r.key];
+    if (isPopup(r.key)) {
+      const pop = p?.popup ?? POPUP_START;
+      const where = p && p.show.length > 0 ? p.show.map(labelOf).join(", ") : "not shown yet";
+      return pop.on
+        ? `On · ${pop.open === "time" ? `after ${pop.seconds} s` : OPEN_WORDS[pop.open]} · ${where}`
+        : `Off · ${where}`;
+    }
     if (!p || p.show.length === 0) return r.replaces ? "Not shown yet: add a rule" : r.usual;
     const shown = p.show.map(labelOf).join(", ");
     const except = p.except.length > 0 ? ` except ${p.except.map(labelOf).join(", ")}` : "";
@@ -257,7 +286,152 @@ export function SitePartsScreen(props: Props) {
     </div>
   );
 
-  const card = cardOpen ? (
+  const addRule = (
+    <Dropdown placement="bottom">
+      <DropdownTrigger>
+        <Button variant="bordered" className="oks-sp-add" startContent={<EditorIcon name="plus" />}>
+          Add a rule
+        </Button>
+      </DropdownTrigger>
+      <DropdownMenu
+        aria-label="Add a rule"
+        onAction={(which) => {
+          const list = String(which) === "except" ? "except" : "show";
+          const first = props.ruleChoices.find((c) => c.value !== "site") ?? props.ruleChoices[0]!;
+          const add =
+            list === "show" && place.show.length === 0 ? ruleOf("site") : ruleOf(first.value);
+          void saveRules({ ...place, [list]: [...place[list], add] });
+        }}
+      >
+        <DropdownItem key="show">Show on…</DropdownItem>
+        <DropdownItem key="except">Except…</DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  );
+  const pop = place.popup ?? POPUP_START;
+  const savePopup = (next: Partial<Popup>) => {
+    const merged: Popup = { ...pop, ...next };
+    if (next.from === "") delete merged.from;
+    if (next.to === "") delete merged.to;
+    void saveRules({ ...place, popup: merged });
+  };
+  const link = `#${nameOf(key)}`;
+  const popupCard = (
+    <section className="oks-sp-card oks-sp-popup" aria-label="Popup settings">
+      <header>
+        <h2>Popup</h2>
+        <Chip size="sm" variant="soft" color={pop.on ? "success" : "default"}>
+          {pop.on ? "On" : "Off"}
+        </Chip>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Close Popup settings"
+          onPress={() => setCardOpen(false)}
+        >
+          <EditorIcon name="close" />
+        </Button>
+      </header>
+      <SwitchField
+        label="Show this popup"
+        labelPlacement="left"
+        checked={pop.on}
+        onChange={(on) => savePopup({ on })}
+      />
+      <div className="oks-sp-group">
+        <h3>When it opens</h3>
+        <RadioGroupField
+          aria-label="When it opens"
+          value={pop.open}
+          onChange={(open) => savePopup({ open: open as Popup["open"] })}
+          options={[
+            { value: "time", label: "After some time" },
+            { value: "scroll", label: "After scrolling half way down the page" },
+            { value: "leave", label: "When a visitor is about to leave (computers only)" },
+            { value: "click", label: "When a button is clicked" },
+          ]}
+        />
+        {pop.open === "time" ? (
+          <SegmentedControl
+            aria-label="Seconds after the page opens"
+            fullWidth
+            value={String(pop.seconds)}
+            onChange={(value) => savePopup({ seconds: Number(value) })}
+            options={[3, 8, 15, 30].map((n) => ({ value: String(n), label: `${n} s` }))}
+          />
+        ) : null}
+        {pop.open === "click" ? (
+          <p className="oks-sp-note">
+            Give a button on any page the link <code>{link}</code>. Your other buttons and links to
+            it open the popup too.
+            <Button
+              size="sm"
+              variant="bordered"
+              onPress={() => void navigator.clipboard?.writeText(link)}
+            >
+              Copy the link
+            </Button>
+          </p>
+        ) : null}
+      </div>
+      <div className="oks-sp-group">
+        <h3>Where</h3>
+        {place.show.length === 0 && place.except.length === 0 ? (
+          <p className="oks-sp-usual">Not shown anywhere yet. Add a rule to say where.</p>
+        ) : null}
+        {place.show.map((r, i) => ruleRow("show", r, i))}
+        {place.except.map((r, i) => ruleRow("except", r, i))}
+        {addRule}
+      </div>
+      <div className="oks-sp-group">
+        <h3>How often</h3>
+        <SegmentedControl
+          aria-label="How often"
+          fullWidth
+          value={pop.often}
+          onChange={(often) => savePopup({ often: often as Popup["often"] })}
+          options={[
+            { value: "once", label: "Once" },
+            { value: "day", label: "Once a day" },
+            { value: "visit", label: "Every visit" },
+          ]}
+        />
+      </div>
+      <div className="oks-sp-group">
+        <h3>Dates</h3>
+        <DatePickerField
+          aria-label="Dates"
+          range
+          rangeTrigger="dual"
+          clearable
+          displayFormat="pretty"
+          labels={{ start: "First day", end: "Last day" }}
+          value={{ start: pop.from ?? "", end: pop.to ?? "" }}
+          onChange={(value) => {
+            const range = typeof value === "string" ? { start: value, end: "" } : value;
+            savePopup({ from: range.start.slice(0, 10), to: range.end.slice(0, 10) });
+          }}
+          onClear={() => savePopup({ from: "", to: "" })}
+        />
+      </div>
+      <div className="oks-sp-phone">
+        <SwitchField
+          label="Show on phone"
+          labelPlacement="left"
+          checked={pop.phone}
+          onChange={(phone) => savePopup({ phone })}
+        />
+      </div>
+      <p className="oks-sp-info">
+        Visitors can always close it with ×, Esc or a click outside. On phone it opens as a small
+        bar at the bottom.
+      </p>
+    </section>
+  );
+
+  const card = !cardOpen ? null : isPopup(key) ? (
+    popupCard
+  ) : (
     <section className="oks-sp-card" aria-label="Where it shows">
       <header>
         <h2>Where it shows</h2>
@@ -279,31 +453,7 @@ export function SitePartsScreen(props: Props) {
       ) : null}
       {place.show.map((r, i) => ruleRow("show", r, i))}
       {place.except.map((r, i) => ruleRow("except", r, i))}
-      <Dropdown placement="bottom">
-        <DropdownTrigger>
-          <Button
-            variant="bordered"
-            className="oks-sp-add"
-            startContent={<EditorIcon name="plus" />}
-          >
-            Add a rule
-          </Button>
-        </DropdownTrigger>
-        <DropdownMenu
-          aria-label="Add a rule"
-          onAction={(which) => {
-            const list = String(which) === "except" ? "except" : "show";
-            const first =
-              props.ruleChoices.find((c) => c.value !== "site") ?? props.ruleChoices[0]!;
-            const add =
-              list === "show" && place.show.length === 0 ? ruleOf("site") : ruleOf(first.value);
-            void saveRules({ ...place, [list]: [...place[list], add] });
-          }}
-        >
-          <DropdownItem key="show">Show on…</DropdownItem>
-          <DropdownItem key="except">Except…</DropdownItem>
-        </DropdownMenu>
-      </Dropdown>
+      {addRule}
       {winners.length > 0 ? <p className="oks-sp-note">{winners.join(" ")}</p> : null}
       {key.startsWith("parts/") && isHeader(row) ? (
         <div className="oks-sp-group">
@@ -348,7 +498,7 @@ export function SitePartsScreen(props: Props) {
         </div>
       ) : null}
     </section>
-  ) : null;
+  );
 
   const listRow = (r: PartRow) => {
     const editing = r.key === key;
@@ -365,7 +515,15 @@ export function SitePartsScreen(props: Props) {
           <span className="oks-sp-row-in">
             <span className="oks-sp-icon" aria-hidden="true">
               <EditorIcon
-                name={r.key.startsWith("parts/") ? (isFooter(r) ? "footer" : "header") : "layout"}
+                name={
+                  isPopup(r.key)
+                    ? "popup"
+                    : r.key.startsWith("parts/")
+                      ? isFooter(r)
+                        ? "footer"
+                        : "header"
+                      : "layout"
+                }
               />
             </span>
             <span className="oks-sp-words">
@@ -404,9 +562,15 @@ export function SitePartsScreen(props: Props) {
       </div>
       <p className="oks-sp-intro">Change a part once and every page that uses it changes.</p>
       <h3>Around every page</h3>
-      <ul>{rows.filter((r) => r.key.startsWith("parts/")).map(listRow)}</ul>
+      <ul>{rows.filter((r) => r.key.startsWith("parts/") && !isPopup(r.key)).map(listRow)}</ul>
       <h3>Page layouts</h3>
       <ul>{rows.filter((r) => r.key.startsWith("templates/")).map(listRow)}</ul>
+      <h3>Popups</h3>
+      {rows.some((r) => isPopup(r.key)) ? (
+        <ul>{rows.filter((r) => isPopup(r.key)).map(listRow)}</ul>
+      ) : (
+        <p className="oks-sp-none">None yet. New › A popup makes one.</p>
+      )}
       <p className="oks-sp-theme">
         {`These come from your theme, ${props.themeName}. Your changes stay when the theme updates.`}
       </p>
@@ -422,7 +586,7 @@ export function SitePartsScreen(props: Props) {
         </a>
         <span className="oks-editbar-line" aria-hidden="true" />
         <div className="oks-editbar-doc">
-          <h1>{`Site parts · ${row.title}`}</h1>
+          <h1>{`${isPopup(key) ? "Popup" : "Site parts"} · ${row.title}`}</h1>
           <span className="oks-editbar-saved" data-status={draft ? "draft" : "published"}>
             <span className="oks-editbar-dot" aria-hidden="true" />
             <span className="oks-editbar-state">
@@ -436,7 +600,7 @@ export function SitePartsScreen(props: Props) {
         <div className="oks-editbar-grow" />
         {cardOpen ? null : (
           <Button variant="bordered" className="oks-editbar-more" onPress={() => setCardOpen(true)}>
-            Where it shows
+            {isPopup(key) ? "Popup settings" : "Where it shows"}
           </Button>
         )}
         <Button
@@ -525,16 +689,18 @@ export function SitePartsScreen(props: Props) {
           if (!answer.ok || !answer.body) return answer.message;
           const made = answer.body.layout;
           const base = input.for.startsWith("part:") ? input.for.slice(5) : null;
+          const popup = input.for === "popup";
           setRows((list) => [
             ...list,
             {
               key: made.key,
               title: made.title,
-              usual: base
-                ? "Not shown yet"
-                : input.for === "pages"
-                  ? "Pages that choose it"
-                  : `All ${made.title}`,
+              usual:
+                base || popup
+                  ? "Not shown yet"
+                  : input.for === "pages"
+                    ? "Pages that choose it"
+                    : `All ${made.title}`,
               count: null,
               replaces: base,
               hasDraft: false,
@@ -542,6 +708,11 @@ export function SitePartsScreen(props: Props) {
           ]);
           if (base)
             setRules((all) => ({ ...all, [made.key]: { show: [], except: [], replaces: base } }));
+          if (popup)
+            setRules((all) => ({
+              ...all,
+              [made.key]: { show: [], except: [], popup: POPUP_START },
+            }));
           setMaking(false);
           await open(made.key);
           return "";
@@ -571,6 +742,7 @@ function NewPartWindow({
   const [error, setError] = useState("");
   const options = [
     { value: "pages", label: "A page layout pages can choose (a page template)" },
+    { value: "popup", label: "A popup" },
     ...bases.map((b) => ({
       value: `part:${nameOf(b.key)}`,
       label: `Another ${b.title.toLowerCase()} for some pages`,
@@ -587,7 +759,7 @@ function NewPartWindow({
         }}
       >
         <RadioGroupField label="What is it?" value={what} onChange={setWhat} options={options} />
-        {what.startsWith("pages") || what.startsWith("part:") ? (
+        {what === "pages" || what === "popup" || what.startsWith("part:") ? (
           <TextField label="Name" value={name} maxLength={60} onChange={setName} />
         ) : null}
         {what === "pages" ? (

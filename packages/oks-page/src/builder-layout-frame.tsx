@@ -55,6 +55,9 @@ ${FILLED.map((t) => `[data-oks-kind="${t}"]`).join(",")}{outline:1.5px dashed #7
 .oks-section-builder-other{opacity:.5;filter:grayscale(1);pointer-events:none}
 .oks-builder-other-note{margin:0;padding:6px 24px 14px;text-align:end;color:#6b7280;font:13px/1.4 system-ui,sans-serif}
 .oks-editor-empty{opacity:.7;font-style:italic}
+.oks-section-builder-popup-stage{display:grid;place-items:center;min-height:560px;padding:56px 24px;background:linear-gradient(rgba(17,19,24,.55),rgba(17,19,24,.55)),repeating-linear-gradient(135deg,#e5e7eb 0 14px,#f3f4f6 14px 28px)}
+.oks-section-builder-popup-box{position:relative;box-sizing:border-box;width:min(720px,100%);padding:40px 56px 40px 40px;background-color:var(--oks-site-background,var(--oks-color-surface,#fff));color:var(--oks-site-text,#111827);box-shadow:0 24px 64px rgba(0,0,0,.3)}
+.oks-builder-popup-x{position:absolute;top:10px;right:14px;z-index:2;font:400 26px/1 system-ui,sans-serif;color:#6b7280}
 `;
 
 const fill = (title: string, line: string) =>
@@ -172,6 +175,44 @@ export async function BuilderLayoutFrame({
   if (folder === "templates") {
     if (!Object.hasOwn(edit.templates, name)) notFound();
     layout = edit.templates[name]!;
+  } else if (name.startsWith("popup-")) {
+    if (!Object.hasOwn(edit.parts, name)) notFound();
+    // A popup (step 338): its box over the page, dimmed, with the header faded behind.
+    const header = Object.keys(plain.parts).find(
+      (p) =>
+        p.includes("header") && !p.startsWith("popup-") && !plain.rules?.[`parts/${p}`]?.replaces,
+    );
+    layout = [
+      ...(header
+        ? [
+            {
+              kind: "site",
+              type: "section",
+              props: { name: "builder-other", tag: "div" },
+              children: [{ kind: "site", type: "part", props: { name: header }, children: [] }],
+            } satisfies DrawNode,
+          ]
+        : []),
+      {
+        kind: "site",
+        type: "section",
+        props: { name: "builder-popup-stage", tag: "div" },
+        children: [
+          {
+            kind: "site",
+            type: "section",
+            props: { name: "builder-popup-box", tag: "div" },
+            children: [
+              {
+                kind: "html",
+                html: '<span class="oks-builder-popup-x" aria-hidden="true">×</span>',
+              },
+              ...edit.parts[name]!,
+            ],
+          },
+        ],
+      },
+    ];
   } else {
     if (!Object.hasOwn(edit.parts, name)) notFound();
     // The part itself, a box for the page's content, and the other part (header or footer) faded.
@@ -179,10 +220,16 @@ export async function BuilderLayoutFrame({
     const footer = base.includes("footer");
     const other = footer
       ? Object.keys(plain.parts).find(
-          (p) => p.includes("header") && !plain.rules?.[`parts/${p}`]?.replaces,
+          (p) =>
+            p.includes("header") &&
+            !p.startsWith("popup-") &&
+            !plain.rules?.[`parts/${p}`]?.replaces,
         )
       : Object.keys(plain.parts).find(
-          (p) => p.includes("footer") && !plain.rules?.[`parts/${p}`]?.replaces,
+          (p) =>
+            p.includes("footer") &&
+            !p.startsWith("popup-") &&
+            !plain.rules?.[`parts/${p}`]?.replaces,
         );
     const faded: DrawNode[] = other
       ? [
