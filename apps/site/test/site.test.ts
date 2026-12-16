@@ -11156,6 +11156,141 @@ describe.skipIf(!findBrowser())(
       await calm.close();
     });
 
+    test("PB-107: History, the page check, the Preview menu, Ctrl K and the tour in the page builder (step 336)", async () => {
+      const page = await signedIn(owner);
+      const made = await layoutPage(
+        page,
+        "History page",
+        [
+          b("section", {}, [
+            b("heading", { level: 1 }, [], words("First words")),
+            b("image", { src: "", alt: "" }),
+          ]),
+        ],
+        false,
+      );
+      await page.goto(site.base + `/admin/pages/${made.id}`);
+      const blocks = page.getByRole("region", { name: "Blocks on this page" });
+      await blocks.getByRole("button", { name: /^Heading/ }).waitFor();
+      // The tour is never shown to an automated browser by itself.
+      expect(await page.locator(".oks-tour").count()).toBe(0);
+      const frame = page.frameLocator('iframe[title="Page preview"]');
+      const sheet = () =>
+        page.evaluate(
+          () =>
+            (
+              document.querySelector('iframe[title="Page preview"]') as HTMLIFrameElement | null
+            )?.contentDocument?.getElementById("oks-builder-css")?.textContent ?? "",
+        );
+
+      // A second save, then a change not saved.
+      const text = page
+        .getByRole("region", { name: "Settings of the chosen block" })
+        .getByLabel("Text", { exact: true });
+      await blocks.getByRole("button", { name: /^Heading/ }).click();
+      await text.fill("Second words");
+      await text.blur();
+      await page.keyboard.press("Control+s");
+      await expect
+        .poll(
+          async () =>
+            (
+              (await call(page, "GET", `/api/admin/entries/${made.id}/revisions`)).json![
+                "revisions"
+              ] as unknown[]
+            ).length,
+        )
+        .toBeGreaterThan(0);
+      await text.fill("Third words");
+      await text.blur();
+
+      // History: the saved versions, newest first, with who saved them and whether it was published.
+      const listed = await call(page, "GET", `/api/admin/entries/${made.id}/revisions`);
+      const versions = listed.json!["revisions"] as { id: string; status: string }[];
+      expect(versions[0]!.status).toBe("draft");
+      const viewed = await call(
+        page,
+        "GET",
+        `/api/admin/entries/${made.id}/revisions?view=${versions[versions.length - 1]!.id}`,
+      );
+      expect(JSON.stringify(viewed.json!["blocks"])).toContain("First words");
+      await page.getByRole("button", { name: "History", exact: true }).click();
+      const rows = page.getByRole("list", { name: "Saved versions" }).getByRole("button");
+      await rows.nth(1).waitFor();
+      await rows.last().click();
+      await page.getByText(/^Looking at /).waitFor();
+      await expect.poll(sheet).toContain("Text changed");
+      await page.getByText("Editing is paused while you look at an old version.").waitFor();
+      expect(await page.getByRole("button", { name: "Undo" }).isDisabled()).toBe(true);
+      // Restore puts it back on the page (not saved yet), and one Undo takes it back.
+      await page.getByRole("button", { name: "Restore this version" }).click();
+      await expect
+        .poll(() => frame.locator("[data-oks-builder-content] h1").textContent())
+        .toBe("First words");
+      await expect.poll(sheet).not.toContain("Text changed");
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect
+        .poll(() => frame.locator("[data-oks-builder-content] h1").textContent())
+        .toBe("Third words");
+      await page.getByRole("button", { name: "Redo" }).click();
+      await expect
+        .poll(() => frame.locator("[data-oks-builder-content] h1").textContent())
+        .toBe("First words");
+      // This session lists the changes; choosing one undoes it and what came after.
+      await page.locator(".oks-his-tabs").getByText("This session").click();
+      const steps = page
+        .getByRole("list", { name: "Changes since you opened the page" })
+        .getByRole("button");
+      await steps.getByText("Restored a saved version").waitFor();
+      await steps.filter({ hasText: "Restored a saved version" }).click();
+      await expect
+        .poll(() => frame.locator("[data-oks-builder-content] h1").textContent())
+        .toBe("Third words");
+      await page.getByRole("button", { name: "Close History" }).click();
+
+      // The page check: the picture without a description, and Fix it asks for one.
+      await page.getByRole("button", { name: /^\d+ tips?$/ }).click();
+      const check = page.getByRole("dialog", { name: "Before you publish" });
+      await check.getByText("A photo has no description").waitFor();
+      await check.getByText("Headings are in order").waitFor();
+      await check.getByRole("button", { name: "Fix it" }).click();
+      await expect.poll(() => check.count()).toBe(0);
+      await page
+        .getByRole("region", { name: "Settings of the chosen block" })
+        .getByLabel("Description")
+        .first()
+        .waitFor();
+
+      // The Preview menu: a code for a phone (a preview link that lasts a day) and a link to copy.
+      await page.locator(".oks-pmenu .oks-editbar-more").click();
+      const preview = page.getByRole("dialog", { name: "Preview" });
+      await preview.getByRole("img", { name: "Code to scan with your phone's camera" }).waitFor();
+      await preview.getByText("Works for 24 hours").waitFor();
+      await page.keyboard.press("Escape");
+      await expect.poll(() => preview.count()).toBe(0);
+
+      // Ctrl K: blocks on this page, widgets ("/" for widgets only), and the tour again.
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("dialog", { name: "Search or jump to" });
+      await search.waitFor();
+      await page.keyboard.type("third");
+      await search.getByText("Heading: Third words").click();
+      await expect.poll(() => search.count()).toBe(0);
+      await page.keyboard.press("Control+k");
+      await page.keyboard.type("/head");
+      await search.getByText("Heading", { exact: true }).waitFor();
+      expect(await search.getByText("On this page").count()).toBe(0);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Control+k");
+      await page.keyboard.type("tour");
+      await page.keyboard.press("Enter");
+      await page.getByText("Step 1 of 4").waitFor();
+      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByText("Step 2 of 4").waitFor();
+      await page.getByRole("button", { name: "Skip the tour" }).click();
+      await expect.poll(() => page.locator(".oks-tour").count()).toBe(0);
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

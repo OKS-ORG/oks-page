@@ -2875,3 +2875,532 @@
   line-height: 1.45;
   color: var(--oks-color-default-500);
 }
+
+/* ---- Step 336: Search or jump to, History, page check, Preview menu, tour (boards builder-search/history/check/preview/tour) ---- */
+.oks-admin .oks-lay-search {
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding-inline: 10px 6px;
+  border-color: var(--oks-color-border);
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.oks-admin .oks-lay-search kbd,
+.oks-admin .oks-pmenu kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 5px;
+  background: var(--oks-color-surface);
+  color: var(--oks-color-fg-muted);
+  font: 500 11px/16px var(--oks-font-sans);
+}
+@media (max-width: 1300px) {
+  .oks-admin .oks-lay-search-words,
+  .oks-admin .oks-lay-search kbd {
+    display: none;
+  }
+  .oks-admin .oks-lay-search {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+.oks-his-icon,
+.oks-admin .oks-check svg,
+.oks-admin .oks-pmenu svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* History: a window where Structure sits, the bar over the page, and the paused note in the panel. */
+.oks-admin .oks-his {
+  position: absolute;
+  top: 32px;
+  right: 32px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  max-height: calc(100% - 64px);
+  border: 1px solid var(--oks-color-border);
+  border-radius: 14px;
+  background: var(--oks-color-surface);
+  box-shadow: var(--oks-shadow-lg);
+}
+.oks-admin .oks-his header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-his h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-his-tabs {
+  padding: 10px 12px 6px;
+}
+.oks-admin .oks-his-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 6px;
+  overflow: auto;
+  list-style: none;
+}
+.oks-admin .oks-his-row {
+  white-space: normal;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: start;
+  font-weight: 400;
+}
+.oks-admin .oks-his-row .oksButtonLabel {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+.oks-admin .oks-his-row i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--oks-color-default-300);
+}
+.oks-admin .oks-his-row .oks-his-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-admin .oks-his-row b {
+  color: var(--oks-color-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-his-row small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-his-row em {
+  flex: none;
+  color: var(--oks-color-primary-text);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+}
+.oks-admin .oks-his-row[aria-current="true"] {
+  background: var(--oks-color-primary-50);
+}
+.oks-admin .oks-his-row[aria-current="true"] i {
+  background: var(--oks-color-primary);
+}
+.oks-admin .oks-his-row[aria-current="true"] b {
+  color: var(--oks-color-primary-text);
+}
+.oks-admin .oks-his-quiet {
+  padding: 8px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+}
+.oks-admin .oks-his-foot {
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--oks-color-border);
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.oks-admin .oks-his-banner {
+  display: flex;
+  flex: none;
+  margin-bottom: 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 12px;
+  background: var(--oks-color-surface);
+  box-shadow: var(--oks-shadow-md);
+}
+.oks-admin .oks-his-banner > .oks-his-icon {
+  flex: none;
+  color: var(--oks-color-primary);
+}
+.oks-admin .oks-his-banner-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-admin .oks-his-banner-words strong {
+  font-size: 13px;
+}
+.oks-admin .oks-his-banner-words small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-his-banner button {
+  flex: none;
+}
+/* While an old version is shown, the window sits under the bar over the page, so its buttons stay free. */
+.oks-admin .oks-lay[data-viewing="true"] .oks-his {
+  top: 108px;
+  max-height: calc(100% - 140px);
+}
+.oks-admin .oks-his-paused {
+  margin: 12px 14px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-admin .oks-his-paused p {
+  margin: 0;
+}
+.oks-admin .oks-his-dim {
+  opacity: 0.55;
+  pointer-events: none;
+}
+/* The page check: "N tips" and its list. */
+.oks-admin .oks-check,
+.oks-admin .oks-pmenu {
+  position: relative;
+  display: inline-flex;
+}
+.oks-admin .oks-check-button {
+  gap: 6px;
+}
+.oks-admin .oks-check-button[data-tone="tips"] {
+  border-color: var(--oks-color-warning-200);
+  background: var(--oks-color-warning-50);
+  color: var(--oks-color-warning-800);
+}
+.oks-admin .oks-check-pop,
+.oks-admin .oks-pmenu-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: var(--oks-z-dropdown);
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-height: calc(100vh - 90px);
+  overflow: auto;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 14px;
+  background: var(--oks-color-surface);
+  box-shadow: var(--oks-shadow-lg);
+  color: var(--oks-color-fg);
+  text-align: start;
+  white-space: normal;
+}
+.oks-admin .oks-check-pop header {
+  position: relative;
+  padding: 14px 48px 12px 16px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-check-pop h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-admin .oks-check-pop header p {
+  margin: 2px 0 0;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-check-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.oks-admin .oks-check-tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-admin .oks-check-tips li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-check-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--oks-color-warning-50);
+  color: var(--oks-color-warning-700);
+}
+.oks-admin .oks-check-tips strong {
+  display: block;
+  font-size: 13px;
+}
+.oks-admin .oks-check-tips p {
+  margin: 2px 0 10px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oks-admin .oks-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oks-admin .oks-check-good {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--oks-color-border);
+}
+.oks-admin .oks-check-good h3 {
+  margin: 0 0 8px;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-check-good ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.oks-admin .oks-check-good li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oks-admin .oks-check-good svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border: 1.5px solid var(--oks-color-success-600);
+  border-radius: 50%;
+  color: var(--oks-color-success-600);
+  stroke-width: 2.4;
+}
+.oks-admin .oks-check-pop footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+}
+/* The Preview menu. */
+.oks-admin .oks-pmenu .oks-editbar-more[data-open="true"] {
+  border-color: var(--oks-color-primary);
+  color: var(--oks-color-primary-text);
+}
+.oks-admin .oks-pmenu-pop {
+  width: 400px;
+  padding: 8px;
+  gap: 4px;
+}
+.oks-admin .oks-pmenu-row,
+.oks-admin .oks-pmenu-phone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--oks-color-fg);
+  text-decoration: none;
+}
+.oks-admin a.oks-pmenu-row:hover {
+  background: var(--oks-color-surface-hover);
+}
+.oks-admin .oks-pmenu-phone {
+  align-items: flex-start;
+  margin: 2px 0;
+  padding-block: 12px;
+  border-block: 1px solid var(--oks-color-border);
+  border-radius: 0;
+}
+.oks-admin .oks-pmenu-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--oks-color-canvas);
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pmenu-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.oks-admin .oks-pmenu-words strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.oks-admin .oks-pmenu-words small {
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.oks-admin .oks-pmenu-code {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 116px;
+  height: 116px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--oks-color-fg-muted);
+}
+.oks-admin .oks-pmenu-code img {
+  display: block;
+  width: 104px;
+  height: 104px;
+  image-rendering: pixelated;
+}
+.oks-admin .oks-pmenu-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.oks-admin .oks-pmenu-when svg {
+  width: 15px;
+  height: 15px;
+}
+.oks-admin .oks-pmenu-foot {
+  margin: 4px 10px 6px;
+  color: var(--oks-color-warning-800);
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* The tour: the page dimmed, a light round the part it points at, and its bubble. */
+.oks-admin .oks-tour {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--oks-z-dropdown) + 10);
+}
+.oks-admin .oks-tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(15 23 42 / 0.45);
+}
+.oks-admin .oks-tour-spot {
+  position: absolute;
+  border: 3px solid #fff;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgb(15 23 42 / 0.45);
+  pointer-events: none;
+}
+.oks-admin .oks-tour-bubble {
+  position: absolute;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
+  background: var(--oks-color-surface);
+  box-shadow: var(--oks-shadow-lg);
+  color: var(--oks-color-fg);
+}
+.oks-admin .oks-tour-bubble[data-side="below"]::before,
+.oks-admin .oks-tour-bubble[data-side="above"]::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--oks-tour-arrow) - 7px);
+  width: 14px;
+  height: 14px;
+  background: var(--oks-color-surface);
+  transform: rotate(45deg);
+}
+.oks-admin .oks-tour-bubble[data-side="below"]::before {
+  top: -7px;
+}
+.oks-admin .oks-tour-bubble[data-side="above"]::before {
+  bottom: -7px;
+}
+.oks-admin .oks-tour-step {
+  color: var(--oks-color-primary-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-tour-title {
+  margin: 4px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.oks-admin .oks-tour-text {
+  margin: 0 0 14px;
+  color: var(--oks-color-fg-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.oks-admin .oks-tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oks-admin .oks-tour-dots {
+  display: inline-flex;
+  flex: 1;
+  gap: 5px;
+}
+.oks-admin .oks-tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--oks-color-default-300);
+}
+.oks-admin .oks-tour-dots i[data-on] {
+  width: 18px;
+  background: var(--oks-color-primary);
+}
+.oks-admin .oks-tour-skip {
+  color: var(--oks-color-fg-muted);
+  text-decoration: underline;
+}
+.oks-admin .oks-bsearch-foot {
+  display: flex;
+  gap: 18px;
+  color: var(--oks-color-fg-muted);
+  font-size: 12px;
+}
+.oks-admin .oks-bsearch-foot kbd {
+  margin-inline: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--oks-color-border);
+  border-radius: 4px;
+  font: 500 11px/16px var(--oks-font-sans);
+}
+@media (max-width: 760px) {
+  .oks-admin .oks-check {
+    display: none;
+  }
+}

@@ -33,6 +33,7 @@ import { checkMotion, MOTION_NAMES } from "@oks-page/content-safety";
 import { ICON_NAMES, pageCss, writeBlocks } from "@oks-page/renderer";
 import {
   Button,
+  type CommandPaletteItem,
   Dropdown,
   DropdownItem,
   DropdownMenu,
@@ -43,6 +44,17 @@ import {
   TextField,
 } from "oks-ui";
 import { createPortal } from "react-dom";
+import {
+  changeMarks,
+  HistoryWindow,
+  ViewingBanner,
+  whenWords,
+  type HistoryServices,
+  type SavedVersion,
+  type VersionBlocks,
+} from "./builder-history.js";
+import { BuilderSearch } from "./builder-search.js";
+import { BuilderTour, tourWanted, type TourStep } from "./builder-tour.js";
 import { MotionPanel, playKeyframes } from "./motion-panel.js";
 import { PicturePanel, type PictureServices } from "./picture-panel.js";
 import { hasWidgetFields, MapFields, SliderFields, WidgetFields } from "./widget-fields.js";
@@ -380,6 +392,7 @@ const ICONS: Record<string, string> = {
   trash:
     "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
   structure: "M9 6h11M12 12h8M15 18h5M5 6v.01M8 12v.01M11 18v.01",
+  history: "M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 8v4l3 2",
   palette:
     "M12 21a9 9 0 0 1 0-18c4.97 0 9 3.58 9 8a5 5 0 0 1-5 5h-1.5a1.5 1.5 0 0 0-1 2.6a1.5 1.5 0 0 1-1.5 2.4M7.5 10.5v.01M12 7.5v.01M16.5 10.5v.01",
   close: "M18 6L6 18M6 6l12 12",
@@ -507,6 +520,21 @@ const labelOf = (b: Block): string => {
   const words = wordsOf(b).trim();
   return `${NAMES[b.type] ?? b.type}${words ? `: ${words.length > 28 ? `${words.slice(0, 28)}…` : words}` : ""}`;
 };
+
+/** The time now, for the changes of History's "This session" (read when a change is made, never while drawing). */
+const nowMs = () => Date.now();
+
+/** What a change on the undo list was: its inverse says what to undo, so an "insert" undoes a deletion. */
+function metaOf(inverse: TreeOp, tree: Block[], at: number): Omit<StepMeta, "group"> {
+  if (inverse.kind === "insert")
+    return { kind: "insert", type: inverse.block.type, id: inverse.block.id, at };
+  return {
+    kind: inverse.kind,
+    type: findPlace(tree, inverse.id)?.block.type ?? "",
+    id: inverse.id,
+    at,
+  };
+}
 
 interface Place {
   block: Block;
@@ -704,6 +732,30 @@ export interface LayoutEditorProps {
   sectionLibrary?: SectionLibraryData;
   /** Media for pictures: choose, upload a dropped file, describe and crop (step 335, board builder-photo). */
   pictures?: PictureServices;
+  /** The saved versions of the page, and its status now, for History (step 336, board builder-history). */
+  history?: HistoryServices & { status: string };
+  /** The site's pages and posts for these words, for "Search or jump to" (step 336, board builder-search). */
+  searchPages?: (words: string) => Promise<CommandPaletteItem[]>;
+  /** Hands the screen a way to choose a block and to ask for a picture's description (the page check's Fix it). */
+  registerControls?: (controls: BuilderControls) => void;
+  /** Ctrl P (⌘P): the screen opens the preview. */
+  onPreview?: () => void;
+}
+
+/** What the screen around the builder may ask of it. */
+export interface BuilderControls {
+  select: (id: string) => void;
+  describe: (id: string) => void;
+}
+
+/** A change on the undo list, as History's "This session" names it. */
+interface StepMeta {
+  kind: TreeOp["kind"];
+  type: string;
+  id: string;
+  at: number;
+  group: number;
+  label?: string;
 }
 
 export function LayoutEditor(props: LayoutEditorProps) {
@@ -712,6 +764,28 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [past, setPast] = useState<TreeOp[]>([]);
   const [future, setFuture] = useState<TreeOp[]>([]);
+  // What each change on the undo and redo lists was, for History's "This session" (kept beside them, in step).
+  const [pastMeta, setPastMeta] = useState<StepMeta[]>([]);
+  const [futureMeta, setFutureMeta] = useState<StepMeta[]>([]);
+  const groupCount = useRef(0);
+  // History: its window, and the saved version shown on the page (read only) with what has changed since.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [viewing, setViewing] = useState<{
+    version: VersionBlocks;
+    marks: Record<string, string>;
+    changes: number;
+  } | null>(null);
+  const viewingRef = useRef(false);
+  useEffect(() => {
+    viewingRef.current = viewing !== null;
+  }, [viewing]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const previewRef = useRef(props.onPreview);
+  useEffect(() => {
+    previewRef.current = props.onPreview;
+  });
+  const [touring, setTouring] = useState(false);
+  const tourAsked = useRef(false);
   const [message, setMessage] = useState("");
   const sizes = props.screens ?? DEFAULT_BREAKPOINTS;
   const devices = useMemo(() => devicesOf(sizes), [sizes.join()]);
@@ -886,6 +960,20 @@ export function LayoutEditor(props: LayoutEditorProps) {
       setMessage("");
       setPast((p) => [...p, result.inverse].slice(-HISTORY_LIMIT));
       setFuture([]);
+      const meta = metaOf(result.inverse, result.tree, nowMs());
+      setPastMeta((m) => {
+        const last = m[m.length - 1];
+        // Typing in one block, change after change, is one step for the person.
+        const same =
+          last &&
+          last.kind === "props" &&
+          meta.kind === "props" &&
+          last.id === meta.id &&
+          meta.at - last.at < 3000;
+        groupCount.current += same ? 0 : 1;
+        return [...m, { ...meta, group: groupCount.current }].slice(-HISTORY_LIMIT);
+      });
+      setFutureMeta([]);
       commit(result.tree);
       if (select !== undefined) setSelected(select);
       return true;
@@ -893,31 +981,82 @@ export function LayoutEditor(props: LayoutEditorProps) {
     [commit],
   );
 
+  // A labelled change made of several steps (a restored version) is undone and redone as one.
   const undo = useCallback(() => {
-    const op = past[past.length - 1];
-    if (!op) return;
-    const result = applyOp(treeRef.current, op);
-    if (!result.ok) return setMessage(result.message);
-    setPast(past.slice(0, -1));
-    setFuture((f) => [...f, result.inverse]);
-    commit(result.tree);
-  }, [past, commit]);
+    if (past.length === 0 || viewingRef.current) return;
+    const last = pastMeta[pastMeta.length - 1];
+    let n = 1;
+    if (last?.label)
+      while (n < pastMeta.length && pastMeta[pastMeta.length - 1 - n]?.group === last.group) n++;
+    let current = treeRef.current;
+    const back: TreeOp[] = [];
+    for (let i = 0; i < n; i++) {
+      const result = applyOp(current, past[past.length - 1 - i]!);
+      if (!result.ok) return setMessage(result.message);
+      back.push(result.inverse);
+      current = result.tree;
+    }
+    setPast(past.slice(0, past.length - n));
+    setFuture((f) => [...f, ...back]);
+    const metas = pastMeta.slice(pastMeta.length - n).reverse();
+    setPastMeta(pastMeta.slice(0, pastMeta.length - n));
+    setFutureMeta((f) => [...f, ...metas]);
+    commit(current);
+  }, [past, pastMeta, commit]);
+
+  /** Undoes every change from this place on the undo list (History's "This session"). */
+  const undoTo = (index: number) => {
+    let current = treeRef.current;
+    const back: TreeOp[] = [];
+    for (let i = past.length - 1; i >= index; i--) {
+      const result = applyOp(current, past[i]!);
+      if (!result.ok) {
+        setMessage(result.message);
+        break;
+      }
+      back.push(result.inverse);
+      current = result.tree;
+    }
+    const done = back.length;
+    if (done === 0) return;
+    setPast(past.slice(0, past.length - done));
+    setFuture((f) => [...f, ...back]);
+    const metas = pastMeta.slice(pastMeta.length - done).reverse();
+    setPastMeta(pastMeta.slice(0, pastMeta.length - done));
+    setFutureMeta((f) => [...f, ...metas]);
+    commit(current);
+  };
 
   const redo = useCallback(() => {
-    const op = future[future.length - 1];
-    if (!op) return;
-    const result = applyOp(treeRef.current, op);
-    if (!result.ok) return setMessage(result.message);
-    setFuture(future.slice(0, -1));
-    setPast((p) => [...p, result.inverse].slice(-HISTORY_LIMIT));
-    commit(result.tree);
-  }, [future, commit]);
+    if (future.length === 0 || viewingRef.current) return;
+    const top = futureMeta[futureMeta.length - 1];
+    let n = 1;
+    if (top?.label)
+      while (n < futureMeta.length && futureMeta[futureMeta.length - 1 - n]?.group === top.group)
+        n++;
+    let current = treeRef.current;
+    const back: TreeOp[] = [];
+    for (let i = 0; i < n; i++) {
+      const result = applyOp(current, future[future.length - 1 - i]!);
+      if (!result.ok) return setMessage(result.message);
+      back.push(result.inverse);
+      current = result.tree;
+    }
+    setFuture(future.slice(0, future.length - n));
+    setPast((p) => [...p, ...back].slice(-HISTORY_LIMIT));
+    const metas = futureMeta.slice(futureMeta.length - n).reverse();
+    setFutureMeta(futureMeta.slice(0, futureMeta.length - n));
+    setPastMeta((m) => [...m, ...metas].slice(-HISTORY_LIMIT));
+    commit(current);
+  }, [future, futureMeta, commit]);
 
   const { registerReplace } = props;
   useEffect(() => {
     registerReplace?.((blocks) => {
       setPast([]);
       setFuture([]);
+      setPastMeta([]);
+      setFutureMeta([]);
       setSelected(null);
       commit(blocks);
     });
@@ -976,7 +1115,11 @@ export function LayoutEditor(props: LayoutEditorProps) {
   };
   const topIndexOf = (id: string | null) => topIndexIn(treeRef.current, id);
   /** Runs several changes as one step for the person (each can still be undone). */
-  const runAll = (steps: ((current: Block[]) => TreeResult)[], select: string | null) => {
+  const runAll = (
+    steps: ((current: Block[]) => TreeResult)[],
+    select: string | null,
+    label?: string,
+  ) => {
     let current = treeRef.current;
     const back: TreeOp[] = [];
     for (const step of steps) {
@@ -991,6 +1134,20 @@ export function LayoutEditor(props: LayoutEditorProps) {
     setMessage("");
     setPast((p) => [...p, ...back].slice(-HISTORY_LIMIT));
     setFuture([]);
+    groupCount.current += 1;
+    const group = groupCount.current;
+    const at = nowMs();
+    setPastMeta((m) =>
+      [
+        ...m,
+        ...back.map((op) => ({
+          ...metaOf(op, current, at),
+          group,
+          ...(label ? { label } : {}),
+        })),
+      ].slice(-HISTORY_LIMIT),
+    );
+    setFutureMeta([]);
     commit(current);
     setSelected(select);
     return true;
@@ -1331,12 +1488,15 @@ export function LayoutEditor(props: LayoutEditorProps) {
         fills.push([writeBlocks([box], { ids: true }).html, writeBlocks(inner).html]);
         return box;
       });
-    const drawn = writeBlocks(shape(tree, full), { ids: true });
+    // An old version from History is drawn in place of the page while it is looked at.
+    const drawn = writeBlocks(shape(viewing ? (viewing.version.blocks as Block[]) : tree, full), {
+      ids: true,
+    });
     let html = drawn.html;
     for (const [empty, inner] of fills)
       html = html.replace(empty, `${empty.slice(0, -"</div>".length)}${inner}</div>`);
     return { written: { ...drawn, html }, css: pageCss(full, sizes) + boxes.join("") };
-  }, [tree, linkedBlocks, sizes.join()]);
+  }, [tree, viewing, linkedBlocks, sizes.join()]);
   // Without the screen's page (a test, say) the blocks are drawn alone, in plain type.
   const srcDoc = useMemo(
     () =>
@@ -1515,6 +1675,17 @@ export function LayoutEditor(props: LayoutEditorProps) {
     Math.max(0, (savedData?.places[id] ?? 0) - (startPlaces[id] ?? 0)) + (livePlaces[id] ?? 0);
   // The real page: the content and its styles are written into it in place, so a change shows at once. Only once the
   // page says it is ready (React has taken it over), so nothing is drawn over what is written.
+  // While an old version is looked at, each block that is not the same now is outlined in green with what changed.
+  const viewCss = useMemo(
+    () =>
+      Object.entries(viewing?.marks ?? {})
+        .map(([id, label]) => {
+          const on = `[data-oks-id="${id}"]`;
+          return `${on}{outline:2px solid #16a34a!important;outline-offset:-2px;position:relative}${on}::after{content:"${label}";position:absolute;top:-11px;left:10px;z-index:6;padding:1px 8px;border-radius:6px;background:#16a34a;color:#fff;font:600 12px/18px system-ui,sans-serif;letter-spacing:0;text-transform:none;pointer-events:none}`;
+        })
+        .join(""),
+    [viewing],
+  );
   const fill = useCallback(() => {
     const doc = frame.current?.contentDocument;
     const win = frame.current?.contentWindow as (Window & { oksBuilderReady?: boolean }) | null;
@@ -1527,14 +1698,17 @@ export function LayoutEditor(props: LayoutEditorProps) {
       sheet.id = "oks-builder-css";
       doc.head.append(sheet);
     }
-    if (sheet) sheet.textContent = OUTLINE_CSS + siteCss + savedCss + usesCss + marksCss + css;
+    if (sheet)
+      sheet.textContent = OUTLINE_CSS + siteCss + savedCss + usesCss + marksCss + viewCss + css;
     markSelected();
-  }, [live, written, css, siteCss, savedCss, usesCss, marksCss, markSelected]);
+  }, [live, written, css, siteCss, savedCss, usesCss, marksCss, viewCss, markSelected]);
   useEffect(fill, [fill]);
   // The canvas's own handlers come first (capture), so a link, a form or a script of the page never leaves the page.
   const choose = useCallback((event: Event) => {
     event.preventDefault();
     event.stopPropagation();
+    // An old version from History is only looked at.
+    if (viewingRef.current) return;
     const hit = (event.target as Element | null)?.closest?.("[data-oks-id]");
     const id = hit?.getAttribute("data-oks-id");
     if (id) {
@@ -1567,7 +1741,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
     win.addEventListener("click", choose, true);
     win.addEventListener("submit", (event) => event.preventDefault(), true);
     win.addEventListener("scroll", () => measureRef.current(), { passive: true });
-    win.addEventListener("oks-builder-ready", () => fillRef.current());
+    win.addEventListener("oks-builder-ready", () => {
+      fillRef.current();
+      // The first time, once the page is drawn: the tour, for a browser that has not seen it (step 336, board builder-tour).
+      if (!tourAsked.current) {
+        tourAsked.current = true;
+        if (tourWanted() && window.matchMedia("(min-width: 761px)").matches) setTouring(true);
+      }
+    });
     // Typing on the page is kept when the block is left (another click, Tab, Escape or Enter in a one-line block).
     win.addEventListener(
       "focusout",
@@ -1775,12 +1956,28 @@ export function LayoutEditor(props: LayoutEditorProps) {
           );
       },
       menuAt: (id) => {
+        if (viewingRef.current) return;
         setSelected(id);
         setPicking(false);
         refreshClips();
         setMenuOpen(true);
       },
       key: (event) => {
+        // Ctrl K and Ctrl P work while the page has the focus too.
+        if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+          const pressed = event.key.toLowerCase();
+          if (pressed === "k") {
+            event.preventDefault();
+            setSearchOpen((open) => !open);
+            return;
+          }
+          if (pressed === "p" && previewRef.current) {
+            event.preventDefault();
+            previewRef.current();
+            return;
+          }
+        }
+        if (viewingRef.current) return;
         const typing = (event.target as Element | null)?.closest?.("[data-oks-typing]");
         if (typing) {
           // Enter ends a one-line block; Escape keeps what was typed and leaves.
@@ -1808,6 +2005,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const target = event.target as HTMLElement;
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
       return;
+    if (viewingRef.current) return;
     if (event.key === "Escape" && selected) {
       setSelected(null);
       return;
@@ -2582,6 +2780,223 @@ export function LayoutEditor(props: LayoutEditorProps) {
   ) : null;
 
   // The tools in the screen's top bar: the screen sizes, undo, redo and the Structure window.
+  // ---- History (step 336, board builder-history) ----
+  const viewVersion = (version: SavedVersion) => {
+    if (!props.history) return;
+    void props.history.read(version.id).then((read) => {
+      if (!read) return setMessage("This version could not be read. Try again.");
+      const { marks, added } = changeMarks(read.blocks, treeRef.current);
+      setSelected(null);
+      setPicking(false);
+      setViewing({ version: read, marks, changes: Object.keys(marks).length + added });
+    });
+  };
+  /** Puts the version looked at back on the page, as one change that undo takes back; it is kept once saved. */
+  const restoreViewing = () => {
+    if (!viewing) return;
+    const old = viewing.version.blocks as Block[];
+    const steps = [
+      ...treeRef.current.map(
+        (b) => (current: Block[]) => applyOp(current, { kind: "remove", id: b.id }),
+      ),
+      ...old.map(
+        (b, index) => (current: Block[]) =>
+          applyOp(current, { kind: "insert", parentId: null, index, block: structuredClone(b) }),
+      ),
+    ];
+    const when = whenWords(viewing.version.createdAt);
+    setViewing(null);
+    if (runAll(steps, null, "Restored a saved version"))
+      setNote(
+        `The version from ${when.charAt(0).toLowerCase()}${when.slice(1)} is back. Save to keep it.`,
+      );
+  };
+  // "This session": the changes on the undo list, a run of typing in one block counted once.
+  const nameIn = (type: string) => {
+    const name = NAMES[type] ?? catalogue.find((c) => c.type === type)?.label ?? "block";
+    return /^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+  };
+  const sessionSteps: { label: string; at: number; from: number }[] = [];
+  pastMeta.forEach((m, i) => {
+    const last = sessionSteps[sessionSteps.length - 1];
+    if (last && pastMeta[i - 1]?.group === m.group) {
+      last.at = m.at;
+      return;
+    }
+    const verb =
+      m.kind === "remove"
+        ? "Added"
+        : m.kind === "insert"
+          ? "Deleted"
+          : m.kind === "move"
+            ? "Moved"
+            : "Changed";
+    sessionSteps.push({ label: m.label ?? `${verb} ${nameIn(m.type)}`, at: m.at, from: i });
+  });
+
+  // ---- what the screen may ask: choose a block, describe a picture (the page check's Fix it) ----
+  const chooseBlockRef = useRef<(id: string, describe?: boolean) => void>(() => {});
+  useEffect(() => {
+    chooseBlockRef.current = (id, describe = false) => {
+      setViewing(null);
+      setSelected(id);
+      setPicking(false);
+      setBlockTab("content");
+      revealNext.current = id;
+      if (describe) setPictureAsk({ kind: "describe", n: nowMs() });
+    };
+  }, []);
+  const { registerControls } = props;
+  useEffect(() => {
+    registerControls?.({
+      select: (id) => chooseBlockRef.current(id),
+      describe: (id) => chooseBlockRef.current(id, true),
+    });
+  }, [registerControls]);
+  // Ctrl K (⌘K) opens the builder's search, not the admin's (it is caught first); Ctrl P (⌘P) opens the preview.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const pressed = event.key.toLowerCase();
+      if (pressed === "k") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen((open) => !open);
+      } else if (pressed === "p" && previewRef.current) {
+        event.preventDefault();
+        previewRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
+  // ---- "Search or jump to" (step 336, board builder-search) ----
+  const searchLocal = (words: string, widgetsOnly: boolean): CommandPaletteItem[] => {
+    const w = words.toLowerCase();
+    const has = (s: string) => w === "" || s.toLowerCase().includes(w);
+    const items: CommandPaletteItem[] = catalogue
+      .filter((c) => has(c.label))
+      .slice(0, w ? 8 : 5)
+      .map((c) => ({
+        id: `add:${c.key}`,
+        label: c.label,
+        description: "Widget",
+        group: "Add to the page",
+        icon: <Icon name={ICONS[c.key] ? c.key : ICONS[c.type] ? c.type : "plugin"} />,
+        onSelect: () => add(c.key),
+      }));
+    if (widgetsOnly) return items;
+    for (const r of (props.sectionLibrary?.ready ?? [])
+      .filter((r) => w !== "" && has(r.name))
+      .slice(0, 3))
+      items.push({
+        id: `section:${r.key}`,
+        label: r.name,
+        description: "Ready section",
+        group: "Add to the page",
+        icon: <Icon name="plus" />,
+        onSelect: () => chooseSection({ kind: "ready", item: r }),
+      });
+    if (w !== "") {
+      const found: Block[] = [];
+      const walk = (list: Block[]) => {
+        for (const b of list) {
+          if (found.length >= 5) return;
+          if (labelOf(b).toLowerCase().includes(w)) found.push(b);
+          walk(b.children ?? []);
+        }
+      };
+      walk(tree);
+      for (const b of found)
+        items.push({
+          id: `block:${b.id}`,
+          label: labelOf(b),
+          description: "On this page",
+          group: "On this page",
+          icon: <Icon name="structure" />,
+          onSelect: () => chooseBlockRef.current(b.id),
+        });
+    }
+    const actions: (CommandPaletteItem & { words?: string })[] = [];
+    if (place && devices.length > 1)
+      actions.push({
+        id: "do:phone",
+        label: `${hiddenOnPhone ? "Show" : "Hide"} ${labelOf(place.block)} on phone`,
+        group: "Do",
+        icon: <Icon name="phone" />,
+        onSelect: () => setHidden(phone, !hiddenOnPhone),
+      });
+    if (props.history)
+      actions.push({
+        id: "do:history",
+        label: "Open History",
+        words: "versions undo restore",
+        group: "Do",
+        icon: <Icon name="history" />,
+        onSelect: () => setHistoryOpen(true),
+      });
+    actions.push({
+      id: "do:tour",
+      label: "Take the tour again",
+      words: "help start",
+      group: "Do",
+      icon: <Icon name="search" />,
+      onSelect: () => setTouring(true),
+    });
+    for (const { words: also, ...item } of actions)
+      if (has(item.label) || (w !== "" && (also ?? "").includes(w))) items.push(item);
+    return items;
+  };
+
+  // ---- the first-time tour (step 336, board builder-tour) ----
+  const tourSteps = useMemo<TourStep[]>(() => {
+    const rectOf = (selector: string) => () =>
+      document.querySelector(selector)?.getBoundingClientRect() ?? null;
+    return [
+      {
+        title: "Click anything to change it",
+        text: "Words, photos and buttons are changed right on the page. Try it: click this heading and type.",
+        target: () => {
+          const f = frame.current;
+          const el = f?.contentDocument?.querySelector(
+            "[data-oks-builder-content] h1, [data-oks-builder-content] h2",
+          );
+          if (!f || !el) return null;
+          const fr = f.getBoundingClientRect();
+          const s = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+          const er = el.getBoundingClientRect();
+          const r = new DOMRect(
+            fr.left + er.left * s,
+            fr.top + er.top * s,
+            er.width * s,
+            er.height * s,
+          );
+          return r.bottom > fr.top && r.top < window.innerHeight ? r : null;
+        },
+      },
+      {
+        title: "Add more",
+        text: "Widgets and ready sections are here. A new block goes after the one you chose.",
+        target: rectOf(".oks-lay-panel"),
+      },
+      {
+        title: "Every screen size",
+        text: "Switch to tablet or phone to see the page there. A change made there is for that size only.",
+        target: rectOf(".oks-lay-sizes"),
+      },
+      {
+        title: "Check and publish",
+        text: "Tips show what could be better before you publish. They never stop you publishing.",
+        target: () =>
+          (
+            document.querySelector("[data-oks-tour='check']") ??
+            document.querySelector(".oks-editbar-save")
+          )?.getBoundingClientRect() ?? null,
+      },
+    ];
+  }, []);
+
   const tools = (
     <div role="toolbar" aria-label="Layout tools" className="oks-editor-bar oks-lay-tools">
       <span role="radiogroup" aria-label="Preview size" className="oks-editor-sizes oks-lay-sizes">
@@ -2598,12 +3013,23 @@ export function LayoutEditor(props: LayoutEditorProps) {
           </label>
         ))}
       </span>
+      <Button
+        variant="bordered"
+        className="oks-lay-search"
+        aria-label="Search or jump to"
+        startContent={<Icon name="search" />}
+        aria-keyshortcuts="Control+K"
+        onPress={() => setSearchOpen(true)}
+      >
+        <span className="oks-lay-search-words">Search or jump to</span>
+        <kbd>Ctrl K</kbd>
+      </Button>
       <span className="oks-editor-bar-end oks-lay-history">
         <Button
           isIconOnly
           variant="ghost"
           aria-label="Undo"
-          isDisabled={past.length === 0}
+          isDisabled={past.length === 0 || viewing !== null}
           onPress={undo}
         >
           <Icon name="undo" />
@@ -2612,7 +3038,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
           isIconOnly
           variant="ghost"
           aria-label="Redo"
-          isDisabled={future.length === 0}
+          isDisabled={future.length === 0 || viewing !== null}
           onPress={redo}
         >
           <Icon name="redo" />
@@ -2622,10 +3048,28 @@ export function LayoutEditor(props: LayoutEditorProps) {
           variant="ghost"
           aria-label="Structure"
           aria-pressed={structure === "auto" ? undefined : structure === "open"}
-          onPress={() => setStructure(structureShown() ? "closed" : "open")}
+          onPress={() => {
+            setHistoryOpen(false);
+            setViewing(null);
+            setStructure(structureShown() && !historyOpen ? "closed" : "open");
+          }}
         >
           <Icon name="structure" />
         </Button>
+        {props.history ? (
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="History"
+            aria-pressed={historyOpen}
+            onPress={() => {
+              if (historyOpen) setViewing(null);
+              setHistoryOpen(!historyOpen);
+            }}
+          >
+            <Icon name="history" />
+          </Button>
+        ) : null}
         {siteData ? (
           <Button
             isIconOnly
@@ -2974,6 +3418,13 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const stage = (
     <section aria-label="Preview" className="oks-lay-stage">
       {props.toolbar ? <div className="oks-lay-notes">{props.toolbar}</div> : null}
+      {viewing ? (
+        <ViewingBanner
+          when={whenWords(viewing.version.createdAt)}
+          onBack={() => setViewing(null)}
+          onRestore={restoreViewing}
+        />
+      ) : null}
       {message ? (
         <p role="alert" className="oks-lay-toast" data-tone="danger">
           {message}
@@ -3142,7 +3593,24 @@ export function LayoutEditor(props: LayoutEditorProps) {
           </Button>
         ))}
       </div>
-      {structure !== "closed" ? (
+      {historyOpen && props.history ? (
+        <HistoryWindow
+          services={props.history}
+          nowStatus={props.history.status}
+          steps={sessionSteps}
+          viewing={viewing ? { id: viewing.version.id, changes: viewing.changes } : null}
+          onView={viewVersion}
+          onNow={() => setViewing(null)}
+          onStep={(i) => {
+            setViewing(null);
+            undoTo(sessionSteps[i]!.from);
+          }}
+          onClose={() => {
+            setHistoryOpen(false);
+            setViewing(null);
+          }}
+        />
+      ) : structure !== "closed" ? (
         <div className="oks-lay-structure">
           <header>
             <h3>Structure</h3>
@@ -3175,8 +3643,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
       onKeyDown={onKey}
       className="oks-lay"
       data-structure={structure}
+      data-viewing={viewing ? "true" : undefined}
     >
       {props.barSlot ? createPortal(tools, props.barSlot) : tools}
+      <BuilderSearch
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        local={searchLocal}
+        {...(props.searchPages ? { remote: props.searchPages } : {})}
+      />
+      {touring ? <BuilderTour steps={tourSteps} onDone={() => setTouring(false)} /> : null}
       {props.sectionLibrary && look ? (
         <SectionLibrary
           isOpen={libraryOpen}
@@ -3202,7 +3678,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
         />
       ) : null}
       <div className="oks-lay-panel oks-editor-panel">
-        {siteOpen && siteData ? (
+        {viewing ? (
+          <>
+            <div className="oks-his-paused" role="status">
+              <p>Editing is paused while you look at an old version.</p>
+            </div>
+            <div className="oks-his-dim" inert>
+              {startPanel}
+            </div>
+          </>
+        ) : siteOpen && siteData ? (
           <SiteStylesPanel
             data={siteData}
             onChange={changeSite}

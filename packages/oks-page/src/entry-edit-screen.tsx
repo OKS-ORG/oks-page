@@ -5,7 +5,7 @@ import type { FieldDef, InsertableSection } from "@oks-page/core";
 import dynamic from "next/dynamic";
 import { utcToZonedLocal, zonedLocalToUtc } from "@oks-page/core/timezone";
 import { Alert, Button, Tab, Tabs, TextAreaField, TextField } from "oks-ui";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { Block } from "oks-ui";
 import type { EditorTools } from "@oks-page/admin/entry-editor";
 import {
@@ -39,6 +39,8 @@ import { EntryStatusPanel } from "./entry-status-panel";
 import { BeforePublish, picturesWithoutWords } from "./entry-before-publish";
 import { alignBlock, BlockSettings } from "./entry-block-settings";
 import { EditorBar, type PaperSize } from "./editor-bar";
+import { BuilderCheck, type CheckControls } from "./builder-check";
+import { BuilderPreview } from "./builder-preview";
 
 // A page or post uses one of the two editors: only that one's script is loaded (audit Q7). The writing editor brings
 // oks-ui's text editor (about 150 KB); the layout editor brings the block styles and checks. Both are still drawn on the
@@ -451,6 +453,63 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const kindName = props.listLabel.replace(/ies$/, "y").replace(/s$/, "");
   // Autosave: a counter that goes up with every change, and the latest content to send.
   const [changes, setChanges] = useState(0);
+  // When the page builder last changed and last saved: its Preview menu says when the preview is behind.
+  const changedWhen = useRef(0);
+  const savedWhen = useRef(0);
+  // The page builder's way to choose a block, for its page check (step 336).
+  const builderControls = useRef<CheckControls | null>(null);
+  const keepControls = useCallback((controls: CheckControls) => {
+    builderControls.current = controls;
+  }, []);
+  // The saved versions, for the page builder's History (step 336, board builder-history).
+  const historyServices = useMemo(
+    () => ({
+      list: async () => {
+        const answer = await request<{
+          revisions?: {
+            id: string;
+            createdAt: string;
+            authorName: string;
+            status: string;
+            summary: string;
+          }[];
+        }>(`/api/admin/entries/${props.id}/revisions`);
+        return answer.ok ? (answer.body?.revisions ?? []) : null;
+      },
+      read: async (revisionId: string) => {
+        const answer = await request<{
+          id: string;
+          createdAt: string;
+          authorName: string;
+          status: string;
+          blocks: unknown[];
+        }>(`/api/admin/entries/${props.id}/revisions?view=${encodeURIComponent(revisionId)}`);
+        return answer.ok && answer.body
+          ? { ...answer.body, blocks: answer.body.blocks as unknown as LayoutBlocks }
+          : null;
+      },
+    }),
+    [props.id],
+  );
+  // "Search or jump to": the site's pages and posts (the admin's own search), not this one.
+  const searchPages = useCallback(
+    async (words: string) => {
+      const answer = await request<{
+        hits?: { id: string; type: "page" | "post"; title: string; status: string }[];
+      }>(`/api/admin/entries?q=${encodeURIComponent(words)}`);
+      if (!answer.ok) return [];
+      return (answer.body?.hits ?? [])
+        .filter((h) => h.id !== props.id)
+        .map((h) => ({
+          id: `entry:${h.id}`,
+          label: h.title || "(no title)",
+          description: `${h.type === "page" ? "Page" : "Post"} · ${h.status}`,
+          group: "Go to",
+          onSelect: () => adminMove(`/admin/${h.type === "page" ? "pages" : "posts"}/${h.id}`),
+        }));
+    },
+    [props.id],
+  );
   const pictures = usePictureServices();
   const blocksNow = useRef(props.blocks);
   // The footer's word count, kept with each change of the writing.
@@ -541,6 +600,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
     setVisibility(now === "private" ? "private" : "public");
     if (now !== "scheduled") setScheduledAt("");
     setSavedAt(Date.now());
+    savedWhen.current = Date.now();
     // Then the panel: what changed there is saved with the same press.
     const failed = await extras.save();
     if (failed.length > 0) {
@@ -823,7 +883,37 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         panelOpen={panelOpen}
         onPanel={() => setPanelOpen((open) => !open)}
         {...(layout
-          ? { slot: setBarSlot }
+          ? {
+              slot: setBarSlot,
+              ...(props.checkAccessibility
+                ? {
+                    tips: (
+                      <BuilderCheck
+                        blocks={blocksShown as unknown[]}
+                        title={title}
+                        description={extras.search ? extras.search.description : null}
+                        controls={() => builderControls.current}
+                        onSettings={() => setPanelOpen(true)}
+                        publish={{
+                          label: buttons.primary.label,
+                          disabled: saving,
+                          onPress: () =>
+                            buttons.primary.confirm
+                              ? setLeaving(buttons.primary)
+                              : void act(buttons.primary),
+                        }}
+                      />
+                    ),
+                  }
+                : {}),
+              preview: (
+                <BuilderPreview
+                  id={props.id}
+                  previewHref={`/preview/${props.id}`}
+                  unsaved={() => changedWhen.current > savedWhen.current}
+                />
+              ),
+            }
           : {
               size: paperSize,
               onSize: setPaperSize,
@@ -908,8 +998,14 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                   pictures={pictures.services}
                   onChange={(next) => {
                     blocksNow.current = next as unknown as Block[];
+                    changedWhen.current = Date.now();
+                    setBlocksShown(next);
                     setChanges((n) => n + 1);
                   }}
+                  history={{ ...historyServices, status: saved }}
+                  searchPages={searchPages}
+                  registerControls={keepControls}
+                  onPreview={() => window.open(`/preview/${props.id}`, "_blank")}
                   registerReplace={(replace) => {
                     replaceBlocksNow.current = (blocks) =>
                       replace(blocks as unknown as LayoutBlocks);

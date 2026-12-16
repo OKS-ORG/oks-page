@@ -1,6 +1,6 @@
 // /api/admin/entries/[id]/revisions: GET lists the saved copies of an entry, or with ?compare=<copy id> compares one
-// with the entry as it is now; POST {"revisionId", "revision"} puts a copy back as a new save.
-import { compareRevision, listRevisions, restoreRevision } from "@oks-page/core";
+// with the entry as it is now, or with ?view=<copy id> returns that copy; POST {"revisionId", "revision"} puts a copy back as a new save.
+import { compareRevision, listRevisions, readRevision, restoreRevision } from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
@@ -13,7 +13,15 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
   const { id } = await context.params;
   const actor = await actorOf(member);
-  const compare = new URL(request.url).searchParams.get("compare");
+  const search = new URL(request.url).searchParams;
+  // ?view=<copy id>: the copy itself (its blocks), for the page builder's History.
+  const view = search.get("view");
+  if (view) {
+    const result = await readRevision(getRunner(), actor, member.siteId, id, view);
+    if (!result.ok) return reply(result, STATUS_OF[result.code]);
+    return NextResponse.json(result.revision);
+  }
+  const compare = search.get("compare");
   if (compare) {
     const result = await compareRevision(getRunner(), actor, member.siteId, id, compare);
     if (!result.ok) return reply(result, STATUS_OF[result.code]);

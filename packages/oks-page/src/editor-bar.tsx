@@ -13,7 +13,7 @@ import {
   DropdownTrigger,
   SegmentedControl,
 } from "oks-ui";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ago } from "./dashboard-words";
 import { EditorIcon } from "./editor-icons";
 import {
@@ -58,6 +58,8 @@ export function EditorBar({
   panelOpen,
   onPanel,
   slot,
+  tips,
+  preview,
 }: {
   back: { href: string; label: string };
   previewHref: string;
@@ -82,6 +84,10 @@ export function EditorBar({
   onPanel: () => void;
   /** A place in the middle of the bar for the page builder's tools (screen sizes, undo, redo, Structure). */
   slot?: (element: HTMLElement | null) => void;
+  /** The page builder's "N tips" button, before Preview (step 336). */
+  tips?: ReactNode;
+  /** The page builder's Preview menu, in place of the Preview button (step 336). */
+  preview?: ReactNode;
 }) {
   const inBrowser = useInBrowser();
   const { primary, secondary } = buttons;
@@ -152,15 +158,18 @@ export function EditorBar({
           onChange={onSize}
         />
       ) : null}
-      <Button
-        variant="bordered"
-        className="oks-editbar-more"
-        href={previewHref}
-        target="_blank"
-        startContent={<EditorIcon name="eye" />}
-      >
-        Preview
-      </Button>
+      {tips}
+      {preview ?? (
+        <Button
+          variant="bordered"
+          className="oks-editbar-more"
+          href={previewHref}
+          target="_blank"
+          startContent={<EditorIcon name="eye" />}
+        >
+          Preview
+        </Button>
+      )}
       {beside ? (
         <Button
           variant="bordered"

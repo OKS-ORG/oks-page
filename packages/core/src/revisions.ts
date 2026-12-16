@@ -46,6 +46,8 @@ export interface ListedRevision {
   summary: string;
   authorName: string;
   createdAt: string;
+  /** The page's status in that copy ("published", "draft", ...): the builder's History says "Published by" or "Saved by". */
+  status: string;
 }
 
 /** The saved copies of an entry, newest first. */
@@ -59,7 +61,7 @@ export async function listRevisions(
   const found = await entryFor(runner, actor, siteId, entryId);
   if (!found.ok) return found;
   const rows = await runner.all(
-    `select r."id", r."summary", r."created_at", u."name" as author_name
+    `select r."id", r."summary", r."created_at", r."snapshot", u."name" as author_name
        from "entry_revisions" r left join "users" u on u."id" = r."author_id"
       where r."entry_id" = ? and r."kind" = 'revision'
       order by r."created_at" desc, r."id" desc limit ${Math.min(Math.max(Math.trunc(limit), 1), 200)}`,
@@ -72,7 +74,59 @@ export async function listRevisions(
       summary: String(r["summary"]),
       authorName: String(r["author_name"] ?? ""),
       createdAt: toDate(r["created_at"]).toISOString(),
+      status: statusOf(r["snapshot"]),
     })),
+  };
+}
+
+const statusOf = (snapshot: unknown): string => {
+  try {
+    const status = (parseJson(snapshot) as Partial<Snapshot> | null)?.status;
+    return typeof status === "string" ? status : "";
+  } catch {
+    return "";
+  }
+};
+
+export interface ReadRevision {
+  id: string;
+  createdAt: string;
+  authorName: string;
+  title: string;
+  status: string;
+  blocks: unknown[];
+}
+
+/** One saved copy as it was, to show it in the page builder (step 336). */
+export async function readRevision(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  entryId: string,
+  revisionId: string,
+): Promise<ContentResult<{ revision: ReadRevision }>> {
+  const found = await entryFor(runner, actor, siteId, entryId);
+  if (!found.ok) return found;
+  const row = (
+    await runner.all(
+      `select r."snapshot", r."created_at", u."name" as author_name
+         from "entry_revisions" r left join "users" u on u."id" = r."author_id"
+        where r."id" = ? and r."entry_id" = ? and r."kind" = 'revision'`,
+      [revisionId, entryId],
+    )
+  )[0];
+  if (!row) return fail("not_found", "This copy does not exist.");
+  const snapshot = parseJson(row["snapshot"]) as Snapshot;
+  return {
+    ok: true,
+    revision: {
+      id: revisionId,
+      createdAt: toDate(row["created_at"]).toISOString(),
+      authorName: String(row["author_name"] ?? ""),
+      title: snapshot.title,
+      status: snapshot.status,
+      blocks: Array.isArray(snapshot.body?.blocks) ? snapshot.body.blocks : [],
+    },
   };
 }
 
