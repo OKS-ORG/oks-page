@@ -2,7 +2,7 @@
 // who may edit it. Never cached and never indexed. Anyone else gets a plain "not found".
 import { getPicture, getSiteMenu, getThemeLayouts } from "@data";
 import { EntryPictures } from "./entry-pictures";
-import { enhanceImages, layoutCandidates, loadPreviewEntry, pickLayout } from "@oks-page/core";
+import { enhanceImages, loadPageFacts, loadPreviewEntry, planLayout } from "@oks-page/core";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -48,15 +48,16 @@ export default async function PreviewPage({ params, searchParams }: Props) {
   const featured = entry.picture ? await getPicture(entry.picture) : null;
   // The preview shows the page as the public will see it: with the theme's layout when there is one.
   const layouts = await getThemeLayouts();
-  const layout = pickLayout(
+  const plan = planLayout(
     layouts,
-    layoutCandidates({ kind: "entry", type: entry.type, slug: entry.slug, chosen: entry.layout }),
+    { kind: "entry", type: entry.type, slug: entry.slug, chosen: entry.layout },
+    await loadPageFacts(getRunner(), entry.id),
   );
-  if (layout && layouts)
+  if (plan)
     return (
       <ThemedPage
-        layout={layout}
-        parts={layouts.parts}
+        layout={plan.layout}
+        parts={plan.parts}
         before={aside}
         page={{
           title: entry.title,

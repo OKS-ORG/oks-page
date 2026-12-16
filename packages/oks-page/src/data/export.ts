@@ -1,5 +1,5 @@
 // The data module for the export build (static mode): no cache, read once while the files are made.
-import type { PublicMenuItem, ThemeLayouts } from "@oks-page/core";
+import type { PageFacts, PublicMenuItem, ThemeLayouts } from "@oks-page/core";
 import {
   listPages,
   loadPostsPage,
@@ -12,6 +12,7 @@ import {
   loadTermArchive,
   loadTypeList,
   loadThemeLayouts,
+  loadEntryFacts,
   loadPicture,
   slugOf,
 } from "./entries";
@@ -41,6 +42,10 @@ export async function getLook(): Promise<Look> {
 
 export async function getPicture(id: string) {
   return loadPicture(id);
+}
+
+export async function getPageFacts(id: string): Promise<PageFacts> {
+  return loadEntryFacts(id);
 }
 
 export async function getThemeLayouts(): Promise<ThemeLayouts | null> {

@@ -45,6 +45,7 @@ export * from "./tar.js";
 export * from "./theme-package.js";
 export * from "./theme-install.js";
 export * from "./theme-layouts.js";
+export * from "./layout-rules.js";
 export * from "./theme-edits.js";
 export * from "./theme-switch.js";
 export * from "./theme-contrast.js";

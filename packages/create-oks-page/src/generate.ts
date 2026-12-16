@@ -672,6 +672,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET, POST } from ${from("api-consent")};\n`,
     },
     {
+      path: "app/api/view/route.ts",
+      content: `export { POST } from ${from("api-view")};\n`,
+    },
+    {
       path: "app/api/privacy/confirm/route.ts",
       content: `export { POST } from ${from("api-privacy-confirm")};\n`,
     },
@@ -844,6 +848,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
     {
       path: "app/admin/builder/frame/page.tsx",
       content: `export { default, metadata } from ${from("builder-frame-page")};\n`,
+    },
+    {
+      path: "app/admin/site-parts/page.tsx",
+      content: `export { default, metadata } from ${from("site-parts-page")};\n`,
     },
     {
       path: "app/admin/settings/site-editor/page.tsx",

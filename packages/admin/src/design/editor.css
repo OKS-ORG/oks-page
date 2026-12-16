@@ -3404,3 +3404,241 @@
     display: none;
   }
 }
+
+/* ---- Site parts (step 337, boards builder-site-parts and builder-post-layout) ---- */
+.oks-sp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 16px;
+}
+.oks-sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px 12px;
+  border-bottom: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-sp-head span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-sp-head b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.oks-sp-head small,
+.oks-sp-intro {
+  color: var(--oks-color-foreground-muted, #6b7280);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.oks-sp-intro {
+  margin: 10px 2px 6px;
+}
+.oks-sp-side h3 {
+  margin: 14px 2px 6px;
+  color: var(--oks-color-foreground-muted, #6b7280);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.oks-sp-side ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-sp-side .oks-sp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+.oks-sp-side .oks-sp-row[data-editing] {
+  background: var(--oks-color-primary-soft, #eef2ff);
+}
+.oks-sp-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-foreground-muted, #6b7280);
+}
+.oks-sp-row[data-editing] .oks-sp-icon {
+  color: var(--oks-color-primary, #2563eb);
+}
+.oks-sp-icon .oks-ed-icon {
+  width: 16px;
+  height: 16px;
+}
+.oks-sp-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.oks-sp-words b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--oks-color-foreground, #111827);
+}
+.oks-sp-words small {
+  overflow: hidden;
+  color: var(--oks-color-foreground-muted, #6b7280);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-sp-editing,
+.oks-sp-draft {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--oks-color-surface, #fff);
+  color: var(--oks-color-primary, #2563eb);
+  font-size: 12px;
+}
+.oks-sp-draft {
+  color: #b45309;
+}
+.oks-sp-theme {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--oks-color-surface-muted, #f3f4f6);
+  color: var(--oks-color-foreground-muted, #6b7280);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-sp-card {
+  position: fixed;
+  top: 132px;
+  right: 32px;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 330px;
+  max-height: calc(100vh - 160px);
+  overflow: auto;
+  padding: 0 14px 16px;
+  border: 1px solid var(--oks-color-border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--oks-color-surface, #fff);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+.oks-sp-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -14px 10px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-sp-card h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.oks-sp-card h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.oks-sp-rule {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.oks-sp-rule .oksChip {
+  justify-self: start;
+}
+.oks-sp-card .oks-sp-add {
+  width: 100%;
+  border-style: dashed;
+}
+.oks-sp-usual,
+.oks-sp-note {
+  margin: 8px 0;
+  color: var(--oks-color-foreground-muted, #6b7280);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-sp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-sp-message {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--oks-color-surface-muted, #f3f4f6);
+  font-size: 13px;
+}
+.oks-sp-window {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.oks-sp-window-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.oks-sp-error {
+  margin: 0;
+  color: var(--oks-color-danger, #b91c1c);
+  font-size: 13px;
+}
+@media (max-width: 1279px) {
+  .oks-sp-card {
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+    width: 300px;
+  }
+}
+@media (max-width: 759px) {
+  .oks-sp-card {
+    display: none;
+  }
+}
+.oks-sp-row-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.oks-sp-window [class*="RadioGroupFieldControl"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+@media (max-width: 759px) {
+  .oks-sp .oks-editbar .oks-editbar-more,
+  .oks-sp .oks-editbar .oks-sp-publish {
+    display: none;
+  }
+}

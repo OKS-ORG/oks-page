@@ -7,6 +7,7 @@ import {
   isSetupDone,
   listTrash,
   loadGeneralSettings,
+  offeredTemplates,
   pendingCommentCount,
   STATUSES,
   type EntryQuery,
@@ -142,6 +143,9 @@ export async function ContentListPage({
         pictures={pictures}
         extras={extras}
         statsOn={statsOn}
+        {...(kind.type === "page"
+          ? { templates: await offeredTemplates(getRunner(), member.siteId) }
+          : {})}
         waiting={waiting}
         canManageTerms={kind.type === "post" && actor.can("content.publish_any")}
       />

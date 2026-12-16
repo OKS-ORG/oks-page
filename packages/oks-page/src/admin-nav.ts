@@ -160,6 +160,8 @@ const PLACES: [string, string][] = [
   ["/admin/comments", "comments"],
   ["/admin/settings/themes", "themes"],
   ["/admin/themes", "themes"],
+  // Site parts (the page builder for headers, footers, layouts and popups) is part of Themes.
+  ["/admin/site-parts", "themes"],
   ["/admin/settings/look", "look"],
   ["/admin/settings/site-editor", "site-editor"],
   ["/admin/menus", "menus"],

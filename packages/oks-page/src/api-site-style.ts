@@ -4,14 +4,16 @@
 import { loadLookCss } from "@oks-page/core";
 import { getRunner, getSiteId } from "./db";
 import { HIDE_CSS } from "./hide-css";
+import { STICKY_CSS } from "./sticky-css";
 import { styleFileName } from "./site-style";
 
 export async function GET(_request: Request, context: { params: Promise<{ file: string }> }) {
   const { file } = await context.params;
   if (!/^[0-9a-f]{16}\.css$/.test(file)) return new Response("Not found", { status: 404 });
-  // The rules that hide a block on some screens never change, so their file never changes either.
-  if (file === styleFileName(HIDE_CSS))
-    return new Response(HIDE_CSS, {
+  // The rules that hide a block on some screens, and those of a sticky header, never change: nor do their files.
+  const fixed = [HIDE_CSS, STICKY_CSS].find((css) => file === styleFileName(css));
+  if (fixed)
+    return new Response(fixed, {
       status: 200,
       headers: {
         "Content-Type": "text/css; charset=utf-8",

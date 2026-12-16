@@ -147,6 +147,7 @@ describe("the place of each screen in the menu", () => {
       ["/admin/inbox", "comments"],
       ["/admin/themes", "themes"],
       ["/admin/themes/willow/preview", "themes"],
+      ["/admin/site-parts", "themes"],
       ["/admin/settings/look", "look"],
       ["/admin/settings/site-editor", "site-editor"],
       ["/admin/menus", "menus"],

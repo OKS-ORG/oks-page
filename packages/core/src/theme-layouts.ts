@@ -6,6 +6,7 @@
 import { checkBlocks, type Block } from "@oks-page/content-safety";
 import type { SqlRunner } from "@oks-page/db";
 import { writeBlocks } from "@oks-page/renderer";
+import { checkRules, layoutRulesKey, type LayoutRules } from "./layout-rules.js";
 import { expandLinked, LINKED_SECTION, loadSectionBlocks } from "./saved-sections.js";
 import { loadThemeVersion } from "./theme-install.js";
 import { SITE_BLOCKS } from "./theme-package.js";
@@ -41,6 +42,8 @@ export interface ThemeLayouts {
   templates: Record<string, DrawNode[]>;
   /** Headers, footers and other parts, by name, included with a `part` block. */
   parts: Record<string, DrawNode[]>;
+  /** Where each layout shows, set by the owner in Site parts (step 337); none when not loaded. */
+  rules?: LayoutRules;
 }
 
 /** What kind of page is being drawn. */
@@ -51,13 +54,21 @@ export type PageKind =
       slug: string;
       /** A layout the page chose in its settings ("custom-landing-page"); used first when the theme has it. */
       chosen?: string;
+      /** The entry's id, for the "chosen pages" rules of Site parts. */
+      id?: string;
     }
-  | { kind: "archive"; termKind: string }
+  | {
+      kind: "archive";
+      termKind: string;
+      /** The category or tag's address word, for the rules. */ slug?: string;
+    }
   /** The public list of a custom type ("shop" for the prefix "shop/"). */
   | { kind: "type-list"; type: string }
   | { kind: "search" }
   /** The list of the newest posts (the home page or the posts page, Settings > Reading). */
-  | { kind: "posts" };
+  | { kind: "posts" }
+  /** A missing address: the theme's "404" layout, or the built-in page (never "index"). */
+  | { kind: "not-found" };
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SITE = new Set<string>(SITE_BLOCKS);
@@ -88,7 +99,10 @@ export function layoutCandidates(page: PageKind): string[] {
     add(`list-${page.type}`);
     add("archive");
   } else if (page.kind === "posts") add("home");
-  else add("search");
+  else if (page.kind === "not-found") {
+    add("404");
+    return out;
+  } else add("search");
   add("index");
   return out;
 }
@@ -267,7 +281,19 @@ export async function loadThemeLayouts(
   };
   const templates = build("templates", version.templates);
   if (Object.keys(templates).length === 0) return null;
-  return { templates, parts: build("parts", version.parts) };
+  const ruled = await runner.all(
+    `select "value" from "settings" where "site_id" = ? and "key" = ?`,
+    [siteId, layoutRulesKey(themeId)],
+  );
+  let raw: unknown = ruled[0]?.["value"];
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = {};
+    }
+  }
+  return { templates, parts: build("parts", version.parts), rules: checkRules(raw) };
 }
 
 /** The layouts of the theme in use, as the public pages draw them (see `loadThemeLayouts`). */

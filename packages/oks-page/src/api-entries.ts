@@ -3,6 +3,7 @@ import {
   createDraft,
   entryChoices,
   searchAdminEntries,
+  setEntryLayout,
   type ContentErrorCode,
 } from "@oks-page/core";
 import { NextResponse } from "next/server";
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     return reply({ code: "forbidden", message: "This request came from another address." }, 403);
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
-  let input: { type?: unknown; title?: unknown; editor?: unknown };
+  let input: { type?: unknown; title?: unknown; editor?: unknown; layout?: unknown };
   try {
     input = (await request.json()) as typeof input;
   } catch {
@@ -48,6 +49,15 @@ export async function POST(request: Request) {
     editor: input.editor === "layout" && input.type === "page" ? "layout" : "writing",
   });
   if (!result.ok) return reply(result, STATUS_OF[result.code]);
+  // A page started from a page template keeps using that layout (Site parts, step 337).
+  if (input.type === "page" && typeof input.layout === "string" && input.layout)
+    await setEntryLayout(
+      getRunner(),
+      await actorOf(member),
+      member.siteId,
+      result.id,
+      input.layout,
+    );
   return NextResponse.json({ id: result.id, slug: result.slug, revision: result.revision });
 }
 

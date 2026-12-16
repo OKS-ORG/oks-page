@@ -281,6 +281,20 @@ const HOLDERS = new Set([
 
 const NAMES: Record<string, string> = {
   "linked-section": "Synced section",
+  // The site blocks of a theme layout (Site parts): filled from each item or from the site.
+  "site-logo": "Logo",
+  "site-title": "Site name",
+  menu: "Menu",
+  "post-title": "Title",
+  "post-content": "The item's own content",
+  "post-meta": "Date and writer",
+  "post-featured-image": "Main photo",
+  "query-loop": "Latest posts",
+  pagination: "Page numbers",
+  "search-form": "Search box",
+  breadcrumbs: "Breadcrumbs",
+  "table-of-contents": "On this page",
+  part: "Shared part",
   section: "Section",
   container: "Container",
   columns: "Columns",
@@ -740,6 +754,24 @@ export interface LayoutEditorProps {
   registerControls?: (controls: BuilderControls) => void;
   /** Ctrl P (⌘P): the screen opens the preview. */
   onPreview?: () => void;
+  /**
+   * Site parts (step 337): the canvas is drawn by the server (headers, menus and the item's title need live data).
+   * Called a moment after each change with the blocks; answers the newly drawn content of the frame's slot.
+   */
+  serverDraw?: (blocks: Block[]) => Promise<string | null>;
+  /** The name of the tab that holds `side` ("Page" when left out), and whether it is open first. */
+  sideLabel?: string;
+  sideFirst?: boolean;
+  /** The floating Structure window starts closed (Site parts keeps the place for its own card). */
+  structureClosed?: boolean;
+}
+
+/** The content of a canvas page's slot, drawn again by the server (Site parts, step 337); null when it failed. */
+export async function drawnSlot(url: string): Promise<string | null> {
+  const response = await fetch(url, { credentials: "same-origin" }).catch(() => null);
+  if (!response?.ok) return null;
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  return doc.querySelector("[data-oks-builder-content]")?.innerHTML ?? null;
 }
 
 /** What the screen around the builder may ask of it. */
@@ -822,7 +854,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
     [props.pluginBlocks],
   );
   // The left panel: what to add or the page's settings when nothing is chosen; else the chosen block's tabs.
-  const [panelTab, setPanelTab] = useState("add");
+  const [panelTab, setPanelTab] = useState(props.sideFirst ? "page" : "add");
   // Site styles (step 332): the site's colours, text styles and spacing, read when the builder opens on the real page.
   const [siteData, setSiteData] = useState<SiteStylesData | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
@@ -933,7 +965,9 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const linkedBlocks = useMemo(() => new Map(savedSecs.map((s) => [s.id, s.blocks])), [savedSecs]);
   // The Structure window: "auto" follows the screen (open when it is wider than 1200 px, closed on a tablet, as the board draws it) until
   // the person opens or closes it.
-  const [structure, setStructure] = useState<"auto" | "open" | "closed">("auto");
+  const [structure, setStructure] = useState<"auto" | "open" | "closed">(
+    props.structureClosed ? "closed" : "auto",
+  );
   const structureShown = () =>
     structure === "auto"
       ? typeof window !== "undefined" && window.matchMedia("(min-width: 1201px)").matches
@@ -1686,12 +1720,38 @@ export function LayoutEditor(props: LayoutEditorProps) {
         .join(""),
     [viewing],
   );
+  // Site parts: the server draws the slot a moment after each change; until then the frame's own drawing stays.
+  const [served, setServed] = useState<string | null>(null);
+  const drawRef = useRef(props.serverDraw);
+  useEffect(() => {
+    drawRef.current = props.serverDraw;
+  });
+  const drawnOnce = useRef(false);
+  useEffect(() => {
+    if (!drawRef.current) return;
+    // The frame already shows the saved layout when it opens.
+    if (!drawnOnce.current) {
+      drawnOnce.current = true;
+      return;
+    }
+    let gone = false;
+    const timer = setTimeout(() => {
+      void drawRef.current?.(viewing ? (viewing.version.blocks as Block[]) : tree).then((html) => {
+        if (!gone && html !== null) setServed(html);
+      });
+    }, 350);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [tree, viewing]);
   const fill = useCallback(() => {
     const doc = frame.current?.contentDocument;
     const win = frame.current?.contentWindow as (Window & { oksBuilderReady?: boolean }) | null;
     if (!live || !doc || !win?.oksBuilderReady) return;
     const slot = doc.querySelector("[data-oks-builder-content]");
-    if (slot) slot.innerHTML = written.html;
+    if (slot && !props.serverDraw) slot.innerHTML = written.html;
+    else if (slot && served !== null && slot.innerHTML !== served) slot.innerHTML = served;
     let sheet = doc.getElementById("oks-builder-css");
     if (!sheet && doc.head) {
       sheet = doc.createElement("style");
@@ -1701,7 +1761,19 @@ export function LayoutEditor(props: LayoutEditorProps) {
     if (sheet)
       sheet.textContent = OUTLINE_CSS + siteCss + savedCss + usesCss + marksCss + viewCss + css;
     markSelected();
-  }, [live, written, css, siteCss, savedCss, usesCss, marksCss, viewCss, markSelected]);
+  }, [
+    live,
+    written,
+    css,
+    siteCss,
+    savedCss,
+    usesCss,
+    marksCss,
+    viewCss,
+    markSelected,
+    served,
+    props.serverDraw,
+  ]);
   useEffect(fill, [fill]);
   // The canvas's own handlers come first (capture), so a link, a form or a script of the page never leaves the page.
   const choose = useCallback((event: Event) => {
@@ -3175,7 +3247,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
       <Tab key="add" title="Add">
         {panelTab === "add" ? <div className="oks-lay-scroll">{addPanel}</div> : null}
       </Tab>
-      <Tab key="page" title="Page">
+      <Tab key="page" title={props.sideLabel ?? "Page"}>
         {panelTab === "page" ? <div className="oks-lay-scroll">{props.side}</div> : null}
       </Tab>
     </Tabs>

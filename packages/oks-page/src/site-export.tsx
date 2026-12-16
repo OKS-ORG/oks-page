@@ -9,10 +9,11 @@ import {
   getSiteInfo,
   getSiteMenu,
   getTermArchive,
+  getPageFacts,
   getThemeLayouts,
   slugOf,
 } from "./data/export";
-import { layoutCandidates, pickLayout, type PageKind } from "@oks-page/core";
+import { planLayout, rulesNeedFacts, type PageKind } from "@oks-page/core";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -71,7 +72,7 @@ export default async function Page({ params }: Props) {
     return archiveNode(archive);
   }
   const drawn = await themed(
-    { kind: "entry", type: entry.type, slug, chosen: entry.layout },
+    { kind: "entry", type: entry.type, slug, chosen: entry.layout, id: entry.id },
     {
       title: entry.title,
       picture: entry.featured,
@@ -135,10 +136,13 @@ export default async function Page({ params }: Props) {
 /** The page drawn from the theme's layout for it, or null when the theme has none (or no theme is in use). */
 async function themed(kind: PageKind, page: ThemedPageInfo): Promise<ReactNode | null> {
   const layouts = await getThemeLayouts();
-  const layout = pickLayout(layouts, layoutCandidates(kind));
-  return layout && layouts ? (
-    <ThemedPage layout={layout} parts={layouts.parts} page={page} />
-  ) : null;
+  // The owner's "Where it shows" rules (Site parts) may need the entry's categories, tags or writer.
+  const facts =
+    kind.kind === "entry" && kind.id && rulesNeedFacts(layouts?.rules)
+      ? await getPageFacts(kind.id)
+      : {};
+  const plan = planLayout(layouts, kind, facts);
+  return plan ? <ThemedPage layout={plan.layout} parts={plan.parts} page={page} /> : null;
 }
 
 /**
@@ -225,7 +229,7 @@ function isPostsList(base: string, reading: Awaited<ReturnType<typeof getReading
 /** A category or tag archive, drawn with the theme's archive layout when there is one. */
 async function archiveNode(archive: TermArchive): Promise<ReactNode> {
   const drawn = await themed(
-    { kind: "archive", termKind: archive.kind },
+    { kind: "archive", termKind: archive.kind, slug: archive.slug },
     {
       title: archiveTitle(archive),
       content: <ArchiveContent archive={archive} pager={false} />,

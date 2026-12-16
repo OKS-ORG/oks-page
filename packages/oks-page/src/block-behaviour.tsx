@@ -5,6 +5,7 @@
 // the page and sends nothing anywhere.
 import { useEffect } from "react";
 import { openNow, type OpenHours } from "./open-now";
+import { SiteLinks } from "./site-links";
 
 const READY = "data-ready";
 
@@ -447,6 +448,20 @@ export function enhanceCounters(root: ParentNode): void {
   }
 }
 
+/** A header that grows smaller once the page has scrolled (Site parts › Header options): marks it while scrolled. */
+export function enhanceStickyHeaders(root: ParentNode): void {
+  const heads = [
+    ...root.querySelectorAll<HTMLElement>(".oks-section-sticky-shrink:not([data-sticky-ready])"),
+  ];
+  if (heads.length === 0) return;
+  const mark = () => {
+    for (const head of heads) head.toggleAttribute("data-scrolled", window.scrollY > 40);
+  };
+  for (const head of heads) head.setAttribute("data-sticky-ready", "");
+  window.addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
 export function enhanceBlocks(root: ParentNode = document): void {
   // The click that loads a video is handled for the whole page; the mark only says the page has started.
   root
@@ -460,6 +475,7 @@ export function enhanceBlocks(root: ParentNode = document): void {
   enhanceBeforeAfter(root);
   enhanceCounters(root);
   enhanceMotion(root);
+  enhanceStickyHeaders(root);
 }
 
 /** Put once in the public frame: it adds the behaviour to what is on the page now and to pages that arrive later. */
@@ -484,5 +500,6 @@ export function BlockBehaviour() {
       document.removeEventListener("click", openVideo);
     };
   }, []);
-  return null;
+  // The website moves like one page: links to its other pages show them without a page load.
+  return <SiteLinks />;
 }

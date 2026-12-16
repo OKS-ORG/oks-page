@@ -1,7 +1,7 @@
 // The data module for the server build: answers are kept in the Next.js cache, tagged so a publish can refresh
 // exactly the pages that changed. Pages import this as "@data"; the export build swaps in `export.ts`.
 import { cacheTag } from "next/cache";
-import type { PublicMenuItem, ThemeLayouts } from "@oks-page/core";
+import type { PageFacts, PublicMenuItem, ThemeLayouts } from "@oks-page/core";
 import { slugTag } from "../cache-tags";
 import {
   loadComments,
@@ -14,6 +14,7 @@ import {
   loadSiteMenu,
   loadTermArchive,
   loadThemeLayouts,
+  loadEntryFacts,
   loadPicture,
   loadTypeList,
   slugOf,
@@ -73,6 +74,13 @@ export async function getLook(): Promise<Look> {
 /** One picture of the library (the preview's featured picture). Never cached: the preview shows the saved state. */
 export async function getPicture(id: string) {
   return loadPicture(id);
+}
+
+/** An entry's categories, tags and writer, for the rules of Site parts. Tagged "feed" like the posts. */
+export async function getPageFacts(id: string): Promise<PageFacts> {
+  "use cache";
+  cacheTag("site", "feed");
+  return loadEntryFacts(id);
 }
 
 export async function getThemeLayouts(): Promise<ThemeLayouts | null> {

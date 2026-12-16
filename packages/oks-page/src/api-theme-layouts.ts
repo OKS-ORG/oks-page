@@ -6,6 +6,7 @@ import {
   listLayouts,
   loadThemeVersion,
   publishLayouts,
+  saveLayoutPlace,
   typesWithoutLayout,
 } from "@oks-page/core";
 import { NextResponse } from "next/server";
@@ -48,6 +49,20 @@ export async function POST(request: Request, context: Context) {
       from: input.from,
     });
     if (!made.ok) return reply(made, LAYOUT_STATUS[made.code]);
+    // A part variant takes the place of its part only where its rules say; it starts with none.
+    if (typeof input.for === "string" && input.for.startsWith("part:"))
+      await saveLayoutPlace(
+        getRunner(),
+        await actorOf(member),
+        member.siteId,
+        id,
+        made.layout.key,
+        {
+          show: [],
+          except: [],
+          replaces: input.for.slice(5),
+        },
+      );
     // A layout for a content type is used by its entries at once.
     if (input.for !== "pages" && (await loadThemeVersion(getRunner(), member.siteId, id))?.isActive)
       refreshTags("theme");

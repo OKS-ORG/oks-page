@@ -13,6 +13,7 @@ import { Fragment, type ReactNode } from "react";
 import { BlockBehaviour } from "./block-behaviour";
 import { ConsentNotice } from "./consent-notice";
 import { HIDE_CSS } from "./hide-css";
+import { STICKY_CSS } from "./sticky-css";
 import type { Look, PictureView, PostSummary } from "./data/types";
 import { PostsList } from "./posts-list";
 import { EntryPictures } from "./entry-pictures";
@@ -137,6 +138,8 @@ export async function ThemedPage({
   let left = MAX_EXPANDED_BLOCKS;
   let searchForms = 0;
   let hiding = false;
+  // A header kept at the top of the screen (Site parts › Header options).
+  let sticking = false;
   const draw = (nodes: DrawNode[], depth: number, stack: string[]): ReactNode[] =>
     nodes.map((node, i) => {
       let drawn = drawNode(node, i, depth, stack);
@@ -159,6 +162,8 @@ export async function ThemedPage({
         <div
           key={i}
           data-oks-block={node.id}
+          data-oks-id={node.id}
+          {...(node.kind === "site" ? { "data-oks-kind": node.type } : {})}
           className={["oks-editor-block", ...hide.map((s) => `oks-editor-hidden-${s}`)].join(" ")}
           {...(hide.length > 0 ? { title: hiddenWords(hide) } : {})}
         >
@@ -283,6 +288,7 @@ export async function ThemedPage({
         const name =
           typeof props["name"] === "string" && NAME.test(props["name"]) ? props["name"] : null;
         const Tag = tag as "div";
+        if (name === "sticky" || name === "sticky-shrink") sticking = true;
         return (
           <Tag key={i} className={name ? `oks-section oks-section-${name}` : "oks-section"}>
             {draw(node.children, depth, stack)}
@@ -349,6 +355,13 @@ export async function ThemedPage({
           <link rel="stylesheet" href={styleFileUrl(HIDE_CSS)} />
         ) : (
           <style dangerouslySetInnerHTML={{ __html: HIDE_CSS }} />
+        )
+      ) : null}
+      {sticking ? (
+        look.styleFiles ? (
+          <link rel="stylesheet" href={styleFileUrl(STICKY_CSS)} />
+        ) : (
+          <style dangerouslySetInnerHTML={{ __html: STICKY_CSS }} />
         )
       ) : null}
       {editor ? null : <BlockBehaviour />}

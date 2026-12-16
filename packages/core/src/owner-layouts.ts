@@ -94,6 +94,18 @@ export async function createOwnerLayout(
   const theme = await themeFor(runner, actor, siteId, themeId);
   if (!theme.ok) return theme;
   const rows = await overridesOf(runner, themeId);
+  // A variant of a part ("Header · on the photo", step 337): a copy of the part, shown where its rules say.
+  if (typeof input.for === "string" && input.for.startsWith("part:"))
+    return createPartVariant(
+      runner,
+      actor,
+      themeId,
+      theme.version,
+      rows,
+      input.for.slice(5),
+      input.name,
+      now,
+    );
   const exists = (name: string) =>
     rows.has(`templates/${name}`) || theme.version.templates.some((t) => t.name === name);
 
@@ -170,6 +182,58 @@ export async function createOwnerLayout(
     layout: {
       key,
       kind: "template",
+      name,
+      title,
+      state: "owner-made",
+      hasDraft: false,
+      inTheme: false,
+    },
+  };
+}
+
+/** Makes `parts/<base>-<name>` from the part `base` (its draft, published change or the theme's own blocks). */
+async function createPartVariant(
+  runner: SqlRunner,
+  actor: Actor,
+  themeId: string,
+  version: Parameters<typeof themeLayoutOf>[0],
+  rows: Awaited<ReturnType<typeof overridesOf>>,
+  base: string,
+  rawName: unknown,
+  now: number,
+): Promise<ThemeActionResult<{ layout: LayoutInfo }>> {
+  const from = `parts/${base}`;
+  const row = rows.get(from);
+  const start = row?.draft ?? row?.published ?? themeLayoutOf(version, from)?.blocks ?? null;
+  if (!TYPE.test(base) || !start) return invalid("Choose a part to start from.");
+  const title = typeof rawName === "string" ? rawName.replace(/\s+/g, " ").trim() : "";
+  if (!title || title.length > LAYOUT_NAME_MAX)
+    return invalid(`Give the part a name of 1 to ${LAYOUT_NAME_MAX} characters.`);
+  const taken = (name: string) =>
+    rows.has(`parts/${name}`) || version.parts.some((p) => p.name === name);
+  const stem = `${base}-${slugOf(title)}`.slice(0, 60).replace(/-+$/g, "");
+  let name = stem;
+  for (let n = 2; taken(name); n++) name = `${stem}-${n}`;
+  const key = `parts/${name}`;
+  const checked = checkBlocks({ version: 1, blocks: start }).body.blocks;
+  const value = JSON.stringify(checked);
+  await runner.transaction(async (tx) => {
+    await tx.all(
+      `insert into "theme_overrides" ("theme_id", "template_key", "content", "draft", "kind", "name", "base_hash",
+        "base_version", "updated_at") values (?, ?, ?, null, 'owner-made', ?, '', '', ?)`,
+      [themeId, key, value, title, new Date(now)],
+    );
+    await tx.all(
+      `insert into "theme_override_versions" ("id", "theme_id", "template_key", "content", "published_at", "published_by")
+        values (?, ?, ?, ?, ?, ?)`,
+      [newId(), themeId, key, value, new Date(now), actor.userId],
+    );
+  });
+  return {
+    ok: true,
+    layout: {
+      key,
+      kind: "part",
       name,
       title,
       state: "owner-made",

@@ -18,6 +18,8 @@ import {
   loadActiveThemeCssKey,
   loadThemeVersion,
   loadActiveThemeLayouts,
+  loadPageFacts,
+  type PageFacts,
   type ThemeLayouts,
   loadThemeStyles,
   pageParts,
@@ -90,6 +92,11 @@ export async function loadLook(themeId?: string): Promise<Look> {
 /** The layouts of the theme in use, ready to draw, or null (pages are then drawn the built-in way). */
 export async function loadThemeLayouts(): Promise<ThemeLayouts | null> {
   return loadActiveThemeLayouts(getRunner(), await getSiteId());
+}
+
+/** An entry's categories, tags and writer, for the rules of Site parts (step 337). */
+export async function loadEntryFacts(id: string): Promise<PageFacts> {
+  return loadPageFacts(getRunner(), id);
 }
 
 /** The newest published posts (at most 20), for a theme's list of latest posts. */

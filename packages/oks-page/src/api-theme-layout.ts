@@ -17,6 +17,7 @@ import {
   resetLayout,
   restoreLayoutVersion,
   saveLayoutDraft,
+  saveLayoutPlace,
 } from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
@@ -52,6 +53,8 @@ export async function GET(request: Request, context: Context) {
     versions: versions.ok ? versions.versions : [],
     usage,
     pages,
+    // Where it shows (step 337): the owner's rules for this layout, or null.
+    place: layouts?.rules?.[key] ?? null,
   });
 }
 
@@ -112,6 +115,12 @@ export async function POST(request: Request, context: Context) {
   const actor = await actorOf(member);
   const key = String(body["key"] ?? "");
   const runner = getRunner();
+  if (body["action"] === "rules") {
+    const result = await saveLayoutPlace(runner, actor, member.siteId, id, key, body["place"]);
+    if (!result.ok) return reply(result, result.code === "forbidden" ? 403 : 400);
+    if ((await loadThemeVersion(runner, member.siteId, id))?.isActive) refreshTags("theme");
+    return NextResponse.json({ ok: true, place: result.rules[key] ?? null });
+  }
   if (body["action"] === "keep-mine") {
     const result = await keepMyLayout(runner, actor, member.siteId, id, key);
     if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
@@ -142,7 +151,7 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ ok: true, layout: result.layout, repairs: result.repairs });
   }
   return reply(
-    { code: "invalid", message: "Say what to do: keep-mine, reset, restore or delete." },
+    { code: "invalid", message: "Say what to do: rules, keep-mine, reset, restore or delete." },
     400,
   );
 }

@@ -1,0 +1,153 @@
+"use client";
+// The website moves like one page (founder, 16 Dec 2026: "I need single page concept"), as the admin does (step 292): a
+// click on a link to another page of the site shows that page without loading the whole page again. The page shown stays
+// in view until the next one is ready (no loading screen), and the next page is fetched while the pointer rests on its
+// link or a finger touches it. A search form of the site moves the same way. Each page shown like this is counted at
+// /api/view, as the proxy counts a page load (spec 18, section 3: no cookie, nothing that points to a person).
+// The browser keeps: links to other sites, a new tab, a download, a file (a PDF, a picture), the admin and the API, a
+// jump within the same page ("#team"), links marked data-reload, and every link of a static export (it has no server).
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace NodeJS {
+    interface ProcessEnv {
+      /** "1" in a static export (next.ts). */
+      OKS_STATIC?: string;
+    }
+  }
+}
+
+/** Addresses of the site that are not its pages. */
+const NOT_A_PAGE =
+  /^\/(admin|api|_next|uploads|site-style|page-style|fonts|preview|collect|privacy-request|test-form)(\/|$)|^\/(feed|atom|sitemap)\.xml$|^\/robots\.txt$/;
+
+/** Where a click on this link moves to inside the site ("/about?x=1#team"), or null when the browser should follow it. */
+export function siteMoveOf(
+  link: { href: string; target: string; rel: string; hasAttribute(name: string): boolean },
+  here: { href: string; origin: string; pathname: string; search: string },
+): string | null {
+  if (link.target && link.target !== "_self") return null;
+  if (link.hasAttribute("download") || link.hasAttribute("data-reload")) return null;
+  if (/(^|\s)external(\s|$)/.test(link.rel)) return null;
+  let url: URL;
+  try {
+    url = new URL(link.href, here.href);
+  } catch {
+    return null;
+  }
+  if (url.origin !== here.origin || !/^https?:$/.test(url.protocol)) return null;
+  if (NOT_A_PAGE.test(url.pathname)) return null;
+  // A file is the browser's to open or save.
+  if (/\.[a-z0-9]{1,8}$/i.test(url.pathname)) return null;
+  // A jump within the page shown ("#team", "#popup-…") is the browser's own.
+  if (url.pathname === here.pathname && url.search === here.search && url.hash) return null;
+  return url.pathname + url.search + url.hash;
+}
+
+/** The page last shown: kept outside the component, which is drawn again with each page. */
+let shownPath: string | null = null;
+/** Only one handler, even where a page draws the behaviour twice. */
+let handlers = 0;
+const fetchedAhead = new Map<string, number>();
+
+function countView(path: string) {
+  // A beacon: sent even when the visitor leaves at once, and never in the way of the page. Plain text, so the browser
+  // sends it without asking first.
+  navigator.sendBeacon?.("/api/view", new Blob([JSON.stringify({ path })], { type: "text/plain" }));
+}
+
+export function SiteLinks() {
+  const router = useRouter();
+  const path = usePathname();
+  // Written into the code when it is built (next.ts), so it is read with a dot.
+  const off = process.env.OKS_STATIC === "1";
+
+  // A page shown without a page load is counted once; the first page was counted when it loaded.
+  useEffect(() => {
+    if (off) return;
+    if (shownPath !== null && shownPath !== path) {
+      countView(path);
+      // The keyboard and a screen reader start at the new page, as after a page load.
+      const main =
+        document.querySelector<HTMLElement>("main") ??
+        document.querySelector<HTMLElement>(".oks-site");
+      if (main) {
+        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+        main.focus({ preventScroll: true });
+      }
+    }
+    shownPath = path;
+  }, [path, off]);
+
+  useEffect(() => {
+    if (off || handlers > 0) return;
+    handlers += 1;
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement)) return;
+      const to = siteMoveOf(link, window.location);
+      if (!to) return;
+      event.preventDefault();
+      router.push(to);
+    };
+    const ahead = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement)) return;
+      const to = siteMoveOf(link, window.location);
+      if (!to) return;
+      const page = to.replace(/#.*$/, "");
+      if (page === window.location.pathname + window.location.search) return;
+      const now = Date.now();
+      if (now - (fetchedAhead.get(page) ?? 0) < 30_000) return;
+      fetchedAhead.set(page, now);
+      router.prefetch(page);
+    };
+    // A search box of the site ("/search?q=…") moves like a link.
+    const onSubmit = (event: SubmitEvent) => {
+      const form = event.target;
+      if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+      if ((form.getAttribute("method") ?? "get").toLowerCase() !== "get") return;
+      if (form.target && form.target !== "_self") return;
+      const action = new URL(
+        form.getAttribute("action") || window.location.href,
+        window.location.href,
+      );
+      const to = siteMoveOf(
+        { href: action.origin + action.pathname, target: "", rel: "", hasAttribute: () => false },
+        { ...window.location, pathname: "", search: "" },
+      );
+      if (!to) return;
+      const query = new URLSearchParams();
+      for (const [name, value] of new FormData(form, event.submitter)) {
+        if (typeof value === "string") query.append(name, value);
+      }
+      event.preventDefault();
+      router.push(`${action.pathname}?${query.toString()}`);
+    };
+    document.addEventListener("click", onClick);
+    document.addEventListener("pointerover", ahead);
+    document.addEventListener("pointerdown", ahead);
+    document.addEventListener("focusin", ahead);
+    document.addEventListener("submit", onSubmit);
+    return () => {
+      handlers -= 1;
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("pointerover", ahead);
+      document.removeEventListener("pointerdown", ahead);
+      document.removeEventListener("focusin", ahead);
+      document.removeEventListener("submit", onSubmit);
+    };
+  }, [router, off]);
+  return null;
+}

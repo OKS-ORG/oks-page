@@ -70,13 +70,15 @@ export async function trackView(
   path: string,
   visitor: string,
   now: number = Date.now(),
+  /** A page shown without a page load, counted by the website itself at /api/view (site-links.tsx). */
+  shown = false,
 ): Promise<void> {
   try {
     const h = request.headers;
     if (request.method !== "GET") return;
     if (visitor === "signed-in") return;
     if (h.get("dnt") === "1" || h.get("sec-gpc") === "1") return;
-    // Prefetches are not visits. (Public pages are plain links, so a visit is always a full page load.)
+    // Prefetches are not visits.
     if (
       h.get("rsc") ||
       h.get("next-router-prefetch") ||
@@ -84,6 +86,10 @@ export async function trackView(
       /prefetch/i.test(h.get("sec-purpose") ?? "")
     )
       return;
+    // A page load asks for HTML. The website moves without page loads (site-links.tsx): the data of the next page, and
+    // what is fetched ahead while the pointer rests on a link, ask for anything else, and Next.js hides its own headers
+    // from the proxy, so only the Accept header tells them apart. A page shown that way is counted once at /api/view.
+    if (!shown && !/text\/html/i.test(h.get("accept") ?? "")) return;
     const userAgent = h.get("user-agent") ?? "";
     if (isBot(userAgent)) return;
     const secret = process.env["OKS_SECRET"] ?? "";

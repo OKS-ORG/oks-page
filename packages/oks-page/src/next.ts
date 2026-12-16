@@ -71,8 +71,13 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
         ...(config.experimental as { instantInsights?: object } | undefined)?.instantInsights,
       },
     } as NonNullable<NextConfig["experimental"]>,
-    // The admin footer shows these.
-    env: { ...config.env, OKS_PRODUCT: name, OKS_VERSION: version },
+    // The admin footer shows these; OKS_STATIC tells the website's links that a static export has no server to ask.
+    env: {
+      ...config.env,
+      OKS_PRODUCT: name,
+      OKS_VERSION: version,
+      OKS_STATIC: exportBuild ? "1" : "",
+    },
     // The admin and the API are for one person at a time: a CDN never stores them (decision D81). Not in an export.
     ...(exportBuild
       ? {}

@@ -1,0 +1,624 @@
+"use client";
+// Site parts (step 337, boards builder-site-parts and builder-post-layout): the page builder working on the parts that
+// many pages share. Left: the headers and footers ("Around every page") and the page layouts, each with where it shows.
+// Middle: the part or layout drawn by the server in the theme, filled from a real item ("Preview with"); every change is
+// kept as a draft a moment later and the canvas is drawn again in place. A card says where it shows: "Show on" and
+// "Except" rules, header options, the item it is previewed with, and (for a layout pages may choose) whether new pages
+// are offered it. Publish shows all changed parts at once. Opening another part never reloads the page.
+import { Modal } from "@oks-page/admin";
+import {
+  Button,
+  Chip,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+  RadioGroupField,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "oks-ui";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { request } from "./admin-request";
+import { EditorIcon } from "./editor-icons";
+
+const LayoutEditor = dynamic(() =>
+  import("@oks-page/admin/layout-editor").then((m) => m.LayoutEditor),
+);
+type Blocks = ComponentProps<typeof LayoutEditor>["initialBlocks"];
+
+export interface PartRow {
+  key: string;
+  title: string;
+  /** Where it shows when it has no rules ("Whole site", "All posts"). */
+  usual: string;
+  /** How many published pages use it, when known. */
+  count: number | null;
+  /** For a part made as a variant: the part it takes the place of. */
+  replaces: string | null;
+  hasDraft: boolean;
+}
+export interface RuleChoice {
+  value: string;
+  label: string;
+}
+export interface PreviewItem {
+  value: string;
+  label: string;
+  /** The kind of item: "post", "page", a content type, "archive" or "search". */
+  type: string;
+}
+interface Rule {
+  kind: string;
+  value?: string;
+}
+interface Place {
+  show: Rule[];
+  except: Rule[];
+  replaces?: string;
+  options?: { sticky?: boolean; shrink?: boolean };
+  offer?: boolean;
+}
+interface Props {
+  themeId: string;
+  themeName: string;
+  rows: PartRow[];
+  initialKey: string;
+  initialBlocks: unknown[];
+  initialPlace: Place | null;
+  rules: Record<string, Place>;
+  /** Every rule the owner may pick, "kind:value" ("category:recipes") with its words ("Category · Recipes"). */
+  ruleChoices: RuleChoice[];
+  items: PreviewItem[];
+  /** The content types without a layout of their own, for New. */
+  types: RuleChoice[];
+}
+
+const ruleValue = (r: Rule) => (r.value ? `${r.kind}:${r.value}` : r.kind);
+const ruleOf = (value: string): Rule => {
+  const at = value.indexOf(":");
+  return at < 0 ? { kind: value } : { kind: value.slice(0, at), value: value.slice(at + 1) };
+};
+const frameOf = (key: string, item: string) =>
+  `/admin/builder/frame?layout=${encodeURIComponent(key)}${item ? `&with=${encodeURIComponent(item)}` : ""}`;
+const nameOf = (key: string) => key.slice(key.indexOf("/") + 1);
+const isFooter = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("footer");
+const isHeader = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("header");
+
+/** The kind of item a page layout is filled with (as the frame picks it). */
+function itemType(key: string): string {
+  const name = nameOf(key);
+  if (name === "single" || name.startsWith("single-post")) return "post";
+  if (name.startsWith("single-")) return name.slice(7).split("-")[0]!;
+  if (name === "archive" || name.startsWith("list-")) return "archive";
+  if (name === "search") return "search";
+  return "page";
+}
+
+export function SitePartsScreen(props: Props) {
+  const [key, setKey] = useState(props.initialKey);
+  const [blocks, setBlocks] = useState(props.initialBlocks);
+  const [rows, setRows] = useState(props.rows);
+  const [rules, setRules] = useState(props.rules);
+  const [item, setItem] = useState("");
+  const [cardOpen, setCardOpen] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [making, setMaking] = useState(false);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  const lastSaved = useRef(JSON.stringify(props.initialBlocks));
+  const keyRef = useRef(key);
+  useEffect(() => {
+    keyRef.current = key;
+  }, [key]);
+
+  const row = rows.find((r) => r.key === key) ?? rows[0]!;
+  const place: Place = rules[key] ?? { show: [], except: [] };
+  const frame = frameOf(key, item);
+  const draft = rows.some((r) => r.hasDraft);
+
+  /** Keeps the blocks as a draft when they changed. */
+  const saveDraft = useCallback(
+    async (next: unknown[]) => {
+      const text = JSON.stringify(next);
+      if (text === lastSaved.current) return true;
+      setSaving(true);
+      const answer = await request(`/api/admin/themes/${props.themeId}/layout`, {
+        method: "PUT",
+        json: { key: keyRef.current, blocks: next },
+      });
+      setSaving(false);
+      if (!answer.ok) {
+        setMessage(answer.message);
+        return false;
+      }
+      lastSaved.current = text;
+      setMessage("");
+      setRows((list) => list.map((r) => (r.key === keyRef.current ? { ...r, hasDraft: true } : r)));
+      return true;
+    },
+    [props.themeId],
+  );
+
+  /** The builder's canvas: the draft saved, then the slot drawn again by the server. */
+  const serverDraw = useCallback(
+    async (next: unknown[]) => {
+      if (!(await saveDraft(next))) return null;
+      const { drawnSlot } = await import("@oks-page/admin/layout-editor");
+      return drawnSlot(frameOf(keyRef.current, item));
+    },
+    [saveDraft, item],
+  );
+
+  /** Opens another part: its blocks are read first, so the screen stays until the next one is ready. */
+  const open = async (next: string) => {
+    if (next === key) return;
+    const answer = await request<{
+      layout: { draft: unknown[] | null; published: unknown[] | null; theme: unknown[] | null };
+      place: Place | null;
+    }>(`/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(next)}`);
+    if (!answer.ok || !answer.body) {
+      setMessage(answer.message);
+      return;
+    }
+    const l = answer.body.layout;
+    const start = l.draft ?? l.published ?? l.theme ?? [];
+    lastSaved.current = JSON.stringify(start);
+    setBlocks(start);
+    setItem("");
+    setKey(next);
+    setCardOpen(true);
+    window.history.replaceState(null, "", `/admin/site-parts?key=${encodeURIComponent(next)}`);
+  };
+
+  const saveRules = async (next: Place) => {
+    setRules((all) => ({ ...all, [key]: next }));
+    const answer = await request<{ place: Place | null }>(
+      `/api/admin/themes/${props.themeId}/layout`,
+      { method: "POST", json: { action: "rules", key, place: next } },
+    );
+    if (!answer.ok) setMessage(answer.message);
+  };
+
+  const publish = async () => {
+    setSaving(true);
+    const answer = await request(`/api/admin/themes/${props.themeId}/layouts`, {
+      method: "POST",
+      json: { action: "publish" },
+    });
+    setSaving(false);
+    if (!answer.ok) setMessage(answer.message);
+    else {
+      setRows((list) => list.map((r) => ({ ...r, hasDraft: false })));
+      setMessage("Published. Every page that uses these parts shows the changes now.");
+    }
+  };
+
+  const labelOf = (r: Rule) =>
+    props.ruleChoices.find((c) => c.value === ruleValue(r))?.label ?? ruleValue(r);
+  /** "Whole site except Home", "All posts · 48 posts". */
+  const lineOf = (r: PartRow) => {
+    const p = rules[r.key];
+    if (!p || p.show.length === 0) return r.replaces ? "Not shown yet: add a rule" : r.usual;
+    const shown = p.show.map(labelOf).join(", ");
+    const except = p.except.length > 0 ? ` except ${p.except.map(labelOf).join(", ")}` : "";
+    return `${shown}${except}`;
+  };
+  /** Who takes some of this part's places: "Home uses "Header · on the photo" instead." */
+  const winners = useMemo(() => {
+    const out: string[] = [];
+    for (const other of rows) {
+      if (other.key === key) continue;
+      const p = rules[other.key];
+      if (!p || p.show.length === 0) continue;
+      const sameFamily = row.key.startsWith("parts/")
+        ? other.replaces === (row.replaces ?? nameOf(row.key)) ||
+          (row.replaces !== null && nameOf(other.key) === row.replaces)
+        : other.key.startsWith("templates/");
+      if (!sameFamily) continue;
+      const words = p.show.map(labelOf).join(", ");
+      out.push(`${words} ${p.show.length > 1 ? "use" : "uses"} "${other.title}".`);
+    }
+    return out;
+  }, [rows, rules, key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choices = (current: string) => [
+    ...props.ruleChoices.filter((c) => c.value === current),
+    ...props.ruleChoices.filter((c) => c.value !== current),
+  ];
+  const ruleRow = (list: "show" | "except", rule: Rule, i: number) => (
+    <div className="oks-sp-rule" key={`${list}-${i}`}>
+      <Chip size="sm" variant="soft" color={list === "show" ? "success" : "danger"}>
+        {list === "show" ? "Show on" : "Except"}
+      </Chip>
+      <SelectField
+        native
+        aria-label={list === "show" ? "Show on" : "Except"}
+        placeholderOption={null}
+        value={ruleValue(rule)}
+        options={choices(ruleValue(rule))}
+        onChange={(value) => {
+          const next = {
+            ...place,
+            [list]: place[list].map((r, j) => (j === i ? ruleOf(String(value)) : r)),
+          };
+          void saveRules(next);
+        }}
+      />
+      <Button
+        isIconOnly
+        variant="ghost"
+        aria-label={`Remove the rule ${labelOf(rule)}`}
+        onPress={() => void saveRules({ ...place, [list]: place[list].filter((_, j) => j !== i) })}
+      >
+        <EditorIcon name="trash" />
+      </Button>
+    </div>
+  );
+
+  const card = cardOpen ? (
+    <section className="oks-sp-card" aria-label="Where it shows">
+      <header>
+        <h2>Where it shows</h2>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Close Where it shows"
+          onPress={() => setCardOpen(false)}
+        >
+          <EditorIcon name="close" />
+        </Button>
+      </header>
+      {place.show.length === 0 && place.except.length === 0 ? (
+        <p className="oks-sp-usual">
+          {row.replaces
+            ? "Not shown anywhere yet. Add a rule to say where."
+            : `${row.usual}. Add a rule to change it.`}
+        </p>
+      ) : null}
+      {place.show.map((r, i) => ruleRow("show", r, i))}
+      {place.except.map((r, i) => ruleRow("except", r, i))}
+      <Dropdown placement="bottom">
+        <DropdownTrigger>
+          <Button
+            variant="bordered"
+            className="oks-sp-add"
+            startContent={<EditorIcon name="plus" />}
+          >
+            Add a rule
+          </Button>
+        </DropdownTrigger>
+        <DropdownMenu
+          aria-label="Add a rule"
+          onAction={(which) => {
+            const list = String(which) === "except" ? "except" : "show";
+            const first =
+              props.ruleChoices.find((c) => c.value !== "site") ?? props.ruleChoices[0]!;
+            const add =
+              list === "show" && place.show.length === 0 ? ruleOf("site") : ruleOf(first.value);
+            void saveRules({ ...place, [list]: [...place[list], add] });
+          }}
+        >
+          <DropdownItem key="show">Show on…</DropdownItem>
+          <DropdownItem key="except">Except…</DropdownItem>
+        </DropdownMenu>
+      </Dropdown>
+      {winners.length > 0 ? <p className="oks-sp-note">{winners.join(" ")}</p> : null}
+      {key.startsWith("parts/") && isHeader(row) ? (
+        <div className="oks-sp-group">
+          <h3>Header options</h3>
+          <SwitchField
+            label="Stick to the top when scrolling"
+            labelPlacement="left"
+            checked={place.options?.sticky === true}
+            onChange={(on) => void saveRules({ ...place, options: on ? { sticky: true } : {} })}
+          />
+          <SwitchField
+            label="Shrink when scrolling"
+            labelPlacement="left"
+            disabled={place.options?.sticky !== true}
+            checked={place.options?.shrink === true}
+            onChange={(on) => void saveRules({ ...place, options: { sticky: true, shrink: on } })}
+          />
+        </div>
+      ) : null}
+      {key.startsWith("templates/") ? (
+        <div className="oks-sp-group">
+          <h3>Preview with</h3>
+          <SelectField
+            native
+            aria-label="Preview with"
+            placeholderOption={null}
+            value={item}
+            options={[
+              { value: "", label: "The newest one" },
+              ...props.items.filter((i) => i.type === itemType(key)),
+            ]}
+            onChange={(value) => setItem(String(value))}
+          />
+          {nameOf(key).startsWith("custom-") ? (
+            <SwitchField
+              label="Offer for new pages"
+              labelPlacement="left"
+              checked={place.offer !== false}
+              onChange={(on) => void saveRules({ ...place, offer: on })}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  ) : null;
+
+  const listRow = (r: PartRow) => {
+    const editing = r.key === key;
+    const line = lineOf(r);
+    return (
+      <li key={r.key}>
+        <Button
+          variant="ghost"
+          className="oks-sp-row"
+          data-editing={editing ? "true" : undefined}
+          aria-current={editing ? "true" : undefined}
+          onPress={() => void open(r.key)}
+        >
+          <span className="oks-sp-row-in">
+            <span className="oks-sp-icon" aria-hidden="true">
+              <EditorIcon
+                name={r.key.startsWith("parts/") ? (isFooter(r) ? "footer" : "header") : "layout"}
+              />
+            </span>
+            <span className="oks-sp-words">
+              <b>{r.title}</b>
+              <small>
+                {r.count !== null && r.count > 0
+                  ? `${line} · ${r.count} ${r.count === 1 ? "page" : "pages"}`
+                  : line}
+              </small>
+            </span>
+            {editing ? (
+              <span className="oks-sp-editing">Editing</span>
+            ) : r.hasDraft ? (
+              <span className="oks-sp-draft">Draft</span>
+            ) : null}
+          </span>
+        </Button>
+      </li>
+    );
+  };
+
+  const side = (
+    <nav className="oks-sp-side" aria-label="Site parts">
+      <div className="oks-sp-head">
+        <span>
+          <b>Site parts</b>
+          <small>Shared by many pages</small>
+        </span>
+        <Button
+          variant="bordered"
+          startContent={<EditorIcon name="plus" />}
+          onPress={() => setMaking(true)}
+        >
+          New
+        </Button>
+      </div>
+      <p className="oks-sp-intro">Change a part once and every page that uses it changes.</p>
+      <h3>Around every page</h3>
+      <ul>{rows.filter((r) => r.key.startsWith("parts/")).map(listRow)}</ul>
+      <h3>Page layouts</h3>
+      <ul>{rows.filter((r) => r.key.startsWith("templates/")).map(listRow)}</ul>
+      <p className="oks-sp-theme">
+        {`These come from your theme, ${props.themeName}. Your changes stay when the theme updates.`}
+      </p>
+    </nav>
+  );
+
+  return (
+    <div className="oks-editor oks-sp" data-editor="layout" data-panel="closed">
+      <header className="oks-editbar">
+        <a className="oks-editbar-back" href="/admin/themes" aria-label="Back to Themes">
+          <EditorIcon name="back" />
+          <span aria-hidden="true">Themes</span>
+        </a>
+        <span className="oks-editbar-line" aria-hidden="true" />
+        <div className="oks-editbar-doc">
+          <h1>{`Site parts · ${row.title}`}</h1>
+          <span className="oks-editbar-saved" data-status={draft ? "draft" : "published"}>
+            <span className="oks-editbar-dot" aria-hidden="true" />
+            <span className="oks-editbar-state">
+              {draft ? "Changes not published" : "Published"}
+            </span>
+            {saving ? " · Saving…" : " · saved"}
+          </span>
+        </div>
+        <div className="oks-editbar-grow" />
+        <div className="oks-editbar-tools" ref={setBarSlot} />
+        <div className="oks-editbar-grow" />
+        {cardOpen ? null : (
+          <Button variant="bordered" className="oks-editbar-more" onPress={() => setCardOpen(true)}>
+            Where it shows
+          </Button>
+        )}
+        <Button
+          variant="bordered"
+          className="oks-editbar-more"
+          href={`/admin/site-editor/preview?theme=${props.themeId}&layout=${encodeURIComponent(key)}`}
+          target="_blank"
+          startContent={<EditorIcon name="eye" />}
+        >
+          Preview
+        </Button>
+        <Button
+          color="primary"
+          className="oks-sp-publish"
+          isDisabled={saving || !draft}
+          onPress={() => void publish()}
+        >
+          Publish
+        </Button>
+      </header>
+      {message ? (
+        <p className="oks-sp-message" role="status">
+          {message}
+        </p>
+      ) : null}
+      <div className="oks-edit" data-editor="layout">
+        <div className="oks-edit-main">
+          <div className="oks-layout-wrap">
+            <LayoutEditor
+              key={key}
+              label="Site part"
+              frameSrc={frame}
+              barSlot={barSlot}
+              initialBlocks={blocks as Blocks}
+              serverDraw={(next) => serverDraw(next as unknown[])}
+              onSave={async (next) => {
+                await saveDraft(next as unknown[]);
+                return { repairs: [] };
+              }}
+              side={side}
+              sideLabel="Site parts"
+              sideFirst
+              structureClosed
+              // Every change is kept as a draft by itself: no Save button.
+              registerSave={() => undefined}
+              onPreview={() =>
+                window.open(
+                  `/admin/site-editor/preview?theme=${props.themeId}&layout=${encodeURIComponent(key)}`,
+                  "_blank",
+                )
+              }
+              narrow={
+                <div className="oks-lay-narrow-card">
+                  <h2>The page builder needs a wider screen</h2>
+                  <p>
+                    Open this page on a tablet or a computer to change its layout. On your phone you
+                    can preview the draft.
+                  </p>
+                  <Button
+                    color="primary"
+                    href={`/admin/site-editor/preview?theme=${props.themeId}&layout=${encodeURIComponent(key)}`}
+                    target="_blank"
+                  >
+                    Preview the page
+                  </Button>
+                  <Button variant="bordered" href="/admin/themes">
+                    Back to Themes
+                  </Button>
+                </div>
+              }
+            />
+          </div>
+        </div>
+        {card}
+      </div>
+      <NewPartWindow
+        isOpen={making}
+        onClose={() => setMaking(false)}
+        rows={rows}
+        types={props.types}
+        onMake={async (input) => {
+          const answer = await request<{ layout: { key: string; title: string } }>(
+            `/api/admin/themes/${props.themeId}/layouts`,
+            { method: "POST", json: { action: "create", ...input } },
+          );
+          if (!answer.ok || !answer.body) return answer.message;
+          const made = answer.body.layout;
+          const base = input.for.startsWith("part:") ? input.for.slice(5) : null;
+          setRows((list) => [
+            ...list,
+            {
+              key: made.key,
+              title: made.title,
+              usual: base
+                ? "Not shown yet"
+                : input.for === "pages"
+                  ? "Pages that choose it"
+                  : `All ${made.title}`,
+              count: null,
+              replaces: base,
+              hasDraft: false,
+            },
+          ]);
+          if (base)
+            setRules((all) => ({ ...all, [made.key]: { show: [], except: [], replaces: base } }));
+          setMaking(false);
+          await open(made.key);
+          return "";
+        }}
+      />
+    </div>
+  );
+}
+
+function NewPartWindow({
+  isOpen,
+  onClose,
+  rows,
+  types,
+  onMake,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  rows: PartRow[];
+  types: RuleChoice[];
+  onMake: (input: { for: string; name: string; from?: string }) => Promise<string>;
+}) {
+  const bases = rows.filter((r) => r.key.startsWith("parts/") && r.replaces === null);
+  const [what, setWhat] = useState("pages");
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState("blank");
+  const [error, setError] = useState("");
+  const options = [
+    { value: "pages", label: "A page layout pages can choose (a page template)" },
+    ...bases.map((b) => ({
+      value: `part:${nameOf(b.key)}`,
+      label: `Another ${b.title.toLowerCase()} for some pages`,
+    })),
+    ...types.map((t) => ({ value: t.value, label: `The layout of every ${t.label}` })),
+  ];
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="New site part">
+      <form
+        className="oks-sp-window"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onMake({ for: what, name, ...(what === "pages" ? { from } : {}) }).then(setError);
+        }}
+      >
+        <RadioGroupField label="What is it?" value={what} onChange={setWhat} options={options} />
+        {what.startsWith("pages") || what.startsWith("part:") ? (
+          <TextField label="Name" value={name} maxLength={60} onChange={setName} />
+        ) : null}
+        {what === "pages" ? (
+          <SelectField
+            native
+            label="Start from"
+            placeholderOption={null}
+            value={from}
+            onChange={(value) => setFrom(String(value))}
+            options={[
+              { value: "blank", label: "A blank page" },
+              ...rows
+                .filter((r) => r.key.startsWith("templates/"))
+                .map((r) => ({ value: r.key, label: r.title })),
+            ]}
+          />
+        ) : null}
+        {error ? (
+          <p className="oks-sp-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="oks-sp-window-buttons">
+          <Button variant="bordered" onPress={onClose}>
+            Cancel
+          </Button>
+          <Button color="primary" type="submit">
+            Make it
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

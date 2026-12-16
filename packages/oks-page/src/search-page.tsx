@@ -1,13 +1,6 @@
 // /search?q=...: the site's search page. Not indexed by search engines; results are never cached.
 import { getSiteMenu, getThemeLayouts } from "@data";
-import {
-  extractOf,
-  layoutCandidates,
-  loadSearchTexts,
-  pickLayout,
-  recordSearch,
-  search,
-} from "@oks-page/core";
+import { extractOf, loadSearchTexts, planLayout, recordSearch, search } from "@oks-page/core";
 import type { Metadata } from "next";
 import { after, connection } from "next/server";
 import { getRunner, getSiteId } from "./db";
@@ -125,12 +118,12 @@ export default async function SearchPage({ searchParams }: Props) {
     </>
   );
   const layouts = await getThemeLayouts();
-  const layout = pickLayout(layouts, layoutCandidates({ kind: "search" }));
-  if (layout && layouts)
+  const plan = planLayout(layouts, { kind: "search" });
+  if (plan)
     return (
       <ThemedPage
-        layout={layout}
-        parts={layouts.parts}
+        layout={plan.layout}
+        parts={plan.parts}
         page={{ title: "Search", content: body, meta: null, isFront: false }}
       />
     );

@@ -193,6 +193,7 @@ export const SITE_FILES: Record<string, string> = {
     'export { default, metadata } from "oks-page/privacy-confirm-page";\n',
   "app/api/privacy/request/route.ts": 'export { POST } from "oks-page/api-privacy-request";\n',
   "app/api/privacy/consent/route.ts": 'export { GET, POST } from "oks-page/api-consent";\n',
+  "app/api/view/route.ts": 'export { POST } from "oks-page/api-view";\n',
   "app/api/privacy/confirm/route.ts": 'export { POST } from "oks-page/api-privacy-confirm";\n',
   "app/api/admin/privacy-requests/route.ts":
     'export { POST } from "oks-page/api-privacy-requests";\n',
@@ -260,6 +261,8 @@ export const SITE_FILES: Record<string, string> = {
     'export { default, metadata } from "oks-page/theme-preview-frame-page";\n',
   "app/admin/builder/frame/page.tsx":
     'export { default, metadata } from "oks-page/builder-frame-page";\n',
+  "app/admin/site-parts/page.tsx":
+    'export { default, metadata } from "oks-page/site-parts-page";\n',
   "app/admin/settings/site-editor/page.tsx":
     'export { default, metadata } from "oks-page/site-editor-page";\n',
   "app/admin/site-editor/preview/page.tsx":

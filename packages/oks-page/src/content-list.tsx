@@ -70,6 +70,8 @@ export interface ContentListProps {
   extras?: Record<string, ListExtra>;
   /** Whether the Visits column is drawn: the person sees the statistics and counting is on. */
   statsOn?: boolean;
+  /** Pages only: the page templates offered for a new page (Site parts). */
+  templates?: { name: string; title: string; from: "you" | "theme" }[];
 }
 
 /** A list's view, search, filters, order and page, as the address holds them ("" when not chosen). */
@@ -306,6 +308,7 @@ export function ContentList({
   canManageTerms = false,
   extras = {},
   statsOn = false,
+  templates = [],
 }: ContentListProps) {
   // A type the site made (content-cakes.html): simple rows, its own words, no author or date filters.
   const own = type !== "page" && type !== "post";
@@ -321,6 +324,7 @@ export function ContentList({
   const [, startLoading] = useTransition();
   const [title, setTitle] = useState("");
   const [editor, setEditor] = useState("writing");
+  const [template, setTemplate] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<TrashedEntry | null>(null);
@@ -520,7 +524,7 @@ export function ContentList({
     setProblem(null);
     setBusy(true);
     const answer = await request<{ id?: string }>("/api/admin/entries", {
-      json: { type, title, editor },
+      json: { type, title, editor, ...(template ? { layout: template } : {}) },
       fallback: "It could not be added. Try again.",
     });
     if (answer.ok && answer.body?.id) {
@@ -1285,6 +1289,22 @@ export function ContentList({
               options={[
                 { value: "writing", label: "Writing editor (words and pictures)" },
                 { value: "layout", label: "Layout editor (sections, columns, buttons)" },
+              ]}
+            />
+          ) : null}
+          {type === "page" && templates.length > 0 ? (
+            <SelectField
+              native
+              placeholderOption={null}
+              label="Page template"
+              value={template}
+              onChange={(value) => setTemplate(String(value))}
+              options={[
+                { value: "", label: "None: the usual page layout" },
+                ...templates.map((t) => ({
+                  value: t.name,
+                  label: `${t.title} (${t.from === "you" ? "made by you" : "from your theme"})`,
+                })),
               ]}
             />
           ) : null}

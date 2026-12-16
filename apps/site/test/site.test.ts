@@ -11292,6 +11292,122 @@ describe.skipIf(!findBrowser())(
       await expect.poll(() => page.locator(".oks-tour").count()).toBe(0);
     });
 
+    test("PB-108: Site parts: where a header shows, a sticky header on the public pages, a post layout filled from each post, and a page template for new pages (step 337)", async () => {
+      const page = await signedIn(owner);
+      // A small theme with a header, a footer and a post layout (the test site uses the built-in design).
+      const block = (id: string, type: string, props: Record<string, unknown> = {}) => ({
+        id,
+        type,
+        props,
+        content: null,
+        children: [],
+      });
+      await page.goto(site.base + "/admin/themes");
+      await openInstall(page);
+      await page.getByLabel("Theme file (.tgz)").setInputFiles({
+        name: "parts-1.0.0.tgz",
+        mimeType: "application/gzip",
+        buffer: tgz({
+          "theme.json": JSON.stringify({ key: "parts", name: "Parts", version: "1.0.0" }),
+          "parts/header.json": JSON.stringify({
+            title: "Header",
+            blocks: [block("h1", "site-title")],
+          }),
+          "parts/footer.json": JSON.stringify({
+            title: "Footer",
+            blocks: [block("f1", "site-title")],
+          }),
+          "templates/index.json": JSON.stringify({
+            title: "Default",
+            blocks: [
+              block("i1", "part", { name: "header" }),
+              block("i2", "post-content"),
+              block("i3", "part", { name: "footer" }),
+            ],
+          }),
+          "templates/single.json": JSON.stringify({
+            title: "Blog post",
+            blocks: [
+              block("s1", "part", { name: "header" }),
+              block("s2", "post-title"),
+              block("s3", "post-content"),
+              block("s4", "part", { name: "footer" }),
+            ],
+          }),
+        }),
+      });
+      await page.getByRole("button", { name: "Upload and check" }).click();
+      await page.getByText("Parts 1.0.0 is installed. It is not in use yet.").waitFor();
+      await useTheme(page, "Parts");
+      await page.getByRole("button", { name: "Yes, switch to Parts" }).click();
+      await page.getByText("Your site uses Parts now.").waitFor();
+      const themeId = (
+        (await call(page, "GET", "/api/admin/themes")).json as {
+          themes: { id: string; name: string }[];
+        }
+      ).themes.find((t) => t.name === "Parts")!.id;
+      const rules = async (key: string) =>
+        (
+          (await (
+            await page.request.fetch(
+              site.base + `/api/admin/themes/${themeId}/layout?key=${encodeURIComponent(key)}`,
+            )
+          ).json()) as { place: { show: unknown[]; options?: { sticky?: boolean } } | null }
+        ).place;
+      try {
+        await page.goto(site.base + "/admin/site-parts?key=parts/header");
+        await page.getByRole("toolbar", { name: "Layout tools" }).waitFor();
+        const parts = page.getByRole("navigation", { name: "Site parts" });
+        await parts.getByRole("button", { name: /^Header/ }).waitFor();
+        await parts.getByRole("button", { name: /^Blog post/ }).waitFor();
+        // The canvas is the header drawn in the theme, its blocks can be chosen.
+        const frame = page.frameLocator("iframe").first();
+        await frame.locator("[data-oks-id]").first().waitFor();
+
+        // Where it shows: the whole site, and a header that sticks to the top.
+        const card = page.getByRole("region", { name: "Where it shows" });
+        await card.getByRole("button", { name: "Add a rule" }).click();
+        await page.getByRole("menuitem", { name: "Show on…" }).click();
+        await expect.poll(async () => (await rules("parts/header"))?.show.length ?? 0).toBe(1);
+        await card.getByText("Stick to the top when scrolling").click();
+        await expect
+          .poll(async () => (await rules("parts/header"))?.options?.sticky === true)
+          .toBe(true);
+        await expect
+          .poll(async () => (await fetch(site.base + "/")).text())
+          .toContain("oks-section-sticky");
+
+        // The Blog post layout opens without a page load; the post's title is marked as filled from each post.
+        const before = await page.evaluate(() => performance.getEntriesByType("navigation").length);
+        await parts.getByRole("button", { name: /^Blog post/ }).click();
+        await page.getByRole("heading", { name: "Site parts · Blog post" }).waitFor();
+        await frame.locator('[data-oks-kind="post-title"]').first().waitFor();
+        expect(await page.evaluate(() => performance.getEntriesByType("navigation").length)).toBe(
+          before,
+        );
+        await card.getByRole("combobox", { name: "Preview with" }).waitFor();
+
+        // A page template made here is offered in the New page window.
+        await parts.getByRole("button", { name: "New", exact: true }).click();
+        const making = page.getByRole("dialog", { name: "New site part" });
+        await making.getByRole("textbox", { name: "Name" }).fill("Service page");
+        await making.getByRole("button", { name: "Make it" }).click();
+        await page.getByRole("heading", { name: "Site parts · Service page" }).waitFor();
+        await page.goto(site.base + "/admin/pages");
+        await page.getByRole("button", { name: "New page", exact: true }).click();
+        await expect
+          .poll(() => page.getByLabel("Page template").textContent())
+          .toContain("Service page (made by you)");
+      } finally {
+        await page.goto(site.base + "/admin/themes");
+        await useTheme(page, "The built-in design");
+        await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
+        await page.getByText("Your site uses the built-in design now.").waitFor();
+        await deleteTheme(page, "Parts");
+        await page.getByText("Parts is removed.").waitFor();
+      }
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [
@@ -18575,6 +18691,80 @@ describe.skipIf(!findBrowser())("privacy and domains settings", { timeout: 150_0
       .poll(async () => n(await totals(), "views:"), { timeout: 20_000 })
       .toBe(viewsNow + 1);
     await page.close();
+  });
+
+  test("SITE-01: the website moves like one page: a link to another page shows it without a page load, the address and title follow, Back works, and each page shown is counted once", async () => {
+    const pages = (
+      await db.run(
+        "select slug, title from entries where type_key = 'page' and status = 'published' and slug <> 'home' and slug not like '%/%' order by slug limit 2",
+      )
+    ).map((r) => ({ slug: String(r["slug"]), title: String(r["title"]) }));
+    const [first, second] = pages as [
+      { slug: string; title: string },
+      { slug: string; title: string },
+    ];
+    const totals = async () => {
+      const rows = await db.run(
+        "select kind, key, sum(count) as n from stats_daily group by kind, key",
+      );
+      return Object.fromEntries(
+        rows.map((r) => [`${String(r["kind"])}:${String(r["key"])}`, Number(r["n"])]),
+      );
+    };
+    const n = (t: Record<string, number>, k: string) => t[k] ?? 0;
+    const context = await browser.newContext({
+      userAgent:
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    });
+    const visitor = await context.newPage();
+    try {
+      await visitor.goto(site.base + "/" + first.slug);
+      await visitor.waitForLoadState("networkidle");
+      // The first page was counted when it loaded; wait until it is written.
+      await new Promise((r) => setTimeout(r, 2500));
+      const before = await totals();
+      await visitor.evaluate(() => Object.assign(window, { oksStay: 1 }));
+      await visitor.evaluate((to) => {
+        const a = document.createElement("a");
+        a.href = to;
+        a.textContent = "Go to the next page";
+        document.querySelector(".oks-site")!.prepend(a);
+      }, "/" + second.slug);
+      const stayed = () =>
+        visitor.evaluate(() => (window as unknown as { oksStay?: number }).oksStay === 1);
+
+      // The pointer on the link fetches the page ahead (not a visit); the click shows it without a page load.
+      await visitor.getByRole("link", { name: "Go to the next page" }).hover();
+      await visitor.getByRole("link", { name: "Go to the next page" }).click();
+      await visitor.waitForURL(site.base + "/" + second.slug);
+      await expect.poll(() => visitor.title()).toContain(second.title);
+      expect(await stayed()).toBe(true);
+      await new Promise((r) => setTimeout(r, 6000));
+      const grown = (now: Record<string, number>) =>
+        Object.fromEntries(
+          Object.keys(now)
+            .filter(
+              (k) =>
+                /^(views|page|visitors|referrer|search):/.test(k) && n(now, k) !== n(before, k),
+            )
+            .map((k) => [k, n(now, k) - n(before, k)]),
+        );
+      expect(grown(await totals())).toEqual({ "views:": 1, [`page:/${second.slug}`]: 1 });
+
+      // Back: the first page again, still without a page load, and shown once more.
+      await visitor.goBack();
+      await visitor.waitForURL(site.base + "/" + first.slug);
+      await expect.poll(() => visitor.title()).toContain(first.title);
+      expect(await stayed()).toBe(true);
+      await expect
+        .poll(async () => n(await totals(), "views:") - n(before, "views:"), { timeout: 20_000 })
+        .toBe(2);
+      // Nothing was counted twice.
+      await new Promise((r) => setTimeout(r, 2500));
+      expect(n(await totals(), "views:") - n(before, "views:")).toBe(2);
+    } finally {
+      await context.close();
+    }
   });
 
   test("PR-10: the owner gets an imprint draft from what they enter, and an accessibility statement draft from what the checker finds; neither is published and neither claims more than it knows", async () => {

@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BuilderFrameReady } from "./builder-frame-ready";
+import { BuilderLayoutFrame } from "./builder-layout-frame";
 import { getRunner, getSiteId } from "./db";
 import { mayEditEntry } from "./preview-gate";
 import { PublicFrame } from "./public-frame";
@@ -21,11 +22,16 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-type Props = { searchParams: Promise<{ entry?: string }> };
+type Props = { searchParams: Promise<{ entry?: string; layout?: string; with?: string }> };
 
 export default async function BuilderFramePage({ searchParams }: Props) {
   await connection();
-  const { entry: id } = await searchParams;
+  const { entry: id, layout: layoutKey, with: asked } = await searchParams;
+  // A part or page layout of the theme (Site parts, step 337).
+  if (typeof layoutKey === "string" && layoutKey)
+    return (
+      <BuilderLayoutFrame layoutKey={layoutKey} asked={typeof asked === "string" ? asked : ""} />
+    );
   if (typeof id !== "string" || !id) notFound();
   if (!(await mayEditEntry(await headers(), id))) notFound();
   const entry = await loadPreviewEntry(getRunner(), await getSiteId(), id);
