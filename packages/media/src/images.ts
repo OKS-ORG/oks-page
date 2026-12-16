@@ -110,6 +110,55 @@ export async function prepareImage(
   return { width, height, original, animated };
 }
 
+/** A part of a picture, in fractions of its width and height (0 to 1), as the crop window gives it. */
+export interface CropBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Cuts a part out of a picture (step 335, board builder-photo): the picture is turned upright first, so the part is
+ * the one the owner saw. The result keeps the picture's own kind (PNG and WebP stay, anything else becomes JPEG).
+ */
+export async function cropImage(
+  bytes: Uint8Array,
+  box: CropBox,
+  options: ProcessOptions = {},
+): Promise<{ bytes: Uint8Array; extension: string }> {
+  const max = options.maxPixels ?? DEFAULT_MAX_PIXELS;
+  const { meta, width, height } = await open(bytes, max);
+  // Pictures taken sideways (orientation 5 to 8) are upright only once turned, so their sides swap.
+  const turned = (meta.orientation ?? 1) >= 5;
+  const w = turned ? height : width;
+  const h = turned ? width : height;
+  const part = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+  const left = Math.min(w - 1, Math.round(part(box.x) * w));
+  const top = Math.min(h - 1, Math.round(part(box.y) * h));
+  const cutWidth = Math.max(1, Math.min(w - left, Math.round(part(box.width) * w)));
+  const cutHeight = Math.max(1, Math.min(h - top, Math.round(part(box.height) * h)));
+  const kind = meta.format === "png" ? "png" : meta.format === "webp" ? "webp" : "jpeg";
+  try {
+    const pipe = (await loadSharp())(bytes, { limitInputPixels: max, failOn: "error" })
+      .rotate()
+      .extract({ left, top, width: cutWidth, height: cutHeight });
+    const out =
+      kind === "png"
+        ? pipe.png()
+        : kind === "webp"
+          ? pipe.webp({ quality: 90 })
+          : pipe.jpeg({ quality: 92, mozjpeg: false });
+    return {
+      bytes: new Uint8Array(await out.toBuffer()),
+      extension: kind === "jpeg" ? "jpg" : kind,
+    };
+  } catch (error) {
+    if (error instanceof ImageRefused) throw error;
+    throw new ImageRefused(READ_FAILED);
+  }
+}
+
 /** The widths to make for an image of the given width. */
 export function variantWidths(width: number): number[] {
   const cap = VARIANT_WIDTHS[VARIANT_WIDTHS.length - 1]!;

@@ -643,6 +643,12 @@ const BUILT_IN_TYPES = new Set([
   "tab",
   "slider",
   "slide",
+  "grid",
+  "beforeAfter",
+  "team",
+  "reviews",
+  "priceList",
+  "counter",
 ]);
 const isBuiltIn = (type: string): boolean =>
   BUILT_IN_TYPES.has(type) || (SITE_BLOCKS as readonly string[]).includes(type);

@@ -140,7 +140,7 @@ export function tileOf(lat: number, lon: number, zoom = 15): { x: number; y: num
 export async function fetchMapCover(
   query: string,
   fetcher: Fetcher = fetch,
-): Promise<{ bytes: Uint8Array; extension: string } | null> {
+): Promise<{ bytes: Uint8Array; extension: string; lat: number; lon: number } | null> {
   const found = await get(
     fetcher,
     `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`,
@@ -162,7 +162,7 @@ export async function fetchMapCover(
   const response = await get(fetcher, `https://tile.openstreetmap.org/15/${x}/${y}.png`, "image/*");
   if (!response) return null;
   const picture = await readPicture(response);
-  return picture ? { bytes: picture.bytes, extension: EXTENSION[picture.type]! } : null;
+  return picture ? { bytes: picture.bytes, extension: EXTENSION[picture.type]!, lat, lon } : null;
 }
 
 /** Fetches the map picture of a place and keeps it in Media; the address of the stored copy, or null. */
@@ -175,5 +175,12 @@ export const mapCoverProvider: MapCoverProvider = async (siteId, query, actor) =
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40);
-  return keep(siteId, actor, `map-${name || "place"}.${picture.extension}`, picture.bytes);
+  const url = await keep(
+    siteId,
+    actor,
+    `map-${name || "place"}.${picture.extension}`,
+    picture.bytes,
+  );
+  // The place is kept too, so the map can be drawn on the page around it (step 335).
+  return url ? { url, place: { lat: picture.lat, lon: picture.lon } } : null;
 };

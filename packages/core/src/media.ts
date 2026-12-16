@@ -5,6 +5,8 @@ import {
   buildKey,
   checkUpload,
   cleanSvg,
+  cropImage,
+  type CropBox,
   ImageRefused,
   makeBlurPlaceholder,
   makeVariants,
@@ -471,6 +473,56 @@ export async function getMedia(
     usedIn: await usesOf(runner, actor, id),
     canEdit: mayEdit(actor, row),
   };
+}
+
+/**
+ * Makes a cropped copy of a picture (step 335, board builder-photo): the part chosen in the crop window becomes a new
+ * file in the same folder, named after the first; the original stays as it is, so pages that use it do not change.
+ */
+export async function cropMedia(
+  runner: SqlRunner,
+  ctx: MediaContext,
+  actor: Actor,
+  siteId: string,
+  id: string,
+  box: CropBox,
+): Promise<
+  MediaResult<{ id: string; status: MediaItem["status"]; url: string; fileName: string }>
+> {
+  if (!actor.can("media.upload")) return fail("forbidden", "You may not upload files.");
+  const row = await load(runner, siteId, id);
+  if (!row) return fail("not_found", "That file does not exist.");
+  const own = String(row["uploaded_by"]) === actor.userId;
+  if (!actor.can("media.edit_any") && !own) return fail("not_found", "That file does not exist.");
+  const mime = String(row["mime_type"]);
+  if (!/^image\/(jpeg|png|webp|avif)$/.test(mime))
+    return fail("invalid", "Only photos can be cropped (JPEG, PNG, WebP or AVIF).");
+  const sides = [box?.x, box?.y, box?.width, box?.height];
+  if (
+    !sides.every((n) => typeof n === "number" && Number.isFinite(n)) ||
+    box.width <= 0 ||
+    box.height <= 0
+  )
+    return fail("invalid", "Choose the part of the picture to keep.");
+  let cut: { bytes: Uint8Array; extension: string };
+  try {
+    cut = await cropImage(await ctx.storage.get(String(row["storage_key"])), box, {
+      ...(ctx.settings?.maxPixels ? { maxPixels: ctx.settings.maxPixels } : {}),
+    });
+  } catch (error) {
+    if (error instanceof ImageRefused) return fail("invalid", error.message);
+    throw error;
+  }
+  const base =
+    String(row["filename"])
+      .replace(/\.[^.]+$/, "")
+      .slice(0, 80) || "picture";
+  return uploadMedia(runner, ctx, actor, siteId, {
+    fileName: `${base}-cropped.${cut.extension}`,
+    bytes: cut.bytes,
+    folderId:
+      row["folder_id"] === null || row["folder_id"] === undefined ? null : String(row["folder_id"]),
+  });
 }
 
 // ----------------------------------------------------------------------------------------------------------------- edit

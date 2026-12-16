@@ -1,5 +1,12 @@
 // /api/admin/media/[id]: GET one file with the pages that use it, PATCH its descriptions, POST a new file in its place, DELETE it.
-import { deleteMedia, getMedia, replaceMedia, updateMedia, type MediaPatch } from "@oks-page/core";
+import {
+  cropMedia,
+  deleteMedia,
+  getMedia,
+  replaceMedia,
+  updateMedia,
+  type MediaPatch,
+} from "@oks-page/core";
 import { NextResponse } from "next/server";
 import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
@@ -63,6 +70,31 @@ export async function POST(request: Request, context: Context) {
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
   const { id } = await context.params;
+  // JSON with "crop" makes a cropped copy (step 335); the original stays.
+  if (request.headers.get("content-type")?.startsWith("application/json")) {
+    let body: { crop?: { x: number; y: number; width: number; height: number } };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return reply({ code: "invalid", message: "The request was not understood." }, 400);
+    }
+    if (!body?.crop || typeof body.crop !== "object")
+      return reply({ code: "invalid", message: "Choose the part of the picture to keep." }, 400);
+    const made = await cropMedia(
+      getRunner(),
+      await mediaContextFor(member.siteId),
+      await actorOf(member),
+      member.siteId,
+      id,
+      body.crop,
+    );
+    if (!made.ok) return reply(made, MEDIA_STATUS[made.code]);
+    if (made.status === "processing") kickMediaJobs();
+    return NextResponse.json(
+      { id: made.id, status: made.status, url: made.url, fileName: made.fileName },
+      { status: 201 },
+    );
+  }
   let form: FormData;
   try {
     form = await request.formData();

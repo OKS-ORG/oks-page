@@ -89,18 +89,27 @@ export function enhanceSliders(root: ParentNode): void {
       return dot;
     });
     controls.append(previous, ...dots, next);
-    slider.after(controls);
+    // The slides and their buttons stay together in one box, so a grid or a row of columns treats them as one thing.
+    const box = document.createElement("div");
+    box.className = "slider-box";
+    slider.before(box);
+    box.append(slider, controls);
+    // Where each slide starts; a card slider (step 335) shows several at once, so slides are not one width apart.
+    const starts = () => slides.map((s) => Math.abs(s.offsetLeft - slides[0]!.offsetLeft));
     const current = () => {
-      const width = slider.clientWidth || 1;
-      return Math.min(
-        slides.length - 1,
-        Math.max(0, Math.round(Math.abs(slider.scrollLeft) / width)),
-      );
+      const x = Math.abs(slider.scrollLeft);
+      const at = starts();
+      let best = 0;
+      at.forEach((start, i) => {
+        if (Math.abs(start - x) < Math.abs(at[best]! - x)) best = i;
+      });
+      return best;
     };
+    const atEnd = () => Math.abs(slider.scrollLeft) + slider.clientWidth >= slider.scrollWidth - 2;
     const goTo = (at: number) => {
       const to = Math.min(slides.length - 1, Math.max(0, at));
       const rtl = getComputedStyle(slider).direction === "rtl";
-      const left = to * slider.clientWidth * (rtl ? -1 : 1);
+      const left = starts()[to]! * (rtl ? -1 : 1);
       const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       slider.scrollTo({ left, behavior: calm ? "auto" : "smooth" });
     };
@@ -111,7 +120,7 @@ export function enhanceSliders(root: ParentNode): void {
         else dot.removeAttribute("aria-current");
       });
       previous.disabled = at === 0;
-      next.disabled = at === slides.length - 1;
+      next.disabled = at === slides.length - 1 || atEnd();
     };
     previous.addEventListener("click", () => goTo(current() - 1));
     next.addEventListener("click", () => goTo(current() + 1));
@@ -200,6 +209,9 @@ function enhanceGalleries(root: ParentNode): void {
 /** The only players a video block may open: the same two privacy-friendly addresses the page draws (spec 06, 14.3). */
 const PLAYER =
   /^https:\/\/(www\.youtube-nocookie\.com\/embed|player\.vimeo\.com\/video)\/[\w-]{4,20}$/;
+/** The only maps a map block may open on the page (step 335): Google from the words, OpenStreetMap around one place. */
+const MAP_PLAYER =
+  /^https:\/\/(www\.google\.com\/maps\?q=[\w%.~!*'()-]{1,600}&output=embed|www\.openstreetmap\.org\/export\/embed\.html\?bbox=(-?\d{1,3}\.\d{6},){3}-?\d{1,3}\.\d{6}&layer=mapnik&marker=-?\d{1,2}\.\d{6},-?\d{1,3}\.\d{6})$/;
 
 /** A click on a video's picture loads the player in its place; before that nothing is asked of the company. Without
  * script the same link opens the video on the company's own page. */
@@ -215,11 +227,12 @@ function openVideo(event: MouseEvent): void {
 /** Puts the player in the place of a video's picture. Returns false (and changes nothing) for an address that is not allowed. */
 function loadPlayer(holder: HTMLElement, clicked: boolean): boolean {
   const player = holder.dataset["player"] ?? "";
-  if (!PLAYER.test(player)) return false;
+  const map = MAP_PLAYER.test(player);
+  if (!map && !PLAYER.test(player)) return false;
   const frame = document.createElement("iframe");
-  frame.src = clicked ? `${player}?autoplay=1` : player;
-  frame.title = holder.dataset["title"] || "Video";
-  frame.allow = "autoplay; fullscreen; picture-in-picture";
+  frame.src = clicked && !map ? `${player}?autoplay=1` : player;
+  frame.title = holder.dataset["title"] || (map ? "Map" : "Video");
+  frame.allow = map ? "fullscreen" : "autoplay; fullscreen; picture-in-picture";
   frame.allowFullscreen = true;
   frame.referrerPolicy = "strict-origin-when-cross-origin";
   holder.replaceChildren(frame);
@@ -374,6 +387,66 @@ export function enhanceMotion(root: ParentNode): void {
   scrolled();
 }
 
+/** Before and after (step 335): the two pictures lie on each other and a handle (a range, so keys work) shows more of one. */
+export function enhanceBeforeAfter(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>(".before-after:not([data-ready])").forEach((figure) => {
+    const pair = figure.querySelector<HTMLElement>(".ba-pair");
+    if (!pair) return;
+    figure.setAttribute(READY, "");
+    const line = document.createElement("span");
+    line.className = "ba-line";
+    const range = document.createElement("input");
+    range.type = "range";
+    range.className = "ba-range";
+    range.min = "0";
+    range.max = "100";
+    range.value = "50";
+    range.dir = "ltr";
+    const labels = Array.from(pair.querySelectorAll(".ba-label")).map((l) => l.textContent ?? "");
+    range.setAttribute(
+      "aria-label",
+      `${labels[0] || "Before"} and ${labels[1] || "after"}: slide to compare`,
+    );
+    range.addEventListener("input", () => pair.style.setProperty("--ba", `${range.value}%`));
+    pair.append(line, range);
+  });
+}
+
+/** Counters (step 335): once a counter is seen it counts up to its number; with less motion the number just stands. */
+export function enhanceCounters(root: ParentNode): void {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (document.querySelector("[data-oks-builder-content]")) return;
+  const numbers = Array.from(
+    root.querySelectorAll<HTMLElement>(".counter-number[data-count]:not([data-counted])"),
+  );
+  if (numbers.length === 0 || typeof IntersectionObserver === "undefined") return;
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target as HTMLElement;
+        seen.unobserve(el);
+        const end = el.dataset["count"] ?? "0";
+        const to = Number(end);
+        const decimals = (end.split(".")[1] ?? "").length;
+        const began = performance.now();
+        const step = (now: number) => {
+          const t = Math.min(1, (now - began) / 1200);
+          el.textContent = (to * (1 - (1 - t) ** 3)).toFixed(decimals);
+          if (t < 1) requestAnimationFrame(step);
+          else el.textContent = end;
+        };
+        requestAnimationFrame(step);
+      }
+    },
+    { threshold: 0.4 },
+  );
+  for (const el of numbers) {
+    el.setAttribute("data-counted", "");
+    seen.observe(el);
+  }
+}
+
 export function enhanceBlocks(root: ParentNode = document): void {
   // The click that loads a video is handled for the whole page; the mark only says the page has started.
   root
@@ -384,6 +457,8 @@ export function enhanceBlocks(root: ParentNode = document): void {
   enhanceTabs(root);
   enhanceSliders(root);
   enhanceGalleries(root);
+  enhanceBeforeAfter(root);
+  enhanceCounters(root);
   enhanceMotion(root);
 }
 

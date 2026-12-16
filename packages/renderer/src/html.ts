@@ -21,6 +21,16 @@ import {
   savedStyleClass,
   checkMotion,
   motionAttributes,
+  focusClass,
+  gridColumns,
+  pictureShape,
+  readCounter,
+  readFocus,
+  readPlace,
+  readPrices,
+  readReviews,
+  readTeam,
+  slidesInView,
   type Block,
   type Style,
 } from "@oks-page/content-safety";
@@ -348,11 +358,20 @@ function blockHtml(block: Block, ctx: Context): string {
       if (!isSafeUrl(src)) return "";
       // A picture marked as decoration has an empty description, so a screen reader skips it.
       const alt = p["decorative"] === true ? "" : str(p["alt"]);
-      const img = `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy">`;
+      let img = `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy">`;
+      // A shape cuts the picture to 4:5, 1:1 or 16:9; the focus point is the part kept in view (step 335).
+      const shape = pictureShape(p["shape"]);
+      const focus = readFocus(p["focus"]);
+      const cls = [shape ? `pic pic-${shape}` : "", focus ? focusClass(focus) : ""]
+        .filter(Boolean)
+        .join(" ");
+      const href = str(p["href"]).trim();
+      if (href && isSafeUrl(href)) img = `<a href="${escapeHtml(href)}">${img}</a>`;
       const caption = str(p["caption"]);
+      const open = cls ? `<figure class="${cls}">` : "<figure>";
       return caption
-        ? `<figure>${img}<figcaption>${escapeHtml(caption)}</figcaption></figure>`
-        : `<figure>${img}</figure>`;
+        ? `${open}${img}<figcaption>${escapeHtml(caption)}</figcaption></figure>`
+        : `${open}${img}</figure>`;
     }
     case "video": {
       const video = videoOf(str(p["src"]));
@@ -501,6 +520,13 @@ function blockHtml(block: Block, ctx: Context): string {
         !google && /^\/uploads\/[\w./-]{1,200}$/.test(cover) && !cover.includes("..")
           ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy"><small>&copy; OpenStreetMap contributors</small>`
           : "";
+      // A map drawn on the page (step 335) loads like a video: after a click, or at once once the visitor accepted
+      // "videos and maps". OpenStreetMap needs the place found when the page was saved; without it the link stays.
+      const embed = p["show"] === "page" ? mapEmbed(query, google, readPlace(p["place"])) : "";
+      if (embed) {
+        const consent = p["loadNow"] === true ? ' data-consent="media"' : "";
+        return `<div class="video-load map-load" data-player="${escapeHtml(embed)}" data-title="${escapeHtml(`Map: ${query}`)}"${consent}><a class="video-open" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${picture}<span class="video-title">${escapeHtml(query)}</span><span class="video-note">Show the map. It loads from ${google ? "Google Maps" : "OpenStreetMap"}.</span></a></div>`;
+      }
       return `<p class="map"><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${picture}Show the map: ${escapeHtml(query)}</a> <small>Opens ${google ? "Google Maps" : "OpenStreetMap"}.</small></p>`;
     }
     case "accordion": {
@@ -515,8 +541,66 @@ function blockHtml(block: Block, ctx: Context): string {
       const title = str(p["title"]).trim() || "Tab";
       return `<section class="tab"><h3>${escapeHtml(title)}</h3>${children}</section>`;
     }
-    case "slider":
-      return `<div class="slider" role="region" aria-roledescription="carousel" aria-label="${escapeHtml(str(p["label"]) || "Slides")}" tabindex="0">${children}</div>`;
+    case "grid":
+      return `<div${anchorAttribute(p)} class="grid grid-${gridColumns(p["columns"])}">${children}</div>`;
+    case "beforeAfter": {
+      const before = str(p["beforeSrc"]).trim();
+      const after = str(p["afterSrc"]).trim();
+      if (!isSafeUrl(before) || !isSafeUrl(after)) return "";
+      const side = (which: string, src: string, alt: string, label: string) =>
+        `<div class="ba-side ba-${which}"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy"><span class="ba-label">${escapeHtml(label)}</span></div>`;
+      // Without script the two pictures stand side by side; the page script lays them over each other with a handle.
+      return `<figure class="before-after"><div class="ba-pair">${side("before", before, str(p["beforeAlt"]), str(p["beforeLabel"]) || "Before")}${side("after", after, str(p["afterAlt"]), str(p["afterLabel"]) || "After")}</div></figure>`;
+    }
+    case "team": {
+      const people = readTeam(p["items"]);
+      if (people.length === 0) return "";
+      return `<ul class="team">${people
+        .map(
+          (m) =>
+            `<li>${m.photo ? `<img src="${escapeHtml(m.photo)}" alt="" loading="lazy">` : ""}<p class="team-name">${escapeHtml(m.name)}</p>${m.role ? `<p class="team-role">${escapeHtml(m.role)}</p>` : ""}</li>`,
+        )
+        .join("")}</ul>`;
+    }
+    case "reviews": {
+      const reviews = readReviews(p["items"]);
+      if (reviews.length === 0) return "";
+      return `<ul class="reviews">${reviews
+        .map((r) => {
+          const stars = r.stars
+            ? `<p class="review-stars" role="img" aria-label="${r.stars} out of 5 stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</p>`
+            : "";
+          const who = [
+            r.name ? `<span class="review-name">${escapeHtml(r.name)}</span>` : "",
+            r.detail ? `<span class="review-detail">${escapeHtml(r.detail)}</span>` : "",
+          ].join("");
+          return `<li><figure class="review">${stars}<blockquote><p>${escapeHtml(r.quote)}</p></blockquote>${who ? `<figcaption>${who}</figcaption>` : ""}</figure></li>`;
+        })
+        .join("")}</ul>`;
+    }
+    case "priceList": {
+      const items = readPrices(p["items"]);
+      if (items.length === 0) return "";
+      return `<ul class="price-list">${items
+        .map(
+          (i) =>
+            `<li><div class="price-line"><span class="price-name">${escapeHtml(i.name)}</span><span class="price-dots" aria-hidden="true"></span><span class="price-value">${escapeHtml(i.price)}</span></div>${i.description ? `<p class="price-desc">${escapeHtml(i.description)}</p>` : ""}</li>`,
+        )
+        .join("")}</ul>`;
+    }
+    case "counter": {
+      const counter = readCounter(p);
+      if (!counter) return "";
+      // The page shows the end number; the page script counts up to it once it is seen.
+      const number = counter.to.toFixed(counter.decimals);
+      return `<div class="counter"><span class="counter-value">${escapeHtml(counter.prefix)}<span class="counter-number" data-count="${number}">${number}</span>${escapeHtml(counter.suffix)}</span>${counter.label ? `<span class="counter-label">${escapeHtml(counter.label)}</span>` : ""}</div>`;
+    }
+    case "slider": {
+      // A card slider shows two to four slides at once (step 335).
+      const inView = slidesInView(p["perView"]);
+      const cards = inView > 1 ? ` slider-cards slider-${inView}` : "";
+      return `<div class="slider${cards}" role="region" aria-roledescription="carousel" aria-label="${escapeHtml(str(p["label"]) || "Slides")}" tabindex="0">${children}</div>`;
+    }
     case "slide":
       return `<div class="slide" role="group" aria-roledescription="slide">${children}</div>`;
     default:
@@ -528,6 +612,33 @@ function blockHtml(block: Block, ctx: Context): string {
       return "";
   }
 }
+
+/** The address of a map drawn on the page: Google from the words, OpenStreetMap around the place found at save. */
+export function mapEmbed(
+  query: string,
+  google: boolean,
+  place: { lat: number; lon: number } | null,
+): string {
+  if (google) return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
+  if (!place) return "";
+  const d = 0.006;
+  const f = (n: number) => n.toFixed(6);
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${f(place.lon - d)},${f(place.lat - d)},${f(place.lon + d)},${f(place.lat + d)}&layer=mapnik&marker=${f(place.lat)},${f(place.lon)}`;
+}
+
+/** What the builder's canvas shows for a block that has nothing to draw yet, so it can still be chosen (step 335). */
+const EMPTY_NOTE: Record<string, string> = {
+  image: "Picture: choose one in the panel",
+  gallery: "Gallery: add pictures in the panel",
+  beforeAfter: "Before and after: choose two pictures in the panel",
+  team: "Team: add people in the panel",
+  reviews: "Reviews: add reviews in the panel",
+  priceList: "Price list: add lines in the panel",
+  counter: "Counter: type a number in the panel",
+  map: "Map: type an address in the panel",
+  video: "Video: paste a link in the panel",
+  audio: "Audio: choose a file in the panel",
+};
 
 /** The type of a block a plugin adds: the plugin's id, a hyphen and the block's name. */
 const PLUGIN_BLOCK_TYPE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
@@ -577,12 +688,17 @@ function withMotion(html: string, raw: unknown): string {
 export function pageCss(blocks: Block[], enabled?: readonly string[]): string {
   const styles: Style[] = [];
   const types = new Set<string>();
+  const focuses = new Set<string>();
   const walk = (list: Block[] | undefined, depth: number): void => {
     if (!Array.isArray(list) || depth > MAX_DEPTH) return;
     for (const block of list) {
       if (block === null || typeof block !== "object") continue;
       types.add(block.type);
       if (checkMotion(props(block)["motion"])) types.add("motion");
+      if (block.type === "image") {
+        const focus = readFocus(props(block)["focus"]);
+        if (focus) focuses.add(`${focus.x}-${focus.y}`);
+      }
       // A plugin's block may draw a form when the page is shown, so the form's rules come with it.
       if (PLUGIN_BLOCK_TYPE.test(block.type)) types.add("form");
       styles.push(blockStyle(block));
@@ -591,7 +707,14 @@ export function pageCss(blocks: Block[], enabled?: readonly string[]): string {
   };
   walk(blocks, 0);
   // The base rules of the layout blocks come first, so a block's own style can change them.
-  return [layoutCss(types), generateCss(styles, enabled)].filter(Boolean).join("\n");
+  const focusCss = [...focuses]
+    .sort()
+    .map((k) => {
+      const [x, y] = k.split("-");
+      return `.pic-f-${x}-${y} img{object-position:${x}% ${y}%}`;
+    })
+    .join("");
+  return [layoutCss(types), focusCss, generateCss(styles, enabled)].filter(Boolean).join("\n");
 }
 
 function blocksHtml(blocks: Block[] | undefined, parent: Context): string {
@@ -613,7 +736,10 @@ function blocksHtml(blocks: Block[] | undefined, parent: Context): string {
             blockHtml(
               { ...block, children: Array.isArray(block.children) ? block.children : [] },
               ctx,
-            ),
+            ) ||
+              (ctx.ids && EMPTY_NOTE[block.type]
+                ? `<div data-oks-empty="">${EMPTY_NOTE[block.type]}</div>`
+                : ""),
             blockStyle(block),
             props(block)["savedStyle"],
           ),
@@ -679,6 +805,23 @@ function blockText(block: Block, depth: number, lines: string[]): void {
     case "tab":
       push(str(p["title"]));
       break;
+    case "beforeAfter":
+      push(`${str(p["beforeAlt"])} ${str(p["afterAlt"])}`);
+      break;
+    case "team":
+      for (const m of readTeam(p["items"])) push(`${m.name} ${m.role}`);
+      break;
+    case "reviews":
+      for (const r of readReviews(p["items"])) push(`${r.quote} ${r.name} ${r.detail}`);
+      break;
+    case "priceList":
+      for (const i of readPrices(p["items"])) push(`${i.name} ${i.price} ${i.description}`);
+      break;
+    case "counter": {
+      const counter = readCounter(p);
+      if (counter) push(`${counter.prefix}${counter.to}${counter.suffix} ${counter.label}`);
+      break;
+    }
     case "socialLinks":
       break;
     case "openingHours": {

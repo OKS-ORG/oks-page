@@ -445,3 +445,89 @@ describe("motion (step 334)", () => {
     expect(pageCss([plain])).not.toContain("motion");
   });
 });
+
+describe("step 335 widgets", () => {
+  const b = (type: string, props: Record<string, unknown>, children: Block[] = []): Block => ({
+    id: `b${type}`,
+    type,
+    props,
+    content: null,
+    children,
+  });
+  test("a picture with a shape, a focus point and a link; the page's style sheet holds the focus rule", () => {
+    const pic = b("image", {
+      src: "/uploads/a.jpg",
+      alt: "Bread",
+      shape: "wide",
+      focus: { x: 20, y: 80 },
+      href: "/shop",
+    });
+    expect(writeBlocks([pic]).html).toBe(
+      '<figure class="pic pic-wide pic-f-20-80"><a href="/shop"><img src="/uploads/a.jpg" alt="Bread" loading="lazy"></a></figure>',
+    );
+    const css = pageCss([pic]);
+    expect(css).toContain(".pic-f-20-80 img{object-position:20% 80%}");
+    expect(css).toContain(".pic-wide img{aspect-ratio:16/9}");
+  });
+
+  test("grid, card slider, team, reviews, price list and counter, with every word escaped", () => {
+    const html = writeBlocks([
+      b("grid", { columns: 4 }, [b("paragraph", {})]),
+      b("slider", { perView: 3, label: "Cards" }),
+      b("team", { items: [{ name: "Rosa <b>", role: "Baker", photo: "/uploads/r.jpg" }] }),
+      b("reviews", { items: [{ quote: "Lovely", name: "Maria", stars: 4 }] }),
+      b("priceList", { items: [{ name: "Rye", price: "4.00", description: "Dark" }] }),
+      b("counter", { to: 120, suffix: "+", label: "Loaves" }),
+    ]).html;
+    expect(html).toContain('<div class="grid grid-4">');
+    expect(html).toContain('<div class="slider slider-cards slider-3" role="region"');
+    expect(html).toContain('<p class="team-name">Rosa &lt;b&gt;</p>');
+    expect(html).toContain(
+      '<p class="review-stars" role="img" aria-label="4 out of 5 stars">★★★★☆</p>',
+    );
+    expect(html).toContain('<span class="price-value">4.00</span>');
+    expect(html).toContain(
+      '<div class="counter"><span class="counter-value"><span class="counter-number" data-count="120">120</span>+</span><span class="counter-label">Loaves</span></div>',
+    );
+  });
+
+  test("before and after needs two pictures; without them the builder shows a note and the site nothing", () => {
+    const pair = b("beforeAfter", {
+      beforeSrc: "/uploads/a.jpg",
+      afterSrc: "/uploads/b.jpg",
+      afterLabel: "Now",
+    });
+    expect(writeBlocks([pair]).html).toContain('<span class="ba-label">Before</span>');
+    expect(writeBlocks([pair]).html).toContain('<span class="ba-label">Now</span>');
+    const empty = b("beforeAfter", {});
+    expect(writeBlocks([empty]).html).toBe("");
+    expect(writeBlocks([empty], { ids: true }).html).toBe(
+      '<div data-oks-id="bbeforeAfter" data-oks-empty="">Before and after: choose two pictures in the panel</div>',
+    );
+  });
+
+  test("a map on the page loads after a click: Google from the words, OpenStreetMap around the saved place", () => {
+    const google = writeBlocks([
+      b("map", { query: "Rua das Flores", provider: "google", show: "page" }),
+    ]).html;
+    expect(google).toContain(
+      'data-player="https://www.google.com/maps?q=Rua%20das%20Flores&amp;output=embed"',
+    );
+    const osm = writeBlocks([
+      b("map", {
+        query: "Lisbon",
+        provider: "osm",
+        show: "page",
+        place: { lat: 38.7, lon: -9.14 },
+      }),
+    ]).html;
+    expect(osm).toContain(
+      "https://www.openstreetmap.org/export/embed.html?bbox=-9.146000,38.694000,-9.134000,38.706000&amp;layer=mapnik&amp;marker=38.700000,-9.140000",
+    );
+    // OpenStreetMap without a found place stays a link.
+    expect(writeBlocks([b("map", { query: "Lisbon", show: "page" })]).html).toContain(
+      '<p class="map">',
+    );
+    expect(pageCss([b("map", { query: "x" })])).toContain(".video-load{");
+  });
+});

@@ -1,5 +1,6 @@
 // Checking one block and its children (spec 03, sections 3 and 4).
 import { checkMotion } from "./motion.js";
+import { checkWidgetProps } from "./widgets.js";
 import { SAVED_STYLE_ID } from "./saved-styles.js";
 import { checkContent, type Repairs } from "./content.js";
 import { sanitizeProps } from "./props.js";
@@ -59,6 +60,13 @@ const BUILT_IN_TYPES = new Set([
   "tab",
   "slider",
   "slide",
+  // Step 335
+  "grid",
+  "beforeAfter",
+  "team",
+  "reviews",
+  "priceList",
+  "counter",
 ]);
 
 // The one URL-bearing prop for each built-in block type that has one. Video is checked
@@ -179,6 +187,7 @@ function checkKnownTypeProps(type: string, props: Record<string, unknown>, repai
     if (hours) Object.assign(props, hours);
     else repairs.add("removed_link");
   }
+  checkWidgetProps(type, props, repairs);
   if (type === "video") {
     checkOneUrlProp(props, "src", isSafeVideoUrl, repairs);
   } else {

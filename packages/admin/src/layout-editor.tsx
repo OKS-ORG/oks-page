@@ -44,6 +44,8 @@ import {
 } from "oks-ui";
 import { createPortal } from "react-dom";
 import { MotionPanel, playKeyframes } from "./motion-panel.js";
+import { PicturePanel, type PictureServices } from "./picture-panel.js";
+import { hasWidgetFields, MapFields, SliderFields, WidgetFields } from "./widget-fields.js";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import { SavedStylePicker } from "./saved-style-picker.js";
 import {
@@ -79,7 +81,7 @@ const block = (
 ): Block => ({ id: newId(), type, props, content, children });
 
 /** The blocks the layout editor can add, with what each starts as. */
-const CATALOGUE: { type: string; label: string; make: () => Block }[] = [
+const CATALOGUE: { type: string; label: string; key?: string; make: () => Block }[] = [
   { type: "section", label: "Section", make: () => block("section", { width: "boxed" }) },
   { type: "container", label: "Container", make: () => block("container") },
   {
@@ -135,7 +137,76 @@ const CATALOGUE: { type: string; label: string; make: () => Block }[] = [
     label: "Slider",
     make: () => block("slider", { label: "Slides" }, null, [newSlide(), newSlide()]),
   },
+  // Step 335
+  {
+    type: "grid",
+    label: "Grid",
+    make: () => block("grid", { columns: 3 }, null, [newCard(), newCard(), newCard()]),
+  },
+  {
+    type: "slider",
+    key: "cardSlider",
+    label: "Card slider",
+    make: () =>
+      block("slider", { label: "Cards", perView: 3 }, null, [
+        newCardSlide(),
+        newCardSlide(),
+        newCardSlide(),
+        newCardSlide(),
+      ]),
+  },
+  { type: "beforeAfter", label: "Before and after", make: () => block("beforeAfter", {}) },
+  {
+    type: "team",
+    label: "Team",
+    make: () =>
+      block("team", {
+        items: [1, 2, 3].map(() => ({ name: "A name", role: "What they do" })),
+      }),
+  },
+  {
+    type: "reviews",
+    label: "Reviews",
+    make: () =>
+      block("reviews", {
+        items: [1, 2, 3].map(() => ({
+          quote: "What a customer said about you.",
+          name: "Their name",
+          stars: 5,
+        })),
+      }),
+  },
+  {
+    type: "priceList",
+    label: "Price list",
+    make: () =>
+      block("priceList", {
+        items: [
+          { name: "First item", price: "9.50" },
+          { name: "Second item", price: "12.00" },
+          { name: "Third item", price: "4.80" },
+        ],
+      }),
+  },
+  {
+    type: "counter",
+    label: "Counter",
+    make: () => block("counter", { to: 100, suffix: "+", label: "Happy customers" }),
+  },
 ];
+
+function newCard(): Block {
+  return block("container", {}, null, [
+    block("heading", { level: 3 }, text("A title")),
+    block("paragraph", {}, text("A few words about it.")),
+  ]);
+}
+function newCardSlide(): Block {
+  return block("slide", {}, null, [
+    block("heading", { level: 3 }, text("A card")),
+    block("paragraph", {}, text("A few words about it.")),
+  ]);
+}
 
 function newItem(): Block {
   return block("toggle", {}, text("A question"), [block("paragraph", {}, text("The answer."))]);
@@ -180,6 +251,22 @@ const splitLines = (value: string): string[][] =>
     .filter(Boolean)
     .map((line) => line.split("|").map((part) => part.trim()));
 
+/** Blocks that hold other blocks: Add puts a new block inside one of these when it is chosen, else after the chosen block. */
+const HOLDERS = new Set([
+  "section",
+  "container",
+  "columns",
+  "column",
+  "grid",
+  "tabs",
+  "tab",
+  "slider",
+  "slide",
+  "accordion",
+  "toggle",
+  "buttonGroup",
+]);
+
 const NAMES: Record<string, string> = {
   "linked-section": "Synced section",
   section: "Section",
@@ -205,6 +292,12 @@ const NAMES: Record<string, string> = {
   tab: "Tab",
   slider: "Slider",
   slide: "Slide",
+  grid: "Grid",
+  beforeAfter: "Before and after",
+  team: "Team",
+  reviews: "Reviews",
+  priceList: "Price list",
+  counter: "Counter",
 };
 
 /**
@@ -233,6 +326,13 @@ const GROUP_OF: Record<string, string> = {
   slider: "Media",
   map: "Media",
   socialLinks: "Site",
+  grid: "Layout",
+  cardSlider: "Media",
+  beforeAfter: "Media",
+  team: "Business",
+  reviews: "Business",
+  priceList: "Business",
+  counter: "Business",
 };
 
 /** The builder's icons, as lines in the text colour (Tabler's outline set, as on the boards). */
@@ -257,6 +357,14 @@ const ICONS: Record<string, string> = {
   video: "M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 16h4M4 12h16M16 8h4M16 16h4",
   audio: "M3 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0M13 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0M9 17V4h10v13M9 8h10",
   slider: "M3 5h18v11H3zM8 20h.01M12 20h.01M16 20h.01",
+  grid: "M4 4h16v16H4zM4 12h16M12 4v16",
+  cardSlider: "M2 6h5v12H2zM9.5 6h5v12h-5zM17 6h5v12h-5z",
+  beforeAfter: "M3 5h18v14H3zM12 3v18M8 12H6M18 12h-2",
+  team: "M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85",
+  reviews:
+    "M4 5h16v11H9l-5 4zM12 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z",
+  priceList: "M4 6h10M4 12h10M4 18h10M18 6h2M18 12h2M18 18h2",
+  counter: "M3 12h4l3-8 4 16 3-8h4",
   map: "M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z",
   socialLinks:
     "M3 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0M15 6a3 3 0 1 0 6 0a3 3 0 0 0-6 0M15 18a3 3 0 1 0 6 0a3 3 0 0 0-6 0M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4",
@@ -286,6 +394,9 @@ const ICONS: Record<string, string> = {
     "M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM11 17a1 1 0 1 0 2 0a1 1 0 0 0-2 0",
   phone: "M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM11 4h2M12 17v.01",
   wide: "M2 6h20v11H2zM7 20h10",
+  "pic-replace": "M4 8h13l-3-3M20 16H7l3 3",
+  "pic-crop": "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2",
+  "pic-describe": "M4 6h16M4 12h10M4 18h13",
 };
 /** The icon of each screen size (Settings › Screen sizes). */
 const SIZE_ICON: Record<string, string> = {
@@ -316,13 +427,20 @@ function Icon({ name }: { name: string }) {
 
 /** The outline of the canvas: a dashed line under the pointer, a solid one round the chosen block. */
 const OUTLINE_CSS =
-  "[data-oks-id]{cursor:default}[data-oks-id]:hover{outline:1px dashed rgba(36,83,224,.55);outline-offset:-1px}[data-selected]{outline:2px solid #2453e0!important;outline-offset:-2px}[data-oks-typing]{cursor:text}[data-oks-typing]:focus{outline:2px solid #2453e0!important;caret-color:currentColor}";
+  "[data-oks-id]{cursor:default}[data-oks-id]:hover{outline:1px dashed rgba(36,83,224,.55);outline-offset:-1px}[data-selected]{outline:2px solid #2453e0!important;outline-offset:-2px}[data-oks-typing]{cursor:text}[data-oks-typing]:focus{outline:2px solid #2453e0!important;caret-color:currentColor}[data-oks-empty]{display:flex;align-items:center;justify-content:center;min-height:96px;padding:16px;border:1px dashed rgba(36,83,224,.5);border-radius:8px;background:rgba(36,83,224,.05);color:#1d42b8;font:500 14px/1.4 system-ui,sans-serif;text-align:center}";
 
 const wordsOf = (b: Block): string => {
   if (b.type === "button") return String(b.props["text"] ?? "");
   if (b.type === "image") return String(b.props["alt"] ?? "");
   if (b.type === "tab" || b.type === "audio") return String(b.props["title"] ?? "");
   if (b.type === "map") return String(b.props["query"] ?? "");
+  if (b.type === "counter")
+    return `${String(b.props["to"] ?? "")}${String(b.props["suffix"] ?? "")}`;
+  if (["team", "reviews", "priceList"].includes(b.type)) {
+    const first = (Array.isArray(b.props["items"]) ? b.props["items"] : [])[0] as
+      Record<string, unknown> | undefined;
+    return String(first?.["name"] ?? "");
+  }
   if (b.type === "video") return String(b.props["caption"] ?? b.props["src"] ?? "");
   if (b.type === "icon") return String(b.props["name"] ?? "");
   return Array.isArray(b.content)
@@ -584,6 +702,8 @@ export interface LayoutEditorProps {
   narrow?: ReactNode;
   /** The section library: the theme's ready sections and the site's saved and synced ones (board builder-sections). */
   sectionLibrary?: SectionLibraryData;
+  /** Media for pictures: choose, upload a dropped file, describe and crop (step 335, board builder-photo). */
+  pictures?: PictureServices;
 }
 
 export function LayoutEditor(props: LayoutEditorProps) {
@@ -602,7 +722,11 @@ export function LayoutEditor(props: LayoutEditorProps) {
     : devices[devices.length - 1]!.key;
   const catalogue = useMemo(
     () => [
-      ...CATALOGUE.map((c) => ({ ...c, key: c.type, group: GROUP_OF[c.type] ?? "More" })),
+      ...CATALOGUE.map((c) => ({
+        ...c,
+        key: c.key ?? c.type,
+        group: GROUP_OF[c.key ?? c.type] ?? "More",
+      })),
       ...(props.pluginBlocks ?? []).flatMap((p) => [
         {
           key: p.type,
@@ -714,6 +838,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
   // The chosen block's Add button shows the widgets while the block stays chosen: what is added goes into it or after it.
   const [picking, setPicking] = useState(false);
   const [blockTab, setBlockTab] = useState("content");
+  // The picture's tools on the page ask the panel to crop or to go to the description (step 335).
+  const [pictureAsk, setPictureAsk] = useState<{ kind: "crop" | "describe"; n: number } | null>(
+    null,
+  );
+  const askPicture = (kind: "crop" | "describe") => {
+    setBlockTab("content");
+    setPictureAsk({ kind, n: Date.now() });
+  };
   const [query, setQuery] = useState("");
   // A blue + between two sections adds the next block at that place of the page.
   const [insertAt, setInsertAt] = useState<number | null>(null);
@@ -810,7 +942,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const tries: { parentId: string | null; index: number }[] = [];
     if (insertAt !== null) tries.push({ parentId: null, index: Math.min(insertAt, tree.length) });
     else {
-      if (place && into)
+      // Only a block that holds others takes the new one inside; after a heading or a picture it goes next to it.
+      if (place && into && HOLDERS.has(place.block.type))
         tries.push({ parentId: place.block.id, index: place.block.children.length });
       let at: Place | null = place;
       while (at) {
@@ -825,6 +958,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
       if (result.ok) {
         setInsertAt(null);
         setBlockTab("content");
+        revealNext.current = fresh.id;
         return run(result, fresh.id);
       }
       last = result.message;
@@ -1254,6 +1388,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     });
     setMarks({ chosen: chosenEl ? at(chosenEl) : null, gaps });
   }, [selected]);
+  // A block just added is scrolled into view on the page once it is there.
+  const revealNext = useRef<string | null>(null);
   const markSelected = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
@@ -1265,6 +1401,10 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const el = selected ? doc.querySelector(`[data-oks-id="${selected}"]`) : null;
     if (el) {
       el.setAttribute("data-selected", "");
+      if (revealNext.current === selected) {
+        revealNext.current = null;
+        el.scrollIntoView({ block: "nearest" });
+      }
       // The chosen heading, paragraph or button takes typing right where it is.
       const chosen = findPlace(treeRef.current, selected);
       if (chosen && typedOnPage(chosen.block)) {
@@ -1418,7 +1558,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     typed: (id: string, words: string) => void;
     menuAt: (id: string) => void;
     key: (event: KeyboardEvent) => void;
-  }>({ typed: () => {}, menuAt: () => {}, key: () => {} });
+    dropFile: (id: string, file: File) => void;
+  }>({ typed: () => {}, menuAt: () => {}, key: () => {}, dropFile: () => {} });
   const wireFrame = useCallback(() => {
     const doc = frame.current?.contentDocument;
     const win = frame.current?.contentWindow;
@@ -1450,6 +1591,32 @@ export function LayoutEditor(props: LayoutEditorProps) {
       true,
     );
     win.addEventListener("keydown", (event) => actions.current.key(event), true);
+    // A picture file dropped on a picture replaces it (step 335, board builder-photo).
+    const pictureUnder = (event: DragEvent) => {
+      const el = (event.target as Element | null)?.closest?.("[data-oks-id]");
+      const hasFile = Array.from(event.dataTransfer?.types ?? []).includes("Files");
+      return hasFile && el?.querySelector("img, [data-oks-empty]")
+        ? el.getAttribute("data-oks-id")
+        : null;
+    };
+    win.addEventListener(
+      "dragover",
+      (event) => {
+        if (pictureUnder(event)) event.preventDefault();
+      },
+      true,
+    );
+    win.addEventListener(
+      "drop",
+      (event) => {
+        const id = pictureUnder(event);
+        const file = event.dataTransfer?.files[0];
+        if (!id || !file) return;
+        event.preventDefault();
+        actions.current.dropFile(id, file);
+      },
+      true,
+    );
     fill();
     markSelected();
   }, [choose, fill, markSelected]);
@@ -1588,6 +1755,24 @@ export function LayoutEditor(props: LayoutEditorProps) {
         if (at.block.type === "button")
           run(updateProps(treeRef.current, id, { ...at.block.props, text: value }));
         else run(updateProps(treeRef.current, id, at.block.props, text(value)));
+      },
+      dropFile: (id, file) => {
+        const at = findPlace(treeRef.current, id);
+        if (!at || at.block.type !== "image" || !props.pictures) return;
+        if (!file.type.startsWith("image/"))
+          return setMessage("Drop a picture file (JPEG, PNG, WebP).");
+        setSelected(id);
+        setMessage("Adding the picture to Media…");
+        void props.pictures
+          .upload(file)
+          .then((url) => {
+            const now = findPlace(treeRef.current, id);
+            if (now) run(updateProps(treeRef.current, id, { ...now.block.props, src: url }));
+            setMessage("The picture was replaced.");
+          })
+          .catch((error: unknown) =>
+            setMessage(error instanceof Error ? error.message : "The picture could not be added."),
+          );
       },
       menuAt: (id) => {
         setSelected(id);
@@ -1926,24 +2111,24 @@ export function LayoutEditor(props: LayoutEditorProps) {
         </>
       ) : null}
       {place.block.type === "image" ? (
-        <>
-          {field(
-            "Picture address",
-            <input
-              style={{ width: "100%" }}
-              value={String(place.block.props["src"] ?? "")}
-              onChange={(e) => setProp("src", e.target.value)}
-            />,
-          )}
-          {field(
-            "Describe the picture",
-            <input
-              style={{ width: "100%" }}
-              value={String(place.block.props["alt"] ?? "")}
-              onChange={(e) => setProp("alt", e.target.value)}
-            />,
-          )}
-        </>
+        <PicturePanel
+          key={place.block.id}
+          props={place.block.props}
+          setProp={setProp}
+          services={props.pictures}
+          ask={pictureAsk}
+        />
+      ) : null}
+      {hasWidgetFields(place.block.type) ? (
+        <div className="oks-wf">
+          <WidgetFields
+            key={place.block.id}
+            type={place.block.type}
+            props={place.block.props}
+            setProp={setProp}
+            services={props.pictures}
+          />
+        </div>
       ) : null}
       {place.block.type === "section"
         ? field(
@@ -2169,6 +2354,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
               <option value="google">Google Maps</option>
             </select>,
           )}
+          <MapFields props={place.block.props} setProp={setProp} />
         </>
       ) : null}
       {place.block.type === "accordion" ? (
@@ -2225,6 +2411,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
               onChange={(e) => setProp("label", e.target.value)}
             />,
           )}
+          <SliderFields props={place.block.props} setProp={setProp} />
           <p>
             <Button
               onPress={() =>
@@ -2518,7 +2705,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
                   onPress={() => add(c.key)}
                 >
                   <span className="oks-lay-tile-in">
-                    <Icon name={ICONS[c.type] ? c.type : "plugin"} />
+                    <Icon name={ICONS[c.key] ? c.key : ICONS[c.type] ? c.type : "plugin"} />
                     <span>{c.label}</span>
                   </span>
                 </Button>
@@ -2846,6 +3033,41 @@ export function LayoutEditor(props: LayoutEditorProps) {
                 ) : null;
               })()}
               <span role="group" aria-label="Quick tools" className="oks-lay-quick">
+                {place.block.type === "image" && props.pictures ? (
+                  <>
+                    <Button
+                      size="sm"
+                      className="oks-lay-word"
+                      onPress={() =>
+                        props.pictures?.choose((url, alt) =>
+                          run(
+                            updateProps(treeRef.current, place.block.id, {
+                              ...place.block.props,
+                              src: url,
+                              ...(alt && !place.block.props["alt"] ? { alt } : {}),
+                            }),
+                          ),
+                        )
+                      }
+                    >
+                      <Icon name="pic-replace" />
+                      Replace
+                    </Button>
+                    <Button size="sm" className="oks-lay-word" onPress={() => askPicture("crop")}>
+                      <Icon name="pic-crop" />
+                      Crop
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="oks-lay-word"
+                      onPress={() => askPicture("describe")}
+                    >
+                      <Icon name="pic-describe" />
+                      Describe
+                    </Button>
+                    <span className="oks-lay-sep" aria-hidden="true" />
+                  </>
+                ) : null}
                 <span
                   className="oks-lay-handle"
                   title="Drag to move it on the page"
@@ -2880,6 +3102,11 @@ export function LayoutEditor(props: LayoutEditorProps) {
                 {blockMenu}
               </span>
             </span>
+            {place.block.type === "image" && props.pictures ? (
+              <span className="oks-lay-dropnote" aria-hidden="true">
+                Drop to replace
+              </span>
+            ) : null}
           </div>
         ) : null}
         {dragging ? <div className="oks-lay-shield" aria-hidden="true" /> : null}

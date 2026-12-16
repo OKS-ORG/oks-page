@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { describe, expect, test } from "vitest";
 import { detectType } from "./check.js";
 import {
+  cropImage,
   ImageRefused,
   makeBlurPlaceholder,
   makeVariants,
@@ -201,5 +202,20 @@ describe("what is refused (MD-14, MD-15)", () => {
     await expect(prepareImage(new TextEncoder().encode("hello"))).rejects.toThrow(
       /could not be read/,
     );
+  });
+});
+
+describe("crop (step 335)", () => {
+  test("cuts the chosen part out, keeping PNG as PNG; a JPEG stays a JPEG", async () => {
+    const png = new Uint8Array(await picture(400, 200).png().toBuffer());
+    const cut = await cropImage(png, { x: 0.25, y: 0, width: 0.5, height: 0.5 });
+    expect(cut.extension).toBe("png");
+    const m = await sharp(cut.bytes).metadata();
+    expect([m.width, m.height, m.format]).toEqual([200, 100, "png"]);
+    const jpg = new Uint8Array(await jpeg(300, 300));
+    const square = await cropImage(jpg, { x: 0.9, y: 0.9, width: 0.5, height: 0.5 });
+    const n = await sharp(square.bytes).metadata();
+    // A part that runs off the edge is cut at the edge.
+    expect([n.width, n.height, n.format, square.extension]).toEqual([30, 30, "jpeg", "jpg"]);
   });
 });

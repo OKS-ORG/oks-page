@@ -56,7 +56,7 @@ import {
   type EntryStatus,
   type Visibility,
 } from "./editor-words";
-import { uploadForEditor } from "./media-client";
+import { cropFile, findByAddress, uploadFile, uploadForEditor } from "./media-client";
 import { MediaPicker } from "./media-picker";
 import { useInBrowser } from "./time-format";
 
@@ -303,6 +303,44 @@ function markDecorative(blocks: { id: string }[], blockId: string): unknown[] {
 }
 
 type LayoutBlocks = ComponentProps<typeof LayoutEditor>["initialBlocks"];
+type PictureServices = NonNullable<ComponentProps<typeof LayoutEditor>["pictures"]>;
+
+/** The page builder's pictures come from the site's Media (step 335, board builder-photo). */
+function usePictureServices(): {
+  services: PictureServices;
+  picker: { open: boolean; close: () => void; pick: (url: string, alt: string) => void };
+} {
+  const [waiting, setWaiting] = useState<{ done: (url: string, alt: string) => void } | null>(null);
+  const [services] = useState<PictureServices>(() => ({
+    choose: (done) => setWaiting({ done }),
+    upload: (file) => uploadFile(file).then((made) => made.url),
+    describe: async (url) => {
+      const item = await findByAddress(url);
+      return item
+        ? {
+            id: item.id,
+            name: item.fileName,
+            width: item.width,
+            height: item.height,
+            size: item.sizeBytes,
+            croppable: /^image\/(jpeg|png|webp|avif)$/.test(item.mimeType),
+          }
+        : null;
+    },
+    crop: (file, box) => cropFile(file.id, box).then((made) => made.url),
+  }));
+  return {
+    services,
+    picker: {
+      open: waiting !== null,
+      close: () => setWaiting(null),
+      pick: (url, alt) => {
+        waiting?.done(url, alt);
+        setWaiting(null);
+      },
+    },
+  };
+}
 
 /**
  * The switch between the two editors. It saves what is on the screen first, then asks the server; going to the writing
@@ -413,6 +451,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const kindName = props.listLabel.replace(/ies$/, "y").replace(/s$/, "");
   // Autosave: a counter that goes up with every change, and the latest content to send.
   const [changes, setChanges] = useState(0);
+  const pictures = usePictureServices();
   const blocksNow = useRef(props.blocks);
   // The footer's word count, kept with each change of the writing.
   const [words, setWords] = useState(() => wordsIn(props.blocks));
@@ -835,66 +874,78 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         <div className="oks-edit-main">
           <div className={layout ? "oks-layout-wrap" : "oks-paper"} data-size={paperSize}>
             {layout ? (
-              <LayoutEditor
-                label="Content"
-                frameSrc={`/admin/builder/frame?entry=${encodeURIComponent(props.id)}`}
-                barSlot={barSlot}
-                narrow={
-                  <div className="oks-lay-narrow-card">
-                    <h2>The page builder needs a wider screen</h2>
-                    <p>
-                      Open this page on a tablet or a computer to change its layout. On your phone
-                      you can preview the draft.
-                    </p>
-                    <Button color="primary" href={`/preview/${props.id}`} target="_blank">
-                      Preview the page
-                    </Button>
-                    <Button variant="bordered" href={props.listHref}>
-                      {`Back to ${props.listLabel}`}
-                    </Button>
-                  </div>
-                }
-                side={
-                  <aside className="oks-edit-side" aria-label="Settings for this page">
-                    {titleField}
-                    {panel}
-                  </aside>
-                }
-                initialBlocks={props.blocks as unknown as LayoutBlocks}
-                canLock={props.canLock === true}
-                {...(props.screens ? { screens: props.screens } : {})}
-                {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
-                {...(props.sectionLibrary ? { sectionLibrary: props.sectionLibrary } : {})}
-                onChange={(next) => {
-                  blocksNow.current = next as unknown as Block[];
-                  setChanges((n) => n + 1);
-                }}
-                registerReplace={(replace) => {
-                  replaceBlocksNow.current = (blocks) => replace(blocks as unknown as LayoutBlocks);
-                }}
-                onSave={(blocks) => send(blocks as unknown as Block[], false)}
-                registerSave={(save) => {
-                  saveNow.current = save;
-                }}
-                toolbar={
-                  <UnsavedCopyBanner
-                    copy={unsaved}
-                    timeZone={props.timeZone ?? null}
-                    onBringBack={(copy) => {
-                      setTitle(copy.title);
-                      replaceBlocksNow.current?.(copy.blocks);
-                      blocksNow.current = copy.blocks;
-                      forgetUnsaved();
-                    }}
-                    onThrowAway={() => {
-                      forgetUnsaved();
-                      void request(`/api/admin/entries/${props.id}/autosave`, {
-                        method: "DELETE",
-                      });
-                    }}
-                  />
-                }
-              />
+              <>
+                <LayoutEditor
+                  label="Content"
+                  frameSrc={`/admin/builder/frame?entry=${encodeURIComponent(props.id)}`}
+                  barSlot={barSlot}
+                  narrow={
+                    <div className="oks-lay-narrow-card">
+                      <h2>The page builder needs a wider screen</h2>
+                      <p>
+                        Open this page on a tablet or a computer to change its layout. On your phone
+                        you can preview the draft.
+                      </p>
+                      <Button color="primary" href={`/preview/${props.id}`} target="_blank">
+                        Preview the page
+                      </Button>
+                      <Button variant="bordered" href={props.listHref}>
+                        {`Back to ${props.listLabel}`}
+                      </Button>
+                    </div>
+                  }
+                  side={
+                    <aside className="oks-edit-side" aria-label="Settings for this page">
+                      {titleField}
+                      {panel}
+                    </aside>
+                  }
+                  initialBlocks={props.blocks as unknown as LayoutBlocks}
+                  canLock={props.canLock === true}
+                  {...(props.screens ? { screens: props.screens } : {})}
+                  {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
+                  {...(props.sectionLibrary ? { sectionLibrary: props.sectionLibrary } : {})}
+                  pictures={pictures.services}
+                  onChange={(next) => {
+                    blocksNow.current = next as unknown as Block[];
+                    setChanges((n) => n + 1);
+                  }}
+                  registerReplace={(replace) => {
+                    replaceBlocksNow.current = (blocks) =>
+                      replace(blocks as unknown as LayoutBlocks);
+                  }}
+                  onSave={(blocks) => send(blocks as unknown as Block[], false)}
+                  registerSave={(save) => {
+                    saveNow.current = save;
+                  }}
+                  toolbar={
+                    <UnsavedCopyBanner
+                      copy={unsaved}
+                      timeZone={props.timeZone ?? null}
+                      onBringBack={(copy) => {
+                        setTitle(copy.title);
+                        replaceBlocksNow.current?.(copy.blocks);
+                        blocksNow.current = copy.blocks;
+                        forgetUnsaved();
+                      }}
+                      onThrowAway={() => {
+                        forgetUnsaved();
+                        void request(`/api/admin/entries/${props.id}/autosave`, {
+                          method: "DELETE",
+                        });
+                      }}
+                    />
+                  }
+                />
+                <MediaPicker
+                  isOpen={pictures.picker.open}
+                  onClose={pictures.picker.close}
+                  onPick={(item) => pictures.picker.pick(item.url, item.alt)}
+                  title="Choose a picture"
+                  pickLabel="Use this picture"
+                  zIndex={1000}
+                />
+              </>
             ) : (
               <EntryEditor
                 label="Content"

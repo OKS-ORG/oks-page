@@ -14,6 +14,8 @@ export interface MediaPickerProps {
   /** The window's title and the picking button's words; the editor's wording when left out. */
   title?: string;
   pickLabel?: string;
+  /** Above the page builder, which covers the admin (step 335). */
+  zIndex?: number;
 }
 
 function Picker({ onClose, onPick, pickLabel }: Omit<MediaPickerProps, "isOpen" | "title">) {
@@ -78,13 +80,21 @@ function Picker({ onClose, onPick, pickLabel }: Omit<MediaPickerProps, "isOpen" 
   );
 }
 
-export function MediaPicker({ isOpen, onClose, onPick, title, pickLabel }: MediaPickerProps) {
+export function MediaPicker({
+  isOpen,
+  onClose,
+  onPick,
+  title,
+  pickLabel,
+  zIndex,
+}: MediaPickerProps) {
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={title ?? "Insert an image from the library"}
       size="lg"
+      {...(zIndex ? { zIndex } : {})}
     >
       {isOpen ? (
         <Picker onClose={onClose} onPick={onPick} {...(pickLabel ? { pickLabel } : {})} />

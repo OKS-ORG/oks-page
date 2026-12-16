@@ -198,3 +198,37 @@ export function toLibraryItem(item: MediaItem): LibraryItem {
 /** The address of a page or post's edit screen. */
 export const editAddress = (use: UsedBy): string =>
   `/admin/${use.type === "post" ? "posts" : "pages"}/${use.id}`;
+
+/** The library file behind an address in a page (step 335): found by its name, then matched by address. */
+export async function findByAddress(url: string): Promise<MediaItem | null> {
+  const name = decodeURIComponent(url.split("?")[0]!.split("/").pop() ?? "");
+  if (!name) return null;
+  // A stored file's address starts with its id ("/uploads/2026/12/<id>-name.jpg").
+  const id = /^([0-9A-HJKMNP-TV-Z]{26})-/.exec(name)?.[1];
+  if (id) {
+    const answer = await request<{ item?: MediaItem }>(`/api/admin/media/${id}`);
+    if (answer.ok && answer.body?.item) return answer.body.item;
+  }
+  const search = name
+    .replace(/\.[^.]+$/, "")
+    .replace(/-\d+$/, "")
+    .slice(0, 80);
+  const answer = await request<{ items?: MediaItem[] }>(
+    `/api/admin/media?search=${encodeURIComponent(search)}&kind=image&limit=60`,
+  );
+  const items = answer.ok ? (answer.body?.items ?? []) : [];
+  return items.find((i) => i.url === url) ?? null;
+}
+
+/** Makes a cropped copy of a library file; the original stays. Resolves with the new file. */
+export async function cropFile(
+  id: string,
+  crop: { x: number; y: number; width: number; height: number },
+): Promise<{ id: string; url: string; fileName: string }> {
+  const body = await requestOrThrow<{ id: string; url: string; fileName: string }>(
+    `/api/admin/media/${id}`,
+    { method: "POST", json: { crop }, fallback: "The picture could not be cropped." },
+  );
+  if (!body?.url) throw new Error("The picture could not be cropped.");
+  return body;
+}

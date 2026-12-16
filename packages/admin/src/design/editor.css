@@ -2631,3 +2631,247 @@
   margin: 0;
   padding-inline: 0;
 }
+/* Step 335: the picture panel (board builder-photo), the new widgets' fields and the crop window. */
+.oks-admin .oks-pic {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-pic-file {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--oks-color-default-200);
+  border-radius: 12px;
+}
+.oks-admin .oks-pic-file > img {
+  flex: none;
+  inline-size: 64px;
+  block-size: 84px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.oks-admin .oks-pic-file > div {
+  min-inline-size: 0;
+}
+.oks-admin .oks-pic-file b {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-pic-file span {
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+  white-space: nowrap;
+}
+.oks-admin .oks-pic-file-tools {
+  display: flex;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+.oks-admin .oks-pic-none {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.oks-admin .oks-pic-none p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-pic-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.oks-admin .oks-pic-row .oks-mo-label {
+  margin: 0;
+}
+.oks-admin .oks-pic-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-pic-focus {
+  position: relative;
+  block-size: 120px;
+  overflow: hidden;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.oks-admin .oks-pic-focus-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.oks-admin .oks-pic-dot {
+  fill: transparent;
+  stroke: #fff;
+  stroke-width: 3;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+  cursor: grab;
+  outline: none;
+}
+.oks-admin .oks-pic-dot:focus-visible {
+  stroke: var(--oks-color-primary-200, #bfd3fe);
+  stroke-width: 4;
+}
+/* The picture's words on the page's tool bar (Replace, Crop, Describe). */
+.oks-admin .oks-lay-quick .oks-lay-word {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: 6px;
+  padding-inline: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.oks-admin .oks-lay-quick .oks-lay-word .oks-lay-icon {
+  display: inline-block;
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+  margin: 0 5px 0 0;
+  vertical-align: -3px;
+}
+.oks-admin .oks-lay-sep {
+  align-self: center;
+  inline-size: 1px;
+  block-size: 18px;
+  margin-inline: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.oks-admin .oks-lay-dropnote {
+  position: absolute;
+  inset-inline: 8px;
+  inset-block-end: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #333;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* The fields of the new widgets. */
+.oks-admin .oks-wf {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-wf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.oks-admin .oks-wf-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--oks-color-default-200);
+  border-radius: 12px;
+}
+.oks-admin .oks-wf-item legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.oks-admin .oks-wf-item-tools {
+  position: absolute;
+  inset-block-start: -29px;
+  inset-inline-end: 8px;
+  display: flex;
+  gap: 2px;
+  background: var(--oks-color-background, #fff);
+}
+.oks-admin .oks-wf-pic {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.oks-admin .oks-wf-pic img,
+.oks-admin .oks-wf-pic-empty {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--oks-color-default-100);
+}
+.oks-admin .oks-wf-pic-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--oks-color-default-500);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-wf-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+/* The crop window. */
+.oks-admin .oks-crop {
+  max-inline-size: min(880px, 94vw);
+}
+.oks-admin .oks-crop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.oks-admin .oks-crop-stage {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--oks-color-default-100);
+}
+.oks-admin .oks-crop-area {
+  position: relative;
+  line-height: 0;
+  touch-action: none;
+  user-select: none;
+}
+.oks-admin .oks-crop-area img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 56vh;
+}
+.oks-admin .oks-crop-svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+.oks-admin .oks-crop-shade {
+  fill: rgba(17, 19, 24, 0.55);
+  pointer-events: none;
+}
+.oks-admin .oks-crop-box {
+  fill: transparent;
+  stroke: #fff;
+  stroke-width: 2;
+  cursor: move;
+}
+.oks-admin .oks-crop-handle {
+  fill: #fff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+  cursor: nwse-resize;
+}
+.oks-admin .oks-crop-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--oks-color-default-500);
+}

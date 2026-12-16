@@ -34,6 +34,12 @@ const NAMES: Record<string, string> = {
   tab: "tab",
   slider: "slider",
   slide: "slide",
+  grid: "grid",
+  beforeAfter: "before and after block",
+  team: "team block",
+  reviews: "reviews block",
+  priceList: "price list",
+  counter: "counter",
 };
 const nameOf = (type: string): string => NAMES[type] ?? type;
 const article = (name: string): string => (/^[aeiou]/i.test(name) ? "an" : "a");
@@ -51,6 +57,11 @@ const LEAVES = new Set([
   "socialLinks",
   "form",
   "openingHours",
+  "beforeAfter",
+  "team",
+  "reviews",
+  "priceList",
+  "counter",
 ]);
 
 /** Blocks that hold one kind of child and nothing else (the plain sentence says which). */

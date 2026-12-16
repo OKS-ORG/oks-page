@@ -11010,6 +11010,152 @@ describe.skipIf(!findBrowser())(
       }
     });
 
+    test("PB-106: the new widgets and photo tools (step 335): a picture's shape and focus point, a cropped copy, before and after, a counter, a card slider, a grid, team, reviews, a price list and a map that loads on a click", async () => {
+      const page = await signedIn(owner);
+      const api = page.context().request;
+      const upload = async (name: string, background: string) => {
+        const sent = await api.post(site.base + "/api/admin/media", {
+          multipart: {
+            file: {
+              name,
+              mimeType: "image/jpeg",
+              buffer: await sharp({ create: { width: 600, height: 400, channels: 3, background } })
+                .jpeg()
+                .toBuffer(),
+            },
+          },
+        });
+        const file = (await sent.json()) as { id: string; url: string };
+        for (let i = 0; i < 100; i++) {
+          const got = (await (await api.get(site.base + `/api/admin/media/${file.id}`)).json()) as {
+            item: { status: string };
+          };
+          if (got.item.status !== "processing") break;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        return file;
+      };
+      const before = await upload("pb106-before.jpg", "#a63");
+      const after = await upload("pb106-after.jpg", "#36a");
+
+      // A cropped copy is a new file in the same folder of Media; the original stays as it is.
+      const cropped = await call(page, "POST", `/api/admin/media/${before.id}`, {
+        crop: { x: 100, y: 0, width: 400, height: 400 },
+      });
+      expect(cropped.status, JSON.stringify(cropped.json)).toBe(201);
+      expect(cropped.json!["fileName"]).toBe("pb106-before-cropped.jpg");
+      expect(cropped.json!["id"]).not.toBe(before.id);
+
+      const made = await layoutPage(
+        page,
+        "Widget page",
+        [
+          b("section", {}, [
+            b("image", { src: before.url, alt: "A brown square" }),
+            b("beforeAfter", {
+              beforeSrc: before.url,
+              beforeAlt: "Before the work",
+              afterSrc: after.url,
+              afterAlt: "After the work",
+            }),
+            b("counter", { to: 250, suffix: "+", label: "Loaves a day" }),
+            b("grid", { columns: 3 }, [
+              b("container", {}, [b("paragraph", {}, [], words("Cell one"))]),
+              b("container", {}, [b("paragraph", {}, [], words("Cell two"))]),
+            ]),
+            b(
+              "slider",
+              { perView: 3, label: "Cards" },
+              [1, 2, 3, 4].map((n) => b("slide", {}, [b("paragraph", {}, [], words(`Card ${n}`))])),
+            ),
+            b("team", { items: [{ name: "Rosa", role: "Baker" }] }),
+            b("reviews", { items: [{ quote: "Lovely bread", name: "Ana", stars: 5 }] }),
+            b("priceList", { items: [{ name: "Sourdough", price: "4.50" }] }),
+            b("map", { query: "Rua das Flores, Lisbon", provider: "google", show: "page" }),
+          ]),
+        ],
+        true,
+      );
+
+      // The builder: the picture panel shows the file, the shape and the focus point; the tools on the page open them.
+      await page.goto(site.base + `/admin/pages/${made.id}`);
+      const blocks = page.getByRole("region", { name: "Blocks on this page" });
+      await blocks.getByRole("button", { name: /^Image/ }).click();
+      const panel = page.locator(".oks-pic");
+      await panel.getByText("pb106-before.jpg", { exact: true }).waitFor();
+      await panel.getByText(/600 × 400/).waitFor();
+      await panel.getByText("Tall", { exact: true }).click();
+      const dot = page.getByRole("slider", { name: "Focus point" });
+      await dot.focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
+      await expect.poll(() => dot.getAttribute("aria-valuenow")).toBe("80");
+      const tools = page.locator(".oks-lay-quick");
+      await tools.getByRole("button", { name: "Describe" }).click();
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.tagName))
+        .toBe("TEXTAREA");
+      await tools.getByRole("button", { name: "Crop" }).click();
+      const cropWindow = page.getByRole("dialog", { name: "Crop the picture" });
+      await cropWindow.getByRole("button", { name: "Save a cropped copy" }).waitFor();
+      await cropWindow.getByRole("button", { name: "Cancel" }).click();
+      await cropWindow.waitFor({ state: "hidden" });
+      await saveEditor(page);
+
+      const html = await (await fetch(site.base + `/${made.slug}`)).text();
+      expect(html).toContain("pic-tall");
+      expect(html).toContain("pic-f-80-50");
+      expect(html).toContain('class="grid grid-3"');
+      expect(html).toContain("slider slider-cards slider-3");
+      expect(html).toContain("Rosa");
+      expect(html).toContain('aria-label="5 out of 5 stars"');
+      expect(html).toContain("Sourdough");
+      // Nothing is asked of the map company until the visitor clicks.
+      expect(html).toContain('data-player="https://www.google.com/maps?q=');
+      expect(html).not.toContain("<iframe");
+
+      const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const v = await visitor.newPage();
+      await v.goto(site.base + `/${made.slug}`);
+      // The focus point keeps that part of the picture in view.
+      expect(
+        await v.locator(".pic-f-80-50 img").evaluate((e) => getComputedStyle(e).objectPosition),
+      ).toBe("80% 50%");
+      // Before and after: one picture over the other, with a slider to compare.
+      const ba = v.locator(".before-after[data-ready]");
+      await ba.waitFor();
+      await ba.getByRole("slider", { name: "Before and after: slide to compare" }).fill("30");
+      await expect
+        .poll(() => ba.locator(".ba-pair").evaluate((e) => e.style.getPropertyValue("--ba")))
+        .toBe("30%");
+      // The counter counts up to its number when it comes into view.
+      await v.locator(".counter").scrollIntoViewIfNeeded();
+      await expect.poll(() => v.locator(".counter-number").textContent()).toBe("250");
+      // The card slider shows three at once, with its buttons kept beside its slides.
+      expect(await v.locator(".slider-box > .slider-controls").count()).toBe(1);
+      const share = await v
+        .locator(".slider-cards")
+        .evaluate((s) => (s.querySelector(".slide") as HTMLElement).offsetWidth / s.clientWidth);
+      expect(share).toBeGreaterThan(0.25);
+      expect(share).toBeLessThan(0.4);
+      // The map is drawn on the page only after a click.
+      await v.locator(".map-load a.video-open").click();
+      await expect
+        .poll(() => v.locator(".map-load iframe").getAttribute("src"))
+        .toContain("https://www.google.com/maps?q=");
+      await visitor.close();
+
+      // Less motion asked for: the number is there at once.
+      const calm = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        reducedMotion: "reduce",
+      });
+      const c = await calm.newPage();
+      await c.goto(site.base + `/${made.slug}`);
+      await c.waitForLoadState("networkidle");
+      expect(await c.locator(".counter-number").textContent()).toBe("250");
+      await calm.close();
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

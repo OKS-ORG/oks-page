@@ -159,5 +159,16 @@ for (const { kind, open, skip } of openers) {
       await save(moved, again);
       expect(asked).toEqual(["Greenwich", "Oxford"]);
     });
+
+    test("a map drawn on the page (step 335) keeps the place found with its picture", async () => {
+      setMapCoverProvider(async () => ({
+        url: "/uploads/map-lisbon.png",
+        place: { lat: 38.7, lon: -9.14 },
+      }));
+      const first = await save([map({ query: "Lisbon", provider: "osm", show: "page" })]);
+      const stored = await storedBlocks(first.id);
+      expect(stored[0]!.props["cover"]).toBe("/uploads/map-lisbon.png");
+      expect(stored[0]!.props["place"]).toEqual({ lat: 38.7, lon: -9.14 });
+    });
   });
 }

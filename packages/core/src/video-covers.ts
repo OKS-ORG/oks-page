@@ -17,12 +17,12 @@ export type CoverProvider = (
 
 let provider: CoverProvider | null = null;
 
-/** Gives the address of a stored picture of a place on OpenStreetMap, or null. */
+/** Gives the address of a stored picture of a place on OpenStreetMap (and where the place is, when known), or null. */
 export type MapCoverProvider = (
   siteId: string,
   query: string,
   actor: Actor,
-) => Promise<string | null>;
+) => Promise<string | { url: string; place?: { lat: number; lon: number } } | null>;
 
 let mapProvider: MapCoverProvider | null = null;
 
@@ -78,20 +78,26 @@ export async function addCovers(
         const query = typeof props["query"] === "string" ? props["query"].trim().slice(0, 200) : "";
         // Only OpenStreetMap has a picture that can be fetched without a key.
         const key = query && props["provider"] !== "google" ? `osm:${query}` : "";
-        if (key && !(props["cover"] && props["coverFor"] === key)) {
+        // A map drawn on the page needs its place; a map saved before step 335 has a picture but no place yet.
+        const needsPlace = props["show"] === "page" && !props["place"];
+        if (key && (needsPlace || !(props["cover"] && props["coverFor"] === key))) {
           delete props["cover"];
           delete props["coverFor"];
+          delete props["place"];
           if (mapProvider && fetched < MAX_COVERS_PER_SAVE) {
             fetched++;
-            const url = await mapProvider(siteId, query, actor).catch(() => null);
+            const got = await mapProvider(siteId, query, actor).catch(() => null);
+            const url = typeof got === "string" ? got : got?.url;
             if (url) {
               props["cover"] = url;
               props["coverFor"] = key;
             }
+            if (got && typeof got === "object" && got.place) props["place"] = got.place;
           }
         } else if (!key) {
           delete props["cover"];
           delete props["coverFor"];
+          delete props["place"];
         }
       }
       if (Array.isArray(block.children)) await walk(block.children, depth + 1);
