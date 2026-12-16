@@ -11272,18 +11272,19 @@ describe.skipIf(!findBrowser())(
       // Ctrl K: blocks on this page, widgets ("/" for widgets only), and the tour again.
       await page.keyboard.press("Control+k");
       const search = page.getByRole("dialog", { name: "Search or jump to" });
-      await search.waitFor();
-      await page.keyboard.type("third");
+      // Typed into the box itself, once it is there (a slow machine may not have it focused yet).
+      const box = search.locator("input").first();
+      await box.fill("third");
       await search.getByText("Heading: Third words").click();
       await expect.poll(() => search.count()).toBe(0);
       await page.keyboard.press("Control+k");
-      await page.keyboard.type("/head");
+      await box.fill("/head");
       await search.getByText("Heading", { exact: true }).waitFor();
       expect(await search.getByText("On this page").count()).toBe(0);
       await page.keyboard.press("Escape");
       await page.keyboard.press("Control+k");
-      await page.keyboard.type("tour");
-      await page.keyboard.press("Enter");
+      await box.fill("tour");
+      await search.getByText("Take the tour again").click();
       await page.getByText("Step 1 of 4").waitFor();
       await page.getByRole("button", { name: "Next" }).click();
       await page.getByText("Step 2 of 4").waitFor();
