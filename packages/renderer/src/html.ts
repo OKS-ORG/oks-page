@@ -19,6 +19,8 @@ import {
   styleClass,
   SAVED_STYLE_ID,
   savedStyleClass,
+  checkMotion,
+  motionAttributes,
   type Block,
   type Style,
 } from "@oks-page/content-safety";
@@ -562,6 +564,15 @@ function withStyleClass(html: string, style: Style, saved: unknown): string {
   return `<${open[1]}${next}>${html.slice(open[0].length)}`;
 }
 
+/** Gives a block's first tag the attributes of its motion (step 334). */
+function withMotion(html: string, raw: unknown): string {
+  const attributes = motionAttributes(checkMotion(raw));
+  if (!attributes) return html;
+  const open = /^<([a-z][a-z0-9]*)([^>]*)>/.exec(html);
+  if (!open) return html;
+  return `<${open[1]}${open[2]}${attributes}>${html.slice(open[0].length)}`;
+}
+
 /** The CSS for the styles of a page's blocks: one class for each distinct style. `enabled` is the site's screen sizes. */
 export function pageCss(blocks: Block[], enabled?: readonly string[]): string {
   const styles: Style[] = [];
@@ -571,6 +582,7 @@ export function pageCss(blocks: Block[], enabled?: readonly string[]): string {
     for (const block of list) {
       if (block === null || typeof block !== "object") continue;
       types.add(block.type);
+      if (checkMotion(props(block)["motion"])) types.add("motion");
       // A plugin's block may draw a form when the page is shown, so the form's rules come with it.
       if (PLUGIN_BLOCK_TYPE.test(block.type)) types.add("form");
       styles.push(blockStyle(block));
@@ -596,13 +608,16 @@ function blocksHtml(blocks: Block[] | undefined, parent: Context): string {
       out += listHtml(items, ctx);
     } else
       out += withId(
-        withStyleClass(
-          blockHtml(
-            { ...block, children: Array.isArray(block.children) ? block.children : [] },
-            ctx,
+        withMotion(
+          withStyleClass(
+            blockHtml(
+              { ...block, children: Array.isArray(block.children) ? block.children : [] },
+              ctx,
+            ),
+            blockStyle(block),
+            props(block)["savedStyle"],
           ),
-          blockStyle(block),
-          props(block)["savedStyle"],
+          props(block)["motion"],
         ),
         ctx.ids ? block.id : null,
       );

@@ -10939,6 +10939,77 @@ describe.skipIf(!findBrowser())(
       );
     });
 
+    test("PB-105: the Motion tab (step 334): an effect chosen with its speed, wait and hover, kept on the public page; it plays for visitors, never in the builder's page, and not at all with less motion or without script", async () => {
+      const page = await signedIn(owner);
+      const made = await layoutPage(
+        page,
+        "Moving page",
+        [
+          b("section", {}, [
+            b("heading", { level: 2 }, [], words("Motion heading")),
+            b("paragraph", {}, [], words("Motion words")),
+          ]),
+        ],
+        true,
+      );
+      await page.goto(site.base + `/admin/pages/${made.id}`);
+      const preview = page.frameLocator('iframe[title="Page preview"]');
+      await preview.getByText("Motion heading").click();
+      await page.getByRole("tab", { name: "Motion" }).click();
+      const panel = page.locator(".oks-mo");
+      await panel.getByRole("button", { name: "Fade up", exact: true }).click();
+      await expect
+        .poll(() =>
+          panel.getByRole("button", { name: "Fade up", exact: true }).getAttribute("aria-pressed"),
+        )
+        .toBe("true");
+      await page.locator(".oks-lay-motion").filter({ hasText: "Fade up" }).waitFor();
+      await panel.getByText("Slow", { exact: true }).click();
+      await panel.getByText("0.4 s", { exact: true }).click();
+      await panel.getByText("Play only the first time").click();
+      await panel.getByText("Glow", { exact: true }).click();
+      // The builder's own page never hides a block; Play shows the effect there once.
+      expect(
+        await preview.locator("html").evaluate((e) => e.classList.contains("oks-motion")),
+      ).toBe(false);
+      await panel.getByRole("button", { name: "Play it on the page" }).click();
+      await saveEditor(page);
+
+      const html = await (await fetch(site.base + `/${made.slug}`)).text();
+      expect(html).toContain(
+        '<h2 data-motion-in="fade-up" data-motion-speed="slow" data-motion-delay="0.4" data-motion-replay data-motion-hover="glow">',
+      );
+      const heading = (p: import("playwright-core").Page) =>
+        p.locator("[data-motion-in]").filter({ hasText: "Motion heading" });
+
+      // A visitor: the page is marked, and the heading comes into view.
+      const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const v = await visitor.newPage();
+      await v.goto(site.base + `/${made.slug}`);
+      await v.locator("html.oks-motion").waitFor({ state: "attached" });
+      await expect
+        .poll(() => heading(v).evaluate((e) => e.classList.contains("oks-shown")))
+        .toBe(true);
+      await expect.poll(() => heading(v).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+      await visitor.close();
+
+      // Less motion asked for, or no script: nothing is hidden and nothing moves.
+      for (const options of [{ reducedMotion: "reduce" as const }, { javaScriptEnabled: false }]) {
+        const context = await browser.newContext({
+          viewport: { width: 1280, height: 800 },
+          ...options,
+        });
+        const p = await context.newPage();
+        await p.goto(site.base + `/${made.slug}`);
+        await p.waitForLoadState("networkidle");
+        expect(
+          await p.evaluate(() => document.documentElement.classList.contains("oks-motion")),
+        ).toBe(false);
+        expect(await heading(p).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+        await context.close();
+      }
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

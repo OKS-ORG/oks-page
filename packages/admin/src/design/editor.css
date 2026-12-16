@@ -2550,3 +2550,84 @@
   flex-direction: column;
   gap: 16px;
 }
+/* Motion tab (step 334) */
+.oks-admin .oks-mo-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 4px;
+}
+.oks-admin .oks-mo-tile {
+  block-size: auto;
+  min-block-size: 64px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.oks-admin .oks-mo-tile svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.oks-admin .oks-mo-tile[data-on] {
+  border-color: var(--oks-color-primary);
+  background: var(--oks-color-primary-50);
+  color: var(--oks-color-primary-700);
+}
+.oks-admin .oks-mo-label {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.oks-admin .oks-mo-row {
+  margin-block-start: 14px;
+}
+.oks-admin .oks-mo-play {
+  margin-block-start: 12px;
+  inline-size: 100%;
+}
+.oks-admin .oks-mo-play svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.oks-admin .oks-mo-calm {
+  margin: 14px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--oks-color-default-500);
+}
+.oks-admin .oks-lay-motion {
+  margin-inline-start: 4px;
+  padding: 4px 8px;
+  border-radius: 6px 6px 0 0;
+  background: var(--oks-color-primary-50);
+  color: var(--oks-color-primary-700);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* Four block tabs fit the panel (Content, Style, Motion, Advanced). */
+.oks-admin .oks-lay-tabs [role="tablist"] {
+  gap: 0;
+}
+.oks-admin .oks-lay-tabs [role="tab"] {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  min-inline-size: 0;
+}
+.oks-admin .oks-mo-tile > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.oks-admin .oks-mo-play > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.oks-admin .oks-mo .oks-sty-foot {
+  margin: 0;
+  padding-inline: 0;
+}

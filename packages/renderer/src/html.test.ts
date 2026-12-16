@@ -428,3 +428,20 @@ describe("hostile documents (EC-33)", () => {
     expect(writeBlocks([] as Block[])).toEqual({ html: "", plainText: "", skipped: [] });
   });
 });
+
+describe("motion (step 334)", () => {
+  test("a block with motion gets its attributes on its first tag, and the page its rules", () => {
+    const heading = block("heading", {
+      props: { level: 2, motion: { in: "fade-up", delay: 0.2, hover: "grow" } },
+      content: [text("Hello")],
+    });
+    expect(html(heading)).toBe(
+      '<h2 data-motion-in="fade-up" data-motion-delay="0.2" data-motion-hover="grow">Hello</h2>',
+    );
+    expect(pageCss([heading])).toContain("prefers-reduced-motion:no-preference");
+    // Without motion: no attributes and no rules.
+    const plain = block("heading", { props: { level: 2 }, content: [text("Hello")] });
+    expect(html(plain)).toBe("<h2>Hello</h2>");
+    expect(pageCss([plain])).not.toContain("motion");
+  });
+});

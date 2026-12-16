@@ -29,6 +29,7 @@ import {
   type TreeOp,
   type TreeResult,
 } from "@oks-page/content-safety";
+import { checkMotion, MOTION_NAMES } from "@oks-page/content-safety";
 import { ICON_NAMES, pageCss, writeBlocks } from "@oks-page/renderer";
 import {
   Button,
@@ -42,6 +43,7 @@ import {
   TextField,
 } from "oks-ui";
 import { createPortal } from "react-dom";
+import { MotionPanel, playKeyframes } from "./motion-panel.js";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import { SavedStylePicker } from "./saved-style-picker.js";
 import {
@@ -1345,6 +1347,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
       sizes,
     };
   };
+  /** Plays the chosen block's effect once on the page here (the editor's page never hides anything). */
+  const playMotion = (b: Block) => {
+    const motion = checkMotion(b.props["motion"]);
+    const el = live
+      ? frame.current?.contentDocument?.querySelector<HTMLElement>(`[data-oks-id="${b.id}"]`)
+      : null;
+    if (!motion?.in || !el) return;
+    const { frames, ms, wait } = playKeyframes(motion);
+    el.animate(frames, { duration: ms, delay: wait, easing: "ease", fill: "backwards" });
+  };
   // The look is read from the page each time one of the two windows opens.
   const [look, setLook] = useState<PreviewLook | null>(null);
   const openLibrary = (at: number | null) => {
@@ -2629,6 +2641,18 @@ export function LayoutEditor(props: LayoutEditorProps) {
             </div>
           ) : null}
         </Tab>
+        <Tab key="motion" title="Motion">
+          {blockTab === "motion" ? (
+            <div className="oks-lay-scroll">
+              <MotionPanel
+                key={place.block.id}
+                motion={checkMotion(place.block.props["motion"])}
+                onChange={(next) => setProp("motion", next ?? undefined)}
+                onPlay={live ? () => playMotion(place.block) : undefined}
+              />
+            </div>
+          ) : null}
+        </Tab>
         <Tab key="advanced" title="Advanced">
           {blockTab === "advanced" ? (
             <div className="oks-lay-scroll">
@@ -2812,6 +2836,15 @@ export function LayoutEditor(props: LayoutEditorProps) {
           >
             <span className="oks-lay-bar">
               <span className="oks-lay-tag">{nameOf(place.block)}</span>
+              {(() => {
+                const motion = checkMotion(place.block.props["motion"]);
+                const shown = motion?.in ?? motion?.hover ?? motion?.scroll;
+                return shown ? (
+                  <span className="oks-lay-motion" title="This block has motion">
+                    {MOTION_NAMES[shown]}
+                  </span>
+                ) : null;
+              })()}
               <span role="group" aria-label="Quick tools" className="oks-lay-quick">
                 <span
                   className="oks-lay-handle"

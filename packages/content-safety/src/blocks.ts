@@ -1,4 +1,5 @@
 // Checking one block and its children (spec 03, sections 3 and 4).
+import { checkMotion } from "./motion.js";
 import { SAVED_STYLE_ID } from "./saved-styles.js";
 import { checkContent, type Repairs } from "./content.js";
 import { sanitizeProps } from "./props.js";
@@ -289,6 +290,12 @@ function checkOneBlock(
   }
 
   checkStyleProp(props, budget, repairs);
+  // Motion (step 334): only the effects the editor offers are kept.
+  if ("motion" in props) {
+    const motion = checkMotion(props.motion);
+    if (motion) props.motion = motion;
+    else delete props.motion;
+  }
   const content = checkContent(raw.content, repairs);
 
   let childrenRaw = raw.children;

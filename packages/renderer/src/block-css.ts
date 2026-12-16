@@ -1,6 +1,9 @@
 // The base look of the layout blocks (spec 06, section 14): written with start/end (logical) properties so right-to-left
 // sites mirror, and with the theme's colour variables. Only the rules of the blocks a page really uses are sent.
+import { MOTION_CSS } from "@oks-page/content-safety";
 const RULES: Record<string, string> = {
+  // Not a block: any block with motion (step 334) brings the effects' rules.
+  motion: MOTION_CSS,
   section:
     ".section{padding-block:2rem}.section-boxed{max-inline-size:72rem;margin-inline:auto;padding-inline:1rem}",
   container: ".container{display:flex;flex-direction:column;gap:1rem}",

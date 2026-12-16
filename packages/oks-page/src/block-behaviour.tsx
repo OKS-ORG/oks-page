@@ -1,6 +1,6 @@
 "use client";
 // The behaviour of three layout blocks (spec 06, 14): tabs show one panel at a time, a slider gets arrows and dots, and a
-// gallery picture opens larger. The page is complete without any of this (tabs one under another, slides that scroll,
+// gallery picture opens larger. Blocks with motion (step 334) play their effects. The page is complete without any of this (tabs one under another, slides that scroll,
 // pictures in a grid); the script only adds to it, so a visitor without script loses nothing. It adds no other script to
 // the page and sends nothing anywhere.
 import { useEffect } from "react";
@@ -274,6 +274,106 @@ function refreshOpeningHours(): void {
   document.querySelectorAll<HTMLElement>(".opening-hours[data-ready]").forEach(updateOpeningHours);
 }
 
+// ---- motion (step 334): effects when a block comes into view, and while the page scrolls ----
+
+let inView: IntersectionObserver | null = null;
+const scrolling = new Set<HTMLElement>();
+let scrollWatched = false;
+
+/** Each word of a block in its own box, so the words can come in one after another. */
+function splitWords(el: HTMLElement): void {
+  const texts: Text[] = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
+  let at = 0;
+  for (const t of texts) {
+    const parts = (t.textContent ?? "").split(/(\s+)/);
+    if (parts.every((x) => !x.trim())) continue;
+    const pieces = document.createDocumentFragment();
+    for (const part of parts) {
+      if (!part) continue;
+      if (!part.trim()) {
+        pieces.appendChild(document.createTextNode(part));
+        continue;
+      }
+      const word = document.createElement("span");
+      word.className = "oks-word";
+      word.style.setProperty("--oks-w", String(at++));
+      word.textContent = part;
+      pieces.appendChild(word);
+    }
+    t.replaceWith(pieces);
+  }
+}
+
+/** Moves the blocks that change while the page scrolls: slower ones lag behind, fading ones fade as they leave. */
+function scrolled(): void {
+  const height = window.innerHeight;
+  for (const el of scrolling) {
+    if (!el.isConnected) {
+      scrolling.delete(el);
+      continue;
+    }
+    const box = el.getBoundingClientRect();
+    if (box.bottom < -height || box.top > height * 2) continue;
+    if (el.dataset["motionScroll"] === "slower") {
+      const shift = Math.max(-80, Math.min(80, (box.top + box.height / 2 - height / 2) * -0.15));
+      el.style.transform = `translateY(${shift.toFixed(1)}px)`;
+    } else {
+      const gone = box.top < 0 ? -box.top / Math.max(1, box.height * 0.8) : 0;
+      el.style.opacity = String(Math.max(0, Math.min(1, 1 - gone)).toFixed(3));
+    }
+  }
+}
+
+export function enhanceMotion(root: ParentNode): void {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  // Not in the page builder's own page: it plays an effect only when asked ("Play it on the page").
+  if (document.querySelector("[data-oks-builder-content]")) return;
+  const items = root.querySelectorAll<HTMLElement>(
+    "[data-motion-in]:not([data-motion-ready]), [data-motion-scroll]:not([data-motion-ready])",
+  );
+  if (items.length === 0) return;
+  // Only now may blocks wait hidden: a page without script, or with less motion asked for, shows everything.
+  document.documentElement.classList.add("oks-motion");
+  inView ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        if (entry.isIntersecting) {
+          el.classList.add("oks-shown");
+          if (!el.hasAttribute("data-motion-replay")) inView?.unobserve(el);
+        } else if (el.hasAttribute("data-motion-replay")) el.classList.remove("oks-shown");
+      }
+    },
+    { threshold: 0.15 },
+  );
+  items.forEach((el) => {
+    // Its own mark: tabs and sliders use data-ready, and a block may be both.
+    el.setAttribute("data-motion-ready", "");
+    if (el.hasAttribute("data-motion-in")) {
+      if (el.dataset["motionIn"] === "by-word") splitWords(el);
+      inView?.observe(el);
+    }
+    if (el.hasAttribute("data-motion-scroll")) scrolling.add(el);
+  });
+  if (scrolling.size > 0 && !scrollWatched) {
+    scrollWatched = true;
+    let waiting = false;
+    const onScroll = () => {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(() => {
+        waiting = false;
+        scrolled();
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+  }
+  scrolled();
+}
+
 export function enhanceBlocks(root: ParentNode = document): void {
   // The click that loads a video is handled for the whole page; the mark only says the page has started.
   root
@@ -284,6 +384,7 @@ export function enhanceBlocks(root: ParentNode = document): void {
   enhanceTabs(root);
   enhanceSliders(root);
   enhanceGalleries(root);
+  enhanceMotion(root);
 }
 
 /** Put once in the public frame: it adds the behaviour to what is on the page now and to pages that arrive later. */
