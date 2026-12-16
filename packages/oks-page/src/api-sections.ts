@@ -1,6 +1,6 @@
 // /api/admin/sections — the site's saved sections (spec 05, sections 17.6 and 17.10):
 //   GET   every saved section, by name, with where each one is linked
-//   POST  { name, group, blocks } saves blocks as a new section (published at once; it shows nowhere until placed)
+//   POST  { name, group, synced, blocks } saves blocks as a new section (published at once; it shows nowhere until placed)
 // Only people who may change the site design (`themes.manage`).
 import {
   createSavedSection,
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
   const result = await createSavedSection(getRunner(), await actorOf(member), member.siteId, {
     name: body["name"],
     group: body["group"],
+    synced: body["synced"],
     blocks: body["blocks"],
   });
   if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);

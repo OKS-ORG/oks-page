@@ -3,6 +3,10 @@ import { pluginBlockTypes } from "./plugin-blocks";
 import {
   insertableSections,
   isSetupDone,
+  loadActiveThemeVersion,
+  SECTION_GROUP_LABELS,
+  SECTION_GROUPS,
+  sectionGroup,
   listContentTypes,
   loadForEdit,
   loadGeneralSettings,
@@ -19,6 +23,8 @@ import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
 import { EntryEditScreen, type EntryEditScreenProps } from "./entry-edit-screen";
+
+type LibraryBlocks = NonNullable<EntryEditScreenProps["sectionLibrary"]>["ready"][number]["blocks"];
 
 export const metadata: Metadata = { title: "Edit", robots: { index: false } };
 
@@ -50,6 +56,33 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
   ]);
   const author = authorRows[0] ? String(authorRows[0]["name"] ?? "") : "";
   const savedSections = await insertableSections(getRunner(), member.siteId);
+  // The page builder's section library: the theme's ready sections and the site's saved ones (step 333).
+  const theme = await loadActiveThemeVersion(getRunner(), member.siteId);
+  const sectionLibrary: EntryEditScreenProps["sectionLibrary"] = {
+    groups: SECTION_GROUPS.map((g) => ({ value: g, label: SECTION_GROUP_LABELS[g] })),
+    ready: (theme?.patterns ?? [])
+      .filter((p) => p.blocks.length > 0)
+      .map((p) => ({
+        key: p.name,
+        name: p.title,
+        group: sectionGroup(p.group),
+        blocks: p.blocks as unknown as LibraryBlocks,
+      }))
+      .sort(
+        (a, b) =>
+          SECTION_GROUPS.indexOf(a.group) - SECTION_GROUPS.indexOf(b.group) ||
+          a.name.localeCompare(b.name),
+      ),
+    saved: savedSections.map((s) => ({
+      id: s.id,
+      name: s.name,
+      group: s.group,
+      synced: s.synced,
+      blocks: s.blocks as unknown as LibraryBlocks,
+    })),
+    canSave: actor.can("themes.manage"),
+    editHref: "/admin/settings/site-editor?layout=sections%2F",
+  };
   const screens = await loadScreenSizes(getRunner(), member.siteId);
   const pluginBlocks = (await pluginBlockTypes(getRunner(), member.siteId)).map(
     ({ type, label, fields, presets }) => ({ type, label, fields, presets }),
@@ -99,6 +132,7 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
         // The stored blocks passed the block checks; oks-ui's own type is stricter than the checks' type.
         blocks={entry.blocks as unknown as EntryEditScreenProps["blocks"]}
         savedSections={savedSections}
+        sectionLibrary={sectionLibrary}
         canPublish={canPublish}
         liveEdit={
           !canPublish && entry.status === "published" && actor.can("content.edit_live", entry.type)

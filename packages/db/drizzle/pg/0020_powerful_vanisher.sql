@@ -1,0 +1,1 @@
+ALTER TABLE "saved_sections" ADD COLUMN "synced" boolean DEFAULT false NOT NULL;

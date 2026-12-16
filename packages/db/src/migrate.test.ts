@@ -226,6 +226,7 @@ describe("sqlite migrations", () => {
       "0017_overconfident_silver_sable",
       "0018_misty_lucky_pierre",
       "0019_fixed_skin",
+      "0020_empty_firebrand",
     ]);
   });
 });
@@ -376,6 +377,7 @@ describe.skipIf(!pgAvailable)("postgres migrations", () => {
       "0017_tan_leader",
       "0018_powerful_night_nurse",
       "0019_sturdy_nighthawk",
+      "0020_powerful_vanisher",
     ]);
   });
 });

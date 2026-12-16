@@ -292,7 +292,12 @@ export function SiteEditor({
   );
   const [renaming, setRenaming] = useState<{ name: string; group: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const firstKey = initialLayouts.find((l) => l.key === initialKey)?.key ?? initialLayouts[0]!.key;
+  // A saved section can be opened from its address too ("Edit everywhere" in the page builder).
+  const firstKey =
+    initialKey?.startsWith(SECTION_KEY) &&
+    initialSaved.some((s) => SECTION_KEY + s.id === initialKey)
+      ? initialKey
+      : (initialLayouts.find((l) => l.key === initialKey)?.key ?? initialLayouts[0]!.key);
   const [openKey, setOpenKey] = useState(firstKey);
   const [detail, setDetail] = useState<LayoutDetail | null>(null);
   const [versions, setVersions] = useState<LayoutVersion[]>([]);

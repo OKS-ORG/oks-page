@@ -1,0 +1,1 @@
+ALTER TABLE `saved_sections` ADD `synced` integer DEFAULT false NOT NULL;

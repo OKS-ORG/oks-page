@@ -1081,6 +1081,13 @@ for (const { kind, open, skip } of openers) {
       // The editor offers only what content can hold.
       const fine = await save("Hours", [text("Open daily")]);
       expect((await insertableSections(db.runner, siteId)).map((s) => s.id)).toEqual([fine]);
+      // A section of the page builder is page content (step 333): one saved with its section can be placed.
+      const band = await save("Band", [{ ...block("section"), children: [text("In a band")] }]);
+      expect((await insertableSections(db.runner, siteId)).map((s) => s.id).sort()).toEqual(
+        [fine, band].sort(),
+      );
+      expect((await saveAbout([linked(band)])).ok).toBe(true);
+      expect((await stored()).html).toContain("In a band");
       // The block the editor adds before the writer chooses draws nothing and does not stop the save.
       expect((await saveAbout([text("Only this"), linked("")])).ok).toBe(true);
       expect((await stored()).html).toContain("Only this");

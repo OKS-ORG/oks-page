@@ -782,6 +782,8 @@ export const savedSections = pgTable(
       .references(() => sites.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     sectionGroup: text("section_group").notNull().default("other"),
+    /** The owner's choice when saving: added to other pages linked ("Keep it synced") rather than as a copy. */
+    synced: boolean("synced").notNull().default(false),
     /** The published blocks. */
     content: jsonb("content").notNull(),
     /** Changes not published yet; null when there are none. */

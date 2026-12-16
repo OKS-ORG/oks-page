@@ -44,6 +44,14 @@ import {
 import { createPortal } from "react-dom";
 import { PluginListEditor, type ListItemField } from "./plugin-list-editor.js";
 import { SavedStylePicker } from "./saved-style-picker.js";
+import {
+  SaveSectionWindow,
+  SectionLibrary,
+  type LibraryChoice,
+  type PreviewLook,
+  type SavedSectionItem,
+  type SectionLibraryData,
+} from "./section-library.js";
 import { SiteStylesPanel, type SiteStylesData } from "./site-styles-panel.js";
 import { effectiveValues, isOnlyHere, StylePanel } from "./style-panel.js";
 import {
@@ -171,6 +179,7 @@ const splitLines = (value: string): string[][] =>
     .map((line) => line.split("|").map((part) => part.trim()));
 
 const NAMES: Record<string, string> = {
+  "linked-section": "Synced section",
   section: "Section",
   container: "Container",
   columns: "Columns",
@@ -256,6 +265,8 @@ const ICONS: Record<string, string> = {
   up: "M12 5v14M18 11l-6-6M6 11l6-6",
   down: "M12 5v14M18 13l-6 6M6 13l6 6",
   copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  bookmark: "M18 7v14l-6-4l-6 4V7a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4z",
+  link: "M9 15l6-6M11 6l.46-.54a5 5 0 0 1 7.07 7.07l-.53.47M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0a4.97 4.97 0 0 1 0-7.07l.52-.46",
   trash:
     "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
   structure: "M9 6h11M12 12h8M15 18h5M5 6v.01M8 12v.01M11 18v.01",
@@ -367,7 +378,12 @@ const writeClip = (key: string, value: unknown) => {
     // A browser that keeps nothing (private mode, full): copy and paste then work in this tab only, through state.
   }
 };
+/** The names of the saved sections, for naming a synced section (a link holds only the section's id). */
+const LINKED_NAMES = new Map<string, string>();
+const linkedName = (b: Block): string =>
+  LINKED_NAMES.get(typeof b.props["id"] === "string" ? b.props["id"] : "") ?? "not found";
 const labelOf = (b: Block): string => {
+  if (b.type === "linked-section") return `Synced section: ${linkedName(b)}`;
   const words = wordsOf(b).trim();
   return `${NAMES[b.type] ?? b.type}${words ? `: ${words.length > 28 ? `${words.slice(0, 28)}…` : words}` : ""}`;
 };
@@ -564,6 +580,8 @@ export interface LayoutEditorProps {
   barSlot?: HTMLElement | null;
   /** What a phone shows instead of the builder (it needs a wider screen). */
   narrow?: ReactNode;
+  /** The section library: the theme's ready sections and the site's saved and synced ones (board builder-sections). */
+  sectionLibrary?: SectionLibraryData;
 }
 
 export function LayoutEditor(props: LayoutEditorProps) {
@@ -697,6 +715,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
   const [query, setQuery] = useState("");
   // A blue + between two sections adds the next block at that place of the page.
   const [insertAt, setInsertAt] = useState<number | null>(null);
+  // The section library, the sections saved so far (they grow as the owner saves), and the section being saved.
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [savedSecs, setSavedSecs] = useState<SavedSectionItem[]>(
+    () => props.sectionLibrary?.saved ?? [],
+  );
+  const [savingSection, setSavingSection] = useState<Block | null>(null);
+  for (const s of savedSecs) LINKED_NAMES.set(s.id, s.name);
+  const linkedBlocks = useMemo(() => new Map(savedSecs.map((s) => [s.id, s.blocks])), [savedSecs]);
   // The Structure window: "auto" follows the screen (open when it is wider than 1200 px, closed on a tablet, as the board draws it) until
   // the person opens or closes it.
   const [structure, setStructure] = useState<"auto" | "open" | "closed">("auto");
@@ -804,6 +830,135 @@ export function LayoutEditor(props: LayoutEditorProps) {
     setMessage(last);
     return false;
   }
+
+  // ---- the section library ----
+  /** Where the top-level block that holds `id` is on the page. */
+  const topIndexIn = (within: Block[], id: string | null): number | null => {
+    let at = findPlace(within, id);
+    while (at?.parent) at = findPlace(within, at.parent.id);
+    return at ? at.index : null;
+  };
+  const topIndexOf = (id: string | null) => topIndexIn(treeRef.current, id);
+  /** Runs several changes as one step for the person (each can still be undone). */
+  const runAll = (steps: ((current: Block[]) => TreeResult)[], select: string | null) => {
+    let current = treeRef.current;
+    const back: TreeOp[] = [];
+    for (const step of steps) {
+      const result = step(current);
+      if (!result.ok) {
+        setMessage(result.message);
+        return false;
+      }
+      back.push(result.inverse);
+      current = result.tree;
+    }
+    setMessage("");
+    setPast((p) => [...p, ...back].slice(-HISTORY_LIMIT));
+    setFuture([]);
+    commit(current);
+    setSelected(select);
+    return true;
+  };
+  const libraryAfter = (): string | null => {
+    const at = insertAt ?? (topIndexIn(tree, selected) ?? tree.length - 1) + 1;
+    const before = tree[at - 1];
+    return before ? firstHeading(before) || labelOf(before) : null;
+  };
+  const chooseSection = (choice: LibraryChoice) => {
+    const blocks: Block[] =
+      choice.kind === "empty"
+        ? [catalogue.find((c) => c.type === "section")!.make()]
+        : choice.kind === "synced"
+          ? [
+              {
+                id: duplicateBlock({
+                  id: "",
+                  type: "linked-section",
+                  props: {},
+                  content: null,
+                  children: [],
+                }).id,
+                type: "linked-section",
+                props: { id: choice.item.id },
+                content: null,
+                children: [],
+              },
+            ]
+          : choice.item.blocks.map((b) => duplicateBlock(b));
+    const at = insertAt ?? (topIndexOf(selected) ?? treeRef.current.length - 1) + 1;
+    const done = runAll(
+      blocks.map((b, k) => (current: Block[]) => insertBlock(current, null, at + k, b)),
+      blocks[0]?.id ?? null,
+    );
+    if (!done) return;
+    setInsertAt(null);
+    setLibraryOpen(false);
+    setPicking(false);
+    setBlockTab("content");
+    setNote(
+      choice.kind === "empty"
+        ? "Added an empty section. Add widgets into it."
+        : choice.kind === "synced"
+          ? `Added the synced section "${choice.item.name}". It is the same on every page that uses it.`
+          : `Added "${choice.item.name}". Change its words and photos as you like.`,
+    );
+  };
+  /** Saved: the library has it at once; kept synced, the section on this page becomes the link. */
+  const sectionSaved = (item: SavedSectionItem) => {
+    const block = savingSection;
+    setSavingSection(null);
+    setSavedSecs((list) => [...list.filter((s) => s.id !== item.id), item]);
+    LINKED_NAMES.set(item.id, item.name);
+    if (!item.synced || !block) return setNote(`Saved "${item.name}" to your section library.`);
+    const at = findPlace(treeRef.current, block.id);
+    if (!at) return;
+    const link: Block = {
+      id: duplicateBlock(block).id,
+      type: "linked-section",
+      props: { id: item.id },
+      content: null,
+      children: [],
+    };
+    runAll(
+      [
+        (current) => removeBlock(current, block.id),
+        (current) => insertBlock(current, at.parent?.id ?? null, at.index, link),
+      ],
+      link.id,
+    );
+    setNote(`Saved "${item.name}". It is now synced: change it once and every page changes.`);
+  };
+  /** A synced section put back as a copy on this page only, drawn exactly as before. */
+  const detachHere = () => {
+    if (!place || place.block.type !== "linked-section") return;
+    const id = typeof place.block.props["id"] === "string" ? place.block.props["id"] : "";
+    const inner = linkedBlocks.get(id);
+    if (!inner) return setMessage("That synced section no longer exists. Delete it from the page.");
+    const copies = inner.map((b) => duplicateBlock(b));
+    const { index, parent } = place;
+    const linkId = place.block.id;
+    runAll(
+      [
+        (current) => removeBlock(current, linkId),
+        ...copies.map(
+          (b, k) => (current: Block[]) => insertBlock(current, parent?.id ?? null, index + k, b),
+        ),
+      ],
+      copies[0]?.id ?? null,
+    );
+    setNote(
+      `It is a copy now: change it here only. "${LINKED_NAMES.get(id) ?? ""}" stays as it is.`,
+    );
+  };
+  const firstHeading = (b: Block): string => {
+    for (const c of b.children) {
+      if (c.type === "heading" && wordsOf(c).trim()) return wordsOf(c).trim().slice(0, 80);
+      const inside = firstHeading(c);
+      if (inside) return inside;
+    }
+    return "";
+  };
+  const canSaveSections = props.sectionLibrary?.canSave === true;
 
   // ---- moving and removing the chosen block ----
   const moveBy = (delta: -1 | 1) => {
@@ -1009,8 +1164,43 @@ export function LayoutEditor(props: LayoutEditorProps) {
 
   // ---- the canvas ----
   const live = props.frameSrc !== undefined;
-  const written = useMemo(() => writeBlocks(tree, { ids: true }), [tree]);
-  const css = useMemo(() => pageCss(tree, sizes), [tree, sizes.join()]);
+  // A synced section is drawn from its saved blocks inside one box that carries the link's id, so a click anywhere in
+  // it chooses the link; its own blocks have no ids here and cannot be changed on this page.
+  const { written, css } = useMemo(() => {
+    const fills: [string, string][] = [];
+    const boxes: string[] = [];
+    const full: Block[] = [];
+    const shape = (list: Block[], into: Block[]): Block[] =>
+      list.map((b) => {
+        if (b.type !== "linked-section") {
+          if (b.children.length === 0) {
+            into.push(b);
+            return b;
+          }
+          const kids: Block[] = [];
+          into.push({ ...b, children: kids });
+          return { ...b, children: shape(b.children, kids) };
+        }
+        const inner =
+          linkedBlocks.get(typeof b.props["id"] === "string" ? b.props["id"] : "") ?? [];
+        const box: Block = { id: b.id, type: "container", props: {}, content: null, children: [] };
+        into.push({ ...box, children: inner });
+        const on = `[data-oks-id="${b.id}"]`.repeat(3);
+        boxes.push(
+          `${on}{display:block!important;max-width:none!important;width:auto!important;margin:0!important;padding:0!important}`,
+          inner.length === 0
+            ? `${on}::before{content:"This synced section no longer exists. Delete it from the page.";display:block;margin:0 22px 28px;padding:14px;border:1px dashed #bbb;border-radius:8px;font:12px/1.4 system-ui,sans-serif;color:#888}`
+            : "",
+        );
+        fills.push([writeBlocks([box], { ids: true }).html, writeBlocks(inner).html]);
+        return box;
+      });
+    const drawn = writeBlocks(shape(tree, full), { ids: true });
+    let html = drawn.html;
+    for (const [empty, inner] of fills)
+      html = html.replace(empty, `${empty.slice(0, -"</div>".length)}${inner}</div>`);
+    return { written: { ...drawn, html }, css: pageCss(full, sizes) + boxes.join("") };
+  }, [tree, linkedBlocks, sizes.join()]);
   // Without the screen's page (a test, say) the blocks are drawn alone, in plain type.
   const srcDoc = useMemo(
     () =>
@@ -1120,6 +1310,52 @@ export function LayoutEditor(props: LayoutEditorProps) {
   );
   const marksCss = screenMark.css;
   const savedCss = savedData ? savedStylesCss(savedData.list) : "";
+  /** The page's own style sheets, for the library's pictures. */
+  const previewLook = (): PreviewLook => {
+    const doc = live ? frame.current?.contentDocument : null;
+    // The page's style sheets sit in its head and its body (the theme's own come with the page).
+    const head = doc
+      ? [...doc.querySelectorAll('link[rel="stylesheet"], style')]
+          .filter((el) => el.id !== "oks-builder-css")
+          .map((el) => el.outerHTML)
+          .join("")
+      : "";
+    const boxes: Element[] = [];
+    for (
+      let el = doc?.querySelector("[data-oks-builder-content]")?.parentElement ?? null;
+      el && el !== doc?.body;
+      el = el.parentElement
+    )
+      boxes.unshift(el);
+    const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    return {
+      head,
+      htmlAttrs: doc
+        ? [...doc.documentElement.attributes].map((a) => `${a.name}="${attr(a.value)}"`).join(" ")
+        : "",
+      open: boxes
+        .map((el) => `<${el.localName} class="${attr(el.getAttribute("class") ?? "")}">`)
+        .join(""),
+      close: boxes
+        .map((el) => `</${el.localName}>`)
+        .reverse()
+        .join(""),
+      bodyClass: doc?.body.className ?? "",
+      css: (doc ? "" : "body{font-family:system-ui,sans-serif;padding:1rem}") + siteCss + savedCss,
+      sizes,
+    };
+  };
+  // The look is read from the page each time one of the two windows opens.
+  const [look, setLook] = useState<PreviewLook | null>(null);
+  const openLibrary = (at: number | null) => {
+    setLook(previewLook());
+    setInsertAt(at);
+    setLibraryOpen(true);
+  };
+  const startSaving = (b: Block) => {
+    setLook(previewLook());
+    setSavingSection(b);
+  };
   // How many blocks use each saved style: the site's other pages, and this page as it is now.
   const [startPlaces] = useState(() => countSaved(tree));
   const livePlaces = countSaved(tree);
@@ -1523,6 +1759,31 @@ export function LayoutEditor(props: LayoutEditorProps) {
 
   const typeSettings = place ? (
     <>
+      {place.block.type === "linked-section" ? (
+        <div className="oks-lay-synced">
+          <p>
+            <Icon name="link" />
+            <span>
+              This section is the same on every page that uses it. Change it once and every page
+              changes.
+            </span>
+          </p>
+          {props.sectionLibrary && canSaveSections ? (
+            <Button
+              color="primary"
+              size="sm"
+              href={`${props.sectionLibrary.editHref}${encodeURIComponent(
+                typeof place.block.props["id"] === "string" ? place.block.props["id"] : "",
+              )}`}
+            >
+              Edit everywhere
+            </Button>
+          ) : null}
+          <Button variant="bordered" size="sm" onPress={detachHere}>
+            Turn into a copy here
+          </Button>
+        </div>
+      ) : null}
       {["heading", "paragraph", "quote", "toggle"].includes(place.block.type)
         ? field(
             "Text",
@@ -2085,6 +2346,15 @@ export function LayoutEditor(props: LayoutEditorProps) {
             </DropdownMenu>
           </DropdownItem>
         ) : null}
+        {canSaveSections && place.block.type === "section" ? (
+          <DropdownItem
+            classNames={MENU_ITEM}
+            key="save-section"
+            onAction={() => startSaving(place.block)}
+          >
+            Save as my section
+          </DropdownItem>
+        ) : null}
         <DropdownItem
           classNames={MENU_ITEM}
           key="hide-phone"
@@ -2183,6 +2453,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
   // Add: the widgets in their groups, found by name.
   const addPanel = (
     <div className="oks-lay-add">
+      {props.sectionLibrary ? (
+        <Button
+          variant="bordered"
+          className="oks-lay-addsection"
+          startContent={<Icon name="plus" />}
+          onPress={() => openLibrary(null)}
+        >
+          Add a section
+        </Button>
+      ) : null}
       <TextField
         className="oks-lay-find"
         type="search"
@@ -2298,7 +2578,14 @@ export function LayoutEditor(props: LayoutEditorProps) {
           ) : null}
         </Tab>
         <Tab key="style" title="Style">
-          {blockTab === "style" ? (
+          {blockTab === "style" && place.block.type === "linked-section" ? (
+            <div className="oks-lay-scroll">
+              <p className="oks-sty-hint">
+                A synced section keeps the look it was saved with. To change it, press Edit
+                everywhere on the Content tab, or turn it into a copy here.
+              </p>
+            </div>
+          ) : blockTab === "style" ? (
             <div className="oks-lay-scroll">
               <StylePanel
                 key={place.block.id}
@@ -2544,6 +2831,16 @@ export function LayoutEditor(props: LayoutEditorProps) {
                 <Button isIconOnly size="sm" aria-label="Copy this" onPress={duplicate}>
                   <Icon name="copy" />
                 </Button>
+                {canSaveSections && place.block.type === "section" ? (
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    aria-label="Save as my section"
+                    onPress={() => startSaving(place.block)}
+                  >
+                    <Icon name="bookmark" />
+                  </Button>
+                ) : null}
                 <Button isIconOnly size="sm" aria-label="Delete this" onPress={remove}>
                   <Icon name="trash" />
                 </Button>
@@ -2576,6 +2873,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
             aria-label={`Add a section after ${labelOf(tree[g.index - 1]!)}`}
             style={{ top: g.top }}
             onPress={() => {
+              if (props.sectionLibrary) return openLibrary(g.index);
               setInsertAt(g.index);
               toAdding();
             }}
@@ -2619,6 +2917,30 @@ export function LayoutEditor(props: LayoutEditorProps) {
       data-structure={structure}
     >
       {props.barSlot ? createPortal(tools, props.barSlot) : tools}
+      {props.sectionLibrary && look ? (
+        <SectionLibrary
+          isOpen={libraryOpen}
+          onClose={() => {
+            setLibraryOpen(false);
+            setInsertAt(null);
+          }}
+          data={{ ...props.sectionLibrary, saved: savedSecs }}
+          after={libraryOpen ? libraryAfter() : null}
+          look={look}
+          onChoose={chooseSection}
+        />
+      ) : null}
+      {props.sectionLibrary && look ? (
+        <SaveSectionWindow
+          key={savingSection?.id ?? "closed"}
+          block={savingSection}
+          suggested={savingSection ? firstHeading(savingSection) : ""}
+          groups={props.sectionLibrary.groups}
+          look={look}
+          onClose={() => setSavingSection(null)}
+          onSaved={sectionSaved}
+        />
+      ) : null}
       <div className="oks-lay-panel oks-editor-panel">
         {siteOpen && siteData ? (
           <SiteStylesPanel

@@ -2294,3 +2294,259 @@
   display: grid;
   place-items: center;
 }
+
+/* Step 333: the section library (board builder-sections) and Save to your section library (builder-save-section). */
+.oks-admin .oks-lib {
+  inline-size: min(1200px, calc(100vw - 48px));
+  max-inline-size: none;
+  block-size: min(820px, calc(100vh - 48px));
+  max-block-size: none;
+  display: flex;
+  flex-direction: column;
+}
+.oks-admin .oks-lib-body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+.oks-admin .oks-lib-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.oks-admin .oks-lib-where {
+  margin: 0;
+  color: var(--oks-color-text-muted, #5c6370);
+  font-size: 14px;
+}
+.oks-admin .oks-lib-search {
+  inline-size: 280px;
+  flex: none;
+}
+.oks-admin .oks-lib-glyph {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+.oks-admin .oks-lib-main {
+  flex: 1;
+  min-block-size: 0;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 20px;
+}
+.oks-admin .oks-lib-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+.oks-admin .oksButton.oks-lib-cat {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline: 10px;
+  font-weight: 500;
+  color: var(--oks-color-text, #1f2329);
+  transform: none;
+}
+.oks-admin .oksButton.oks-lib-cat > .oksButtonLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+}
+.oks-admin .oksButton.oks-lib-cat[data-on] {
+  background: var(--oks-color-primary-soft, #eef2fd);
+  color: var(--oks-color-primary, #2453e0);
+}
+.oks-admin .oks-lib-catname {
+  flex: 1;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-admin .oks-lib-count {
+  font-size: 12px;
+  color: var(--oks-color-text-muted, #5c6370);
+}
+.oks-admin .oks-lib-dot {
+  inline-size: 16px;
+  block-size: 16px;
+  display: grid;
+  place-items: center;
+}
+.oks-admin .oks-lib-dot::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.oks-admin .oksButton.oks-lib-empty {
+  margin-block-start: 12px;
+  justify-content: flex-start;
+}
+.oks-admin .oks-lib-cards {
+  overflow-y: auto;
+  min-block-size: 0;
+  padding: 2px 4px 8px 2px;
+}
+.oks-admin .oks-lib-cards ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (min-width: 1700px) {
+  .oks-admin .oks-lib-cards ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .oks-admin .oks-lib {
+    inline-size: min(1560px, calc(100vw - 64px));
+  }
+}
+@media (max-width: 1180px) {
+  .oks-admin .oks-lib-cards ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oks-admin .oks-lib-main {
+    grid-template-columns: 212px 1fr;
+    gap: 16px;
+  }
+}
+.oks-admin .oks-lib-card {
+  position: relative;
+  border: 1px solid var(--oks-color-border, #e3e6eb);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--oks-color-surface, #fff);
+}
+.oks-admin .oks-lib-card:hover,
+.oks-admin .oks-lib-card:focus-within {
+  border-color: var(--oks-color-primary, #2453e0);
+  box-shadow: 0 0 0 1px var(--oks-color-primary, #2453e0);
+}
+.oks-admin .oks-lib-pic {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: #fff;
+  border-block-end: 1px solid var(--oks-color-border, #e3e6eb);
+}
+.oks-admin .oks-lib-pic iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 1280px;
+  block-size: 800px;
+  border: 0;
+  transform: scale(var(--oks-lib-k, 0.25));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.oks-admin .oks-lib-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.oks-admin .oks-lib-foot b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oks-admin .oks-lib-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+  color: var(--oks-color-text-muted, #5c6370);
+}
+.oks-admin .oks-lib-tag[data-tag="Synced"] {
+  color: var(--oks-color-primary, #2453e0);
+}
+.oks-admin .oks-lib-tag .oks-lib-glyph {
+  inline-size: 13px;
+  block-size: 13px;
+}
+.oks-admin .oksButton.oks-lib-add {
+  position: absolute;
+  inset-block-start: calc((100% - 41px) / 2 - 16px);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.oks-admin .oks-lib-card:hover .oksButton.oks-lib-add,
+.oks-admin .oks-lib-card:focus-within .oksButton.oks-lib-add {
+  opacity: 1;
+}
+.oks-admin .oks-lib-none {
+  margin: 24px 4px;
+  color: var(--oks-color-text-muted, #5c6370);
+}
+.oks-admin .oksButton.oks-lay-addsection {
+  inline-size: 100%;
+  margin-block-end: 12px;
+}
+.oks-admin .oks-lay-synced {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block-end: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--oks-color-primary-soft, #eef2fd);
+}
+.oks-admin .oks-lay-scroll .oks-lay-synced p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.oks-admin .oks-savesec {
+  inline-size: min(520px, calc(100vw - 32px));
+}
+.oks-admin .oks-savesec-pic .oks-lib-pic {
+  border: 1px solid var(--oks-color-border, #e3e6eb);
+  border-radius: 10px;
+  aspect-ratio: 16 / 7;
+}
+.oks-admin .oks-savesec-how {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.oks-admin .oks-savesec-how small {
+  color: var(--oks-color-text-muted, #5c6370);
+  font-size: 13px;
+}
+.oks-admin .oks-savesec-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--oks-color-text-muted, #5c6370);
+}
+.oks-admin .oks-savesec-problem {
+  margin: 0;
+  color: var(--oks-color-danger, #c62828);
+}
+.oks-admin .oks-savesec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

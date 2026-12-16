@@ -10831,6 +10831,114 @@ describe.skipIf(!findBrowser())(
       );
     });
 
+    test("PB-104: the section library (step 333): + opens it below the right section, search and an empty section, a section saved synced, placed on a second page, shown on both public pages, a name used twice refused, and turned into a copy", async () => {
+      const page = await signedIn(owner);
+      const first = await layoutPage(
+        page,
+        "Library first",
+        [
+          b("section", {}, [b("heading", { level: 2 }, [], words("Opening hours band"))]),
+          b("section", {}, [b("paragraph", {}, [], words("Beta words"))]),
+        ],
+        true,
+      );
+      const second = await layoutPage(
+        page,
+        "Library second",
+        [b("section", {}, [b("paragraph", {}, [], words("Second page words"))])],
+        true,
+      );
+      await page.goto(site.base + `/admin/pages/${first.id}`);
+      const blocks = page.getByRole("region", { name: "Blocks on this page" });
+      const sections = blocks.getByRole("button", { name: /^Section/ });
+      const library = page.getByRole("dialog", { name: "Add a section" });
+      await sections.first().waitFor();
+      expect(await sections.count()).toBe(2);
+
+      // The + under the first section opens the library, which says where the new section goes.
+      await page
+        .getByRole("button", { name: /^Add a section after/ })
+        .first()
+        .click();
+      await library.getByText("It goes below “Opening hours band”").waitFor();
+      await library.getByRole("textbox", { name: "Search sections" }).fill("zzz");
+      await library.getByText("No section is called “zzz”.").waitFor();
+      await library.getByRole("textbox", { name: "Search sections" }).fill("");
+      await library.getByRole("button", { name: "Empty section" }).click();
+      await library.waitFor({ state: "hidden" });
+      await expect.poll(() => sections.count()).toBe(3);
+
+      // The first section saved to the library, kept synced: the page now links to it.
+      await sections.first().click();
+      await page.getByRole("button", { name: "Save as my section" }).first().click();
+      const save = page.getByRole("dialog", { name: "Save to your section library" });
+      expect(await save.getByRole("textbox", { name: "Name" }).inputValue()).toBe(
+        "Opening hours band",
+      );
+      await save.getByText("Keep it synced").click();
+      const stored = page.waitForResponse(
+        (r) => r.request().method() === "POST" && r.url().endsWith("/api/admin/sections"),
+      );
+      await save.getByRole("button", { name: "Save section" }).click();
+      const answer = await stored;
+      expect(answer.status(), await answer.text()).toBe(201);
+      const savedId = ((await answer.json()) as { section: { id: string } }).section.id;
+      await blocks.getByRole("button", { name: "Synced section: Opening hours band" }).waitFor();
+      await expect
+        .poll(() => page.getByRole("link", { name: "Edit everywhere" }).getAttribute("href"))
+        .toMatch(/\/admin\/settings\/site-editor\?layout=sections%2F[0-9A-Z]{26}$/);
+      await saveEditor(page);
+      await expect
+        .poll(async () => (await fetch(site.base + `/${first.slug}`)).text())
+        .toContain("Opening hours band");
+
+      // A second section with the same name is refused in plain words.
+      const twice = await call(page, "POST", "/api/admin/sections", {
+        name: "Opening hours band",
+        blocks: [b("section")],
+      });
+      expect(twice.status).toBe(400);
+      expect((twice.json!["error"] as { message: string }).message).toBe(
+        'There is already a saved section called "Opening hours band".',
+      );
+
+      // On the second page the library lists it under Synced sections; placed, the public page shows it.
+      await page.goto(site.base + `/admin/pages/${second.id}`);
+      await sections.first().waitFor();
+      await page
+        .getByRole("button", { name: /^Add a section after/ })
+        .first()
+        .click();
+      await library.getByRole("button", { name: /^Synced sections/ }).click();
+      await library
+        .getByRole("button", { name: "Add this section: Opening hours band" })
+        .click({ force: true });
+      await library.waitFor({ state: "hidden" });
+      await blocks.getByRole("button", { name: "Synced section: Opening hours band" }).waitFor();
+      await page
+        .frameLocator('iframe[title="Page preview"]')
+        .getByText("Opening hours band")
+        .waitFor();
+      await saveEditor(page);
+      await expect
+        .poll(async () => (await fetch(site.base + `/${second.slug}`)).text())
+        .toContain("Opening hours band");
+
+      // Turned into a copy here: the page holds its own section again, which it may change freely.
+      await page.getByRole("button", { name: "Turn into a copy here" }).click();
+      await expect
+        .poll(() => blocks.getByRole("button", { name: /^Synced section/ }).count())
+        .toBe(0);
+      await blocks.getByRole("button", { name: /Heading: Opening hours band/ }).waitFor();
+
+      // Deleted, the first page keeps a copy, and the site's other tests see an empty library again.
+      const gone = await call(page, "DELETE", `/api/admin/sections/${savedId}`);
+      expect(gone.status).toBe(200);
+      expect(await (await fetch(site.base + `/${first.slug}`)).text()).toContain(
+        "Opening hours band",
+      );
+    });
+
     test("PB-95: the layout editor has no accessibility violations on a wide and a narrow screen, in light and dark", async () => {
       const setup = await signedIn(owner);
       const made = await layoutPage(setup, "Accessible layout", [

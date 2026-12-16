@@ -685,6 +685,8 @@ export const savedSections = sqliteTable(
       .references(() => sites.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     sectionGroup: text("section_group").notNull().default("other"),
+    /** The owner's choice when saving: added to other pages linked ("Keep it synced") rather than as a copy. */
+    synced: integer("synced", { mode: "boolean" }).notNull().default(false),
     /** The published blocks. */
     content: text("content", { mode: "json" }).notNull(),
     /** Changes not published yet; null when there are none. */

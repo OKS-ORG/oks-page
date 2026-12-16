@@ -86,6 +86,8 @@ export interface EntryEditScreenProps {
   blocks: Block[];
   /** The saved sections that page content can hold. */
   savedSections?: InsertableSection[];
+  /** The page builder's section library (step 333). */
+  sectionLibrary?: ComponentProps<typeof LayoutEditor>["sectionLibrary"];
   canPublish: boolean;
   /** The page is live and this person may change it but not publish or unpublish: it stays live, and saving is final. */
   liveEdit?: boolean;
@@ -862,6 +864,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                 canLock={props.canLock === true}
                 {...(props.screens ? { screens: props.screens } : {})}
                 {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
+                {...(props.sectionLibrary ? { sectionLibrary: props.sectionLibrary } : {})}
                 onChange={(next) => {
                   blocksNow.current = next as unknown as Block[];
                   setChanges((n) => n + 1);

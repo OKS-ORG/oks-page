@@ -23,6 +23,8 @@ export interface SavedSectionInfo {
   id: string;
   name: string;
   group: SectionGroup;
+  /** Added to other pages linked, the same everywhere ("Keep it synced"), rather than as a copy. */
+  synced: boolean;
   /** True when there are changes not published yet. */
   hasDraft: boolean;
   updatedAt: number;
@@ -226,7 +228,10 @@ export function detachLinks(blocks: Block[], sectionId: string, sectionBlocks: B
 // pages that link to it are written again (`rewriteLinkedEntries`); when it is deleted they get a copy first.
 
 /** Blocks only a page layout can show: the site blocks, which need a theme to be drawn. */
-const LAYOUT_ONLY = new Set<string>(SITE_BLOCKS.filter((t) => t !== LINKED_SECTION));
+// Since the page builder (step 330), a page is made of sections, so a saved section may hold one.
+const LAYOUT_ONLY = new Set<string>(
+  SITE_BLOCKS.filter((t) => t !== LINKED_SECTION && t !== "section"),
+);
 const holdsLayoutOnly = (blocks: Block[]): boolean =>
   blocks.some((b) => LAYOUT_ONLY.has(b.type) || holdsLayoutOnly(b.children));
 
@@ -267,6 +272,8 @@ export interface InsertableSection {
   id: string;
   name: string;
   group: SectionGroup;
+  /** Placed as a link (the same everywhere) rather than a copy. */
+  synced: boolean;
   /** The published blocks, for placing a copy. */
   blocks: Block[];
 }
@@ -283,7 +290,13 @@ export async function insertableSections(
       (r) =>
         r.published.length > 0 && !holdsLayoutOnly(expandLinked(r.published, sections, [r.id])),
     )
-    .map((r) => ({ id: r.id, name: r.name, group: r.group, blocks: r.published }));
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      group: r.group,
+      synced: r.synced,
+      blocks: r.published,
+    }));
 }
 
 /** A page or post that links to a saved section. */
@@ -362,6 +375,7 @@ interface Row {
   id: string;
   name: string;
   group: SectionGroup;
+  synced: boolean;
   published: Block[];
   draft: Block[] | null;
   updatedAt: number;
@@ -369,7 +383,7 @@ interface Row {
 
 async function rowsOf(runner: SqlRunner, siteId: string): Promise<Map<string, Row>> {
   const rows = await runner.all(
-    `select "id", "name", "section_group", "content", "draft", "updated_at" from "saved_sections"
+    `select "id", "name", "section_group", "synced", "content", "draft", "updated_at" from "saved_sections"
       where "site_id" = ? order by "name"`,
     [siteId],
   );
@@ -379,6 +393,7 @@ async function rowsOf(runner: SqlRunner, siteId: string): Promise<Map<string, Ro
       id: String(r["id"]),
       name: String(r["name"]),
       group: sectionGroup(r["section_group"]),
+      synced: Boolean(r["synced"]),
       published: blocksOf(r["content"]) ?? [],
       draft: blocksOf(r["draft"]),
       updatedAt: time(r["updated_at"]),
@@ -390,6 +405,7 @@ const infoOf = (r: Row): SavedSectionInfo => ({
   id: r.id,
   name: r.name,
   group: r.group,
+  synced: r.synced,
   hasDraft: r.draft !== null,
   updatedAt: r.updatedAt,
 });
@@ -483,7 +499,7 @@ export async function createSavedSection(
   runner: SqlRunner,
   actor: Actor,
   siteId: string,
-  input: { name: unknown; group?: unknown; blocks: unknown },
+  input: { name: unknown; group?: unknown; synced?: unknown; blocks: unknown },
   now: number = Date.now(),
 ): Promise<ThemeActionResult<{ section: SavedSectionInfo; repairs: number }>> {
   if (!actor.can("themes.manage")) return forbidden;
@@ -500,12 +516,13 @@ export async function createSavedSection(
   const problems = linkProblems(all);
   if (problems.length > 0) return invalid(problems.join(" "));
   const group = sectionGroup(input.group);
+  const synced = input.synced === true;
   const value = JSON.stringify(checked.body.blocks);
   await runner.transaction(async (tx) => {
     await tx.all(
-      `insert into "saved_sections" ("id", "site_id", "name", "section_group", "content", "draft", "created_by",
-        "created_at", "updated_at") values (?, ?, ?, ?, ?, null, ?, ?, ?)`,
-      [id, siteId, name, group, value, actor.userId, new Date(now), new Date(now)],
+      `insert into "saved_sections" ("id", "site_id", "name", "section_group", "synced", "content", "draft",
+        "created_by", "created_at", "updated_at") values (?, ?, ?, ?, ?, ?, null, ?, ?, ?)`,
+      [id, siteId, name, group, synced, value, actor.userId, new Date(now), new Date(now)],
     );
     await tx.all(
       `insert into "saved_section_versions" ("id", "section_id", "content", "published_at", "published_by")
@@ -515,7 +532,7 @@ export async function createSavedSection(
   });
   return {
     ok: true,
-    section: { id, name, group, hasDraft: false, updatedAt: now },
+    section: { id, name, group, synced, hasDraft: false, updatedAt: now },
     repairs: checked.repairs.length,
   };
 }

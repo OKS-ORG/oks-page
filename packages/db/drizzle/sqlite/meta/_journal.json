@@ -141,6 +141,13 @@
       "when": 1797092664198,
       "tag": "0019_fixed_skin",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797373656504,
+      "tag": "0020_empty_firebrand",
+      "breakpoints": true
     }
   ]
 }
