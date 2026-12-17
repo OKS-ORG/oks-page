@@ -271,7 +271,9 @@ export async function ThemedPage({
             className="oks-content"
             {...(page.pagefind ? { "data-pagefind-body": "" } : {})}
           >
-            {!wanted.picture && page.picture ? <EntryPictures pictures={[page.picture]} /> : null}
+            {!wanted.picture && page.picture && page.meta ? (
+              <EntryPictures pictures={[page.picture]} />
+            ) : null}
             {wanted.contents && page.parts && page.parts.list.length > 1
               ? page.parts.content
               : page.content}

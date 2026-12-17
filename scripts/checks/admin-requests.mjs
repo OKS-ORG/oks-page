@@ -8,6 +8,8 @@ import { join } from "node:path";
 export const MOST = 1;
 const DIRS = ["packages/admin/src", "packages/oks-page/src"];
 const HELPER = "packages/oks-page/src/admin-request.ts";
+/** Browser code of the public website, not of the admin: it sends a visitor's form (step 343), not admin JSON. */
+const WEBSITE = new Set(["packages/oks-page/src/site-links.tsx"]);
 
 /** The browser code of the admin: files that say "use client", without tests. */
 export function countRequests(root) {
@@ -17,7 +19,13 @@ export function countRequests(root) {
     if (!existsSync(full)) continue;
     for (const name of readdirSync(full, { recursive: true })) {
       const file = `${dir}/${String(name).replaceAll("\\", "/")}`;
-      if (!/\.(ts|tsx)$/.test(file) || /\.test\./.test(file) || file === HELPER) continue;
+      if (
+        !/\.(ts|tsx)$/.test(file) ||
+        /\.test\./.test(file) ||
+        file === HELPER ||
+        WEBSITE.has(file)
+      )
+        continue;
       const text = readFileSync(join(root, file), "utf8");
       if (!/^\s*["']use client["'];?\s*$/m.test(text)) continue;
       const n = text.match(/(?<![\w.])fetch\(/g)?.length ?? 0;

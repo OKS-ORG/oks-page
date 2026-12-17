@@ -183,3 +183,22 @@ body:has(.oks-visitor) {
 .oks-menu-panel > summary::-webkit-details-marker {
   display: none;
 }
+
+/* A sent form's answer, shown in its place (step 343): the thank-you, or what to check above the fields. */
+.oks-form-done,
+.oks-form-problem {
+  padding: 1rem 1.25rem;
+  border: 1px solid currentColor;
+  border-inline-start-width: 4px;
+}
+.oks-form-done:focus,
+.oks-form-problem:focus {
+  outline: none;
+}
+.oks-form-answer-title {
+  font-weight: 600;
+}
+.oks-form-done p,
+.oks-form-problem p {
+  margin: 0.25rem 0;
+}

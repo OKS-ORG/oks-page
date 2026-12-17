@@ -12826,6 +12826,41 @@ describe.skipIf(!findBrowser())(
           body: "_form=0123456789abcdef&name=x",
         });
         expect(unknown.status).toBe(404);
+        // In the browser the form is sent in the background (step 343): what to check shows above the fields, and the
+        // thank-you takes the form's place, all without a page load.
+        const visitor = await browser.newPage();
+        try {
+          await visitor.goto(site.base + "/contact-us");
+          await interactive(visitor);
+          await visitor.waitForTimeout(3500); // a form sent at once is taken for a program
+
+          await visitor.evaluate(() => {
+            (window as unknown as { same: number }).same = 1;
+            // As if the browser had no checks of its own: the server's answer is what is shown.
+            for (const e of document.querySelectorAll("form.oks-form [required]"))
+              e.removeAttribute("required");
+          });
+          const sendButton = visitor.locator("form.oks-form button[type=submit]");
+          await sendButton.click();
+          const problem = visitor.locator("form.oks-form .oks-form-problem[role=alert]");
+          await problem.getByText("Please check your answers").waitFor();
+          await problem.getByText("Name: this is required.", { exact: false }).waitFor();
+          await visitor.getByLabel(/^Name/).fill("Inês");
+          await visitor.getByLabel(/^Message/).fill("Two cakes, please.");
+          await sendButton.click();
+          const done = visitor.locator(".oks-form-done[role=status]");
+          await done.getByText("Got it, thank you.").waitFor();
+          expect(await visitor.locator("form.oks-form").count()).toBe(0);
+          expect(new URL(visitor.url()).pathname).toBe("/contact-us");
+          expect(await visitor.evaluate(() => (window as unknown as { same?: number }).same)).toBe(
+            1,
+          );
+          expect(await visitor.evaluate(() => document.activeElement?.className)).toBe(
+            "oks-form-done",
+          );
+        } finally {
+          await visitor.close();
+        }
         // Switched off, the form leaves the page at once.
         await call(page, "PATCH", "/api/admin/plugins", { id: "forms", enabled: false });
         const off = await fetch(site.base + "/contact-us").then((r) => r.text());

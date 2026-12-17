@@ -616,6 +616,56 @@ body {
 .oks-site .oks-form textarea {
   min-block-size: 140px;
 }
+/* Every box of a form has the same border (a drop-down list was lighter than the text boxes). */
+.oks-site .oks-form :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
+  border: 1px solid #c9c9c4;
+  background-color: var(--au-paper);
+}
+/* Round buttons and tick boxes keep their own small size, with their words right next to them (step 343). */
+.oks-site .oks-form input[type="radio"],
+.oks-site .oks-form input[type="checkbox"] {
+  inline-size: 18px;
+  block-size: 18px;
+  min-block-size: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--au-ink);
+}
+.oks-site .oks-form-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-block-size: 32px;
+  text-align: start;
+}
+.oks-site .oks-form input[type="file"] {
+  padding: 8px 10px;
+}
+.oks-site .oks-form-done,
+.oks-site .oks-form-problem {
+  border: 0;
+  border-inline-start: 3px solid var(--au-accent);
+  background: var(--au-paper);
+  padding: 24px 28px;
+  color: var(--au-text);
+}
+.oks-site .oks-form-problem {
+  border-inline-start-color: #b3261e;
+}
+.oks-site .oks-form-answer-title {
+  margin: 0 0 8px;
+  color: var(--au-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.oks-site .oks-form-field legend {
+  padding: 0;
+  margin-block-end: 6px;
+}
 .oks-site .oks-form button[type="submit"] {
   min-block-size: 50px;
   padding-inline: 30px;

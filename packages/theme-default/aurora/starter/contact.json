@@ -179,7 +179,7 @@
               "content": null,
               "children": [
                 {
-                  "id": "h0113",
+                  "id": "h0343a",
                   "type": "heading",
                   "props": {
                     "level": 2
@@ -187,43 +187,97 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "Visit us",
+                      "text": "Order a cake",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "h0114",
+                  "id": "h0343b",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Rua das Flores 12, Lisbon. Free parking in the square behind the church.",
+                      "text": "Tell us what you would like and when. We reply within a day to confirm the price.",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "h0116",
-                  "type": "buttonGroup",
-                  "props": {},
-                  "content": null,
-                  "children": [
-                    {
-                      "id": "h0115",
-                      "type": "button",
-                      "props": {
-                        "text": "Get directions",
-                        "href": "https://www.openstreetmap.org/search?query=Rua%20das%20Flores%2012%2C%20Lisbon",
-                        "variant": "solid"
+                  "id": "h0343c",
+                  "type": "forms-form",
+                  "props": {
+                    "fields": [
+                      {
+                        "label": "Name",
+                        "kind": "text",
+                        "required": true,
+                        "options": ""
                       },
-                      "content": null,
-                      "children": []
-                    }
-                  ]
+                      {
+                        "label": "Email",
+                        "kind": "email",
+                        "required": true,
+                        "options": ""
+                      },
+                      {
+                        "label": "Phone",
+                        "kind": "phone",
+                        "required": false,
+                        "options": ""
+                      },
+                      {
+                        "label": "Which cake",
+                        "kind": "select",
+                        "required": true,
+                        "options": "Chocolate and cherry|Lemon and almond|Carrot and walnut|Something else"
+                      },
+                      {
+                        "label": "How many people",
+                        "kind": "number",
+                        "required": true,
+                        "options": ""
+                      },
+                      {
+                        "label": "Pick-up day",
+                        "kind": "date",
+                        "required": true,
+                        "options": ""
+                      },
+                      {
+                        "label": "Pick-up time",
+                        "kind": "radio",
+                        "required": false,
+                        "options": "Morning (8:00 – 12:00)|Afternoon (12:00 – 18:00)"
+                      },
+                      {
+                        "label": "Message",
+                        "kind": "long",
+                        "required": false,
+                        "options": ""
+                      },
+                      {
+                        "label": "A picture (optional)",
+                        "kind": "file",
+                        "required": false,
+                        "options": ""
+                      },
+                      {
+                        "label": "You may keep my details to answer this order.",
+                        "kind": "consent",
+                        "required": true,
+                        "options": ""
+                      }
+                    ],
+                    "button": "Send order",
+                    "thanks": "We will reply within a day to confirm your order and its price.",
+                    "note": "Writing, colours, allergies: tell us anything we should know in the message."
+                  },
+                  "content": null,
+                  "children": []
                 }
               ]
             },

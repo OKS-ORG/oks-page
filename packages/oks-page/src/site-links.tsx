@@ -90,6 +90,100 @@ export function SiteLinks() {
     };
   }, []);
 
+  // A plugin's form (a contact form) is sent in the background and its answer shown in place of the form (step 343):
+  // the thank-you, or what to check, in the site's own look and without a page load; a page the plugin names opens
+  // like a link. Without this script (or in a static export, which has no plugins) the browser posts the form itself.
+  useEffect(() => {
+    if (off) return;
+    const paragraphs = (box: HTMLElement, title: string, text: string) => {
+      const head = document.createElement("p");
+      head.className = "oks-form-answer-title";
+      head.textContent = title;
+      box.replaceChildren(head);
+      for (const part of text.split(/\n{2,}/)) {
+        if (!part.trim()) continue;
+        const line = document.createElement("p");
+        line.textContent = part.trim();
+        box.append(line);
+      }
+    };
+    const onSubmit = async (event: SubmitEvent) => {
+      const form = event.target;
+      if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+      if (!form.classList.contains("oks-form")) return;
+      if ((form.getAttribute("method") ?? "").toLowerCase() !== "post") return;
+      const action = new URL(form.getAttribute("action") ?? "", window.location.href);
+      if (action.origin !== window.location.origin) return;
+      if (!action.pathname.startsWith("/api/oks/plugins/")) return;
+      event.preventDefault();
+      if (form.getAttribute("aria-busy") === "true") return;
+      const button =
+        event.submitter instanceof HTMLButtonElement
+          ? event.submitter
+          : form.querySelector<HTMLButtonElement>("button[type=submit]");
+      form.setAttribute("aria-busy", "true");
+      if (button) button.disabled = true;
+      const problem = (title: string, text: string) => {
+        let box = form.querySelector<HTMLElement>(":scope > .oks-form-problem");
+        if (!box) {
+          box = document.createElement("div");
+          box.className = "oks-form-problem";
+          box.setAttribute("role", "alert");
+          box.tabIndex = -1;
+          form.prepend(box);
+        }
+        paragraphs(box, title, text);
+        box.focus();
+      };
+      try {
+        const data = new FormData(form, event.submitter);
+        const files = form.enctype === "multipart/form-data";
+        const plain = new URLSearchParams();
+        if (!files) for (const [k, v] of data) if (typeof v === "string") plain.append(k, v);
+        const response = await fetch(action, {
+          method: "POST",
+          body: files ? data : plain,
+          headers: { "x-oks-inline": "1" },
+        });
+        const answer = (await response.json().catch(() => null)) as {
+          redirect?: unknown;
+          page?: { title?: unknown; text?: unknown; problem?: unknown };
+          error?: { message?: unknown };
+        } | null;
+        if (typeof answer?.redirect === "string" && answer.redirect.startsWith("/")) {
+          router.push(answer.redirect);
+          return;
+        }
+        const page = answer?.page;
+        if (page && page.problem !== true) {
+          const done = document.createElement("div");
+          done.className = "oks-form-done";
+          done.setAttribute("role", "status");
+          done.tabIndex = -1;
+          paragraphs(done, String(page.title ?? "Thank you"), String(page.text ?? ""));
+          form.replaceWith(done);
+          done.focus();
+          return;
+        }
+        problem(
+          page ? String(page.title ?? "Please check your answers") : "The form was not sent",
+          page
+            ? String(page.text ?? "")
+            : typeof answer?.error?.message === "string"
+              ? answer.error.message
+              : "Please try again in a moment.",
+        );
+      } catch {
+        problem("The form was not sent", "Check your connection and try again.");
+      } finally {
+        form.removeAttribute("aria-busy");
+        if (button) button.disabled = false;
+      }
+    };
+    document.addEventListener("submit", onSubmit);
+    return () => document.removeEventListener("submit", onSubmit);
+  }, [router, off]);
+
   // A page shown without a page load is counted once; the first page was counted when it loaded.
   useEffect(() => {
     if (off) return;

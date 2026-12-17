@@ -55,6 +55,14 @@ function pageHtml(title: string, text: string, problem: boolean): string {
 }
 
 const HEADERS = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
+/**
+ * Sent by the site's own script when it sends a form in the background (step 343): the answer then comes as data
+ * ({ page: { title, text, problem } } or { redirect }), shown in place of the form. A browser without the script gets
+ * the plain page or the move, as before.
+ */
+export const INLINE_HEADER = "x-oks-inline";
+const inlinePage = (title: string, text: string, problem: boolean) =>
+  NextResponse.json({ page: { title, text, problem } }, { status: 200, headers: HEADERS });
 const fail = (status: number, message: string) =>
   NextResponse.json({ error: { message } }, { status, headers: HEADERS });
 
@@ -197,6 +205,8 @@ async function handle(
     const stored = extensionId
       ? await receiveFiles(getRunner(), extensionId, uploads, sent.files)
       : ({ ok: false, message: "Files cannot be received now." } as const);
+    if (!stored.ok && request.headers.get(INLINE_HEADER) === "1")
+      return inlinePage("Please check your files", stored.message, true);
     if (!stored.ok)
       return new NextResponse(pageHtml("Please check your files", stored.message, true), {
         status: 400,
@@ -221,6 +231,12 @@ async function handle(
   });
   if (!answer.ok) return fail(answer.status, answer.message);
   const reply = answer.reply;
+  if (request.headers.get(INLINE_HEADER) === "1") {
+    if (reply.redirect !== undefined)
+      return NextResponse.json({ redirect: reply.redirect }, { status: 200, headers: HEADERS });
+    if (reply.page !== undefined)
+      return inlinePage(reply.page.title, reply.page.text, reply.status >= 400);
+  }
   if (reply.redirect !== undefined)
     return new NextResponse(null, {
       status: 303,
