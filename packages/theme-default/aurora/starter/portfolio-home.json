@@ -1,0 +1,465 @@
+{
+  "title": "Home",
+  "for": ["portfolio"],
+  "as": "home",
+  "picture": "/uploads/theme-photos/pastries-tray.webp",
+  "excerpt": "Food photography for bakeries, restaurants and books.",
+  "blocks": [
+    {
+      "id": "ph0049",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "picture": "/uploads/theme-photos/pastries-tray.webp"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "ph0043",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Food photography",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0044",
+          "type": "heading",
+          "props": {
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Photos that make you hungry",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0045",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "I photograph food for bakeries, restaurants and cookbooks, in the studio and in the kitchen where it is made.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0048",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "ph0046",
+              "type": "button",
+              "props": {
+                "text": "See my work",
+                "href": "/work",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "ph0047",
+              "type": "button",
+              "props": {
+                "text": "Ask about a shoot",
+                "href": "/contact",
+                "variant": "outline"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ph0066",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "ph0050",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Selected work",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0051",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Recent projects",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0064",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "ph0055",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "ph0052",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/bread-loaves.webp",
+                    "alt": "Loaves of bread on a shelf",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "ph0053",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A bakery's new menu",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0054",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thirty breads and pastries, shot in one morning.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "ph0059",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "ph0056",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/cake-chocolate.webp",
+                    "alt": "A chocolate cake with cherries",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "ph0057",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A book of cakes",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0058",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Every recipe of a home baking book, styled and shot.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "ph0063",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "ph0060",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/sourdough-hands.webp",
+                    "alt": "Hands holding a fresh sourdough loaf",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "ph0061",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hands at work",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0062",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bakers and their craft, for a magazine story.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ph0065g",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "ph0065",
+              "type": "button",
+              "props": {
+                "text": "All projects",
+                "href": "/work",
+                "variant": "link"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ph0075",
+      "type": "section",
+      "props": {
+        "width": "boxed",
+        "tone": "soft"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "ph0074",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "ph0068",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "ph0067",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/baker-man.webp",
+                    "alt": "A baker standing in front of the bread shelves"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "ph0073",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "ph0069",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "About me",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0070",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Light, texture and a little flour",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0071",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I work with natural light and real kitchens, so the food looks like it tastes. Most shoots take half a day.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "ph0072",
+                  "type": "button",
+                  "props": {
+                    "text": "More about me",
+                    "href": "/about",
+                    "variant": "link"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ph0081",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "picture": "/uploads/theme-photos/cinnamon-rolls.webp"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "ph0076",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Working together",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0077",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Have a menu, a book or a shop to show?",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0078",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Tell me about it. I answer within two days.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ph0080",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "ph0079",
+              "type": "button",
+              "props": {
+                "text": "Ask about a shoot",
+                "href": "/contact",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 {
   "title": "Five pastries for a slow Sunday",
+  "for": ["business", "blog", "shop"],
   "type": "post",
   "picture": "/uploads/theme-photos/pastries-tray.webp",
   "blocks": [

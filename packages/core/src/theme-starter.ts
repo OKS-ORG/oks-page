@@ -9,6 +9,38 @@ import type { ThemeLayout } from "./theme-package.js";
 import { placeThemePhotos, type PlacedStarterPage, type ThemePhotos } from "./theme-photos.js";
 
 /** Adds the sample pages as drafts and returns how many were added. */
+/**
+ * A theme's sample pages for a site made for this purpose (step 346): those for every site and those for this purpose,
+ * where a page made for the purpose takes the place of the one for every site it stands in for ("as").
+ */
+/** Which samples the site gets: what it is for when setup asked ("What is it for?"); else "business", the full set. */
+export async function sitePurpose(runner: SqlRunner, siteId: string): Promise<string> {
+  const [row] = (await runner.all(
+    `select "value" from "settings" where "site_id" = ? and "key" = 'samples'`,
+    [siteId],
+  )) as { value: unknown }[];
+  return settingText(row?.value) ?? "business";
+}
+
+/** A setting that holds a word: SQLite gives it as JSON text ('"blog"'), PostgreSQL already parsed ("blog"). */
+export function settingText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return typeof value === "string" ? value : null;
+  } catch {
+    return raw;
+  }
+}
+
+export function startersFor(pages: ThemeLayout[], purpose: string): ThemeLayout[] {
+  const fits = pages.filter((p) => !p.for || p.for.length === 0 || p.for.includes(purpose));
+  const replaced = new Set(
+    fits.filter((p) => p.for && p.for.length > 0).map((p) => p.as ?? p.name),
+  );
+  return fits.filter((p) => (p.for && p.for.length > 0) || !replaced.has(p.as ?? p.name));
+}
+
 export async function addStarterPages(
   runner: SqlRunner,
   actor: Actor,

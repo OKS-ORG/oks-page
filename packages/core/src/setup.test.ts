@@ -67,7 +67,20 @@ for (const { kind, open, skip } of openers) {
           kind === "sqlite" ? JSON.parse(String(r["value"])) : r["value"], // PostgreSQL has parsed it already
         ]),
       );
-      expect(settings).toEqual({ title: "My Site", tagline: "Notes", purpose: "blog" });
+      // A blog (step 346): its samples follow the purpose and its home page lists the newest posts.
+      expect(settings).toEqual({
+        title: "My Site",
+        tagline: "Notes",
+        purpose: "blog",
+        samples: "blog",
+        reading: {
+          homeShows: "posts",
+          homePageId: null,
+          postsPageId: null,
+          perPage: 10,
+          feedFullText: true,
+        },
+      });
     });
 
     test("the default roles have the capabilities of spec 02, section 6", async () => {
@@ -168,7 +181,7 @@ for (const { kind, open, skip } of openers) {
       const { siteId, userId } = await runSetup(
         db.runner,
         createAccount,
-        input({ starterContent: true }),
+        input({ starterContent: true, purpose: "business" }),
       );
       const rows = await db.run(
         "select type_key, slug, status, author_id, body, html, plain_text, published_at from entries where site_id = ? order by slug",
@@ -214,8 +227,46 @@ for (const { kind, open, skip } of openers) {
       expect(await read(other.siteId)).toBeNull();
     });
 
+    test("the samples follow what the site is for: a blog has no Home page, a portfolio has Work, no answer gets all (step 346)", async () => {
+      const slugsOf = async (siteId: string) =>
+        (await db.run("select slug from entries where site_id = ? order by slug", [siteId])).map(
+          (r) => r["slug"],
+        );
+      const blog = await runSetup(db.runner, createAccount, input({ starterContent: true }));
+      expect(await slugsOf(blog.siteId)).toEqual(["about", "blog/hello-world", "contact"]);
+      await db.close();
+      db = await open();
+      const portfolio = await runSetup(
+        db.runner,
+        createAccount,
+        input({ starterContent: true, purpose: "portfolio" }),
+      );
+      expect(await slugsOf(portfolio.siteId)).toEqual([
+        "about",
+        "blog/hello-world",
+        "contact",
+        "home",
+        "work",
+      ]);
+      await db.close();
+      db = await open();
+      const unasked: SetupInput = { ...input({ starterContent: true }) };
+      delete unasked.purpose;
+      const all = await runSetup(db.runner, createAccount, unasked);
+      expect(await slugsOf(all.siteId)).toEqual(["about", "blog/hello-world", "contact", "home"]);
+      const reading = await db.run(
+        "select key from settings where site_id = ? and key in ('samples', 'reading')",
+        [all.siteId],
+      );
+      expect(reading).toEqual([]);
+    });
+
     test("sample pages added after setup: only by a settings manager, and only to a site with no pages or posts (step 297)", async () => {
-      const { siteId, userId } = await runSetup(db.runner, createAccount, input());
+      const { siteId, userId } = await runSetup(
+        db.runner,
+        createAccount,
+        input({ purpose: "business" }),
+      );
       const writer = { userId, can: () => false };
       const owner = { userId, can: (c: string) => c === "settings.manage" };
       expect(await addStarterContent(db.runner, writer, siteId, userId)).toMatchObject({

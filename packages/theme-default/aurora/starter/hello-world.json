@@ -1,5 +1,6 @@
 {
   "title": "Hello world",
+  "for": ["business", "shop"],
   "type": "post",
   "picture": "/uploads/theme-photos/croissants.webp",
   "blocks": [

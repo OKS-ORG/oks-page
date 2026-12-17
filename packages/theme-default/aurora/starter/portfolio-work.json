@@ -1,0 +1,281 @@
+{
+  "title": "Work",
+  "for": ["portfolio"],
+  "as": "work",
+  "picture": "/uploads/theme-photos/croissants.webp",
+  "excerpt": "Projects for bakeries, restaurants and books.",
+  "blocks": [
+    {
+      "id": "pw0086",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "pw0082",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Work",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pw0083",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Selected projects",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pw0084",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "A few shoots from the last two years. Press a photo to see it larger.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pw0085",
+          "type": "gallery",
+          "props": {
+            "columns": 3,
+            "images": [
+              {
+                "src": "/uploads/theme-photos/croissants.webp",
+                "alt": "Croissants fresh from the oven"
+              },
+              {
+                "src": "/uploads/theme-photos/bread-loaves.webp",
+                "alt": "Loaves of bread on a shelf"
+              },
+              {
+                "src": "/uploads/theme-photos/cake-chocolate.webp",
+                "alt": "A chocolate cake with cherries"
+              },
+              {
+                "src": "/uploads/theme-photos/cinnamon-rolls.webp",
+                "alt": "Cinnamon rolls on a tray"
+              },
+              {
+                "src": "/uploads/theme-photos/baker-dough.webp",
+                "alt": "Dough being rolled out"
+              },
+              {
+                "src": "/uploads/theme-photos/white-croissant2.webp",
+                "alt": "A croissant on a white plate"
+              },
+              {
+                "src": "/uploads/theme-photos/pastries-board.webp",
+                "alt": "Pastries and baking tools on a table"
+              },
+              {
+                "src": "/uploads/theme-photos/hero-shelf.webp",
+                "alt": "A bakery shelf full of bread"
+              },
+              {
+                "src": "/uploads/theme-photos/sourdough-hands.webp",
+                "alt": "Hands holding a fresh sourdough loaf"
+              }
+            ]
+          },
+          "content": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "pw0100",
+      "type": "section",
+      "props": {
+        "width": "boxed",
+        "tone": "soft"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "pw0087",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "What I offer",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pw0088",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Shoots for every size of project",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pw0098",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "pw0091",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pw0089",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Menus and shops",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pw0090",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Your dishes or bakes, ready for the menu, the website and social posts.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "pw0094",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pw0092",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Books and magazines",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pw0093",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Recipes styled and shot to match the book's look, page by page.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "pw0097",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pw0095",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "People at work",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pw0096",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bakers, cooks and makers in their own kitchens, as they really work.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pw0099g",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "pw0099",
+              "type": "button",
+              "props": {
+                "text": "Ask about a shoot",
+                "href": "/contact",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

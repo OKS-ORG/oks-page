@@ -1,0 +1,304 @@
+{
+  "title": "About",
+  "for": ["portfolio"],
+  "as": "about",
+  "picture": "/uploads/theme-photos/baker-man.webp",
+  "excerpt": "Who I am and how I work.",
+  "blocks": [
+    {
+      "id": "pa0109",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "pa0108",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "pa0105",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pa0101",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "About me",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0102",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I photograph food where it is made",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0103",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I trained as a cook before I picked up a camera, so I know how food behaves under the lights and how long it stays fresh.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0104",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Today I work with bakeries, restaurants, publishers and magazines. I bring the camera, the lights and the props; you bring the food.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "pa0107",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pa0106",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/baker-dough.webp",
+                    "alt": "Dough being rolled out"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pa0111",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "picture": "/uploads/theme-photos/bread-loaves.webp"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "pa0110",
+          "type": "quote",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Good food photos are honest: the crumb, the crust and a few crumbs on the table.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "pa0125",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "pa0112",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "How a shoot works",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pa0113",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Three simple steps",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "pa0123",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "pa0116",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pa0114",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "1. We talk",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0115",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "What the photos are for, how many, and the look you want.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "pa0119",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pa0117",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "2. We shoot",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0118",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Half a day or a full day, in your kitchen or my studio.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "pa0122",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "pa0120",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "3. You choose",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "pa0121",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A gallery to choose from within a week, edited and ready to use.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pa0124g",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "pa0124",
+              "type": "button",
+              "props": {
+                "text": "Ask about a shoot",
+                "href": "/contact",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,9 @@ import { newId, type SqlRunner } from "@oks-page/db";
 import { DEFAULT_ROLES } from "./roles.js";
 import type { Actor } from "./content.js";
 import { LANGUAGE_SETTINGS_KEY, readSiteLanguage } from "./reading-settings.js";
-import { BUILT_IN_TYPES, STARTER_ENTRIES, starterBody } from "./starter.js";
+import { BUILT_IN_TYPES, starterBody, starterEntriesFor } from "./starter.js";
+import { DEFAULT_READING, READING_SETTINGS_KEY } from "./reading-settings.js";
+import { settingText } from "./theme-starter.js";
 import { ensureDefaultTaxonomies } from "./taxonomies.js";
 import { isValidTimeZone } from "./timezone.js";
 
@@ -148,11 +150,23 @@ export async function runSetup(
             at,
           ],
         );
-      if (input.starterContent) await insertStarter(tx, siteId, userId, at);
+      if (input.starterContent)
+        await insertStarter(tx, siteId, userId, at, input.purpose ?? "business");
       const settings: [string, unknown][] = [
         ["title", input.siteName.trim()],
         ["tagline", (input.tagline ?? "").trim()],
         ["purpose", input.purpose ?? "blog"],
+        // The samples follow what the site is for when setup was told (step 346); a site made without the question
+        // (the API, the installer) keeps the full set. A blog's home page lists its newest posts.
+        ...(input.purpose !== undefined
+          ? ([["samples", input.purpose]] as [string, unknown][])
+          : []),
+        ...(input.purpose === "blog"
+          ? ([[READING_SETTINGS_KEY, { ...DEFAULT_READING, homeShows: "posts" }]] as [
+              string,
+              unknown,
+            ][])
+          : []),
         ...(input.timeZone && isValidTimeZone(input.timeZone)
           ? ([["timezone", input.timeZone]] as [string, unknown][])
           : []),
@@ -179,14 +193,16 @@ export async function runSetup(
   }
 }
 
-/** The sample pages (Home, About, Contact) and a first post, published, written by the given person. */
+/** The sample pages and a first post for what the site is for, published, written by the given person. */
 async function insertStarter(
   tx: SqlRunner,
   siteId: string,
   userId: string,
   at: Date,
-): Promise<void> {
-  for (const entry of STARTER_ENTRIES) {
+  purpose: string,
+): Promise<number> {
+  const entries = starterEntriesFor(purpose);
+  for (const entry of entries) {
     const text = starterBody(entry);
     await tx.all(
       `insert into "entries" ("id", "site_id", "type_key", "status", "title", "slug", "author_id", "fields", "body", "plain_text", "html", "seo", "meta", "published_at", "created_at", "updated_at") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -210,6 +226,7 @@ async function insertStarter(
       ],
     );
   }
+  return entries.length;
 }
 
 export type StarterResult =
@@ -240,7 +257,13 @@ export async function addStarterContent(
         code: "has_content" as const,
         message: "Your site already has pages or posts, so no samples were added.",
       };
-    await insertStarter(tx, siteId, userId, new Date(now()));
-    return { ok: true as const, added: STARTER_ENTRIES.length };
+    const [purposeRow] = (await tx.all(
+      `select "value" from "settings" where "site_id" = ? and "key" = 'samples'`,
+      [siteId],
+    )) as { value: unknown }[];
+    // Samples that cannot be read: the full set.
+    const purpose = settingText(purposeRow?.value) ?? "business";
+    const added = await insertStarter(tx, siteId, userId, new Date(now()), purpose);
+    return { ok: true as const, added };
   });
 }

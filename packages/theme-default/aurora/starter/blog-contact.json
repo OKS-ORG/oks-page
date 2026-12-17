@@ -1,0 +1,124 @@
+{
+  "title": "Contact",
+  "for": ["blog"],
+  "as": "contact",
+  "picture": "/uploads/theme-photos/pastries-board.webp",
+  "excerpt": "Write to me.",
+  "blocks": [
+    {
+      "id": "bc0042",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "bc0041",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "bc0038",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bc0034",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Get in touch",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bc0035",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Write to me",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bc0036",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A question about a recipe, an idea for a post or just hello: I read every message and answer within a few days.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bc0037",
+                  "type": "forms-form",
+                  "props": {
+                    "fields": [
+                      {
+                        "label": "Name",
+                        "kind": "text",
+                        "required": true,
+                        "options": ""
+                      },
+                      {
+                        "label": "Email",
+                        "kind": "email",
+                        "required": true,
+                        "options": ""
+                      },
+                      {
+                        "label": "Message",
+                        "kind": "long",
+                        "required": true,
+                        "options": ""
+                      }
+                    ],
+                    "button": "Send",
+                    "thanks": "Thank you for writing. I will answer within a few days."
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "bc0040",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bc0039",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/pastries-board.webp",
+                    "alt": "Pastries and baking tools on a table"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

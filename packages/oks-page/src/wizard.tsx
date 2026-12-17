@@ -54,6 +54,13 @@ const PURPOSES: { label: string; note: string; value: string; d: string; soon?: 
 
 const SITE_FIELDS = ["siteName", "tagline", "purpose", "language"];
 const ACCOUNT_FIELDS = ["name", "email", "password"];
+/** The sample pages of each purpose, as setup adds them (core starterEntriesFor, step 346). */
+const SAMPLE_CHIPS: Record<string, string[]> = {
+  blog: ["Newest posts on Home", "About", "Contact", "A first post"],
+  portfolio: ["Home", "Work", "About", "Contact"],
+  business: ["Home", "About", "Contact", "A first post"],
+};
+const LOCK = "M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3";
 
 type Phase = "site" | "account" | "scan" | "codes" | "look" | "content" | "done";
 
@@ -232,12 +239,36 @@ function ContentPreview({
   name,
   tagline,
   sample,
+  purpose,
 }: {
   name: string;
   tagline: string;
   sample: boolean;
+  purpose: string;
 }) {
   const shown = name.trim() || "Your site";
+  // What the samples of each purpose make (step 346): a blog's home lists its posts, a portfolio shows its work.
+  const look =
+    purpose === "blog"
+      ? {
+          menu: ["Home", "About", "Contact"],
+          line: "Your newest posts show here.",
+          button: "Read the latest",
+          note: "Your newest posts show on the home page.",
+        }
+      : purpose === "portfolio"
+        ? {
+            menu: ["Home", "Work", "About", "Contact"],
+            line: "This is your home page.",
+            button: "See my work",
+            note: "Your projects show on the Work page.",
+          }
+        : {
+            menu: ["Home", "About", "Blog", "Contact"],
+            line: "This is your home page.",
+            button: "Get in touch",
+            note: "Your first post shows under Blog.",
+          };
   return (
     <div className="oks-wz-card">
       <div className="oks-wz-card-head">
@@ -248,7 +279,7 @@ function ContentPreview({
         <span className="oks-wz-site-nav">
           <b>{shown}</b>
           {sample
-            ? ["Home", "About", "Blog", "Contact"].map((p, i) => (
+            ? look.menu.map((p, i) => (
                 <span key={p} data-on={i === 0}>
                   {p}
                 </span>
@@ -259,8 +290,8 @@ function ContentPreview({
           <>
             <span className="oks-wz-site-hero">
               <b>{shown}</b>
-              <span>{tagline.trim() || "This is your home page."}</span>
-              <i>Get in touch</i>
+              <span>{tagline.trim() || look.line}</span>
+              <i>{look.button}</i>
             </span>
             <span className="oks-wz-site-cards">
               <i />
@@ -274,7 +305,7 @@ function ContentPreview({
       </div>
       <p className="oks-wz-note">
         <Icon size={16} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v5 M12 8h.01" />
-        {sample ? "Your first post shows under Blog." : "You add pages and posts yourself."}
+        {sample ? look.note : "You add pages and posts yourself."}
       </p>
     </div>
   );
@@ -315,7 +346,8 @@ export function SetupWizard({
     tagline: "",
     language: browserLanguage(languages),
     purpose: "blog",
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     password: "",
     confirm: "",
@@ -326,6 +358,9 @@ export function SetupWizard({
     <K extends keyof typeof answers>(key: K) =>
     (value: (typeof answers)[K]) =>
       setAnswers((current) => ({ ...current, [key]: value }));
+
+  // One name for the account: first and last, as the person wrote them.
+  const fullName = `${answers.firstName.trim()} ${answers.lastName.trim()}`.trim();
 
   async function makeSite() {
     setProblem(null);
@@ -343,7 +378,7 @@ export function SetupWizard({
         starterContent: false,
         // The site starts in the time zone of this browser; the owner can change it in Settings, General.
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        admin: { name: answers.name, email: answers.email, password: answers.password },
+        admin: { name: fullName, email: answers.email, password: answers.password },
       },
       fallback: "Setup did not finish. Try again.",
     });
@@ -383,7 +418,7 @@ export function SetupWizard({
   }
 
   const step = STEP_OF[phase];
-  const firstName = answers.name.trim().split(/\s+/)[0] ?? "";
+  const firstName = answers.firstName.trim();
   const purpose = PURPOSES.find((p) => p.value === answers.purpose)!;
   const sample = answers.starter === "sample";
   const answered = [
@@ -471,7 +506,7 @@ export function SetupWizard({
             <dl className="oks-wz-said-list">
               <Said label="Site" value={answers.siteName.trim()} end={purpose.label} />
               <Said label="Address" value={host} />
-              <Said label="Owner" value={answers.name.trim()} end={answers.email.trim()} />
+              <Said label="Owner" value={fullName} end={answers.email.trim()} />
               <Said
                 label="Sign-in"
                 value={backupCodes.length > 0 ? "Password + code from phone" : "Password"}
@@ -557,7 +592,12 @@ export function SetupWizard({
     ) : phase === "account" ? (
       <SignInHelp twoFactor={answers.twoFactor} siteName={answers.siteName} />
     ) : (
-      <ContentPreview name={answers.siteName} tagline={answers.tagline} sample={sample} />
+      <ContentPreview
+        name={answers.siteName}
+        tagline={answers.tagline}
+        sample={sample}
+        purpose={answers.purpose}
+      />
     );
   return (
     <WizardFrame
@@ -648,13 +688,23 @@ export function SetupWizard({
           <>
             <div className="oks-wz-pair">
               <TextField
-                name="name"
-                label="Your name"
+                name="firstName"
+                label="First name"
+                autoComplete="given-name"
                 required
                 autoFocus
-                value={answers.name}
-                onChange={set("name")}
+                value={answers.firstName}
+                onChange={set("firstName")}
               />
+              <TextField
+                name="lastName"
+                label="Last name"
+                autoComplete="family-name"
+                value={answers.lastName}
+                onChange={set("lastName")}
+              />
+            </div>
+            <div>
               <TextField
                 name="email"
                 label="Email"
@@ -669,6 +719,7 @@ export function SetupWizard({
               <PasswordField
                 name="password"
                 label="Password"
+                startIcon={<Icon d={LOCK} size={18} />}
                 description="At least 10 characters. A few random words work well."
                 required
                 value={answers.password}
@@ -722,9 +773,11 @@ export function SetupWizard({
                     <b>Sample pages</b>
                     <span>Good for learning</span>
                   </span>
-                  <span className="oks-sr-only">Home, About, Contact and a first post.</span>
+                  <span className="oks-sr-only">
+                    {(SAMPLE_CHIPS[answers.purpose] ?? SAMPLE_CHIPS["business"]!).join(", ")}
+                  </span>
                   <span className="oks-wz-chips" aria-hidden="true">
-                    {["Home", "About", "Contact", "A first post"].map((p) => (
+                    {(SAMPLE_CHIPS[answers.purpose] ?? SAMPLE_CHIPS["business"]!).map((p) => (
                       <span key={p}>{p}</span>
                     ))}
                   </span>

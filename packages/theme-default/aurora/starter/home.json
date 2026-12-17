@@ -1,5 +1,6 @@
 {
   "title": "Home",
+  "for": ["business", "shop"],
   "picture": "/uploads/theme-photos/hero-shelf.webp",
   "excerpt": "What's fresh today.",
   "blocks": [

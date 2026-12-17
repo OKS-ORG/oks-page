@@ -21,7 +21,7 @@ import {
 } from "./theme-package.js";
 import type { SiteStyles } from "@oks-page/content-safety";
 import { switchOffCustomCss } from "./theme-settings.js";
-import { addStarterPages } from "./theme-starter.js";
+import { addStarterPages, sitePurpose, startersFor } from "./theme-starter.js";
 import type { MediaContext } from "./media.js";
 import type { ThemePhotos } from "./theme-photos.js";
 
@@ -505,7 +505,7 @@ export async function useTheme(
         runner,
         actor,
         siteId,
-        found.stored.current.starter ?? [],
+        startersFor(found.stored.current.starter ?? [], await sitePurpose(runner, siteId)),
         options.media ? themePhotosOf(options.media, found.stored.current.files) : undefined,
       )
     : 0;

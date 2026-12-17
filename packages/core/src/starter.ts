@@ -49,6 +49,30 @@ export const STARTER_ENTRIES: StarterEntry[] = [
   },
 ];
 
+/** A portfolio's Work page (step 346). */
+const WORK_ENTRY: StarterEntry = {
+  type: "page",
+  title: "Work",
+  slug: "work",
+  paragraphs: ["Show your best work here."],
+};
+
+/**
+ * Setup's sample entries for what the site is for (step 346): a blog shows its newest posts on the home page, so it has
+ * no Home page; a portfolio has a Work page; a business (and anything else) gets Home, About, Contact and a first post.
+ */
+export function starterEntriesFor(purpose: string): StarterEntry[] {
+  const [home, about, contact, post] = STARTER_ENTRIES as [
+    StarterEntry,
+    StarterEntry,
+    StarterEntry,
+    StarterEntry,
+  ];
+  if (purpose === "blog") return [about, contact, post];
+  if (purpose === "portfolio") return [home, WORK_ENTRY, about, contact, post];
+  return STARTER_ENTRIES;
+}
+
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

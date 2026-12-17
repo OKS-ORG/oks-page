@@ -1,0 +1,63 @@
+{
+  "title": "Hello world",
+  "type": "post",
+  "for": ["portfolio"],
+  "as": "hello-world",
+  "picture": "/uploads/theme-photos/white-croissant.webp",
+  "blocks": [
+    {
+      "id": "pp0136",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Welcome to my new website. This is the first post: edit it or delete it, then start writing your own.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "pp0137",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Here I will share new projects, the stories behind a shoot and what I learn about light and food.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "pp0138",
+      "type": "heading",
+      "props": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "What you will find here",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "pp0139",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Short posts with a few photos from each shoot work best. Say who it was for and what you were asked to show.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

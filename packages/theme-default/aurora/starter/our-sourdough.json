@@ -1,5 +1,6 @@
 {
   "title": "How we bake our sourdough",
+  "for": ["business", "blog", "shop"],
   "type": "post",
   "picture": "/uploads/theme-photos/sourdough-hands.webp",
   "blocks": [

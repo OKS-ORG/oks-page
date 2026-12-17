@@ -251,7 +251,7 @@ describe("presets and sample pages (TH-64, TH-65)", () => {
     expect(check.report.passed.join(" ")).toContain("2 sample pages");
   });
 
-  test("TH-64: sample pages go through the block checks, a bad file is refused, and more than 12 are refused", () => {
+  test("TH-64: sample pages go through the block checks, a bad file is refused, and more than 16 are refused", () => {
     const unsafe = withManifest({}, [
       {
         path: "starter/link.json",
@@ -282,11 +282,11 @@ describe("presets and sample pages (TH-64, TH-65)", () => {
       checkThemePackage(withManifest({}, [{ path: "starter/bad.json", data: "{not json" }])),
       /starter\/bad\.json/,
     );
-    const many = Array.from({ length: 13 }, (_, i) => ({
+    const many = Array.from({ length: 17 }, (_, i) => ({
       path: `starter/p${i}.json`,
       data: JSON.stringify({ title: `P${i}`, blocks: [block("paragraph")] }),
     }));
-    refusedWith(checkThemePackage(withManifest({}, many)), /at most 12 sample pages/);
+    refusedWith(checkThemePackage(withManifest({}, many)), /at most 16 sample pages/);
   });
 });
 

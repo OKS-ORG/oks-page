@@ -84,8 +84,10 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
     await page.goto(base + "/admin/setup");
     // The installer's answers (.oks/setup.json, step 298): the wizard starts with the site's name filled in.
     expect(await page.getByLabel("Site name").inputValue()).toBe("Made by the installer");
+    // A business: the bakery's sample pages (a blog, the first choice, gets a blog's; step 346).
+    await page.getByRole("radio", { name: /Business/ }).check();
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Your name").fill("Anna");
+    await page.getByLabel("First name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("a-long-password");
     await page.getByLabel(/^Confirm password/).fill("a-long-password");

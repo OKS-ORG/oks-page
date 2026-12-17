@@ -41,14 +41,27 @@ describe("the Aurora theme file kept in the package", () => {
       ].sort(),
     );
     expect(t.parts.map((l) => l.name).sort()).toEqual(["footer", "header"]);
+    // The samples of a business, a blog and a portfolio (setup's "What is it for?", step 346).
     expect(t.starter.map((p) => p.name).sort()).toEqual([
       "about",
+      "blog-about",
+      "blog-contact",
+      "blog-hello-world",
       "contact",
       "hello-world",
       "home",
       "our-sourdough",
+      "portfolio-about",
+      "portfolio-contact",
+      "portfolio-hello-world",
+      "portfolio-home",
+      "portfolio-work",
       "winter-pastries",
     ]);
+    const forOf = (name: string) => t.starter.find((p) => p.name === name)!;
+    expect(forOf("home").for).toEqual(["business", "shop"]);
+    expect(forOf("blog-about")).toMatchObject({ for: ["blog"], as: "about" });
+    expect(forOf("portfolio-work")).toMatchObject({ for: ["portfolio"], as: "work" });
     // Its own photos (step 339), credited in PHOTOS.md, small enough for the web.
     const photos = [...t.assets.keys()].filter((k) => k.endsWith(".webp"));
     expect(photos.length).toBeGreaterThanOrEqual(15);
@@ -74,7 +87,7 @@ for (const { kind, open, skip } of openers) {
     let siteId: string;
     let userId: string;
 
-    const setup = async (starterContent: boolean) => {
+    const setup = async (starterContent: boolean, purpose?: string) => {
       const made = await runSetup(
         db.runner,
         async ({ name, email }) => {
@@ -88,6 +101,7 @@ for (const { kind, open, skip } of openers) {
         {
           siteName: "Rosa's Bakery",
           starterContent,
+          ...(purpose ? { purpose } : {}),
           admin: { name: "Rosa", email: "rosa@example.com", password: "a-long-password" },
         },
       );
@@ -125,6 +139,40 @@ for (const { kind, open, skip } of openers) {
       expect(css).toContain("@font-face");
       expect(css).toContain("Inter");
       expect(css).toContain(".oks-section-band");
+    });
+
+    test("a blog gets a blog's samples and menus; a portfolio its own (setup's \"What is it for?\", step 346)", async () => {
+      await setup(true, "blog");
+      await installDefaultTheme(db.runner, storage, siteId, userId);
+      expect(await designSamplePages(db.runner, siteId, userId, { storage })).toEqual({
+        designed: 3,
+        posts: 2,
+      });
+      expect((await page("about")).body).toContain("Notes from a home baker");
+      expect((await page("contact")).body).toContain("Write to me");
+      expect((await page("contact")).body).not.toContain("openingHours");
+      expect((await page("blog/hello-world")).body).toContain("Welcome to my new blog");
+      const blogMenu = await loadMenu(db.runner, siteId, "primary");
+      expect(blogMenu.items.map((i) => [i.label, i.kind])).toEqual([
+        ["Home", "url"],
+        ["About", "entry"],
+        ["Contact", "entry"],
+      ]);
+
+      db = await open();
+      await setup(true, "portfolio");
+      await installDefaultTheme(db.runner, storage, siteId, userId);
+      expect(await designSamplePages(db.runner, siteId, userId, { storage })).toEqual({
+        designed: 5,
+        posts: 0,
+      });
+      expect((await page("work")).body).toContain("gallery");
+      expect((await page("contact")).body).toContain("forms-form");
+      expect((await page("blog/hello-world")).body).toContain("first post");
+      const menu = await loadMenu(db.runner, siteId, "primary");
+      expect(menu.items.map((i) => i.label)).toEqual(["Home", "Work", "About", "Contact"]);
+      const footer = await loadMenu(db.runner, siteId, "footer");
+      expect(footer.items.map((i) => i.label)).toEqual(["About", "Work", "Contact"]);
     });
 
     test("gives setup's sample pages Aurora's sections and fills the empty menus", async () => {

@@ -1151,7 +1151,7 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
       if (step === "second") {
         await page.getByLabel("Site name").fill("My Site");
         await page.getByRole("button", { name: "Continue" }).click();
-        await page.getByLabel("Your name").waitFor();
+        await page.getByLabel("First name").waitFor();
         await page.getByText("Step 2 of 5").waitFor();
       }
       await noMotion(page);
@@ -1176,7 +1176,7 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.goto(site.base + "/admin/setup");
     await page.getByLabel("Site name").fill("My Site");
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Your name").fill("Anna");
+    await page.getByLabel("First name").fill("Anna");
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("short");
     await page.getByLabel(/^Confirm password/).fill("short");
@@ -1186,7 +1186,7 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
       .first()
       .waitFor();
     // The wrong answer sends the person back to the account step, with their other answers kept.
-    expect(await page.getByLabel("Your name").inputValue()).toBe("Anna");
+    expect(await page.getByLabel("First name").inputValue()).toBe("Anna");
     expect(await count("sites")).toBe(0);
     expect(await count("users")).toBe(0);
     await page.close();
@@ -1199,7 +1199,15 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     await page.getByLabel("Tagline").fill("Plants and notes");
     await page.getByLabel("Site language").selectOption("de");
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Your name").fill("Anna");
+    await page.getByLabel("First name").fill("Anna");
+    await page.getByLabel("Last name").fill("Berg");
+    // The Password box has a lock like Confirm password (founder, 17 Dec).
+    expect(
+      await page
+        .locator('input[name="password"]')
+        .locator("xpath=ancestor::*[.//*[local-name()='svg']][1]//*[local-name()='svg']")
+        .count(),
+    ).toBeGreaterThan(0);
     await page.getByLabel("Email").fill("anna@example.com");
     await page.getByLabel(/^Password/).fill("a-long-password");
     // Typed differently the second time: the site is not made, and the step says why.
@@ -1347,11 +1355,16 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     )[0]!["k"];
     expect(role).toBe("administrator");
 
-    // The sample content is on the site, as the wizard's default.
+    // The account's name is the first and last name.
+    expect((await db.run("select name from users"))[0]!["name"]).toBe("Anna Berg");
+    // The sample content of a blog (the wizard's first choice, step 346): the home page lists the newest posts, and
+    // About and Contact are written for a blog. There is no Home page.
+    expect(await count("entries")).toBeGreaterThan(3);
+    expect((await db.run("select id from entries where slug = 'home'")).length).toBe(0);
     for (const [path, text] of [
-      ["/", "Baked slowly, by hand"],
-      ["/about", "Rosa learnt to bake"],
-      ["/contact", "Ask about a cake"],
+      ["/", "How we bake our sourdough"],
+      ["/about", "Notes from a home baker"],
+      ["/contact", "Write to me"],
       ["/blog/hello-world", "This is the first post"],
     ] as const) {
       const response = await fetch(site.base + path);
@@ -7854,8 +7867,10 @@ describe.skipIf(!findBrowser())(
       await page.waitForURL("**/admin/setup");
       await page.getByLabel("Site name").fill("Maple Street Bakery");
       await page.getByLabel("Tagline").fill("Bread, baked slowly");
+      // A bakery is a business: its sample pages are the bakery's (step 346).
+      await page.getByRole("radio", { name: /Business/ }).check();
       await page.getByRole("button", { name: "Continue" }).click();
-      await page.getByLabel("Your name").fill("Mira");
+      await page.getByLabel("First name").fill("Mira");
       await page.getByLabel("Email").fill(owner.email);
       await page.getByLabel(/^Password/).fill(owner.password);
       await page.getByLabel(/^Confirm password/).fill(owner.password);

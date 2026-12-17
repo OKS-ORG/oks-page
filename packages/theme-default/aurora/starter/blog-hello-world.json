@@ -1,0 +1,64 @@
+{
+  "title": "Hello world",
+  "type": "post",
+  "for": ["blog"],
+  "as": "hello-world",
+  "picture": "/uploads/theme-photos/white-croissant.webp",
+  "excerpt": "The first post of this blog: what it is about and what comes next.",
+  "blocks": [
+    {
+      "id": "bh0140",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Welcome to my new blog. This is the first post: edit it or delete it, then start writing your own.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "bh0141",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Here I will share the recipes I bake at home, what went wrong on the way and what I changed.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "bh0142",
+      "type": "heading",
+      "props": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "What comes next",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "bh0143",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "A new post every week or two. Write to me if there is a recipe you would like to see.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

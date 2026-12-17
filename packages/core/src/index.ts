@@ -44,6 +44,7 @@ export * from "./saved-styles.js";
 export * from "./tar.js";
 export * from "./theme-package.js";
 export * from "./theme-install.js";
+export { sitePurpose, startersFor } from "./theme-starter.js";
 export * from "./theme-photos.js";
 export * from "./theme-layouts.js";
 export * from "./layout-rules.js";

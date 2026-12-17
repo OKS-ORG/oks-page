@@ -13,8 +13,10 @@ import {
   loadMenu,
   saveContent,
   saveMenu,
-  STARTER_ENTRIES,
+  sitePurpose,
   starterBody,
+  starterEntriesFor,
+  startersFor,
   useTheme as activateTheme,
   type Actor,
   type MenuItem,
@@ -53,12 +55,13 @@ export async function installDefaultTheme(
 }
 
 /** Setup's sample entries (core STARTER_ENTRIES) that Aurora has a designed version of: its file name, kind and address. */
-const SAMPLES = [
-  { name: "home", type: "page", slug: "home" },
-  { name: "about", type: "page", slug: "about" },
-  { name: "contact", type: "page", slug: "contact" },
-  { name: "hello-world", type: "post", slug: "blog/hello-world" },
-] as const;
+/** Setup's samples for a purpose, by the name of Aurora's file that designs each: its address without "blog/". */
+const samplesFor = (purpose: string) =>
+  starterEntriesFor(purpose).map((e) => ({
+    name: e.slug.slice(e.slug.lastIndexOf("/") + 1),
+    type: e.type,
+    slug: e.slug,
+  }));
 
 /**
  * Gives setup's sample entries (Home, About, Contact, the first post) Aurora's designed sections, adds Aurora's other
@@ -79,11 +82,14 @@ export async function designSamplePages(
     const checked = checkThemePackage(AURORA_PACKAGE);
     if (!checked.ok) return { designed, posts };
     const theme = checked.theme;
+    const purpose = await sitePurpose(runner, siteId);
+    const SAMPLES = samplesFor(purpose);
+    const starter = startersFor(theme.starter, purpose);
     const todo: { sample: ThemeLayout; row: { id: string; title: string; revision: number } }[] =
       [];
     for (const { name, type, slug } of SAMPLES) {
-      const sample = theme.starter.find((page) => page.name === name);
-      const entry = STARTER_ENTRIES.find((e) => e.type === type && e.slug === slug);
+      const sample = starter.find((page) => (page.as ?? page.name) === name);
+      const entry = starterEntriesFor(purpose).find((e) => e.type === type && e.slug === slug);
       const [row] = (await runner.all(
         `select "id", "title", "revision", "plain_text" from "entries" where "site_id" = ? and "type_key" = ? and "slug" = ? and "status" = 'published'`,
         [siteId, type, slug],
@@ -94,7 +100,9 @@ export async function designSamplePages(
     }
     // Aurora's other sample posts come with the designed first post, so the blog and the home page show several.
     const extra = todo.some((t) => t.sample.type === "post")
-      ? theme.starter.filter((p) => p.type === "post" && !SAMPLES.some((s) => s.name === p.name))
+      ? starter.filter(
+          (p) => p.type === "post" && !SAMPLES.some((s) => s.name === (p.as ?? p.name)),
+        )
       : [];
     const placed = await placeThemePhotos(
       runner,
@@ -114,7 +122,7 @@ export async function designSamplePages(
     for (const [i, { row, sample }] of todo.entries()) {
       const saved = await saveContent(runner, actor, siteId, row.id, {
         title: row.title,
-        slugPart: sample.name,
+        slugPart: sample.as ?? sample.name,
         status: "published",
         blocks: placed[i]!.blocks,
         revision: row.revision,
@@ -128,7 +136,7 @@ export async function designSamplePages(
       if (!made.ok) continue;
       const saved = await saveContent(runner, actor, siteId, made.id, {
         title: post.title,
-        slugPart: extra[i]!.name,
+        slugPart: extra[i]!.as ?? extra[i]!.name,
         status: "published",
         blocks: post.blocks,
         revision: made.revision,
@@ -140,7 +148,7 @@ export async function designSamplePages(
     // The sample pages go in as pages (not typed addresses), so a renamed page or a changed address follows, and the
     // editor's Menus card says where the page is. Only pages that exist are added; /blog always lists the posts.
     const pages = (await runner.all(
-      `select "id", "slug" from "entries" where "site_id" = ? and "type_key" = 'page' and "status" = 'published' and "slug" in ('home', 'about', 'contact')`,
+      `select "id", "slug" from "entries" where "site_id" = ? and "type_key" = 'page' and "status" = 'published' and "slug" in ('home', 'about', 'contact', 'work')`,
       [siteId],
     )) as { id: string; slug: string }[];
     const page = (slug: string, label: string): Omit<MenuItem, "id">[] => {
@@ -160,13 +168,24 @@ export async function designSamplePages(
       const items = list.map((item, i) => ({ id: `${prefix}${i + 1}`, ...item }) as MenuItem);
       await saveMenu(runner, actor, siteId, place, { items, updatedAt: menu.updatedAt });
     };
+    // A blog's home page is its newest posts; a portfolio shows its work instead of a blog.
+    const home: Omit<MenuItem, "id">[] =
+      purpose === "blog"
+        ? [{ label: "Home", kind: "url", url: "/", children: [] }]
+        : page("home", "Home");
+    const middle = purpose === "portfolio" ? page("work", "Work") : purpose === "blog" ? [] : blog;
     await fill("primary", "m", [
-      ...page("home", "Home"),
+      ...home,
+      ...(purpose === "portfolio" ? middle : []),
       ...page("about", "About"),
-      ...blog,
+      ...(purpose === "portfolio" ? [] : middle),
       ...page("contact", "Contact"),
     ]);
-    await fill("footer", "f", [...page("about", "About"), ...blog, ...page("contact", "Contact")]);
+    await fill("footer", "f", [
+      ...page("about", "About"),
+      ...middle,
+      ...page("contact", "Contact"),
+    ]);
   } catch (error) {
     console.error("[oks] Aurora's sample pages could not be designed:", error);
   }

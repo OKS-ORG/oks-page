@@ -137,7 +137,7 @@ export interface ThemePreset {
 }
 
 export const MAX_PRESETS = 8;
-export const MAX_STARTER_PAGES = 12;
+export const MAX_STARTER_PAGES = 16;
 const PRESET_OPTIONS = ["mainColor", "bodyFont", "headingFont"] as const;
 
 export interface ThemeLayout {
@@ -153,6 +153,10 @@ export interface ThemeLayout {
   picture?: string;
   /** For a starter page or post: its card's short summary (plain words, at most 300 characters; step 340). */
   excerpt?: string;
+  /** For a starter page: only for sites made for these (setup's "What is it for?", step 346); every site when left out. */
+  for?: string[];
+  /** For a starter page: the sample it stands in for, by its name ("about"); its own name when left out (step 346). */
+  as?: string;
   /** For a ready-made section (a pattern): its group in the section library. */
   group?: SectionGroup;
 }
@@ -548,6 +552,17 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
           blocks: checked.body.blocks,
           type: raw["type"] === "post" ? "post" : "page",
           ...(themePhotoName(raw["picture"]) !== null ? { picture: raw["picture"] as string } : {}),
+          ...(Array.isArray(raw["for"])
+            ? {
+                for: (raw["for"] as unknown[]).filter(
+                  (p): p is string =>
+                    typeof p === "string" && ["blog", "business", "portfolio", "shop"].includes(p),
+                ),
+              }
+            : {}),
+          ...(typeof raw["as"] === "string" && /^[a-z0-9][a-z0-9-]{0,59}$/.test(raw["as"])
+            ? { as: raw["as"] }
+            : {}),
           ...(typeof raw["excerpt"] === "string" && raw["excerpt"].trim() !== ""
             ? {
                 excerpt: Array.from(raw["excerpt"].replace(/\s+/g, " ").trim())

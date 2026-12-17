@@ -1,5 +1,6 @@
 {
   "title": "About",
+  "for": ["business", "shop"],
   "picture": "/uploads/theme-photos/baker-flour.webp",
   "excerpt": "Who we are and how we bake.",
   "blocks": [

@@ -1,0 +1,389 @@
+{
+  "title": "About",
+  "for": ["blog"],
+  "as": "about",
+  "picture": "/uploads/theme-photos/baker-flour.webp",
+  "excerpt": "Who writes here, and what about.",
+  "blocks": [
+    {
+      "id": "bl0010",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "bl0009",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "bl0006",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bl0001",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "About this blog",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0002",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Notes from a home baker",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0003",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I started baking bread on Sunday mornings ten years ago. This blog is where I keep what I learn: recipes that work, the ones that did not, and the small tricks that make the difference.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0004",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "New posts come every week or two. Most are recipes; some are about flour, ovens and the people who taught me.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0005",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Thank you for reading.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "bl0008",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bl0007",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/baker-flour.webp",
+                    "alt": "A baker sprinkling flour on the table"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bl0026",
+      "type": "section",
+      "props": {
+        "width": "boxed",
+        "tone": "soft"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "bl0011",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "What you will find here",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "bl0012",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Three things I write about",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "bl0025",
+          "type": "columns",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "bl0016",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bl0013",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/baker-dough.webp",
+                    "alt": "Hands kneading bread dough",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "bl0014",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bread",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0015",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Sourdough from the first starter to a loaf you are proud of.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "bl0020",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bl0017",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/white-croissant.webp",
+                    "alt": "A butter croissant",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "bl0018",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pastry",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0019",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Croissants, rolls and tarts, one fold at a time.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "bl0024",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "bl0021",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/cake-chocolate.webp",
+                    "alt": "A chocolate cake with cherries",
+                    "shape": "square"
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "bl0022",
+                  "type": "heading",
+                  "props": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Cakes",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "bl0023",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Cakes for birthdays and Sundays, with notes on what to change.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bl0033",
+      "type": "section",
+      "props": {
+        "width": "boxed"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "bl0027",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Stay in touch",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "bl0028",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "A question about a recipe?",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "bl0029",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Write to me. I answer every message, usually within a few days.",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "bl0032",
+          "type": "buttonGroup",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "bl0030",
+              "type": "button",
+              "props": {
+                "text": "Write to me",
+                "href": "/contact",
+                "variant": "solid"
+              },
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "bl0031",
+              "type": "button",
+              "props": {
+                "text": "Read the blog",
+                "href": "/",
+                "variant": "outline"
+              },
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

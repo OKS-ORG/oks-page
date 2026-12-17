@@ -1,5 +1,6 @@
 {
   "title": "Contact",
+  "for": ["business", "shop"],
   "picture": "/uploads/theme-photos/pastries-board.webp",
   "excerpt": "Visit, call or write.",
   "blocks": [
