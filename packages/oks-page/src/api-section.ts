@@ -12,6 +12,7 @@ import {
   getSavedSection,
   layoutUsage,
   listSectionVersions,
+  readSectionVersion,
   loadThemeLayouts,
   restoreSectionVersion,
   saveSectionDraft,
@@ -36,12 +37,19 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const member = await signedInMember();
   if (!member) return reply({ code: "forbidden", message: "Sign in first." }, 401);
   const { id } = await context.params;
   const runner = getRunner();
   const actor = await actorOf(member);
+  // One published version, for History in Site parts (step 345).
+  const view = new URL(request.url).searchParams.get("view");
+  if (view) {
+    const version = await readSectionVersion(runner, actor, member.siteId, id, view);
+    if (!version.ok) return reply(version, LAYOUT_STATUS[version.code]);
+    return NextResponse.json({ version: version.version });
+  }
   const result = await getSavedSection(runner, actor, member.siteId, id);
   if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
   const versions = await listSectionVersions(runner, actor, member.siteId, id);

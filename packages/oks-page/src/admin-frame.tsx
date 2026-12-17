@@ -86,7 +86,6 @@ const SETTINGS_SCREENS: [string, string][] = [
   ["general", "General"],
   ["look", "Look"],
   ["themes", "Themes"],
-  ["site-editor", "Site editor"],
   ["media", "Media"],
   ["reading", "Reading"],
   ["writing", "Writing"],

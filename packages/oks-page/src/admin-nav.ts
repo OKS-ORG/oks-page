@@ -95,7 +95,7 @@ const ENTRIES: Entry[] = [
   {
     ...rule("themes", "Themes", "/admin/themes"),
     group: "Website",
-    covers: ["look", "site-editor", "menus"],
+    covers: ["look", "menus"],
   },
   // Someone who may change the menus but not the themes still reaches them.
   {
@@ -163,7 +163,7 @@ const PLACES: [string, string][] = [
   // Site parts (the page builder for headers, footers, layouts and popups) is part of Themes.
   ["/admin/site-parts", "themes"],
   ["/admin/settings/look", "look"],
-  ["/admin/settings/site-editor", "site-editor"],
+  ["/admin/settings/site-editor", "themes"],
   ["/admin/menus", "menus"],
   ["/admin/tools/plugins", "plugins"],
   ["/admin/users", "users"],

@@ -461,6 +461,14 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
   const keepControls = useCallback((controls: CheckControls) => {
     builderControls.current = controls;
   }, []);
+  // A plugin's block drawn on the builder's canvas as visitors will see it (step 345).
+  const drawPluginBlock = useCallback(async (type: string, settings: Record<string, unknown>) => {
+    const answer = await request<{ html?: string | null }>("/api/admin/plugin-block", {
+      method: "POST",
+      json: { type, props: settings },
+    });
+    return answer.ok ? (answer.body?.html ?? null) : null;
+  }, []);
   // The saved versions, for the page builder's History (step 336, board builder-history).
   const historyServices = useMemo(
     () => ({
@@ -994,6 +1002,7 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
                   canLock={props.canLock === true}
                   {...(props.screens ? { screens: props.screens } : {})}
                   {...(props.pluginBlocks ? { pluginBlocks: props.pluginBlocks } : {})}
+                  drawPluginBlock={drawPluginBlock}
                   {...(props.sectionLibrary ? { sectionLibrary: props.sectionLibrary } : {})}
                   pictures={pictures.services}
                   onChange={(next) => {

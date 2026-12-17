@@ -3,6 +3,11 @@
 // for every rule the owner can pick, and the items a layout can be previewed with. For people who may change the site
 // design.
 import {
+  entriesLinking,
+  SECTION_GROUP_LABELS,
+  SECTION_GROUPS,
+  getSavedSection,
+  listSavedSections,
   getLayout,
   isSetupDone,
   layoutUsage,
@@ -18,6 +23,7 @@ import { actorOf } from "./admin-actor";
 import { AdminFrame } from "./admin-frame";
 import { signedInMember } from "./admin-session";
 import { getRunner } from "./db";
+import { loadSectionLibrary } from "./section-library-data";
 import {
   SitePartsScreen,
   type PartRow,
@@ -69,7 +75,13 @@ export default async function SitePartsPage({
   const layouts = themeId
     ? await loadThemeLayouts(runner, siteId, { themeId, drafts: true, split: true })
     : null;
-  if (!themeId || !found || !listed?.ok || !layouts || listed.layouts.length === 0)
+  const savedAny = await listSavedSections(runner, actor, siteId);
+  if (
+    !themeId ||
+    !found ||
+    !listed?.ok ||
+    ((!layouts || listed.layouts.length === 0) && !(savedAny.ok && savedAny.sections.length > 0))
+  )
     return (
       <AdminFrame title="Site parts">
         <p>The theme in use has no parts to change. Choose a theme in Themes first.</p>
@@ -83,11 +95,11 @@ export default async function SitePartsPage({
   const typeLabels = new Map(
     typeRows.map((t) => [String(t["key"]), String(t["label"]).toLowerCase()]),
   );
-  const rules = layouts.rules ?? {};
+  const rules = layouts?.rules ?? {};
   const rows: PartRow[] = [];
   for (const l of listed.layouts) {
     let count: number | null = null;
-    if (l.kind === "template") {
+    if (l.kind === "template" && layouts) {
       const usage = await layoutUsage(runner, siteId, layouts, l.key);
       count = Object.values(usage.entries).reduce((a, b) => a + b, 0);
     }
@@ -98,6 +110,8 @@ export default async function SitePartsPage({
       count,
       replaces: rules[l.key]?.replaces ?? null,
       hasDraft: l.hasDraft,
+      outdated: l.state === "owner-outdated",
+      made: l.state === "owner-made",
     });
   }
   // Headers first, then their variants, then footers; page layouts: posts, pages, lists, then the rest.
@@ -115,14 +129,36 @@ export default async function SitePartsPage({
     return 40;
   };
   rows.sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title));
+  // Synced sections (step 345): the same on every page that uses them, so they are changed here.
+  const saved = savedAny;
+  for (const s of saved.ok ? saved.sections : []) {
+    const uses = await entriesLinking(runner, siteId, s.id);
+    rows.push({
+      key: `sections/${s.id}`,
+      title: s.name,
+      group: s.group,
+      usual: uses.length > 0 ? "Synced" : !s.synced ? "Added as a copy" : "Not on a page yet",
+      count: uses.length,
+      replaces: null,
+      hasDraft: s.hasDraft,
+      outdated: false,
+    });
+  }
 
   const asked = (await searchParams).key ?? "";
   const first =
     rows.find((r) => r.key === asked) ?? rows.find((r) => r.key === "parts/header") ?? rows[0]!;
-  const detail = await getLayout(runner, actor, siteId, themeId, first.key);
-  const initialBlocks = detail.ok
-    ? (detail.layout.draft ?? detail.layout.published ?? detail.layout.theme ?? [])
-    : [];
+  const firstSection = first.key.startsWith("sections/")
+    ? await getSavedSection(runner, actor, siteId, first.key.slice("sections/".length))
+    : null;
+  const detail = firstSection ? null : await getLayout(runner, actor, siteId, themeId, first.key);
+  const initialBlocks = firstSection
+    ? firstSection.ok
+      ? (firstSection.section.draft ?? firstSection.section.published)
+      : []
+    : detail?.ok
+      ? (detail.layout.draft ?? detail.layout.published ?? detail.layout.theme ?? [])
+      : [];
 
   // The words of every rule the owner can pick.
   const [terms, pages, writers, entries] = await Promise.all([
@@ -200,6 +236,8 @@ export default async function SitePartsPage({
         ruleChoices={ruleChoices}
         items={items}
         types={types}
+        sectionGroups={SECTION_GROUPS.map((g) => ({ value: g, label: SECTION_GROUP_LABELS[g] }))}
+        sectionLibrary={await loadSectionLibrary(siteId, actor)}
       />
     </AdminFrame>
   );

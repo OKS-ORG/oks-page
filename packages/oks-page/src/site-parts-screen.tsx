@@ -42,6 +42,12 @@ export interface PartRow {
   /** For a part made as a variant: the part it takes the place of. */
   replaces: string | null;
   hasDraft: boolean;
+  /** The theme changed this part since the owner changed it (a theme update): keep theirs or use the new one. */
+  outdated?: boolean;
+  /** A saved section's group in the section library. */
+  group?: string;
+  /** Made by the owner (not from the theme), so it can be deleted. */
+  made?: boolean;
 }
 export interface RuleChoice {
   value: string;
@@ -94,6 +100,10 @@ interface Props {
   items: PreviewItem[];
   /** The content types without a layout of their own, for New. */
   types: RuleChoice[];
+  /** The section library's groups, for renaming a saved section. */
+  sectionGroups: RuleChoice[];
+  /** The section library in the builder (step 345). */
+  sectionLibrary?: ComponentProps<typeof LayoutEditor>["sectionLibrary"];
 }
 
 const ruleValue = (r: Rule) => (r.value ? `${r.kind}:${r.value}` : r.kind);
@@ -101,8 +111,13 @@ const ruleOf = (value: string): Rule => {
   const at = value.indexOf(":");
   return at < 0 ? { kind: value } : { kind: value.slice(0, at), value: value.slice(at + 1) };
 };
+const isSection = (key: string) => key.startsWith("sections/");
+const sectionId = (key: string) => key.slice("sections/".length);
+const sectionUrl = (key: string) => `/api/admin/sections/${encodeURIComponent(sectionId(key))}`;
 const frameOf = (key: string, item: string) =>
-  `/admin/builder/frame?layout=${encodeURIComponent(key)}${item ? `&with=${encodeURIComponent(item)}` : ""}`;
+  isSection(key)
+    ? `/admin/builder/frame?section=${encodeURIComponent(sectionId(key))}`
+    : `/admin/builder/frame?layout=${encodeURIComponent(key)}${item ? `&with=${encodeURIComponent(item)}` : ""}`;
 const nameOf = (key: string) => key.slice(key.indexOf("/") + 1);
 const isFooter = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("footer");
 const isHeader = (row: PartRow) => (row.replaces ?? nameOf(row.key)).includes("header");
@@ -127,6 +142,52 @@ export function SitePartsScreen(props: Props) {
   const [cardOpen, setCardOpenNow] = useState(true);
   // History and the card sit at the same place: opening one closes the other (step 344).
   const [historyShut, setHistoryShut] = useState(0);
+  // Bumped when the part's blocks are replaced from outside the builder ("Use the new one").
+  const [fresh, setFresh] = useState(0);
+  /** "Keep mine" or "Use the new one" after a theme update changed the part. */
+  const settleUpdate = async (action: "keep-mine" | "reset") => {
+    const answer = await request(`/api/admin/themes/${props.themeId}/layout`, {
+      method: "POST",
+      json: { action, key },
+    });
+    if (!answer.ok) {
+      setMessage(answer.message);
+      return;
+    }
+    setRows((list) => list.map((r) => (r.key === key ? { ...r, outdated: false } : r)));
+    if (action === "keep-mine") {
+      setMessage("Your version is kept.");
+      return;
+    }
+    const got = await request<{
+      layout: { draft: unknown[] | null; published: unknown[] | null; theme: unknown[] | null };
+    }>(`/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}`);
+    if (got.ok && got.body) {
+      const l = got.body.layout;
+      const start = l.draft ?? l.published ?? l.theme ?? [];
+      lastSaved.current = JSON.stringify(start);
+      setBlocks(start);
+      setFresh((n) => n + 1);
+    }
+    setMessage("The theme's new version is used now. Yours is in History.");
+  };
+  // The pages that use the synced section opened (its card lists them).
+  const [uses, setUses] = useState<{ id: string; type: string; title: string }[] | null>(null);
+  // How many site parts (headers, footers, page layouts, other sections) link it.
+  const [inParts, setInParts] = useState(0);
+  useEffect(() => {
+    if (!isSection(props.initialKey)) return;
+    void request<{ entries: { id: string; type: string; title: string }[]; places: unknown[] }>(
+      sectionUrl(props.initialKey),
+    ).then((got) => {
+      if (got.ok && got.body) {
+        setUses(got.body.entries);
+        setInParts(got.body.places.length);
+      }
+    });
+  }, [props.initialKey]);
+  // A synced section is drawn in the browser (no server slot): each change is kept as a draft a moment later.
+  const sectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setCardOpen = useCallback((open: boolean) => {
     setCardOpenNow(open);
     if (open) setHistoryShut((n) => n + 1);
@@ -137,6 +198,54 @@ export function SitePartsScreen(props: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [making, setMaking] = useState(false);
+  // A saved section being renamed, or about to be deleted.
+  const [renaming, setRenaming] = useState<{ name: string; group: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  /** Deletes a part the owner made; pages that chose it go back to their usual layout. */
+  const deleteMade = async () => {
+    const answer = await request(`/api/admin/themes/${props.themeId}/layout`, {
+      method: "POST",
+      json: { action: "delete", key },
+    });
+    setRemoving(false);
+    if (!answer.ok) {
+      setMessage(answer.message);
+      return;
+    }
+    const name = row.title;
+    const left = rows.filter((r) => r.key !== key);
+    setRows(left);
+    await open(left.find((r) => r.key === "parts/header")?.key ?? left[0]!.key);
+    setMessage(`"${name}" is deleted.`);
+  };
+  const renameSection = async () => {
+    if (!renaming) return;
+    const answer = await request(sectionUrl(key), { method: "PATCH", json: renaming });
+    if (!answer.ok) {
+      setMessage(answer.message);
+      return;
+    }
+    const next = renaming;
+    setRows((list) =>
+      list.map((r) => (r.key === key ? { ...r, title: next.name, group: next.group } : r)),
+    );
+    setRenaming(null);
+    setMessage("The name is saved.");
+  };
+  const deleteSection = async () => {
+    const answer = await request(sectionUrl(key), { method: "DELETE" });
+    setDeleting(false);
+    if (!answer.ok) {
+      setMessage(answer.message);
+      return;
+    }
+    const name = row.title;
+    const left = rows.filter((r) => r.key !== key);
+    setRows(left);
+    await open(left.find((r) => r.key === "parts/header")?.key ?? left[0]!.key);
+    setMessage(`"${name}" is deleted. Every page that used it keeps a copy.`);
+  };
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const lastSaved = useRef(JSON.stringify(props.initialBlocks));
   const keyRef = useRef(key);
@@ -155,10 +264,12 @@ export function SitePartsScreen(props: Props) {
       const text = JSON.stringify(next);
       if (text === lastSaved.current) return true;
       setSaving(true);
-      const answer = await request(`/api/admin/themes/${props.themeId}/layout`, {
-        method: "PUT",
-        json: { key: keyRef.current, blocks: next },
-      });
+      const answer = isSection(keyRef.current)
+        ? await request(sectionUrl(keyRef.current), { method: "PUT", json: { blocks: next } })
+        : await request(`/api/admin/themes/${props.themeId}/layout`, {
+            method: "PUT",
+            json: { key: keyRef.current, blocks: next },
+          });
       setSaving(false);
       if (!answer.ok) {
         setMessage(answer.message);
@@ -192,7 +303,11 @@ export function SitePartsScreen(props: Props) {
       list: async () => {
         const answer = await request<{
           versions?: { id: string; publishedAt: number; publishedBy: string }[];
-        }>(`/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}`);
+        }>(
+          isSection(key)
+            ? sectionUrl(key)
+            : `/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}`,
+        );
         if (!answer.ok) return null;
         return (answer.body?.versions ?? []).map((v) => ({
           id: v.id,
@@ -206,7 +321,9 @@ export function SitePartsScreen(props: Props) {
         const answer = await request<{
           version?: { id: string; publishedAt: number; publishedBy: string; blocks: unknown[] };
         }>(
-          `/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}&view=${encodeURIComponent(id)}`,
+          isSection(key)
+            ? `${sectionUrl(key)}?view=${encodeURIComponent(id)}`
+            : `/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}&view=${encodeURIComponent(id)}`,
         );
         const v = answer.ok ? answer.body?.version : undefined;
         return v
@@ -226,6 +343,27 @@ export function SitePartsScreen(props: Props) {
   /** Opens another part: its blocks are read first, so the screen stays until the next one is ready. */
   const open = async (next: string) => {
     if (next === key) return;
+    if (isSection(next)) {
+      const got = await request<{
+        section: { draft: unknown[] | null; published: unknown[] };
+        entries: { id: string; type: string; title: string }[];
+        places: unknown[];
+      }>(sectionUrl(next));
+      if (!got.ok || !got.body) {
+        setMessage(got.message);
+        return;
+      }
+      const start = got.body.section.draft ?? got.body.section.published;
+      lastSaved.current = JSON.stringify(start);
+      setUses(got.body.entries);
+      setInParts(got.body.places.length);
+      setBlocks(start);
+      setItem("");
+      setKey(next);
+      setCardOpen(true);
+      window.history.replaceState(null, "", `/admin/site-parts?key=${encodeURIComponent(next)}`);
+      return;
+    }
     const answer = await request<{
       layout: { draft: unknown[] | null; published: unknown[] | null; theme: unknown[] | null };
       place: Place | null;
@@ -476,11 +614,78 @@ export function SitePartsScreen(props: Props) {
         Visitors can always close it with ×, Esc or a click outside. On phone it opens as a small
         bar at the bottom.
       </p>
+      <div className="oks-sp-update-actions">
+        <Button size="sm" variant="bordered" color="danger" onPress={() => setRemoving(true)}>
+          Delete this popup
+        </Button>
+      </div>
+    </section>
+  );
+
+  const sectionCard = (
+    <section className="oks-sp-card" aria-label="Where it shows">
+      <header>
+        <h2>Where it shows</h2>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Close Where it shows"
+          onPress={() => setCardOpen(false)}
+        >
+          <EditorIcon name="close" />
+        </Button>
+      </header>
+      <p className="oks-sp-usual">
+        {row.usual === "Added as a copy" && !uses?.length && inParts === 0
+          ? "Pages get a copy of it, so changes here reach new copies only."
+          : uses === null
+            ? "Reading the pages that use it…"
+            : uses.length === 0 && inParts === 0
+              ? "No page uses it yet. Add it to a page from the section library (+)."
+              : `${[
+                  uses.length > 0
+                    ? `On ${uses.length === 1 ? "1 page" : `${uses.length} pages`}`
+                    : "",
+                  inParts > 0
+                    ? `${uses.length > 0 ? "in" : "In"} ${inParts === 1 ? "1 site part" : `${inParts} site parts`}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" and ")}. Publish shows your changes everywhere it is.`}
+      </p>
+      {uses && uses.length > 0 ? (
+        <ul className="oks-sp-uses">
+          {uses.slice(0, 8).map((u) => (
+            <li key={u.id}>
+              <a
+                href={`/admin/${u.type === "post" ? "posts" : u.type === "page" ? "pages" : `content/${u.type}`}/${u.id}`}
+              >
+                {u.title || "(no title)"}
+              </a>
+            </li>
+          ))}
+          {uses.length > 8 ? <li>{`and ${uses.length - 8} more`}</li> : null}
+        </ul>
+      ) : null}
+      <div className="oks-sp-update-actions">
+        <Button
+          size="sm"
+          variant="bordered"
+          onPress={() => setRenaming({ name: row.title, group: row.group ?? "other" })}
+        >
+          Rename
+        </Button>
+        <Button size="sm" variant="bordered" color="danger" onPress={() => setDeleting(true)}>
+          Delete
+        </Button>
+      </div>
     </section>
   );
 
   const card = !cardOpen ? null : isPopup(key) ? (
     popupCard
+  ) : isSection(key) ? (
+    sectionCard
   ) : (
     <section className="oks-sp-card" aria-label="Where it shows">
       <header>
@@ -494,6 +699,22 @@ export function SitePartsScreen(props: Props) {
           <EditorIcon name="close" />
         </Button>
       </header>
+      {row.outdated ? (
+        <div className="oks-sp-update" role="note">
+          <p>
+            <b>{`${props.themeName} has a new version of this part.`}</b> You changed it before the
+            update. Keep yours, or use the new one (yours stays in History).
+          </p>
+          <div className="oks-sp-update-actions">
+            <Button size="sm" variant="bordered" onPress={() => void settleUpdate("keep-mine")}>
+              Keep mine
+            </Button>
+            <Button size="sm" color="primary" onPress={() => void settleUpdate("reset")}>
+              Use the new one
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {place.show.length === 0 && place.except.length === 0 ? (
         <p className="oks-sp-usual">
           {row.replaces
@@ -547,6 +768,13 @@ export function SitePartsScreen(props: Props) {
           ) : null}
         </div>
       ) : null}
+      {row.made ? (
+        <div className="oks-sp-update-actions">
+          <Button size="sm" variant="bordered" color="danger" onPress={() => setRemoving(true)}>
+            {`Delete this ${key.startsWith("templates/") ? "layout" : "part"}`}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 
@@ -568,11 +796,13 @@ export function SitePartsScreen(props: Props) {
                 name={
                   isPopup(r.key)
                     ? "popup"
-                    : r.key.startsWith("parts/")
-                      ? isFooter(r)
-                        ? "footer"
-                        : "header"
-                      : "layout"
+                    : isSection(r.key)
+                      ? "block"
+                      : r.key.startsWith("parts/")
+                        ? isFooter(r)
+                          ? "footer"
+                          : "header"
+                        : "layout"
                 }
               />
             </span>
@@ -615,6 +845,14 @@ export function SitePartsScreen(props: Props) {
       <ul>{rows.filter((r) => r.key.startsWith("parts/") && !isPopup(r.key)).map(listRow)}</ul>
       <h3>Page layouts</h3>
       <ul>{rows.filter((r) => r.key.startsWith("templates/")).map(listRow)}</ul>
+      <h3>Saved sections</h3>
+      {rows.some((r) => isSection(r.key)) ? (
+        <ul>{rows.filter((r) => isSection(r.key)).map(listRow)}</ul>
+      ) : (
+        <p className="oks-sp-none">
+          None yet. In a page, a section&apos;s menu › Save as my section.
+        </p>
+      )}
       <h3>Popups</h3>
       {rows.some((r) => isPopup(r.key)) ? (
         <ul>{rows.filter((r) => isPopup(r.key)).map(listRow)}</ul>
@@ -653,15 +891,17 @@ export function SitePartsScreen(props: Props) {
             {isPopup(key) ? "Popup settings" : "Where it shows"}
           </Button>
         )}
-        <Button
-          variant="bordered"
-          className="oks-editbar-more"
-          href={`/admin/site-editor/preview?theme=${props.themeId}&layout=${encodeURIComponent(key)}`}
-          target="_blank"
-          startContent={<EditorIcon name="eye" />}
-        >
-          Preview
-        </Button>
+        {isSection(key) ? null : (
+          <Button
+            variant="bordered"
+            className="oks-editbar-more"
+            href={`/admin/site-editor/preview?theme=${props.themeId}&layout=${encodeURIComponent(key)}`}
+            target="_blank"
+            startContent={<EditorIcon name="eye" />}
+          >
+            Preview
+          </Button>
+        )}
         <Button
           color="primary"
           className="oks-sp-publish"
@@ -680,12 +920,23 @@ export function SitePartsScreen(props: Props) {
         <div className="oks-edit-main">
           <div className="oks-layout-wrap">
             <LayoutEditor
-              key={key}
+              key={`${key}:${fresh}`}
               label="Site part"
               frameSrc={frame}
               barSlot={barSlot}
               initialBlocks={blocks as Blocks}
-              serverDraw={(next) => serverDraw(next as unknown[])}
+              {...(props.sectionLibrary ? { sectionLibrary: props.sectionLibrary } : {})}
+              {...(isSection(key)
+                ? {
+                    onChange: (next: Blocks) => {
+                      if (sectionTimer.current) clearTimeout(sectionTimer.current);
+                      sectionTimer.current = setTimeout(
+                        () => void saveDraft(next as unknown[]),
+                        400,
+                      );
+                    },
+                  }
+                : { serverDraw: (next: Blocks) => serverDraw(next as unknown[]) })}
               onSave={async (next) => {
                 await saveDraft(next as unknown[]);
                 return { repairs: [] };
@@ -729,6 +980,80 @@ export function SitePartsScreen(props: Props) {
         </div>
         {card}
       </div>
+      <Modal isOpen={removing} onClose={() => setRemoving(false)} title={`Delete "${row.title}"?`}>
+        <div className="oks-sp-window">
+          <p>
+            {key.startsWith("templates/") && row.count
+              ? `${row.count === 1 ? "1 page uses" : `${row.count} pages use`} it. ${row.count === 1 ? "It goes" : "They go"} back to their usual layout.`
+              : "No page changes."}
+          </p>
+          <div className="oks-sp-window-buttons">
+            <Button variant="bordered" onPress={() => setRemoving(false)}>
+              Keep it
+            </Button>
+            <Button color="danger" onPress={() => void deleteMade()}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
+      <Modal
+        isOpen={renaming !== null}
+        onClose={() => setRenaming(null)}
+        title="Rename the section"
+      >
+        <form
+          className="oks-sp-window"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void renameSection();
+          }}
+        >
+          <TextField
+            label="Name"
+            value={renaming?.name ?? ""}
+            maxLength={80}
+            onChange={(name) => setRenaming((r) => (r ? { ...r, name } : r))}
+          />
+          <SelectField
+            native
+            label="Group in the section library"
+            placeholderOption={null}
+            value={renaming?.group ?? "other"}
+            options={props.sectionGroups}
+            onChange={(group) => setRenaming((r) => (r ? { ...r, group: String(group) } : r))}
+          />
+          <div className="oks-sp-window-buttons">
+            <Button variant="bordered" onPress={() => setRenaming(null)}>
+              Cancel
+            </Button>
+            <Button color="primary" type="submit" isDisabled={!renaming?.name.trim()}>
+              Save the name
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      <Modal isOpen={deleting} onClose={() => setDeleting(false)} title={`Delete "${row.title}"?`}>
+        <div className="oks-sp-window">
+          <p>
+            {(uses?.length ?? 0) + inParts > 0
+              ? `${
+                  uses && uses.length > 0
+                    ? `${uses.length === 1 ? "1 page uses" : `${uses.length} pages use`} it`
+                    : `It is in ${inParts === 1 ? "1 site part" : `${inParts} site parts`}`
+                }. Each place keeps a copy, so nothing changes on the site. The section leaves the library.`
+              : "Nothing uses it. It leaves the section library."}
+          </p>
+          <div className="oks-sp-window-buttons">
+            <Button variant="bordered" onPress={() => setDeleting(false)}>
+              Keep it
+            </Button>
+            <Button color="danger" onPress={() => void deleteSection()}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <NewPartWindow
         isOpen={making}
         onClose={() => setMaking(false)}

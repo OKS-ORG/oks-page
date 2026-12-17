@@ -540,10 +540,12 @@ const writeClip = (key: string, value: unknown) => {
 const LINKED_NAMES = new Map<string, string>();
 const linkedName = (b: Block): string =>
   LINKED_NAMES.get(typeof b.props["id"] === "string" ? b.props["id"] : "") ?? "not found";
+/** The names the plugins give their blocks ("Form"), filled when the builder opens. */
+const PLUGIN_NAMES = new Map<string, string>();
 const labelOf = (b: Block): string => {
   if (b.type === "linked-section") return `Synced section: ${linkedName(b)}`;
   const words = wordsOf(b).trim();
-  return `${NAMES[b.type] ?? b.type}${words ? `: ${words.length > 28 ? `${words.slice(0, 28)}…` : words}` : ""}`;
+  return `${NAMES[b.type] ?? PLUGIN_NAMES.get(b.type) ?? b.type}${words ? `: ${words.length > 28 ? `${words.slice(0, 28)}…` : words}` : ""}`;
 };
 
 /** The time now, for the changes of History's "This session" (read when a change is made, never while drawing). */
@@ -730,6 +732,8 @@ export interface LayoutEditorProps {
   label?: string;
   /** The blocks the plugins that are switched on add (spec 04, section 8). */
   pluginBlocks?: PluginBlockInfo[];
+  /** Draws one plugin block as visitors will see it (step 345); null when its plugin cannot draw it now. */
+  drawPluginBlock?: (type: string, props: Record<string, unknown>) => Promise<string | null>;
   initialBlocks: Block[];
   /** The screen sizes that are on for the site (Settings > Screen sizes); phone, tablet and desktop when left out. */
   screens?: readonly string[];
@@ -1793,6 +1797,48 @@ export function LayoutEditor(props: LayoutEditorProps) {
       clearTimeout(timer);
     };
   }, [tree, viewing]);
+  // Plugin blocks on the canvas (step 345): drawn by the server from their settings, kept for the same settings.
+  const pluginDrawn = useRef(new Map<string, string | null>());
+  const pluginAsked = useRef(new Set<string>());
+  const [pluginTick, setPluginTick] = useState(0);
+  const { drawPluginBlock } = props;
+  const drawPlugins = useCallback(
+    (slot: Element) => {
+      if (!drawPluginBlock) return;
+      for (const marker of Array.from(slot.querySelectorAll("[data-oks-plugin-block]"))) {
+        const type = marker.getAttribute("data-oks-plugin-block") ?? "";
+        const id = marker.getAttribute("data-oks-block-id") ?? "";
+        const block = findPlace(treeRef.current, id)?.block;
+        const settings = (block?.props ?? {}) as Record<string, unknown>;
+        const key = `${type}\n${JSON.stringify(settings)}`;
+        if (pluginDrawn.current.has(key)) {
+          const html = pluginDrawn.current.get(key);
+          const shown =
+            html ??
+            `<span class="oks-editor-empty" title="Its plugin is off or cannot draw it now">${
+              pluginBlocksRef.current.find((p) => p.type === type)?.label ?? type
+            }</span>`;
+          if (marker.getAttribute("data-oks-drawn") !== key || marker.innerHTML !== shown) {
+            marker.innerHTML = shown;
+            marker.setAttribute("data-oks-drawn", key);
+          }
+          continue;
+        }
+        if (pluginAsked.current.has(key)) continue;
+        pluginAsked.current.add(key);
+        void drawPluginBlock(type, settings).then((html) => {
+          pluginDrawn.current.set(key, html);
+          setPluginTick((n) => n + 1);
+        });
+      }
+    },
+    [drawPluginBlock],
+  );
+  const pluginBlocksRef = useRef(props.pluginBlocks ?? []);
+  useEffect(() => {
+    pluginBlocksRef.current = props.pluginBlocks ?? [];
+    for (const p of props.pluginBlocks ?? []) PLUGIN_NAMES.set(p.type, p.label);
+  });
   const fill = useCallback(() => {
     const doc = frame.current?.contentDocument;
     const win = frame.current?.contentWindow as (Window & { oksBuilderReady?: boolean }) | null;
@@ -1810,6 +1856,7 @@ export function LayoutEditor(props: LayoutEditorProps) {
     }
     if (sheet)
       sheet.textContent = OUTLINE_CSS + siteCss + savedCss + usesCss + marksCss + viewCss + css;
+    if (slot) drawPlugins(slot);
     markSelected();
   }, [
     live,
@@ -1823,6 +1870,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     markSelected,
     served,
     props.serverDraw,
+    drawPlugins,
+    pluginTick,
   ]);
   useEffect(fill, [fill]);
   // The canvas's own handlers come first (capture), so a link, a form or a script of the page never leaves the page.

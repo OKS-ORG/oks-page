@@ -3574,6 +3574,38 @@
   width: 100%;
   border-style: dashed;
 }
+/* A synced section's pages, and the theme update choice in a part's card (step 345). */
+.oks-sp-uses {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-sp-uses li {
+  padding: 3px 0;
+  border-block-start: 1px solid var(--oks-color-border, #e5e7eb);
+}
+.oks-sp-uses a {
+  color: var(--oks-color-primary, #2563eb);
+  font-weight: 500;
+}
+.oks-sp-update {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oks-color-warning-soft, #fffbeb);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.oks-sp-update p {
+  margin: 0 0 8px;
+}
+.oks-sp-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .oks-sp-usual,
 .oks-sp-note {
   margin: 8px 0;

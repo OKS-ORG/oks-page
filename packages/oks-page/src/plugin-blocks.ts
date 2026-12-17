@@ -173,6 +173,30 @@ export async function pluginBlockTypes(
   return out;
 }
 
+/**
+ * One plugin block drawn from its settings, for the page builder (step 345): the same checks as on the page. Null when
+ * the plugin is off, gone, fails or draws nothing.
+ */
+export async function drawOnePluginBlock(
+  type: string,
+  props: Record<string, unknown>,
+): Promise<string | null> {
+  try {
+    const types = await pluginBlockTypes(getRunner(), await getSiteId());
+    const known = types.find((t) => t.type === type);
+    if (!known) return null;
+    const host = await pluginHost();
+    const result = await host.call(known.pluginId, "block", known.block, props);
+    if (!result.ok || result.skipped || result.result === null || typeof result.result !== "object")
+      return null;
+    const checked = checkBlocks({ version: 1, blocks: [result.result] } as never);
+    const written = writeContentBlocks(checked.body.blocks, new Map());
+    return written.html.length <= MOST_HTML ? written.html : null;
+  } catch {
+    return null;
+  }
+}
+
 const MARKER = /<div data-oks-plugin-block="([^"]*)" data-oks-block-id="([^"]*)"><\/div>/g;
 /** The most plugin blocks one page draws; the rest are left out (a page cannot make the site run a plugin without end). */
 const MOST_BLOCKS = 40;

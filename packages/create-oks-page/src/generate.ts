@@ -585,6 +585,10 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET, PUT, DELETE } from ${from("api-autosave")};\n`,
     },
     {
+      path: "app/api/admin/plugin-block/route.ts",
+      content: `export { POST } from ${from("api-plugin-block")};\n`,
+    },
+    {
       path: "app/api/admin/entries/[id]/editing/route.ts",
       content: `export { POST, DELETE } from ${from("api-editing")};\n`,
     },

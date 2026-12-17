@@ -4,11 +4,13 @@
 // in step as the owner works, so a change shows at once and the frame is never loaded again. For a signed-in member
 // who may edit the entry; anyone else gets a plain "not found". Never cached and never indexed. Nothing is changed.
 import { getPicture, getSiteMenu, getThemeLayouts } from "@data";
-import { layoutCandidates, loadPreviewEntry, pickLayout } from "@oks-page/core";
+import { getSavedSection, layoutCandidates, loadPreviewEntry, pickLayout } from "@oks-page/core";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { actorOf } from "./admin-actor";
+import { signedInMember } from "./admin-session";
 import { BuilderFrameReady } from "./builder-frame-ready";
 import { BuilderLayoutFrame } from "./builder-layout-frame";
 import { getRunner, getSiteId } from "./db";
@@ -22,11 +24,47 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-type Props = { searchParams: Promise<{ entry?: string; layout?: string; with?: string }> };
+type Props = {
+  searchParams: Promise<{ entry?: string; layout?: string; with?: string; section?: string }>;
+};
+
+/** A saved section on the canvas: drawn alone in the site's look, in the slot the builder fills. */
+async function SectionFrame({ id }: { id: string }) {
+  const member = await signedInMember();
+  if (!member) notFound();
+  const found = await getSavedSection(getRunner(), await actorOf(member), member.siteId, id);
+  if (!found.ok) notFound();
+  const content = <article data-oks-builder-content="" />;
+  const layouts = await getThemeLayouts();
+  if (layouts)
+    return (
+      <ThemedPage
+        layout={[
+          {
+            kind: "site",
+            type: "section",
+            props: { tag: "main" },
+            children: [{ kind: "site", type: "post-content", props: {}, children: [] }],
+          },
+        ]}
+        parts={layouts.parts}
+        before={<BuilderFrameReady />}
+        page={{ title: found.section.name, picture: null, content, meta: null, isFront: false }}
+      />
+    );
+  return (
+    <PublicFrame header={[]} footer={[]}>
+      <BuilderFrameReady />
+      <main>{content}</main>
+    </PublicFrame>
+  );
+}
 
 export default async function BuilderFramePage({ searchParams }: Props) {
   await connection();
-  const { entry: id, layout: layoutKey, with: asked } = await searchParams;
+  const { entry: id, layout: layoutKey, with: asked, section } = await searchParams;
+  // A synced section (Site parts, step 345): drawn as a page's content; the builder writes its blocks into the slot.
+  if (typeof section === "string" && section) return <SectionFrame id={section} />;
   // A part or page layout of the theme (Site parts, step 337).
   if (typeof layoutKey === "string" && layoutKey)
     return (

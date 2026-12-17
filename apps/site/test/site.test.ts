@@ -10233,20 +10233,20 @@ describe.skipIf(!findBrowser())(
           }
         ).entries,
       ).toMatchObject([{ title: "Visit us", type: "page" }]);
-      await page.goto(site.base + "/admin/settings/site-editor");
+      await page.goto(site.base + "/admin/site-parts");
       await page
-        .getByRole("navigation", { name: "Layouts" })
+        .getByRole("navigation", { name: "Site parts" })
         .getByRole("button", { name: /^Opening hours/ })
         .click();
-      const box = page.getByRole("region", { name: "This saved section" });
-      await box.getByText(/used in 1 page or post/).waitFor();
-      await box.getByRole("heading", { name: "Pages and posts that use it" }).waitFor();
+      const box = page.getByRole("region", { name: "Where it shows" });
+      await box.getByText(/^On 1 page\./).waitFor();
       expect(await box.getByRole("link", { name: "Visit us" }).getAttribute("href")).toBe(
         `/admin/pages/${pageId}`,
       );
-      await box.getByRole("button", { name: "Delete this section" }).click();
-      await box.getByText("Page: Visit us").waitFor();
-      await box.getByRole("button", { name: "Keep it", exact: true }).click();
+      await box.getByRole("button", { name: "Delete" }).click();
+      const deleting = page.getByRole("dialog", { name: 'Delete "Opening hours"?' });
+      await deleting.getByText(/^1 page uses it\./).waitFor();
+      await deleting.getByRole("button", { name: "Keep it" }).click();
 
       // Delete the section: the page shows the same, and a new save still works (the link became a copy).
       expect((await call(page, "DELETE", `/api/admin/sections/${sectionId}`)).status).toBe(200);
@@ -10963,7 +10963,7 @@ describe.skipIf(!findBrowser())(
       await blocks.getByRole("button", { name: "Synced section: Opening hours band" }).waitFor();
       await expect
         .poll(() => page.getByRole("link", { name: "Edit everywhere" }).getAttribute("href"))
-        .toMatch(/\/admin\/settings\/site-editor\?layout=sections%2F[0-9A-Z]{26}$/);
+        .toMatch(/\/admin\/site-parts\?key=sections%2F[0-9A-Z]{26}$/);
       await saveEditor(page);
       await expect
         .poll(async () => (await fetch(site.base + `/${first.slug}`)).text())
@@ -11740,6 +11740,16 @@ describe.skipIf(!findBrowser())(
         await dialog.waitFor({ state: "visible" });
         await visitor.mouse.click(5, 5);
         await dialog.waitFor({ state: "hidden" });
+
+        // Deleted from its card in Site parts (step 345): the site has no popup any more.
+        await page.goto(site.base + `/admin/site-parts?key=${encodeURIComponent(key)}`);
+        await page.getByRole("button", { name: "Delete this popup" }).click();
+        const removing = page.getByRole("dialog", { name: /^Delete "/ });
+        await removing.getByRole("button", { name: "Delete" }).click();
+        await page.getByText(/" is deleted\.$/).waitFor();
+        await expect
+          .poll(async () => (await fetch(site.base + "/")).text())
+          .not.toContain('data-open="click"');
       } finally {
         await visitor.context().close();
         await page.goto(site.base + "/admin/themes");
@@ -12929,6 +12939,56 @@ describe.skipIf(!findBrowser())(
         );
         expect(shown).toContain('name="message"');
         expect(shown).not.toContain("data-oks-plugin-block");
+        // The page builder draws the form on its canvas as visitors see it (step 345), and names it by its plugin.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const built = await call(page, "POST", "/api/admin/entries", {
+          type: "page",
+          title: "Order",
+        });
+        const builtId = String(built.json!["id"]);
+        expect(
+          (
+            await call(page, "PUT", `/api/admin/entries/${builtId}`, {
+              title: "Order",
+              slugPart: String(built.json!["slug"]),
+              status: "draft",
+              blocks: [
+                b("section", {}, [
+                  {
+                    id: "fm2",
+                    type: "forms-form",
+                    props: { title: "Order", fields: "Name*; Message*:long" },
+                    content: null,
+                    children: [],
+                  },
+                ]),
+              ],
+              revision: built.json!["revision"],
+            })
+          ).status,
+        ).toBe(200);
+        await page.goto(site.base + `/admin/pages/${builtId}`);
+        const canvas = page.frameLocator('iframe[title="Page preview"]');
+        await canvas.locator('form.oks-form input[name="name"]').waitFor();
+        expect(await canvas.getByText("Form (forms)").count()).toBe(0);
+        // An unknown or refused block is not drawn; a person who is not signed in gets nothing.
+        expect(
+          (
+            await call(page, "POST", "/api/admin/plugin-block", {
+              type: "nope-block",
+              props: {},
+            })
+          ).json,
+        ).toEqual({ html: null });
+        expect(
+          (
+            await fetch(site.base + "/api/admin/plugin-block", {
+              method: "POST",
+              headers: { "content-type": "application/json", origin: site.base },
+              body: JSON.stringify({ type: "forms-form", props: {} }),
+            })
+          ).status,
+        ).toBe(401);
         // The form's rules come with the page's own style sheet.
         let css = "";
         for (const m of shown.matchAll(/<link rel="stylesheet" href="([^"]+)"/g))
@@ -15714,7 +15774,6 @@ describe.skipIf(!findBrowser())(
         "/admin/themes",
         `/admin/themes/${themeId}/preview`,
         "/admin/settings/look",
-        "/admin/settings/site-editor",
       ]) {
         await page.goto(site.base + path);
         await page.getByRole("heading", { level: 1 }).waitFor();
@@ -16032,7 +16091,7 @@ describe.skipIf(!findBrowser())(
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
 
-    test("the site editor: select on the live preview, change, publish, undo, add, history, and a theme update with compare and keep mine", async () => {
+    test("Site parts after a theme update: the part's card offers Keep mine or Use the new one; the old Site editor address opens Site parts (step 345)", async () => {
       const page = await signedIn(owner);
       const themes = (await call(page, "GET", "/api/admin/themes")).json as {
         themes: { id: string; key: string }[];
@@ -16040,81 +16099,9 @@ describe.skipIf(!findBrowser())(
       const willow = themes.themes.find((t) => t.key === "willow")!;
       await call(page, "POST", `/api/admin/themes/${willow.id}`, { action: "use" });
       const post = async () => (await fetch(site.base + "/blog/hello-world")).text();
+      // The owner's footer (published in the test before) is on the site.
       expect(await post()).toContain("Open every day but Monday");
 
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(site.base + "/admin/settings/site-editor");
-      await page.getByRole("heading", { name: "Site editor", level: 1 }).waitFor();
-      const layouts = page.getByRole("navigation", { name: "Layouts" });
-      for (const name of [
-        "Home",
-        "Default (used when no other layout fits)",
-        "Category and tag pages",
-        "Header",
-        "Footer",
-      ])
-        await layouts
-          .getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) })
-          .waitFor();
-
-      // Open the footer: the banner gives the real reach; the preview shows the published footer.
-      await layouts.getByRole("button", { name: /^Footer/ }).click();
-      await page
-        .getByText(/The Footer shows on every page that uses it: this changes .*posts?/)
-        .waitFor();
-      const preview = page.frameLocator('iframe[title="Preview of your site with your changes"]');
-      await preview.getByText("Open every day but Monday").waitFor();
-      expect(await axeViolations(page)).toEqual([]);
-
-      // A click on the preview selects the block; delete it: a draft, not public until Publish.
-      await preview.getByText("Open every day but Monday").click();
-      const tools = page.getByRole("complementary", { name: "Tools" });
-      await tools
-        .getByRole("heading", { name: "Selected: Text: Open every day but Monday" })
-        .waitFor();
-      await tools.getByRole("button", { name: "Delete" }).click();
-      await page.getByText("Draft kept").waitFor();
-      expect(await post()).toContain("Open every day but Monday");
-      await expect
-        .poll(async () => await preview.getByText("Open every day but Monday").count())
-        .toBe(0);
-      await page.getByRole("button", { name: "Publish changes (1)" }).click();
-      await page.getByText("Published 1 layout. Your site shows the changes now.").waitFor();
-      expect(await post()).not.toContain("Open every day but Monday");
-
-      // Undo brings it back (as a draft); publishing shows it again.
-      await page.getByRole("button", { name: "Undo" }).click();
-      await page.getByText("Draft kept").waitFor();
-      await page.getByRole("button", { name: "Publish changes (1)" }).click();
-      await page.getByText("Published 1 layout. Your site shows the changes now.").waitFor();
-      expect(await post()).toContain("Open every day but Monday");
-
-      // Add a search box at the end of the footer, then throw the draft away.
-      await tools
-        .getByLabel(/Add (after the selected block|at the end)/)
-        .selectOption("search-form");
-      await tools.getByRole("button", { name: "Add", exact: true }).click();
-      await tools.getByRole("heading", { name: "Selected: Search box" }).waitFor();
-      await page.getByText("Draft kept").waitFor();
-      await preview.getByRole("searchbox", { name: "Search this site" }).last().waitFor();
-      await tools.getByRole("button", { name: "Throw away the draft" }).click();
-      await page.getByText("The draft is thrown away.").waitFor();
-
-      // The text editor opens for a text block.
-      await preview.getByText("Open every day but Monday").click();
-      await tools.getByRole("button", { name: "Edit the text" }).click();
-      await page.getByRole("dialog", { name: "Edit the text" }).waitFor();
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog", { name: "Edit the text" }).waitFor({ state: "hidden" });
-
-      // History: every published version (this footer was published in the test before too); restoring one makes a draft.
-      await tools.getByText(/^History \(4\)$/).click();
-      await tools.getByRole("button", { name: "Restore" }).last().click();
-      await page.getByText("Restored as a draft. Publish to show it on the site.").waitFor();
-      await tools.getByRole("button", { name: "Throw away the draft" }).click();
-      await page.getByText("The draft is thrown away.").waitFor();
-
-      // A theme update that changes the footer: the editor says so; compare, then keep mine.
       const block = (
         type: string,
         props: Record<string, unknown> = {},
@@ -16128,64 +16115,79 @@ describe.skipIf(!findBrowser())(
         children,
       });
       const layoutJson = (...blocks: unknown[]) => JSON.stringify({ blocks });
-      const update = tgz({
-        "theme.json": JSON.stringify({ key: "willow", name: "Willow", version: "1.1.0" }),
-        "parts/header.json": layoutJson(block("site-title")),
-        "parts/footer.json": layoutJson(
-          block("paragraph", {}, [], [{ type: "text", text: "Willow 1.1 footer" }]),
-        ),
-        "templates/index.json": layoutJson(
-          block("part", { name: "header" }),
-          block("section", { tag: "main" }, [block("post-title"), block("post-content")]),
-          block("part", { name: "footer" }),
-        ),
-      });
-      await page.goto(site.base + "/admin/themes");
-      await openInstall(page);
-      await page
-        .getByLabel("Theme file (.tgz)")
-        .setInputFiles({ name: "willow-1.1.0.tgz", mimeType: "application/gzip", buffer: update });
-      await page.getByRole("button", { name: "Upload and check" }).click();
-      await page.getByText("Willow is now version 1.1.0. Your site uses it now.").waitFor();
-      // The owner's footer is still on the site.
+      const update = async (version: string, footer: string) => {
+        const file = tgz({
+          "theme.json": JSON.stringify({ key: "willow", name: "Willow", version }),
+          "parts/header.json": layoutJson(block("site-title")),
+          "parts/footer.json": layoutJson(
+            block("paragraph", {}, [], [{ type: "text", text: footer }]),
+          ),
+          "templates/index.json": layoutJson(
+            block("part", { name: "header" }),
+            block("section", { tag: "main" }, [block("post-title"), block("post-content")]),
+            block("part", { name: "footer" }),
+          ),
+        });
+        await page.goto(site.base + "/admin/themes");
+        await openInstall(page);
+        await page.getByLabel("Theme file (.tgz)").setInputFiles({
+          name: `willow-${version}.tgz`,
+          mimeType: "application/gzip",
+          buffer: file,
+        });
+        await page.getByRole("button", { name: "Upload and check" }).click();
+        await page.getByText(`Willow is now version ${version}. Your site uses it now.`).waitFor();
+      };
+
+      // An update that changes the footer: the owner's footer stays on the site; Site parts says so; Keep mine.
+      await update("1.1.0", "Willow 1.1 footer");
       expect(await post()).toContain("Open every day but Monday");
-
-      await page.goto(site.base + "/admin/settings/site-editor");
-      await layouts.getByRole("button", { name: /^Footer\s*The theme changed this/ }).click();
-      await page.getByText("The theme changed this layout since you edited it").waitFor();
-      await page.getByRole("button", { name: "Compare" }).click();
-      await page
-        .frameLocator('iframe[title="The theme\'s new layout"]')
-        .getByText("Willow 1.1 footer")
-        .waitFor();
-      await page
-        .frameLocator('iframe[title="Your layout"]')
-        .getByText("Open every day but Monday")
-        .waitFor();
-      await page.getByRole("button", { name: "Keep mine" }).click();
-      await page.getByText("Your layout is kept.").waitFor();
-      await layouts.getByRole("button", { name: /^Footer\s*Your changes/ }).waitFor();
-
-      // On a phone, the editor says it needs a wider screen.
-      await page.setViewportSize({ width: 390, height: 800 });
-      await page.getByText("The site editor needs a wider screen").waitFor();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // The old Site editor's address opens Site parts at the same part.
+      await page.goto(site.base + "/admin/settings/site-editor?layout=parts%2Ffooter");
+      await page.waitForURL((url) => url.pathname === "/admin/site-parts");
+      expect(new URL(page.url()).searchParams.get("key")).toBe("parts/footer");
+      const card = page.getByRole("region", { name: "Where it shows" });
+      await card.getByText("Willow has a new version of this part.").waitFor();
       expect(await axeViolations(page)).toEqual([]);
-      await page.setViewportSize({ width: 1280, height: 900 });
+      await card.getByRole("button", { name: "Keep mine" }).click();
+      await page.getByText("Your version is kept.").waitFor();
+      expect(await card.getByText("Willow has a new version of this part.").count()).toBe(0);
+      expect(await post()).toContain("Open every day but Monday");
+      await page.reload();
+      await card.waitFor();
+      expect(await card.getByText("Willow has a new version of this part.").count()).toBe(0);
 
-      // An editor is sent away; the preview is not found for them.
+      // A second update: Use the new one. The site shows the theme's footer; the owner's stays in History.
+      await update("1.2.0", "Willow 1.2 footer");
+      await page.goto(site.base + "/admin/site-parts?key=parts%2Ffooter");
+      await card.getByText("Willow has a new version of this part.").waitFor();
+      await card.getByRole("button", { name: "Use the new one" }).click();
+      await page.getByText("The theme's new version is used now. Yours is in History.").waitFor();
+      await page
+        .frameLocator('iframe[title="Page preview"]')
+        .getByText("Willow 1.2 footer")
+        .waitFor();
+      const shown = await post();
+      expect(shown).toContain("Willow 1.2 footer");
+      expect(shown).not.toContain("Open every day but Monday");
+      const kept = (
+        await call(page, "GET", `/api/admin/themes/${willow.id}/layout?key=parts%2Ffooter`)
+      ).json as { versions?: unknown[] };
+      expect((kept.versions ?? []).length).toBeGreaterThan(0);
+
+      // An editor is sent away from Site parts, and its canvas sends nothing of the layout.
       const editor = await signedIn(cara);
+      await editor.goto(site.base + "/admin/site-parts");
+      await editor.waitForURL((url) => url.pathname === "/admin");
       await editor.goto(site.base + "/admin/settings/site-editor");
       await editor.waitForURL((url) => url.pathname === "/admin");
-      // Admin pages stream, so the refusal comes with status 200; what matters is that nothing of the layout is sent.
-      await editor.goto(site.base + `/admin/site-editor/preview?theme=${willow.id}`);
-      const refused = await editor.content();
-      expect(refused).not.toContain("data-oks-block");
-      expect(refused).not.toContain("Open every day but Monday");
+      await editor.goto(site.base + "/admin/builder/frame?layout=parts%2Ffooter");
+      expect(await editor.content()).not.toContain("Willow 1.2 footer");
 
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
-
-    test("the site editor: the section library (groups, pictures, a copy) and hiding a block on phone, tablet or desktop", async () => {
+    test("a section hidden on phone in a layout: visitors on a phone do not see it, on a tablet and a desktop they do", async () => {
       const page = await signedIn(owner);
       const block = (
         type: string,
@@ -16236,77 +16238,30 @@ describe.skipIf(!findBrowser())(
       await page.getByRole("button", { name: "Yes, switch to Birch" }).click();
       await page.getByText("Your site uses Birch now.").waitFor();
 
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(site.base + "/admin/settings/site-editor");
-      const tools = page.getByRole("complementary", { name: "Tools" });
-      await page.getByText(/You are changing the Default .* layout/).waitFor();
-
-      // The library: groups, a picture of each section drawn with the site's look, nothing in a picture to tab to.
-      await tools.getByRole("button", { name: "Add a ready-made section" }).click();
-      const library = page.getByRole("dialog", { name: "Ready-made sections" });
-      await library.waitFor();
-      const cards = library.getByRole("list", { name: "Sections" }).getByRole("listitem");
-      await expect.poll(() => cards.count()).toBe(2);
-      // In library order: Hero before Contact.
-      expect(await cards.getByRole("heading").allTextContents()).toEqual([
-        "Big welcome",
-        "Visit us",
-      ]);
-      const picture = page.frameLocator('iframe[title="Picture of Big welcome"]');
-      await picture.getByText("Welcome to Birch").waitFor();
-      // Both pictures are drawn before the window is checked.
-      await page
-        .frameLocator('iframe[title="Picture of Visit us"]')
-        .getByText("Find us at the market")
-        .waitFor();
-      expect(await picture.locator("[inert]").count()).toBe(1);
-      expect(await axeViolations(page)).toEqual([]);
-      await library.getByLabel("Contact (1)").check();
-      await expect.poll(() => cards.count()).toBe(1);
-      await library.getByLabel("All (2)").check();
-      await expect.poll(() => cards.count()).toBe(2);
-
-      // Adding makes an editable copy at the end, selected, kept as a draft.
-      await library.getByRole("button", { name: "Add Big welcome" }).click();
-      await library.waitFor({ state: "hidden" });
-      await tools.getByRole("heading", { name: 'Selected: Group "welcome"' }).waitFor();
-      await page.getByText("Draft kept").waitFor();
-      const preview = page.frameLocator('iframe[title="Preview of your site with your changes"]');
-      await preview.getByText("Welcome to Birch").waitFor();
-
-      // Hide it on phones: the outline says so, and the phone-size preview shows it faded (still there to select).
-      const selected = tools.getByRole("group", { name: "Show this block on" });
-      await selected.getByLabel("Phone").uncheck();
-      await page
-        .getByRole("region", { name: /^Outline of/ })
-        .getByRole("button", { name: 'Group "welcome" (hidden on phone)' })
-        .waitFor();
-      await page.getByText("Draft kept").waitFor();
-      await page.getByRole("radio", { name: "Phone (390 px)" }).check();
-      await expect
-        .poll(() =>
-          preview
-            .locator(".oks-editor-hidden-phone")
-            .evaluate((el) => getComputedStyle(el).opacity),
-        )
-        .toBe("0.35");
+      // The welcome section at the end of the Default layout, hidden on phones (the page builder's Hide on phone).
+      const birchId = (
+        (await call(page, "GET", "/api/admin/themes")).json as {
+          themes: { id: string; key: string }[];
+        }
+      ).themes.find((th) => th.key === "birch")!.id;
+      const got = (
+        await call(page, "GET", `/api/admin/themes/${birchId}/layout?key=templates%2Findex`)
+      ).json as { layout: { theme: unknown[] } };
+      const put = await call(page, "PUT", `/api/admin/themes/${birchId}/layout`, {
+        key: "templates/index",
+        blocks: [
+          ...got.layout.theme,
+          block("section", { tag: "section", name: "welcome", hide: ["phone"] }, [
+            block("heading", { level: 2 }, [], words("Welcome to Birch")),
+            block("paragraph", {}, [], words("Plants for every window")),
+          ]),
+        ],
+      });
+      expect(put.status).toBe(200);
       expect(
-        await page
-          .locator('iframe[title="Preview of your site with your changes"]')
-          .evaluate((el) => (el as HTMLIFrameElement).contentWindow!.innerWidth),
-      ).toBe(390);
-      await page.getByRole("radio", { name: "Desktop (1280 px)" }).check();
-      await expect
-        .poll(() =>
-          preview
-            .locator(".oks-editor-hidden-phone")
-            .evaluate((el) => getComputedStyle(el).opacity),
-        )
-        .toBe("1");
-
-      // Publish: visitors on a phone do not see it; on a tablet and a desktop they do.
-      await page.getByRole("button", { name: "Publish changes (1)" }).click();
-      await page.getByText("Published 1 layout. Your site shows the changes now.").waitFor();
+        (await call(page, "POST", `/api/admin/themes/${birchId}/layouts`, { action: "publish" }))
+          .status,
+      ).toBe(200);
       const home = await (await fetch(site.base + "/")).text();
       expect(home).toContain("Welcome to Birch");
       expect(home).toContain('class="oks-hide oks-hide-phone"');
@@ -16380,7 +16335,7 @@ describe.skipIf(!findBrowser())(
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
 
-    test("saved sections: save one, place it linked in two places, change it once for both, detach one, and delete it with copies (TH-75 to TH-78)", async () => {
+    test("saved sections: one linked in two places changes once for both from Site parts, is renamed, and is deleted with copies (TH-75 to TH-78, step 345)", async () => {
       const page = await signedIn(owner);
       const themes = (await call(page, "GET", "/api/admin/themes")).json as {
         themes: { id: string; key: string }[];
@@ -16393,153 +16348,115 @@ describe.skipIf(!findBrowser())(
         html.replace(/<script[\s\S]*?<\/script>/g, "").split(text).length - 1;
       expect(times(await home(), "Welcome to Birch")).toBe(1);
 
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(site.base + "/admin/settings/site-editor");
-      const tools = page.getByRole("complementary", { name: "Tools" });
-      const outline = page.getByRole("region", { name: /^Outline of/ });
-      const publish = async (text: string) => {
-        await page.getByRole("button", { name: /^Publish changes \(\d+\)$/ }).click();
-        await page.getByText(text).waitFor();
+      // Save the welcome group as a synced section and link it in two places of the Default layout.
+      type Node = { id: string; type: string; props: Record<string, unknown>; children: Node[] };
+      const layoutUrl = `/api/admin/themes/${birch.id}/layout`;
+      const got = (await call(page, "GET", `${layoutUrl}?key=templates%2Findex`)).json as {
+        layout: { published: Node[] | null; theme: Node[] };
       };
-
-      // Save the welcome group as a section and link this place to it.
-      await outline.getByRole("button", { name: 'Group "welcome" (hidden on phone)' }).click();
-      await tools.getByRole("button", { name: "Save as a section" }).click();
-      await tools.getByLabel("Name").fill("Welcome box");
-      await tools.getByLabel("Group").selectOption("hero");
-      await tools.getByLabel("Link this place to the saved section").check();
-      await tools.getByRole("button", { name: "Save the section" }).click();
-      await page
-        .getByText(
-          'Saved as "Welcome box". It is in the library under My sections, and this place is linked to it.',
-        )
-        .waitFor();
-      await tools.getByRole("heading", { name: "Selected: Linked section: Welcome box" }).waitFor();
-      await tools.getByText(/^Linked section · /).waitFor();
-      await page.getByText("Draft kept").waitFor();
-      await publish("Published 1 layout. Your site shows the changes now.");
+      const blocks = got.layout.published ?? got.layout.theme;
+      const welcome = blocks.find((n) => n.props["name"] === "welcome")!;
+      const made = await call(page, "POST", "/api/admin/sections", {
+        name: "Welcome box",
+        group: "hero",
+        synced: true,
+        blocks: [welcome],
+      });
+      expect(made.status).toBe(201);
+      const sectionId = (made.json as { section: { id: string } }).section.id;
+      const linked = (n: number) => ({
+        id: `linked-${n}`,
+        type: "linked-section",
+        props: { id: sectionId },
+        content: null,
+        children: [],
+      });
+      expect(
+        (
+          await call(page, "PUT", layoutUrl, {
+            key: "templates/index",
+            blocks: [...blocks.map((n) => (n === welcome ? linked(1) : n)), linked(2)],
+          })
+        ).status,
+      ).toBe(200);
+      await call(page, "POST", `/api/admin/themes/${birch.id}/layouts`, { action: "publish" });
       let html = await home();
-      expect(times(html, "Welcome to Birch")).toBe(1);
+      expect(times(html, "Welcome to Birch")).toBe(2);
+      expect(times(html, "Plants for every window")).toBe(2);
       // The same HTML as a copy: the hiding of the group still applies.
       expect(html).toContain('class="oks-hide oks-hide-phone"');
 
-      // My sections in the library: place it a second time, linked.
-      await page
-        .getByRole("navigation", { name: "Layouts" })
-        .getByRole("button", { name: /^Welcome box/ })
-        .waitFor();
-      await tools.getByRole("button", { name: "Add a ready-made section" }).click();
-      const library = page.getByRole("dialog", { name: "Ready-made sections" });
-      await library.getByLabel("My sections (1)").check();
-      await page
-        .frameLocator('iframe[title="Picture of Welcome box"]')
-        .getByText("Welcome to Birch")
-        .waitFor();
-      await library.getByText("Copy: change it here only").waitFor();
-      await library.getByText("Linked: the same everywhere").waitFor();
+      // Site parts lists it under Saved sections; it opens in the builder with its card.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(site.base + "/admin/site-parts");
+      const side = page.getByRole("navigation", { name: "Site parts" });
+      await side.getByRole("heading", { name: "Saved sections" }).waitFor();
+      await side.getByRole("button", { name: /^Welcome box/ }).click();
+      await page.waitForURL((url) => url.searchParams.get("key") === `sections/${sectionId}`);
+      // The section itself, in the slot the builder fills (the layout around it may show it too).
+      const canvas = page
+        .frameLocator('iframe[title="Page preview"]')
+        .locator("[data-oks-builder-content]");
+      await canvas.getByText("Plants for every window").first().waitFor();
+      const card = page.getByRole("region", { name: "Where it shows" });
+      await card.getByText(/Publish shows your changes/).waitFor();
       expect(await axeViolations(page)).toEqual([]);
-      await library.getByRole("button", { name: "Linked Welcome box" }).click();
-      await page
-        .getByText(
-          'Placed "Welcome box" as a linked section: it is the same everywhere it is linked.',
-        )
-        .waitFor();
-      await page.getByText("Draft kept").waitFor();
-      await publish("Published 1 layout. Your site shows the changes now.");
-      html = await home();
-      expect(times(html, "Welcome to Birch")).toBe(2);
-      expect(times(html, "Plants for every window")).toBe(2);
 
-      // Change it once: open it, delete its text; a draft until Publish, then both places change.
-      await outline.getByRole("button", { name: "Linked section: Welcome box" }).first().click();
-      await tools.getByRole("button", { name: "Edit the linked section" }).click();
-      await page
-        .getByText(/Changes here show on every page where "Welcome box" is linked: this changes /)
-        .waitFor();
-      const preview = page.frameLocator('iframe[title="Preview of your site with your changes"]');
-      // A click that lands before the preview has finished loading is ignored, so click again until the text is selected.
-      await expect
-        .poll(
-          async () => {
-            await preview
-              .getByText("Plants for every window")
-              .click({ timeout: 5_000 })
-              .catch(() => undefined);
-            return tools
-              .getByRole("heading", { name: "Selected: Text: Plants for every window" })
-              .isVisible();
-          },
-          { timeout: 30_000, interval: 500 },
-        )
-        .toBe(true);
-      await tools.getByRole("button", { name: "Delete", exact: true }).click();
-      await page.getByText("Draft kept").waitFor();
+      // Change it once (its draft without the paragraph): not public until Publish, then both places change.
+      const sectionUrl = `/api/admin/sections/${sectionId}`;
+      const draft = [
+        { ...welcome, children: welcome.children.filter((c) => c.type !== "paragraph") },
+      ];
+      expect((await call(page, "PUT", sectionUrl, { blocks: draft })).status).toBe(200);
       expect(times(await home(), "Plants for every window")).toBe(2);
-      expect(await axeViolations(page)).toEqual([]);
-      await publish("Published 1 saved section. Your site shows the changes now.");
+      await page.reload();
+      await canvas.getByText("Welcome to Birch").first().waitFor();
+      expect(await canvas.getByText("Plants for every window").count()).toBe(0);
+      await page.getByRole("button", { name: /^Publish/ }).click();
+      await expect.poll(async () => times(await home(), "Plants for every window")).toBe(0);
       html = await home();
-      expect(times(html, "Plants for every window")).toBe(0);
       expect(times(html, "Welcome to Birch")).toBe(2);
 
       // Only design managers: the server refuses an editor, not only the screen (TH-77).
       const list = (await call(page, "GET", "/api/admin/sections")).json as {
         sections: { id: string; name: string; places: number }[];
       };
-      const welcome = list.sections.find((x) => x.name === "Welcome box")!;
-      expect(welcome.places).toBe(1);
+      expect(list.sections.find((x) => x.id === sectionId)!.places).toBe(1);
       const editor = await signedIn(cara);
       expect((await call(editor, "GET", "/api/admin/sections")).status).toBe(403);
-      expect(
-        (await call(editor, "PUT", `/api/admin/sections/${welcome.id}`, { blocks: [] })).status,
-      ).toBe(403);
-      expect((await call(editor, "DELETE", `/api/admin/sections/${welcome.id}`)).status).toBe(403);
+      expect((await call(editor, "PUT", sectionUrl, { blocks: [] })).status).toBe(403);
+      expect((await call(editor, "DELETE", sectionUrl)).status).toBe(403);
 
-      // Detach the second place: it becomes a copy there; the first stays linked (TH-76).
-      await page
-        .getByRole("navigation", { name: "Layouts" })
-        .getByRole("button", { name: /^Default/ })
-        .click();
-      await outline.getByRole("button", { name: "Linked section: Welcome box" }).last().click();
-      await tools.getByRole("button", { name: "Detach" }).click();
-      await page
-        .getByText("Detached: this place has its own copy now. Other places stay linked.")
-        .waitFor();
-      await page.getByText("Draft kept").waitFor();
-      await expect
-        .poll(() => outline.getByRole("button", { name: "Linked section: Welcome box" }).count())
-        .toBe(1);
-      await publish("Published 1 layout. Your site shows the changes now.");
-      expect(times(await home(), "Welcome to Birch")).toBe(2);
+      // Rename it in its card.
+      await card.getByRole("button", { name: "Rename" }).click();
+      const renaming = page.getByRole("dialog", { name: "Rename the section" });
+      await renaming.getByLabel("Name").fill("Big welcome");
+      await renaming.getByRole("button", { name: "Save the name" }).click();
+      await page.getByText("The name is saved.").waitFor();
+      await side.getByRole("button", { name: /^Big welcome/ }).waitFor();
 
-      // Delete it: the places are listed, each gets a copy first, and the page is the same before and after (TH-78).
+      // Delete it: each place gets a copy first, and the page is the same before and after (TH-78).
       const body = (h: string) => h.replace(/<script[\s\S]*?<\/script>/g, "");
       const before = body(await home());
+      await card.getByRole("button", { name: "Delete" }).click();
+      const deleting = page.getByRole("dialog", { name: 'Delete "Big welcome"?' });
+      await deleting.getByRole("button", { name: "Delete" }).click();
       await page
-        .getByRole("navigation", { name: "Layouts" })
-        .getByRole("button", { name: /^Welcome box/ })
-        .click();
-      const box = page.getByRole("region", { name: "This saved section" });
-      await box.getByRole("button", { name: "Delete this section" }).click();
-      await box.getByText("Default (used when no other layout fits)").waitFor();
-      await box
-        .getByRole("button", { name: "Keep it on these pages as copies, then delete" })
-        .click();
-      await page
-        .getByText('"Welcome box" is deleted. Every place that linked it has a copy now.')
+        .getByText('"Big welcome" is deleted. Every page that used it keeps a copy.')
         .waitFor();
+      expect(await side.getByRole("button", { name: /^Big welcome/ }).count()).toBe(0);
       expect(body(await home())).toBe(before);
       expect(
         ((await call(page, "GET", "/api/admin/sections")).json as { sections: unknown[] }).sections,
       ).toEqual([]);
       const audit = await db.run(
-        "select action from audit_log where action = 'saved_section.delete' and detail like '%Welcome box%'",
+        "select action from audit_log where action = 'saved_section.delete' and detail like '%Big welcome%'",
       );
       expect(audit).toHaveLength(1);
 
       await call(page, "POST", "/api/admin/themes/default", { action: "use" });
     });
-
-    test("layouts the owner makes: a landing page made from a copy, chosen by a page, and deleted with the page moved back (TH-72)", async () => {
+    test("layouts the owner makes: a landing page made in Site parts, chosen by a page, and deleted with the page moved back (TH-72)", async () => {
       const page = await signedIn(owner);
       const themes = (await call(page, "GET", "/api/admin/themes")).json as {
         themes: { id: string; key: string }[];
@@ -16549,32 +16466,39 @@ describe.skipIf(!findBrowser())(
       const visible = async (path: string) =>
         (await (await fetch(site.base + path)).text()).replace(/<script[\s\S]*?<\/script>/g, "");
 
+      // Site parts › New: a page layout for pages to choose, a copy of the Default layout.
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(site.base + "/admin/settings/site-editor");
-      const nav = page.getByRole("navigation", { name: "Layouts" });
-      const tools = page.getByRole("complementary", { name: "Tools" });
+      await page.goto(site.base + "/admin/site-parts");
+      const side = page.getByRole("navigation", { name: "Site parts" });
+      await side.getByRole("button", { name: "New" }).click();
+      const making = page.getByRole("dialog", { name: "New site part" });
+      await making.getByLabel("Name").fill("Landing page");
+      await making.getByLabel("Start from").selectOption("templates/index");
+      await making.getByRole("button", { name: "Make it" }).click();
+      await side.getByRole("button", { name: /^Landing page/ }).waitFor();
+      const key = new URL(page.url()).searchParams.get("key")!;
+      expect(key).toMatch(/^templates\/custom-/);
 
-      // New layout: for pages to choose, a copy of the Default layout.
-      await nav.getByRole("button", { name: "New layout" }).click();
-      await nav.getByLabel("What is it for?").selectOption("pages");
-      await nav.getByLabel("Name").fill("Landing page");
-      await nav.getByLabel("Start from").selectOption("templates/index");
-      await nav.getByRole("button", { name: "Make the layout" }).click();
-      await page
-        .getByText('"Landing page" is made. Pages can choose it in their settings, under Layout.')
-        .waitFor();
-      await nav.getByRole("button", { name: /^Landing page\s*Made by you/ }).waitFor();
-      await page
-        .getByText("You are changing the Landing page layout. No published page uses it yet.")
-        .waitFor();
-      expect(await axeViolations(page)).toEqual([]);
-
-      // Change it: a heading at the end; publish.
-      await tools.getByLabel(/Add (after the selected block|at the end)/).selectOption("heading");
-      await tools.getByRole("button", { name: "Add", exact: true }).click();
-      await page.getByText("Draft kept").waitFor();
-      await page.getByRole("button", { name: "Publish changes (1)" }).click();
-      await page.getByText("Published 1 layout. Your site shows the changes now.").waitFor();
+      // Change it (a heading at the end) and publish.
+      const layoutUrl = `/api/admin/themes/${birch.id}/layout`;
+      const got = (await call(page, "GET", `${layoutUrl}?key=${encodeURIComponent(key)}`)).json as {
+        layout: { draft: unknown[] | null; published: unknown[] | null; theme: unknown[] | null };
+      };
+      const start = got.layout.draft ?? got.layout.published ?? got.layout.theme ?? [];
+      await call(page, "PUT", layoutUrl, {
+        key,
+        blocks: [
+          ...start,
+          {
+            id: "heading-new",
+            type: "heading",
+            props: { level: 2 },
+            content: [{ type: "text", text: "New heading" }],
+            children: [],
+          },
+        ],
+      });
+      await call(page, "POST", `/api/admin/themes/${birch.id}/layouts`, { action: "publish" });
       expect(await visible("/about")).not.toContain("New heading");
 
       // The About page chooses it in its settings; other pages keep theirs.
@@ -16608,23 +16532,16 @@ describe.skipIf(!findBrowser())(
         ).status,
       ).toBe(403);
 
-      // The banner counts the page; deleting lists it and moves it back to its usual layout.
-      await page.goto(site.base + "/admin/settings/site-editor");
-      await nav.getByRole("button", { name: /^Landing page/ }).click();
-      await page
-        .getByText("You are changing the Landing page layout. This changes 1 page.")
-        .waitFor();
-      await tools.getByRole("button", { name: "Delete this layout" }).click();
-      const removing = tools.getByRole("group", { name: "Delete this layout" });
-      await removing.getByText("About").waitFor();
-      await removing
-        .getByRole("button", { name: "Move these pages to their usual layout, then delete" })
-        .click();
-      await page
-        .getByText('"Landing page" is deleted. Its pages use their usual layout again.')
-        .waitFor();
+      // Deleting it from its card in Site parts says the page goes back to its usual layout.
+      await page.goto(site.base + `/admin/site-parts?key=${encodeURIComponent(key)}`);
+      const card = page.getByRole("region", { name: "Where it shows" });
+      await card.getByRole("button", { name: "Delete this layout" }).click();
+      const removing = page.getByRole("dialog", { name: 'Delete "Landing page"?' });
+      await removing.getByText("1 page uses it. It goes back to their usual layout.").waitFor();
+      await removing.getByRole("button", { name: "Delete" }).click();
+      await page.getByText('"Landing page" is deleted.').waitFor();
       expect(await visible("/about")).not.toContain("New heading");
-      expect(await nav.getByRole("button", { name: /^Landing page/ }).count()).toBe(0);
+      expect(await side.getByRole("button", { name: /^Landing page/ }).count()).toBe(0);
       // With nothing to choose, the page's Layout box is gone.
       await page.goto(site.base + `/admin/pages/${aboutId}`);
       await openSection(page, "Search and sharing");
@@ -21596,18 +21513,10 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       "/admin/users",
       "/admin/tools/plugins",
       "/admin/settings/general",
-      "/admin/settings/site-editor",
     ]) {
       await page.goto(site.base + path);
       await page.locator("h1").waitFor();
       await hydrated(page);
-      if (path === "/admin/settings/site-editor") {
-        // With a theme in use (Aurora on every new site, step 329) the site editor is a full-screen tool with its own
-        // bar, which on a phone says it needs a wider screen.
-        await page.getByText(/needs a wider screen/).waitFor();
-        expect(await sideways(), path).toBeLessThanOrEqual(0);
-        continue;
-      }
       // The header's last part (the account) ends inside the screen.
       const me = await page.locator(".oks-header > :last-child").boundingBox();
       expect(me!.x + me!.width, path).toBeLessThanOrEqual(390);

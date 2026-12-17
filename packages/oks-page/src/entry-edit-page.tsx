@@ -81,7 +81,7 @@ export default async function EntryEditPage({ params }: { params: Promise<{ id: 
       blocks: s.blocks as unknown as LibraryBlocks,
     })),
     canSave: actor.can("themes.manage"),
-    editHref: "/admin/settings/site-editor?layout=sections%2F",
+    editHref: "/admin/site-parts?key=sections%2F",
   };
   const screens = await loadScreenSizes(getRunner(), member.siteId);
   const pluginBlocks = (await pluginBlockTypes(getRunner(), member.siteId)).map(

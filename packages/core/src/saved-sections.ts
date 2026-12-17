@@ -669,6 +669,36 @@ export async function listSectionVersions(
   };
 }
 
+/** One published version of a saved section, with its blocks (History in Site parts, step 345). */
+export async function readSectionVersion(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  sectionId: string,
+  versionId: string,
+): Promise<ThemeActionResult<{ version: SectionVersion & { blocks: Block[] } }>> {
+  if (!actor.can("themes.manage")) return forbidden;
+  const row = (
+    await runner.all(
+      `select v."id", v."content", v."published_at", u."name" from "saved_section_versions" v
+        join "saved_sections" s on s."id" = v."section_id"
+        left join "users" u on u."id" = v."published_by"
+        where v."id" = ? and v."section_id" = ? and s."site_id" = ?`,
+      [versionId, sectionId, siteId],
+    )
+  )[0];
+  if (!row) return { ok: false, code: "not_found", message: "That version does not exist." };
+  return {
+    ok: true,
+    version: {
+      id: String(row["id"]),
+      publishedAt: time(row["published_at"]),
+      publishedBy: row["name"] == null ? "" : String(row["name"]),
+      blocks: blocksOf(row["content"]) ?? [],
+    },
+  };
+}
+
 /** Makes a new draft from a published version of a saved section. */
 export async function restoreSectionVersion(
   runner: SqlRunner,

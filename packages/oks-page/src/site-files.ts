@@ -156,6 +156,7 @@ export const SITE_FILES: Record<string, string> = {
     'export { GET, POST } from "oks-page/api-revisions";\n',
   "app/api/admin/entries/[id]/autosave/route.ts":
     'export { GET, PUT, DELETE } from "oks-page/api-autosave";\n',
+  "app/api/admin/plugin-block/route.ts": 'export { POST } from "oks-page/api-plugin-block";\n',
   "app/api/admin/entries/[id]/editing/route.ts":
     'export { POST, DELETE } from "oks-page/api-editing";\n',
   "app/feed.xml/route.ts": 'export { siteRss as GET } from "oks-page/feeds";\n',

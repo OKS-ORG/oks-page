@@ -77,7 +77,7 @@ describe("the menu headings (approved side menu, 10 December 2026)", () => {
   test("the places without a line of their own mark the line they belong to", () => {
     const covers = (key: string) => everything().find((i) => i.key === key)?.covers;
     expect(covers("posts")).toEqual(["taxonomies"]);
-    expect(covers("themes")).toEqual(["look", "site-editor", "menus"]);
+    expect(covers("themes")).toEqual(["look", "menus"]);
     expect(covers("settings")).toEqual([
       "general",
       "backups",
@@ -149,7 +149,7 @@ describe("the place of each screen in the menu", () => {
       ["/admin/themes/willow/preview", "themes"],
       ["/admin/site-parts", "themes"],
       ["/admin/settings/look", "look"],
-      ["/admin/settings/site-editor", "site-editor"],
+      ["/admin/settings/site-editor", "themes"],
       ["/admin/menus", "menus"],
       ["/admin/tools/plugins", "plugins"],
       ["/admin/tools/plugins/seo/settings", "plugins"],
