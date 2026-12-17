@@ -109,6 +109,15 @@
                   "props": {},
                   "content": null,
                   "children": []
+                },
+                {
+                  "id": "a34215",
+                  "type": "category-list",
+                  "props": {
+                    "title": "Categories"
+                  },
+                  "content": null,
+                  "children": []
                 }
               ]
             }

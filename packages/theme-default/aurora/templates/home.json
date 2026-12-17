@@ -81,6 +81,16 @@
                   "children": []
                 },
                 {
+                  "id": "a34213",
+                  "type": "category-list",
+                  "props": {
+                    "title": "Categories",
+                    "allPosts": true
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
                   "id": "a0063",
                   "type": "heading",
                   "props": {
@@ -101,6 +111,15 @@
                   "props": {
                     "count": 4,
                     "pictures": true
+                  },
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a34214",
+                  "type": "tag-list",
+                  "props": {
+                    "title": "Tags"
                   },
                   "content": null,
                   "children": []

@@ -2,7 +2,7 @@
   "title": "Footer",
   "blocks": [
     {
-      "id": "a0013",
+      "id": "a34212",
       "type": "section",
       "props": {
         "name": "foot",
@@ -11,38 +11,97 @@
       "content": null,
       "children": [
         {
-          "id": "a0010",
+          "id": "a34207",
           "type": "section",
           "props": {
-            "name": "foot-brand",
+            "name": "foot-grid",
             "tag": "div"
           },
           "content": null,
           "children": [
             {
-              "id": "a0009",
-              "type": "site-title",
-              "props": {},
+              "id": "a34204",
+              "type": "section",
+              "props": {
+                "name": "foot-brand",
+                "tag": "div"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "a34201",
+                  "type": "site-title",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a34202",
+                  "type": "site-tagline",
+                  "props": {},
+                  "content": null,
+                  "children": []
+                },
+                {
+                  "id": "a34203",
+                  "type": "social-links",
+                  "props": {
+                    "label": "Follow us"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a34205",
+              "type": "business-hours",
+              "props": {
+                "title": "Opening hours"
+              },
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a34206",
+              "type": "business-contact",
+              "props": {
+                "title": "Visit us"
+              },
               "content": null,
               "children": []
             }
           ]
         },
         {
-          "id": "a0012",
+          "id": "a34211",
           "type": "section",
           "props": {
-            "name": "foot-menu",
+            "name": "foot-end",
             "tag": "div"
           },
           "content": null,
           "children": [
             {
-              "id": "a0011",
+              "id": "a34208",
+              "type": "copyright",
+              "props": {},
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a34209",
               "type": "menu",
               "props": {
                 "place": "footer"
               },
+              "content": null,
+              "children": []
+            },
+            {
+              "id": "a34210",
+              "type": "site-credit",
+              "props": {},
               "content": null,
               "children": []
             }

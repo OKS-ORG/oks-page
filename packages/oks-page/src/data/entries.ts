@@ -44,6 +44,7 @@ import type {
   PostSummary,
   SiteInfo,
   TermArchive,
+  TermList,
   TypeList,
 } from "./types";
 
@@ -171,6 +172,8 @@ export async function loadSiteInfo(): Promise<SiteInfo> {
     dir: directionOf(language),
     icon: icon ? { url: mediaContext().storage.publicUrl(icon.key), type: icon.mime } : null,
     business: await loadBusinessInfo(getRunner(), siteId),
+    // Read with the rest of the site's details (kept in the cache), never while a page is drawn (step 342).
+    year: new Date().getUTCFullYear(),
   };
 }
 
@@ -554,6 +557,44 @@ async function termWithChildren(kind: "category" | "tag", id: string): Promise<s
 
 const POSTS_OF_TERMS = `from "entries" e join "entry_terms" et on et."entry_id" = e."id"
       where e."site_id" = ? and e."status" = 'published' and e."locale" = '' and e."type_key" = 'post'`;
+
+/**
+ * The categories or tags that hold published posts (step 342), the fullest first, at most 30; with the number of all
+ * published posts and the address of their list, for "All posts".
+ */
+export async function loadTermList(kind: "category" | "tag"): Promise<TermList> {
+  const siteId = await getSiteId();
+  const runner = getRunner();
+  const rows = await runner.all(
+    `select t."name", t."slug", count(distinct e."id") as "n"
+       from "terms" t join "taxonomies" x on x."id" = t."taxonomy_id"
+       join "entry_terms" et on et."term_id" = t."id"
+       join "entries" e on e."id" = et."entry_id"
+      where x."site_id" = ? and x."key" = ? and e."site_id" = ? and e."status" = 'published' and e."locale" = ''
+        and e."type_key" = 'post'
+      group by t."id", t."name", t."slug"
+      order by count(distinct e."id") desc, t."name"
+      limit 30`,
+    [siteId, kind, siteId],
+  );
+  const all = await runner.all(
+    `select count(*) as "n" from "entries"
+      where "site_id" = ? and "status" = 'published' and "locale" = '' and "type_key" = 'post'`,
+    [siteId],
+  );
+  const reading = await loadReading();
+  const postsHref =
+    reading.homeShows === "posts" ? "/" : reading.postsSlug ? `/${reading.postsSlug}` : null;
+  return {
+    terms: rows.map((r) => ({
+      name: String(r["name"]),
+      slug: String(r["slug"]),
+      count: Number(r["n"]),
+    })),
+    total: Number(all[0]?.["n"] ?? 0),
+    postsHref,
+  };
+}
 
 /** How many published posts an archive holds. */
 async function countTermPosts(siteId: string, ids: string[]): Promise<number> {

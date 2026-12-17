@@ -15,6 +15,7 @@ import {
   loadMenuCards,
   loadSiteMenu,
   loadTermArchive,
+  loadTermList,
   loadThemeLayouts,
   loadEntryFacts,
   loadPicture,
@@ -30,6 +31,7 @@ import type {
   PostSummary,
   SiteInfo,
   TermArchive,
+  TermList,
   TypeList,
 } from "./types";
 
@@ -43,6 +45,7 @@ export type {
   ReadingRoutes,
   SiteInfo,
   TermArchive,
+  TermList,
   TypeList,
 };
 
@@ -179,4 +182,11 @@ export async function getTypeList(base: string, perPage = 10, page = 1): Promise
   cacheTag("site", "archive:posts");
   count(`type-list:${base}`);
   return loadTypeList(base, perPage, page);
+}
+
+/** The categories or tags that hold published posts (step 342), for a theme's lists. */
+export async function getTermList(kind: "category" | "tag"): Promise<TermList> {
+  "use cache";
+  cacheTag("site", "feed", "archive:posts", "settings");
+  return loadTermList(kind);
 }

@@ -1,4 +1,5 @@
 // /search?q=...: the site's search page. Not indexed by search engines; results are never cached.
+import { readableDay } from "./site-blocks-more";
 import { getSiteMenu, getThemeLayouts } from "@data";
 import { extractOf, loadSearchTexts, planLayout, recordSearch, search } from "@oks-page/core";
 import type { Metadata } from "next";
@@ -89,7 +90,9 @@ export default async function SearchPage({ searchParams }: Props) {
                 <p>
                   <small>
                     {hit.row.type === "post" ? "Post" : "Page"} ·{" "}
-                    <time dateTime={day(hit.row.publishedAt)}>{day(hit.row.publishedAt)}</time>
+                    <time dateTime={day(hit.row.publishedAt)}>
+                      {readableDay(hit.row.publishedAt)}
+                    </time>
                   </small>
                 </p>
                 <p>

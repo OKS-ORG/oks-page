@@ -97,6 +97,7 @@ export default async function Page({ params }: Props) {
               publishedAt: entry.publishedAt,
               authorName: entry.authorName,
               readingMinutes: entry.readingMinutes,
+              slug: entry.slug,
             }
           : null,
       isFront: asked === "home",

@@ -2,7 +2,7 @@
 // to HTML by the core's block writer; the site blocks are drawn here with live data: the site title and logo, menus,
 // the page's title and content, post details, the newest posts, a search form, breadcrumbs, sections, and parts
 // (headers and footers). The limits of the theme checker are kept here too, so even a changed row cannot loop or grow.
-import { getLatestPosts, getLook, getSiteInfo, getSiteMenu } from "@data";
+import { getLatestPosts, getTermList, getLook, getSiteInfo, getSiteMenu } from "@data";
 import {
   MAX_EXPANDED_BLOCKS,
   MAX_PART_DEPTH,
@@ -15,12 +15,23 @@ import { ConsentNotice } from "./consent-notice";
 import { HIDE_CSS } from "./hide-css";
 import { POPUP_CSS } from "./popup-css";
 import { STICKY_CSS } from "./sticky-css";
-import type { Look, PictureView, PostSummary } from "./data/types";
+import type { Look, PictureView, PostSummary, TermList } from "./data/types";
 import { PostsList } from "./posts-list";
 import { EntryPictures } from "./entry-pictures";
 import { LINK, LookStyles, MenuList } from "./public-frame";
 import { ModeButton } from "./color-mode-switch";
 import { MenuIcon, SearchIcon } from "./site-icons";
+import {
+  BusinessContact,
+  BusinessHoursList,
+  Copyright,
+  isoDay,
+  readableDay,
+  SiteCredit,
+  SiteTagline,
+  SocialLinks,
+  TermLinks,
+} from "./site-blocks-more";
 import { styleFileUrl } from "./site-style";
 import { splitMenu } from "./menu-half";
 
@@ -39,7 +50,13 @@ export interface ThemedPageInfo {
   /** The featured picture of the entry; drawn by the layout's picture block, or above the content without one. */
   picture?: PictureView | null;
   /** For a post: when it was published, by whom, and how long it takes to read. */
-  meta: { publishedAt: number; authorName: string; readingMinutes?: number } | null;
+  meta: {
+    publishedAt: number;
+    authorName: string;
+    readingMinutes?: number;
+    /** The post's address: a list of the newest posts on it leaves the post itself out (step 342). */
+    slug?: string;
+  } | null;
   /** True on the front page (no breadcrumbs there). */
   isFront: boolean;
   /** The static export marks the content for its search index. */
@@ -60,7 +77,6 @@ const SCREEN_WORDS: Record<string, string> = {
 const hiddenWords = (hide: string[]): string =>
   `Hidden on ${hide.map((s) => SCREEN_WORDS[s] ?? s).join(" and ")}`;
 const SECTION_TAGS = new Set(["section", "header", "footer", "main", "aside", "nav", "div"]);
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const text = (value: unknown, most: number): string | null =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, most) : null;
 const placeOf = (props: Record<string, unknown>): string =>
@@ -80,6 +96,12 @@ const EMPTY_LABELS: Record<string, string> = {
   "linked-section": "Linked section",
   "mode-button": "Light or dark switch (turned off in Settings)",
   "menu-button": "Menu button",
+  "site-tagline": "Tagline (Settings › General)",
+  "social-links": "Social pages (Business details)",
+  "business-hours": "Opening hours (Business details)",
+  "business-contact": "Address and phone (Business details)",
+  "category-list": "Categories (none with posts yet)",
+  "tag-list": "Tags (none with posts yet)",
 };
 
 /** The menu places and whether a list of posts is used, so the data is read once before drawing. */
@@ -89,6 +111,8 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
   let picture = false;
   let pagination = false;
   let contents = false;
+  let categories = false;
+  let tags = false;
   let seen = 0;
   const walk = (list: DrawNode[], depth: number) => {
     for (const node of list) {
@@ -98,6 +122,8 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
       if (node.type === "post-featured-image") picture = true;
       if (node.type === "pagination") pagination = true;
       if (node.type === "table-of-contents") contents = true;
+      if (node.type === "category-list") categories = true;
+      if (node.type === "tag-list") tags = true;
       if (node.type === "section" || node.type === "linked-section") walk(node.children, depth);
       if (node.type === "part" && depth < MAX_PART_DEPTH) {
         const name = node.props["name"];
@@ -106,7 +132,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
     }
   };
   walk(nodes, 0);
-  return { places: [...places], posts, picture, pagination, contents };
+  return { places: [...places], posts, picture, pagination, contents, categories, tags };
 }
 
 export async function ThemedPage({
@@ -131,10 +157,13 @@ export async function ThemedPage({
   editor?: boolean;
 }) {
   const wanted = needs(layout, parts);
-  const [site, look, latest, ...menuLists] = await Promise.all([
+  const noTerms: TermList = { terms: [], total: 0, postsHref: null };
+  const [site, look, latest, categoryList, tagList, ...menuLists] = await Promise.all([
     getSiteInfo(),
     givenLook ?? getLook(),
     wanted.posts ? getLatestPosts() : Promise.resolve([] as PostSummary[]),
+    wanted.categories ? getTermList("category") : Promise.resolve(noTerms),
+    wanted.tags ? getTermList("tag") : Promise.resolve(noTerms),
     ...wanted.places.map((place) => getSiteMenu(place)),
   ]);
   const menus = new Map<string, PublicMenuItem[]>(
@@ -252,7 +281,9 @@ export async function ThemedPage({
       case "post-meta":
         return page.meta ? (
           <p key={i} className="oks-post-meta">
-            <time dateTime={day(page.meta.publishedAt)}>{day(page.meta.publishedAt)}</time>
+            <time dateTime={isoDay(page.meta.publishedAt)}>
+              {readableDay(page.meta.publishedAt, site.lang)}
+            </time>
             {page.meta.authorName ? ` · ${page.meta.authorName}` : null}
             {props["readingTime"] === true && page.meta.readingMinutes
               ? ` · ${page.meta.readingMinutes} min read`
@@ -261,7 +292,9 @@ export async function ThemedPage({
         ) : null;
       case "query-loop": {
         const count = Number(props["count"]);
-        const shown = latest.slice(
+        // On a post, the post itself is not one of the others to read (step 342).
+        const own = page.meta?.slug;
+        const shown = (own ? latest.filter((post) => post.slug !== own) : latest).slice(
           0,
           Number.isInteger(count) && count >= 1 && count <= 20 ? count : 5,
         );
@@ -273,6 +306,7 @@ export async function ThemedPage({
             posts={shown}
             className="oks-latest-posts"
             heading="h3"
+            lang={site.lang}
             show={{
               pictures: props["pictures"] === true,
               categories: props["categories"] === true,
@@ -281,6 +315,24 @@ export async function ThemedPage({
           />
         );
       }
+      case "site-tagline":
+        return <SiteTagline key={i} tagline={site.tagline} />;
+      case "social-links":
+        return <SocialLinks key={i} business={site.business} props={props} />;
+      case "business-hours":
+        return (
+          <BusinessHoursList key={i} business={site.business} props={props} lang={site.lang} />
+        );
+      case "business-contact":
+        return <BusinessContact key={i} business={site.business} props={props} />;
+      case "copyright":
+        return <Copyright key={i} siteName={site.siteName} year={site.year} />;
+      case "site-credit":
+        return <SiteCredit key={i} />;
+      case "category-list":
+        return <TermLinks key={i} list={categoryList} kind="category" props={props} />;
+      case "tag-list":
+        return <TermLinks key={i} list={tagList} kind="tag" props={props} />;
       case "search-link":
         // The header's search icon (step 341): the search page, where the box waits.
         return (

@@ -1,6 +1,7 @@
 // The comments under a post: the approved ones with their replies, and a form (it works without script: it posts to
 // /api/comments). Shown only while comments are on. Every text is drawn as text, never as HTML.
 import { getComments } from "@data";
+import { readableDay } from "./site-blocks-more";
 
 type Shown = Awaited<ReturnType<typeof getComments>>["comments"][number];
 type Hold = Awaited<ReturnType<typeof getComments>>["hold"];
@@ -95,7 +96,7 @@ function Thread({
         <p>
           <strong>{c.name}</strong>
           {c.byAuthor ? <span className="oks-comment-author"> (Author)</span> : null} ·{" "}
-          <time dateTime={c.createdAt}>{c.createdAt.slice(0, 10)}</time>
+          <time dateTime={c.createdAt}>{readableDay(Date.parse(c.createdAt))}</time>
         </p>
         <p style={{ whiteSpace: "pre-wrap" }}>{c.content}</p>
         {depth < DEPTH ? (

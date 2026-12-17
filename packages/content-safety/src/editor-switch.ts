@@ -43,6 +43,14 @@ export const LAYOUT_ONLY = new Set([
   "search-link",
   "mode-button",
   "menu-button",
+  "site-tagline",
+  "social-links",
+  "business-hours",
+  "business-contact",
+  "copyright",
+  "site-credit",
+  "category-list",
+  "tag-list",
 ]);
 
 const newId = (): string => globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 26);

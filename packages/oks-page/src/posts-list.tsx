@@ -2,8 +2,7 @@
 // tag, the list of a custom type, and a theme's "latest posts" block. Each post with its date and, as the caller wants,
 // its picture, its category and a short summary. Used by the server and the export build alike.
 import type { PostSummary } from "./data/types";
-
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+import { isoDay, readableDay } from "./site-blocks-more";
 
 export function PostsList({
   posts,
@@ -11,12 +10,15 @@ export function PostsList({
   show = { pictures: true, categories: true, excerpts: true },
   className = "oks-posts-list",
   heading: Heading = "h2",
+  lang = "en",
 }: {
   posts: PostSummary[];
   empty?: string;
   show?: { pictures: boolean; categories: boolean; excerpts: boolean };
   className?: string;
   heading?: "h2" | "h3";
+  /** The site's language, for the dates ("17 December 2026"). */
+  lang?: string;
 }) {
   if (posts.length === 0) return <p>{empty}</p>;
   return (
@@ -45,7 +47,7 @@ export function PostsList({
             <a href={`/${post.slug}`}>{post.title}</a>
           </Heading>
           <p className="oks-post-date">
-            <time dateTime={day(post.publishedAt)}>{day(post.publishedAt)}</time>
+            <time dateTime={isoDay(post.publishedAt)}>{readableDay(post.publishedAt, lang)}</time>
             <span className="oks-reading-time">{` · ${post.readingMinutes} min read`}</span>
           </p>
           {show.excerpts && post.excerpt ? (

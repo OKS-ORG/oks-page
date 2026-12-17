@@ -159,6 +159,14 @@ const SITE_NAMES: Record<string, string> = {
   "search-link": "Search icon",
   "mode-button": "Light or dark switch",
   "menu-button": "Menu button (phones)",
+  "site-tagline": "Tagline",
+  "social-links": "Social pages",
+  "business-hours": "Opening hours (Business details)",
+  "business-contact": "Address and phone (Business details)",
+  copyright: "Copyright line",
+  "site-credit": "Credit line (Made with …)",
+  "category-list": "Categories",
+  "tag-list": "Tags",
   breadcrumbs: "Breadcrumbs",
 };
 const CONTENT_NAMES: Record<string, string> = {

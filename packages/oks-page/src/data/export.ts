@@ -11,6 +11,7 @@ import {
   loadMenuCards,
   loadSiteMenu,
   loadTermArchive,
+  loadTermList,
   loadTypeList,
   loadThemeLayouts,
   loadEntryFacts,
@@ -27,6 +28,7 @@ import type {
   PostSummary,
   SiteInfo,
   TermArchive,
+  TermList,
 } from "./types";
 
 export { slugOf };
@@ -39,6 +41,7 @@ export type {
   ReadingRoutes,
   SiteInfo,
   TermArchive,
+  TermList,
 };
 
 /** The export build has its database while it runs, so 404.html is made then. */
@@ -154,4 +157,9 @@ export async function allSlugParams(): Promise<{ slug: string[] }[]> {
     }
   }
   return slugs.map((s) => ({ slug: s === "home" ? [] : s.split("/") }));
+}
+
+/** The categories or tags that hold published posts (step 342), for a theme's lists. */
+export async function getTermList(kind: "category" | "tag"): Promise<TermList> {
+  return loadTermList(kind);
 }

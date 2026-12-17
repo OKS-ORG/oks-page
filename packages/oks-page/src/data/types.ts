@@ -54,6 +54,16 @@ export interface SiteInfo {
   icon: { url: string; type: string } | null;
   /** The business the Business plugin describes, for the structured data of every page (spec 19, section 3). */
   business?: BusinessInfo | null;
+  /** This year, for the footer's copyright line (step 342). */
+  year?: number;
+}
+
+/** The categories or tags that hold published posts (step 342), with how many each, for a theme's lists. */
+export interface TermList {
+  terms: { name: string; slug: string; count: number }[];
+  /** All published posts, and where they are listed (null when the site has no list of posts). */
+  total: number;
+  postsHref: string | null;
 }
 
 /** A post in a list of the newest posts. */

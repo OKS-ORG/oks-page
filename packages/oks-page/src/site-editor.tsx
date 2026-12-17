@@ -214,6 +214,66 @@ const ADDABLE: { value: string; label: string; make: () => Omit<LayoutBlock, "id
     make: () => ({ type: "menu-button", props: { place: "primary" }, content: null, children: [] }),
   },
   {
+    value: "site-tagline",
+    label: "Tagline",
+    make: () => ({ type: "site-tagline", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "social-links",
+    label: "Social pages",
+    make: () => ({
+      type: "social-links",
+      props: { label: "Follow us" },
+      content: null,
+      children: [],
+    }),
+  },
+  {
+    value: "business-hours",
+    label: "Opening hours (Business details)",
+    make: () => ({
+      type: "business-hours",
+      props: { title: "Opening hours" },
+      content: null,
+      children: [],
+    }),
+  },
+  {
+    value: "business-contact",
+    label: "Address and phone (Business details)",
+    make: () => ({
+      type: "business-contact",
+      props: { title: "Visit us" },
+      content: null,
+      children: [],
+    }),
+  },
+  {
+    value: "copyright",
+    label: "Copyright line",
+    make: () => ({ type: "copyright", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "site-credit",
+    label: "Credit line (Made with …)",
+    make: () => ({ type: "site-credit", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "category-list",
+    label: "Categories",
+    make: () => ({
+      type: "category-list",
+      props: { title: "Categories", allPosts: true },
+      content: null,
+      children: [],
+    }),
+  },
+  {
+    value: "tag-list",
+    label: "Tags",
+    make: () => ({ type: "tag-list", props: { title: "Tags" }, content: null, children: [] }),
+  },
+  {
     value: "breadcrumbs",
     label: "Breadcrumbs",
     make: () => ({ type: "breadcrumbs", props: {}, content: null, children: [] }),

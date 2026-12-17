@@ -818,15 +818,20 @@ body {
   }
 }
 
-/* ---- footer */
+/* ---- footer (step 342): name, tagline and social pages; opening hours; visit us; then the bottom line */
 .oks-section-foot {
   background: var(--au-dark);
   color: #b9b9b4;
+  font-size: 14px;
+  padding-inline: var(--au-gap);
+}
+.oks-section-foot-grid {
+  max-inline-size: var(--au-wrap);
+  margin-inline: auto;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 24px 40px;
-  align-items: center;
-  padding: 56px var(--au-gap);
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 64px;
+  padding-block: clamp(56px, 7vw, 88px) clamp(44px, 6vw, 72px);
 }
 .oks-section-foot .oks-site-title {
   margin: 0;
@@ -836,29 +841,197 @@ body {
   letter-spacing: 0.24em;
   text-transform: uppercase;
 }
-.oks-section-foot ul {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 28px;
-  padding: 0;
-  margin: 0;
+.oks-section-foot .oks-site-title a {
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+.oks-section-foot .oks-site-tagline {
+  margin: 20px 0 0;
+  max-inline-size: 26em;
+  line-height: 1.7;
 }
 .oks-section-foot a {
   color: #d8d8d4;
   text-decoration: none;
-  font-size: var(--oks-t-label-size, 12px);
-  letter-spacing: var(--oks-t-label-tracking, 0.2em);
-  text-transform: var(--oks-t-label-case, uppercase);
 }
-@media (max-width: 700px) {
-  .oks-section-foot {
+.oks-section-foot a:hover,
+.oks-section-foot a:focus-visible {
+  color: #ffffff;
+}
+.oks-social-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-block-start: 24px;
+  font-size: 13px;
+}
+.oks-social-links a {
+  display: grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+.oks-section-foot .oks-block-title {
+  margin: 0 0 22px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.oks-business-hours ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-business-hours li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 6px;
+  border-block-end: 1px solid #3e3e3e;
+}
+.oks-business-hours b {
+  color: #ffffff;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.oks-business-contact p {
+  margin: 0;
+  line-height: 2;
+}
+.oks-business-contact .oks-line {
+  display: block;
+}
+.oks-section-foot .oks-business-contact a {
+  color: var(--au-on-band);
+}
+.oks-section-foot-end {
+  max-inline-size: var(--au-wrap);
+  margin-inline: auto;
+  border-block-start: 1px solid #3e3e3e;
+  padding-block: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 0;
+  font-size: 13px;
+}
+.oks-section-foot-end > * {
+  margin: 0;
+}
+.oks-section-foot-end ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+}
+/* The bottom line reads "© 2026 Rosa's Bakery · Privacy · Made with oks-page": a dot between its pieces. */
+.oks-section-foot-end > * + *::before,
+.oks-section-foot-end li + li::before {
+  content: "·";
+  margin-inline: 10px;
+}
+.oks-section-foot-end nav {
+  display: flex;
+  align-items: center;
+}
+.oks-section-foot-end,
+.oks-section-foot-end a {
+  font-size: 13px;
+  line-height: 24px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* The site's own paragraph and menu-link spacing is taken off here, so the pieces sit on one line. */
+.oks-section-foot .oks-section-foot-end > p {
+  margin: 0;
+}
+.oks-section-foot .oks-section-foot-end li > a {
+  display: inline-block;
+  padding: 0;
+  min-block-size: 24px;
+}
+@media (max-width: 980px) {
+  .oks-section-foot-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .oks-section-foot-brand {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 600px) {
+  .oks-section-foot-grid {
     grid-template-columns: 1fr;
-    text-align: center;
+    gap: 44px;
   }
-  .oks-section-foot ul {
-    justify-content: center;
+  /* On a phone the bottom line's pieces each get their own line, centred, without dots between them. */
+  .oks-section-foot-end {
+    flex-direction: column;
+    gap: 8px;
   }
+  .oks-section-foot-end > * + *::before {
+    content: none;
+  }
+}
+
+/* ---- blog side column (step 342): categories with how many posts, and tags */
+.oks-section-aside .oks-block-title {
+  margin: 0 0 22px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--au-ink);
+}
+/* A list in the side column has no space of its own: the column's gap sets it, as for the others. */
+.oks-section-aside .oks-term-list {
+  margin: 0;
+}
+/* The category over a post's title stands clear of its picture. */
+.oks-posts-list .oks-post-picture + .oks-post-category,
+.oks-latest-posts .oks-post-picture + .oks-post-category {
+  margin-block-start: 22px;
+}
+.oks-category-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oks-category-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--au-line);
+}
+.oks-category-list a {
+  color: var(--au-ink);
+  text-decoration: none;
+}
+.oks-category-list span {
+  color: var(--au-text);
+}
+.oks-tag-list p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.oks-tag-list a {
+  padding: 7px 14px;
+  border: 1px solid var(--au-line);
+  font-size: 12.5px;
+  color: var(--au-ink);
+  text-decoration: none;
+}
+.oks-tag-list a:hover,
+.oks-category-list a:hover {
+  color: var(--au-accent-text);
 }
 
 /* ---- calm motion: nothing moves for people who ask for less */
