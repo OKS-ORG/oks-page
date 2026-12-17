@@ -60,6 +60,8 @@ body {
   line-height: 1.25;
   margin-block: 0 0.6em;
   overflow-wrap: anywhere;
+  /* Lines of a heading break evenly, so no word is left alone on the last line. */
+  text-wrap: balance;
 }
 .oks-site h1 {
   font-size: var(--oks-t-display-size, clamp(30px, 4.6vw, 54px));
@@ -96,8 +98,8 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 24px;
-  min-block-size: 88px;
+  gap: clamp(24px, 4vw, 64px);
+  min-block-size: 96px;
   padding-inline: var(--au-gap);
   background: var(--au-paper);
   border-block-end: 1px solid var(--au-line);
@@ -123,11 +125,39 @@ body {
 .oks-section-head a[aria-current="page"] {
   color: var(--au-accent-text);
 }
-.oks-section-head-end {
-  display: flex;
-  justify-content: flex-end;
+/* The main menu is split around the name (step 339): one menu drawn as two lists. The menu (and the part holding it)
+   spans the header's three columns and lines up with them (subgrid), the first list before the name and the second after
+   it; the name sits in the middle column, above the menu's empty middle. The menu keeps its own box, so it stays one
+   navigation for screen readers. */
+.oks-section-head > .oks-section-head-start,
+.oks-section-head-start > .oks-menu-split {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 20px;
+}
+.oks-menu-split > ul:first-child {
+  grid-column: 1;
+  justify-content: flex-end;
+}
+.oks-menu-split > ul:nth-child(2) {
+  grid-column: 3;
+  justify-content: flex-start;
+}
+.oks-section-head > .oks-section-brand {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+}
+.oks-section-head-end {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 28px;
 }
 .oks-section-brand {
   display: flex;
@@ -149,34 +179,39 @@ body {
   inline-size: auto;
 }
 @media (max-width: 980px) {
+  /* The name on its own line, then the two lists of the menu side by side as one row. */
   .oks-section-head {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    padding-block: 16px;
-    gap: 12px;
+    grid-template-columns: 1fr 1fr;
+    padding-block: 18px 14px;
+    gap: 12px 18px;
   }
-  .oks-section-head-start,
+  .oks-section-head > .oks-section-brand {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .oks-section-head > .oks-section-head-start {
+    grid-row: 2;
+  }
+  .oks-menu-split > ul:nth-child(2) {
+    grid-column: 2;
+  }
   .oks-section-head-end {
-    justify-content: center;
-  }
-  .oks-section-head-start {
-    order: 2;
-  }
-  .oks-section-brand {
-    order: 1;
-  }
-  .oks-section-head-end {
-    order: 3;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: center;
   }
   .oks-section-head ul {
-    justify-content: center;
     gap: 6px 18px;
   }
 }
 
 /* ---- title band on inner pages */
 .oks-section-band {
-  background: var(--au-dark);
+  /* A photo of Aurora's own behind the page title, darkened so the words read (step 339). */
+  background:
+    linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5)),
+    url(assets/bread-loaves.webp) center / cover no-repeat,
+    var(--au-dark);
   color: #d8d8d4;
   text-align: center;
   padding-block: clamp(70px, 10vw, 130px);
@@ -433,7 +468,8 @@ body {
   border-inline-start: 2px solid var(--au-accent);
   padding-inline-start: 24px;
 }
-.oks-site .section-dark blockquote {
+.oks-site .section-dark blockquote,
+.oks-site .section-has-picture blockquote {
   border: 0;
   padding-inline-start: 0;
   text-align: center;
@@ -453,6 +489,9 @@ body {
 }
 .gallery-4 {
   grid-template-columns: repeat(4, 1fr);
+}
+.oks-site .gallery-4 img {
+  aspect-ratio: 1;
 }
 .oks-site .gallery img {
   aspect-ratio: 4 / 3;
@@ -538,6 +577,12 @@ body {
   margin: 0;
   display: grid;
   gap: 48px;
+}
+.oks-posts-list {
+  gap: 72px;
+}
+.oks-posts-list .oks-post-picture img {
+  aspect-ratio: 3 / 2;
 }
 .oks-section-more .oks-latest-posts {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -693,7 +738,8 @@ body {
   max-inline-size: var(--au-wrap);
   margin-inline: auto;
 }
-.oks-section-more > h2 {
+.oks-section-more > h2,
+.oks-section-more .oks-blocks > h2 {
   text-align: center;
   margin-block-end: 48px;
 }
@@ -876,4 +922,204 @@ body {
 .oks-site .video-load .video-title,
 .oks-site .video-load .video-note {
   color: #fff;
+}
+
+/* ---- the Baker look (step 339): a photo slider on top, centred section titles, round product photos, the team and
+   reviews. Everything here follows the blocks, so an owner's own pages built the same way look the same. */
+.oks-content article > .slider,
+.oks-content article > .slider-box {
+  max-inline-size: none;
+  margin: 0;
+}
+.oks-site .slider-box {
+  position: relative;
+}
+.oks-site .slider {
+  gap: 0;
+  scrollbar-width: none;
+}
+.oks-site .slide > .section-has-picture {
+  min-block-size: min(82vh, 780px);
+  display: grid;
+  align-content: center;
+}
+.oks-site .slide h2 {
+  font-size: var(--oks-t-display-size, clamp(30px, 4.6vw, 54px));
+  letter-spacing: var(--oks-t-display-tracking, 0.12em);
+}
+/* The slider's buttons sit on the photo: arrows at the sides, dots at the bottom. */
+.oks-site .slider-box > .slider-controls {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding-block-end: 24px;
+  align-items: flex-end;
+  color: #ffffff;
+  pointer-events: none;
+  z-index: 2;
+}
+.oks-site .slider-box > .slider-controls > * {
+  pointer-events: auto;
+}
+.oks-site .slider-box > .slider-controls > .slider-button {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  border-radius: 0;
+  border-color: rgb(255 255 255 / 0.7);
+  font-size: 22px;
+}
+.oks-site .slider-box > .slider-controls > .slider-button:first-child {
+  inset-inline-start: clamp(12px, 3vw, 40px);
+}
+.oks-site .slider-box > .slider-controls > .slider-button:last-child {
+  inset-inline-end: clamp(12px, 3vw, 40px);
+}
+@media (max-width: 700px) {
+  .oks-site .slider-box > .slider-controls > .slider-button {
+    display: none;
+  }
+}
+
+/* Section titles are centred, with room under them. */
+.oks-site .section > h2,
+.oks-site .section > p:first-child:not(:only-child) {
+  text-align: center;
+}
+.oks-site .section > h2:not(:last-child) {
+  margin-block-end: clamp(28px, 4vw, 56px);
+}
+.oks-site .column > figure {
+  margin: 0;
+}
+/* A third column that holds only a tall photo sits a little lower, so two photos side by side feel arranged. */
+@media (min-width: 981px) {
+  .oks-site .columns > .column:nth-child(3) > figure.pic-tall:only-child {
+    margin-block-start: 64px;
+  }
+}
+
+/* Products: a round photo, the name, a line and the price, centred. */
+.oks-site .column > figure.pic-square:first-child {
+  max-inline-size: 260px;
+  margin: 0 auto 28px;
+}
+.oks-site .column > figure.pic-square:first-child img {
+  border-radius: 50%;
+}
+.oks-site .column:has(> figure.pic-square:first-child) {
+  text-align: center;
+}
+.oks-site .column:has(> figure.pic-square:first-child) > p:last-child:not(:only-child) {
+  color: var(--au-accent-text);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* The team: round photos, names in tracked capitals. */
+.oks-site .team {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--au-gap);
+  max-inline-size: 980px;
+  margin-inline: auto;
+  text-align: center;
+}
+.oks-site .team img {
+  border-radius: 50%;
+  max-inline-size: 200px;
+  margin: 0 auto 22px;
+}
+.oks-site .team-name {
+  color: var(--au-ink);
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.oks-site .team-role {
+  font-size: 14px;
+  /* Full strength: the faded default is too faint on the soft grey band (colour contrast). */
+  opacity: 1;
+}
+
+/* Reviews: short quotes in italics, the name under them. */
+.oks-site .reviews {
+  gap: var(--au-gap);
+  text-align: center;
+}
+.oks-site .review blockquote {
+  border: 0;
+  padding: 0;
+}
+.oks-site .review blockquote p {
+  font-style: italic;
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.6;
+}
+.oks-site .review-stars {
+  color: var(--au-accent);
+}
+.oks-site .section-has-picture .review-stars,
+.oks-site .section-dark .review-stars {
+  color: var(--au-on-band);
+}
+.oks-site .review figcaption {
+  align-items: center;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* The side column's newest posts: a small square photo beside the title. */
+.oks-section-aside .oks-latest-posts li:has(> .oks-post-picture) {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+.oks-section-aside .oks-latest-posts li:has(> .oks-post-picture) > * {
+  grid-column: 2;
+}
+.oks-section-aside .oks-latest-posts li > .oks-post-picture {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+}
+.oks-section-aside .oks-latest-posts .oks-post-picture img {
+  aspect-ratio: 1;
+}
+.oks-site .slider-box > .slider-controls > .slider-dot {
+  color: inherit;
+}
+/* A sub-heading inside a post or a page's text has room above it. */
+.oks-content article > h2:not(:first-child),
+.oks-content article > h3:not(:first-child) {
+  margin-block-start: 1.6em;
+}
+/* Post titles in lists fill their line first (an even split would squeeze a card title into short lines). */
+.oks-latest-posts h3,
+.oks-posts-list h2 {
+  text-wrap: pretty;
+}
+/* In the side column the titles are plain words, so they fit beside the small photo. */
+.oks-section-aside .oks-latest-posts h3 {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* The cards under a post and on the home page: titles a size smaller, so most fit on one line. */
+.oks-section-more .oks-latest-posts h3 {
+  font-size: 15px;
+  letter-spacing: 0.1em;
+}
+/* The site's name in the middle of the header is the logo: larger than the menu links around it. */
+.oks-section-brand .oks-site-title a {
+  font-size: clamp(17px, 1.6vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  line-height: 1.2;
+  display: block;
+}
+/* The header's right-hand menu takes no room while it is empty. */
+.oks-section-head-end:empty {
+  display: none;
 }

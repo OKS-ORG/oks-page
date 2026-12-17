@@ -1,7 +1,8 @@
 // Shared by the site tests: building the app, starting it, and putting data in the database.
 import type { TestDb } from "@oks-page/db/testing";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -51,6 +52,9 @@ export async function startSite(
 ) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
+  // Backups of a test site go to a folder of their own, never into the project. It is removed when the site stops: /tmp
+  // is held in memory, and the backups of a whole run (each with a new site's sample photos, step 339) filled it.
+  const backups = mkdtempSync(join(tmpdir(), "oks-backups-"));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     OKS_TEST: "1",
@@ -58,8 +62,15 @@ export async function startSite(
     OKS_VIDEO_COVERS: "off",
     PORT: String(port),
     NODE_ENV: "production",
-    // Backups of a test site go to a folder of their own, never into the project.
-    OKS_BACKUP_DIR: mkdtempSync(join(tmpdir(), "oks-backups-")),
+    OKS_BACKUP_DIR: backups,
+    // The files of a test site go to a folder of its own database (the same one when the site is started again), so a
+    // backup holds only that site's files: one folder shared by every test site kept the files of every run, and each
+    // test backup had grown to hundreds of MB once new sites came with sample photos (step 339).
+    OKS_UPLOADS_DIR: join(
+      siteDir,
+      "uploads",
+      `test-${createHash("sha256").update(db.location).digest("hex").slice(0, 16)}`,
+    ),
     // The daily backup is off in the tests unless a test turns it on.
     OKS_BACKUP_DAILY: "off",
     // The site's address, as a production site sets it (a test can leave it out with OKS_SITE_URL: "").
@@ -86,6 +97,7 @@ export async function startSite(
     ],
     { cwd: siteDir, env, stdio: "pipe" },
   );
+  server.on("exit", () => rmSync(backups, { recursive: true, force: true }));
   let log = "";
   server.stdout?.on("data", (d) => (log += d));
   server.stderr?.on("data", (d) => (log += d));

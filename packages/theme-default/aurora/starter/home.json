@@ -2,89 +2,265 @@
   "title": "Home",
   "blocks": [
     {
-      "id": "a0094",
-      "type": "section",
+      "id": "h0023",
+      "type": "slider",
       "props": {
-        "width": "full",
-        "tone": "dark"
+        "label": "Welcome"
       },
       "content": null,
       "children": [
         {
-          "id": "a0088",
-          "type": "paragraph",
-          "props": {},
-          "content": [
-            {
-              "type": "text",
-              "text": "Fresh every morning",
-              "styles": {}
-            }
-          ],
-          "children": []
-        },
-        {
-          "id": "a0089",
-          "type": "heading",
-          "props": {
-            "level": 1
-          },
-          "content": [
-            {
-              "type": "text",
-              "text": "Baked slowly, by hand",
-              "styles": {}
-            }
-          ],
-          "children": []
-        },
-        {
-          "id": "a0090",
-          "type": "paragraph",
-          "props": {},
-          "content": [
-            {
-              "type": "text",
-              "text": "Bread, pastries and cakes from our oven in the old town.",
-              "styles": {}
-            }
-          ],
-          "children": []
-        },
-        {
-          "id": "a0093",
-          "type": "buttonGroup",
+          "id": "h0010",
+          "type": "slide",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0091",
-              "type": "button",
+              "id": "h0009",
+              "type": "section",
               "props": {
-                "text": "See what we bake",
-                "href": "/menu",
-                "variant": "solid"
+                "width": "full",
+                "picture": "/uploads/theme-photos/hero-shelf.webp"
               },
               "content": null,
-              "children": []
-            },
+              "children": [
+                {
+                  "id": "h0005",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Fresh every morning",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0006",
+                  "type": "heading",
+                  "props": {
+                    "level": 1
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Baked slowly, by hand",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0007",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bread, pastries and cakes from our oven in the old town.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0008",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "h0001",
+                      "type": "button",
+                      "props": {
+                        "text": "See what we bake",
+                        "href": "/about",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    },
+                    {
+                      "id": "h0002",
+                      "type": "button",
+                      "props": {
+                        "text": "Visit us",
+                        "href": "/contact",
+                        "variant": "outline"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h0016",
+          "type": "slide",
+          "props": {},
+          "content": null,
+          "children": [
             {
-              "id": "a0092",
-              "type": "button",
+              "id": "h0015",
+              "type": "section",
               "props": {
-                "text": "Visit us",
-                "href": "/contact",
-                "variant": "outline"
+                "width": "full",
+                "picture": "/uploads/theme-photos/bread-loaves.webp"
               },
               "content": null,
-              "children": []
+              "children": [
+                {
+                  "id": "h0011",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Sourdough",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0012",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Three days for every loaf",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0013",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Flour, water, salt and time. Nothing else goes in.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0014",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "h0003",
+                      "type": "button",
+                      "props": {
+                        "text": "How we bake",
+                        "href": "/blog/our-sourdough",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "h0022",
+          "type": "slide",
+          "props": {},
+          "content": null,
+          "children": [
+            {
+              "id": "h0021",
+              "type": "section",
+              "props": {
+                "width": "full",
+                "picture": "/uploads/theme-photos/croissants.webp"
+              },
+              "content": null,
+              "children": [
+                {
+                  "id": "h0017",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pastries",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0018",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Butter, folded by hand",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0019",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Croissants, cinnamon rolls and tarts, warm from seven in the morning.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0020",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "h0004",
+                      "type": "button",
+                      "props": {
+                        "text": "Visit us",
+                        "href": "/contact",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
       ]
     },
     {
-      "id": "a0103",
+      "id": "h0035",
       "type": "section",
       "props": {
         "width": "boxed"
@@ -92,19 +268,19 @@
       "content": null,
       "children": [
         {
-          "id": "a0102",
+          "id": "h0034",
           "type": "columns",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0100",
+              "id": "h0031",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0095",
+                  "id": "h0024",
                   "type": "paragraph",
                   "props": {},
                   "content": [
@@ -117,7 +293,7 @@
                   "children": []
                 },
                 {
-                  "id": "a0096",
+                  "id": "h0025",
                   "type": "heading",
                   "props": {
                     "level": 2
@@ -125,30 +301,43 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "Since 2019, one oven at a time",
+                      "text": "We bake what we love to eat",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0097",
+                  "id": "h0026",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Write a few lines about how you started and what you care about.",
+                      "text": "Rosa opened the bakery in 2019 with one oven and a sourdough starter from her grandmother. Today six of us bake through the night, so the shelves are full when the doors open.",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0098",
+                  "id": "h0027",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We buy our flour from two mills nearby and our butter from a farm up the river.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0028",
                   "type": "button",
                   "props": {
-                    "text": "Read more",
+                    "text": "Read our story",
                     "href": "/about",
                     "variant": "link"
                   },
@@ -158,22 +347,39 @@
               ]
             },
             {
-              "id": "a0101",
+              "id": "h0032",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0099",
-                  "type": "quote",
-                  "props": {},
-                  "content": [
-                    {
-                      "type": "text",
-                      "text": "A good loaf takes three days. We give every one of them the time.",
-                      "styles": {}
-                    }
-                  ],
+                  "id": "h0029",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/baker-flour.webp",
+                    "alt": "A baker sprinkling flour on the table",
+                    "shape": "tall"
+                  },
+                  "content": null,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "h0033",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "h0030",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/sourdough-hands.webp",
+                    "alt": "Hands holding a fresh sourdough loaf",
+                    "shape": "tall"
+                  },
+                  "content": null,
                   "children": []
                 }
               ]
@@ -183,7 +389,7 @@
       ]
     },
     {
-      "id": "a0118",
+      "id": "h0054",
       "type": "section",
       "props": {
         "width": "boxed"
@@ -191,11 +397,9 @@
       "content": null,
       "children": [
         {
-          "id": "a0104",
-          "type": "heading",
-          "props": {
-            "level": 2
-          },
+          "id": "h0036",
+          "type": "paragraph",
+          "props": {},
           "content": [
             {
               "type": "text",
@@ -206,29 +410,45 @@
           "children": []
         },
         {
-          "id": "a0117",
+          "id": "h0037",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Baked fresh every day",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "h0053",
           "type": "columns",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0114",
+              "id": "h0050",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0105",
-                  "type": "icon",
+                  "id": "h0038",
+                  "type": "image",
                   "props": {
-                    "name": "star",
-                    "size": 32
+                    "src": "/uploads/theme-photos/white-loaf.webp",
+                    "alt": "A wholewheat loaf on a white table",
+                    "shape": "square"
                   },
                   "content": null,
                   "children": []
                 },
                 {
-                  "id": "a0106",
+                  "id": "h0039",
                   "type": "heading",
                   "props": {
                     "level": 3
@@ -236,20 +456,33 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "Bread",
+                      "text": "Country loaf",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0107",
+                  "id": "h0040",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Slow sourdough, baked every morning.",
+                      "text": "Sourdough with a dark crust, baked every morning.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0041",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "From 4.50",
                       "styles": {}
                     }
                   ],
@@ -258,23 +491,24 @@
               ]
             },
             {
-              "id": "a0115",
+              "id": "h0051",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0108",
-                  "type": "icon",
+                  "id": "h0042",
+                  "type": "image",
                   "props": {
-                    "name": "heart",
-                    "size": 32
+                    "src": "/uploads/theme-photos/white-croissant.webp",
+                    "alt": "A butter croissant",
+                    "shape": "square"
                   },
                   "content": null,
                   "children": []
                 },
                 {
-                  "id": "a0109",
+                  "id": "h0043",
                   "type": "heading",
                   "props": {
                     "level": 3
@@ -282,20 +516,33 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "Pastries",
+                      "text": "Croissants",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0110",
+                  "id": "h0044",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Butter croissants and seasonal tarts.",
+                      "text": "Butter pastry folded by hand over three days.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0045",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "From 1.80",
                       "styles": {}
                     }
                   ],
@@ -304,23 +551,24 @@
               ]
             },
             {
-              "id": "a0116",
+              "id": "h0052",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0111",
-                  "type": "icon",
+                  "id": "h0046",
+                  "type": "image",
                   "props": {
-                    "name": "check",
-                    "size": 32
+                    "src": "/uploads/theme-photos/cake-chocolate.webp",
+                    "alt": "A chocolate cake with cherries",
+                    "shape": "square"
                   },
                   "content": null,
                   "children": []
                 },
                 {
-                  "id": "a0112",
+                  "id": "h0047",
                   "type": "heading",
                   "props": {
                     "level": 3
@@ -335,13 +583,26 @@
                   "children": []
                 },
                 {
-                  "id": "a0113",
+                  "id": "h0048",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Celebration cakes made to order.",
+                      "text": "Celebration cakes made to order, for any size of party.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0049",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "From 28.00",
                       "styles": {}
                     }
                   ],
@@ -354,16 +615,29 @@
       ]
     },
     {
-      "id": "a0123",
+      "id": "h0060",
       "type": "section",
       "props": {
         "width": "full",
-        "tone": "dark"
+        "picture": "/uploads/theme-photos/cinnamon-rolls.webp"
       },
       "content": null,
       "children": [
         {
-          "id": "a0119",
+          "id": "h0055",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "This season",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "h0056",
           "type": "heading",
           "props": {
             "level": 2
@@ -378,7 +652,7 @@
           "children": []
         },
         {
-          "id": "a0120",
+          "id": "h0057",
           "type": "paragraph",
           "props": {},
           "content": [
@@ -391,13 +665,13 @@
           "children": []
         },
         {
-          "id": "a0122",
+          "id": "h0059",
           "type": "buttonGroup",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0121",
+              "id": "h0058",
               "type": "button",
               "props": {
                 "text": "Order now",
@@ -412,7 +686,7 @@
       ]
     },
     {
-      "id": "a0133",
+      "id": "h0064",
       "type": "section",
       "props": {
         "width": "boxed",
@@ -421,122 +695,124 @@
       "content": null,
       "children": [
         {
-          "id": "a0132",
-          "type": "columns",
+          "id": "h0061",
+          "type": "paragraph",
           "props": {},
-          "content": null,
-          "children": [
+          "content": [
             {
-              "id": "a0130",
-              "type": "column",
-              "props": {},
-              "content": null,
-              "children": [
-                {
-                  "id": "a0124",
-                  "type": "heading",
-                  "props": {
-                    "level": 2
-                  },
-                  "content": [
-                    {
-                      "type": "text",
-                      "text": "Visit us",
-                      "styles": {}
-                    }
-                  ],
-                  "children": []
-                },
-                {
-                  "id": "a0125",
-                  "type": "paragraph",
-                  "props": {},
-                  "content": [
-                    {
-                      "type": "text",
-                      "text": "Rua das Flores 12, Lisbon",
-                      "styles": {}
-                    }
-                  ],
-                  "children": []
-                },
-                {
-                  "id": "a0128",
-                  "type": "buttonGroup",
-                  "props": {},
-                  "content": null,
-                  "children": [
-                    {
-                      "id": "a0126",
-                      "type": "button",
-                      "props": {
-                        "text": "Get directions",
-                        "href": "/contact",
-                        "variant": "solid"
-                      },
-                      "content": null,
-                      "children": []
-                    },
-                    {
-                      "id": "a0127",
-                      "type": "button",
-                      "props": {
-                        "text": "Call us",
-                        "href": "/contact",
-                        "variant": "outline"
-                      },
-                      "content": null,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "a0131",
-              "type": "column",
-              "props": {},
-              "content": null,
-              "children": [
-                {
-                  "id": "a0129",
-                  "type": "openingHours",
-                  "props": {
-                    "title": "Opening hours",
-                    "tz": "Europe/Lisbon",
-                    "week": [
-                      {
-                        "day": 0,
-                        "times": [["07:00", "18:00"]]
-                      },
-                      {
-                        "day": 1,
-                        "times": [["07:00", "18:00"]]
-                      },
-                      {
-                        "day": 2,
-                        "times": [["07:00", "18:00"]]
-                      },
-                      {
-                        "day": 3,
-                        "times": [["07:00", "18:00"]]
-                      },
-                      {
-                        "day": 4,
-                        "times": [["07:00", "18:00"]]
-                      },
-                      {
-                        "day": 5,
-                        "times": [["08:00", "14:00"]]
-                      }
-                    ]
-                  },
-                  "content": null,
-                  "children": []
-                }
-              ]
+              "type": "text",
+              "text": "The bakers",
+              "styles": {}
             }
-          ]
+          ],
+          "children": []
+        },
+        {
+          "id": "h0062",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The people behind the oven",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "h0063",
+          "type": "team",
+          "props": {
+            "items": [
+              {
+                "photo": "/uploads/theme-photos/team-1.webp",
+                "name": "Rosa Almeida",
+                "role": "Founder and head baker"
+              },
+              {
+                "photo": "/uploads/theme-photos/team-2.webp",
+                "name": "Inês Costa",
+                "role": "Pastry and cakes"
+              },
+              {
+                "photo": "/uploads/theme-photos/team-3.webp",
+                "name": "Tomás Reis",
+                "role": "Bread, from midnight"
+              }
+            ]
+          },
+          "content": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "h0068",
+      "type": "section",
+      "props": {
+        "width": "full",
+        "picture": "/uploads/theme-photos/pastries-tray.webp"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "h0065",
+          "type": "paragraph",
+          "props": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "Kind words",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "h0066",
+          "type": "heading",
+          "props": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "What our neighbours say",
+              "styles": {}
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "h0067",
+          "type": "reviews",
+          "props": {
+            "items": [
+              {
+                "quote": "The best croissant in the city, and the kindest people.",
+                "name": "Maria",
+                "detail": "Comes every Saturday",
+                "stars": 5
+              },
+              {
+                "quote": "Their country loaf keeps for days. We never buy bread anywhere else.",
+                "name": "João",
+                "detail": "Neighbour since 2020",
+                "stars": 5
+              },
+              {
+                "quote": "They made our wedding cake. Everyone still talks about it.",
+                "name": "Ana and Rui",
+                "detail": "Married in June",
+                "stars": 5
+              }
+            ]
+          },
+          "content": null,
+          "children": []
         }
       ]
     }

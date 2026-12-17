@@ -22,6 +22,17 @@ import {
 import type { SiteStyles } from "@oks-page/content-safety";
 import { switchOffCustomCss } from "./theme-settings.js";
 import { addStarterPages } from "./theme-starter.js";
+import type { MediaContext } from "./media.js";
+import type { ThemePhotos } from "./theme-photos.js";
+
+/** Reads the theme's photos from where installing stored them. */
+const themePhotosOf = (media: MediaContext, files: Record<string, string>): ThemePhotos => ({
+  media,
+  read: async (file) => {
+    const key = files[`assets/${file}`];
+    return key ? await media.storage.get(key) : null;
+  },
+});
 
 /** The biggest theme file that may be uploaded (the packed .tgz; the unpacked limit is checked while reading it). */
 export const THEME_UPLOAD_MAX_BYTES = 24 * 1024 * 1024;
@@ -460,8 +471,11 @@ export async function useTheme(
   actor: Actor,
   siteId: string,
   id: string | null,
-  /** `starter`: also add the theme's sample pages as drafts (only when the owner asked). */
-  options: { starter?: boolean } = {},
+  /**
+   * `starter`: also add the theme's sample pages as drafts (only when the owner asked); `media`: where the photos those
+   * pages show are copied (without it they are left out).
+   */
+  options: { starter?: boolean; media?: MediaContext } = {},
 ): Promise<ThemeActionResult<{ active: InstalledTheme | null; starterAdded: number }>> {
   if (!actor.can("themes.manage")) return forbidden;
   const wasActive = await runner.all(
@@ -487,7 +501,13 @@ export async function useTheme(
   });
   if (before !== id) await switchOffCustomCss(runner, siteId);
   const starterAdded = options.starter
-    ? await addStarterPages(runner, actor, siteId, found.stored.current.starter ?? [])
+    ? await addStarterPages(
+        runner,
+        actor,
+        siteId,
+        found.stored.current.starter ?? [],
+        options.media ? themePhotosOf(options.media, found.stored.current.files) : undefined,
+      )
     : 0;
   return {
     ok: true,

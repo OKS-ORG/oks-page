@@ -2,7 +2,7 @@
   "title": "Home page",
   "blocks": [
     {
-      "id": "a0035",
+      "id": "a0142",
       "type": "part",
       "props": {
         "name": "header"
@@ -11,7 +11,7 @@
       "children": []
     },
     {
-      "id": "a0038",
+      "id": "a0148",
       "type": "section",
       "props": {
         "name": "main",
@@ -20,7 +20,7 @@
       "content": null,
       "children": [
         {
-          "id": "a0037",
+          "id": "a0144",
           "type": "section",
           "props": {
             "name": "wide",
@@ -29,9 +29,47 @@
           "content": null,
           "children": [
             {
-              "id": "a0036",
+              "id": "a0143",
               "type": "post-content",
               "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a0147",
+          "type": "section",
+          "props": {
+            "name": "more",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "h0145",
+              "type": "heading",
+              "props": {
+                "level": 2
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "From the journal",
+                  "styles": {}
+                }
+              ],
+              "children": []
+            },
+            {
+              "id": "a0146",
+              "type": "query-loop",
+              "props": {
+                "count": 3,
+                "pictures": true,
+                "categories": true,
+                "excerpts": true
+              },
               "content": null,
               "children": []
             }
@@ -40,7 +78,7 @@
       ]
     },
     {
-      "id": "a0039",
+      "id": "a0149",
       "type": "part",
       "props": {
         "name": "footer"

@@ -4,6 +4,11 @@
 // by a repository check). The owner can switch to another theme or back to the built-in design like with any theme.
 import {
   checkThemePackage,
+  createDraft,
+  placeThemePhotos,
+  setEntryCard,
+  type MediaContext,
+  type ThemeLayout,
   installTheme,
   loadMenu,
   saveContent,
@@ -47,41 +52,89 @@ export async function installDefaultTheme(
   }
 }
 
-/** The sample pages setup makes (core STARTER_ENTRIES) that Aurora has a designed version of, by address. */
-const SAMPLE_SLUGS = ["home", "about", "contact"] as const;
+/** Setup's sample entries (core STARTER_ENTRIES) that Aurora has a designed version of: its file name, kind and address. */
+const SAMPLES = [
+  { name: "home", type: "page", slug: "home" },
+  { name: "about", type: "page", slug: "about" },
+  { name: "contact", type: "page", slug: "contact" },
+  { name: "hello-world", type: "post", slug: "blog/hello-world" },
+] as const;
 
 /**
- * Gives setup's sample pages (Home, About, Contact) Aurora's designed sections and fills the empty main menu, only for
- * pages that still hold setup's own sample text (never over the owner's work). Called right after the samples are
- * made. It never throws; whatever cannot be done is left as setup made it.
+ * Gives setup's sample entries (Home, About, Contact, the first post) Aurora's designed sections, adds Aurora's other
+ * sample posts, and fills the empty main menu, only for entries that still hold setup's own sample text (never over the
+ * owner's work). The photos the samples show are copied into Media (step 339), so the owner can replace them there.
+ * Called right after the samples are made. It never throws; whatever cannot be done is left as setup made it.
  */
 export async function designSamplePages(
   runner: SqlRunner,
   siteId: string,
   userId: string,
-): Promise<{ designed: number }> {
+  media: MediaContext,
+): Promise<{ designed: number; posts: number }> {
   let designed = 0;
+  let posts = 0;
   try {
     const actor = ownerActor(userId);
     const checked = checkThemePackage(AURORA_PACKAGE);
-    if (!checked.ok) return { designed };
-    for (const slug of SAMPLE_SLUGS) {
-      const sample = checked.theme.starter.find((page) => page.name === slug);
-      const entry = STARTER_ENTRIES.find((e) => e.type === "page" && e.slug === slug);
+    if (!checked.ok) return { designed, posts };
+    const theme = checked.theme;
+    const todo: { sample: ThemeLayout; row: { id: string; title: string; revision: number } }[] =
+      [];
+    for (const { name, type, slug } of SAMPLES) {
+      const sample = theme.starter.find((page) => page.name === name);
+      const entry = STARTER_ENTRIES.find((e) => e.type === type && e.slug === slug);
       const [row] = (await runner.all(
-        `select "id", "title", "revision", "plain_text" from "entries" where "site_id" = ? and "type_key" = 'page' and "slug" = ? and "status" = 'published'`,
-        [siteId, slug],
+        `select "id", "title", "revision", "plain_text" from "entries" where "site_id" = ? and "type_key" = ? and "slug" = ? and "status" = 'published'`,
+        [siteId, type, slug],
       )) as { id: string; title: string; revision: number | string; plain_text: string }[];
-      // Only a page that still holds setup's own sample words: the owner's work is never replaced.
+      // Only an entry that still holds setup's own sample words: the owner's work is never replaced.
       if (!sample || !entry || !row || row.plain_text !== starterBody(entry).plainText) continue;
+      todo.push({ sample, row: { id: row.id, title: row.title, revision: Number(row.revision) } });
+    }
+    // Aurora's other sample posts come with the designed first post, so the blog and the home page show several.
+    const extra = todo.some((t) => t.sample.type === "post")
+      ? theme.starter.filter((p) => p.type === "post" && !SAMPLES.some((s) => s.name === p.name))
+      : [];
+    const placed = await placeThemePhotos(
+      runner,
+      actor,
+      siteId,
+      [...todo.map((t) => t.sample), ...extra],
+      { media, read: async (file) => theme.assets.get(`assets/${file}`) ?? null },
+    );
+    const card = async (id: string, pictureId: string | undefined) => {
+      if (pictureId)
+        await setEntryCard(runner, actor, siteId, id, {
+          picture: pictureId,
+          pictureJustAdded: true,
+        });
+    };
+    for (const [i, { row, sample }] of todo.entries()) {
       const saved = await saveContent(runner, actor, siteId, row.id, {
         title: row.title,
-        slugPart: slug,
+        slugPart: sample.name,
         status: "published",
-        blocks: sample.blocks,
-        revision: Number(row.revision),
+        blocks: placed[i]!.blocks,
+        revision: row.revision,
       });
-      if (saved.ok) designed++;
+      if (!saved.ok) continue;
+      designed++;
+      await card(row.id, placed[i]!.pictureId);
+    }
+    for (const [i, post] of placed.slice(todo.length).entries()) {
+      const made = await createDraft(runner, actor, siteId, { type: "post", title: post.title });
+      if (!made.ok) continue;
+      const saved = await saveContent(runner, actor, siteId, made.id, {
+        title: post.title,
+        slugPart: extra[i]!.name,
+        status: "published",
+        blocks: post.blocks,
+        revision: made.revision,
+      });
+      if (!saved.ok) continue;
+      posts++;
+      await card(made.id, post.pictureId);
     }
     // The sample pages go in as pages (not typed addresses), so a renamed page or a changed address follows, and the
     // editor's Menus card says where the page is. Only pages that exist are added; /blog always lists the posts.
@@ -116,5 +169,5 @@ export async function designSamplePages(
   } catch (error) {
     console.error("[oks] Aurora's sample pages could not be designed:", error);
   }
-  return { designed };
+  return { designed, posts };
 }

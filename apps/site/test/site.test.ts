@@ -1317,9 +1317,9 @@ describe.skipIf(!findBrowser())("the setup wizard", () => {
     // The sample content is on the site, as the wizard's default.
     for (const [path, text] of [
       ["/", "Baked slowly, by hand"],
-      ["/about", "Tell visitors who you are"],
-      ["/contact", "Call or message"],
-      ["/blog/hello-world", "This is your first post"],
+      ["/about", "Rosa learnt to bake"],
+      ["/contact", "Ask about a cake"],
+      ["/blog/hello-world", "This is the first post"],
     ] as const) {
       const response = await fetch(site.base + path);
       expect(response.status, path).toBe(200);
@@ -1588,7 +1588,7 @@ describe.skipIf(!findBrowser())("the admin sign-in and the dashboard", () => {
     const numbers = (await page.locator(".oks-d-number").allInnerTexts())
       .join(" ")
       .replace(/\s+/g, " ");
-    expect(numbers).toContain("Posts 1 1 live · 0 drafts");
+    expect(numbers).toContain("Posts 3 3 live · 0 drafts");
     expect(numbers).toContain("Comments waiting 0 none waiting");
     expect(await page.locator("footer").innerText()).toMatch(/Made with .+/);
     await page.close();
@@ -2709,8 +2709,13 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       expect(code, query).toBe(200);
       return body;
     };
+    // The sample posts of a new site (step 339) talk about bread and the bakery too; only this test's own posts are
+    // compared.
+    const samples = ["blog/hello-world", "blog/our-sourdough", "blog/winter-pastries"];
     const links = (body: string) =>
-      [...body.matchAll(/<h2><a href="\/(blog\/[^"]*)">/g)].map((m) => m[1]);
+      [...body.matchAll(/<h2><a href="\/(blog\/[^"]*)">/g)]
+        .map((m) => m[1])
+        .filter((slug) => !samples.includes(slug!));
 
     // A title match ranks above a text match; the draft is never found.
     let body = await results("sourdough");
@@ -6787,7 +6792,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
       `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /search\n\nSitemap: ${site.base}/sitemap.xml\n`,
     );
 
-    // The sitemap of the starter site: Home, About, Contact, the first post and the list of posts at /blog.
+    // The sitemap of the starter site: Home, About, Contact, the three sample posts and the list of posts at /blog.
     const first = await get("/sitemap.xml");
     expect(first.response.status).toBe(200);
     expect(first.response.headers.get("content-type")).toContain("application/xml");
@@ -6796,6 +6801,8 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
       `${site.base}/about`,
       `${site.base}/blog`,
       `${site.base}/blog/hello-world`,
+      `${site.base}/blog/our-sourdough`,
+      `${site.base}/blog/winter-pastries`,
       `${site.base}/contact`,
     ]);
     expect(first.body).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}T[\d:.]+Z<\/lastmod>/);
@@ -6811,7 +6818,7 @@ describe.skipIf(!findBrowser())("sitemap and robots.txt", { timeout: 120_000 }, 
         urls: doc.getElementsByTagName("url").length,
       };
     });
-    expect(parsed).toEqual({ error: null, urls: 5 });
+    expect(parsed).toEqual({ error: null, urls: 7 });
 
     // Sign in to change things through the API.
     await page.getByLabel("Email").fill(owner.email);
@@ -11129,7 +11136,10 @@ describe.skipIf(!findBrowser())(
         .toBe("30%");
       // The counter counts up to its number when it comes into view.
       await v.locator(".counter").scrollIntoViewIfNeeded();
-      await expect.poll(() => v.locator(".counter-number").textContent()).toBe("250");
+      // (It counts for 1.2 s; a busy machine may need longer to reach the end.)
+      await expect
+        .poll(() => v.locator(".counter-number").textContent(), { timeout: 10_000 })
+        .toBe("250");
       // The card slider shows three at once, with its buttons kept beside its slides.
       expect(await v.locator(".slider-box > .slider-controls").count()).toBe(1);
       const share = await v
@@ -15559,7 +15569,7 @@ describe.skipIf(!findBrowser())(
             b("post-content"),
             b("heading", { level: 2 }, [], text("Latest posts")),
             b("query-loop", { count: 3 }),
-            b("query-loop", { count: 1, categories: true, excerpts: true }),
+            b("query-loop", { count: 3, categories: true, excerpts: true }),
           ),
           b("part", { name: "footer" }),
         ),
@@ -15624,13 +15634,14 @@ describe.skipIf(!findBrowser())(
         /<main class="oks-section oks-section-content"><h1 class="oks-title">Home<\/h1>/,
       );
       // A plain list of titles and dates, and one that asks for the category and the excerpt too.
+      // (The sample posts of a new site are newer than Hello world, so it is not the first item.)
+      expect(front).toContain('<ul class="oks-latest-posts"><li><h3><a href="/blog/');
+      expect(front).toContain('<li><h3><a href="/blog/hello-world">Hello world</a></h3>');
       expect(front).toContain(
-        '<ul class="oks-latest-posts"><li><h3><a href="/blog/hello-world">Hello world</a></h3>',
+        '<li><p class="oks-post-category"><a href="/category/garden-notes">Garden notes</a></p>',
       );
-      expect(front).toContain(
-        '<ul class="oks-latest-posts"><li><p class="oks-post-category"><a href="/category/garden-notes">Garden notes</a></p>',
-      );
-      expect(front.match(/class="oks-post-excerpt"/g)).toHaveLength(1);
+      // (Three posts: a new site has two sample posts newer than Hello world.)
+      expect(front.match(/class="oks-post-excerpt"/g)).toHaveLength(3);
       expect(front).not.toContain('aria-label="Breadcrumb"');
       // A post uses "index": breadcrumbs, its date and author, its text.
       const post = await html("/blog/hello-world");
@@ -18135,9 +18146,14 @@ describe.skipIf(!findBrowser())(
       });
       expect(upload.status()).toBeLessThan(300);
       const mediaId = String(((await upload.json()) as { id: string }).id);
+      // A new site's sample photos are made ready first (they were queued at setup), so this may wait for them.
       await expect
-        .poll(async () =>
-          String((await db.run("select status from media where id = ?", [mediaId]))[0]!["status"]),
+        .poll(
+          async () =>
+            String(
+              (await db.run("select status from media where id = ?", [mediaId]))[0]!["status"],
+            ),
+          { timeout: 90_000 },
         )
         .toBe("ready");
       await page.goto(site.base + "/admin/settings/general");

@@ -1,0 +1,61 @@
+{
+  "title": "Five pastries for a slow Sunday",
+  "type": "post",
+  "picture": "/uploads/theme-photos/pastries-tray.webp",
+  "blocks": [
+    {
+      "id": "h0130",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Winter is the season for butter and spice. These are the five we bake most from December to March.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0131",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Cinnamon rolls, almond croissants, orange tarts, apple turnovers and our chocolate buns. Come early on Saturday: they are gone by noon.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0132",
+      "type": "heading",
+      "props": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Our winter list",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0133",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Each one is made with butter from the farm up the river and baked in small batches through the morning.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

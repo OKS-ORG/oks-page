@@ -1,0 +1,61 @@
+{
+  "title": "How we bake our sourdough",
+  "type": "post",
+  "picture": "/uploads/theme-photos/sourdough-hands.webp",
+  "blocks": [
+    {
+      "id": "h0126",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Every loaf starts three days before you buy it. Here is what happens in those three days.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0127",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "On the first day we feed the starter and mix the flour and water. On the second the dough rests in the cold, slowly, so the taste can grow. On the third we shape it by hand and bake it before sunrise.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0128",
+      "type": "heading",
+      "props": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Three days, four things",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0129",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "The only things that go in are flour, water, salt and the starter. The rest is patience and a very hot oven.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

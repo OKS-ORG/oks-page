@@ -82,7 +82,8 @@ export async function setEntryCard(
   actor: Actor,
   siteId: string,
   id: string,
-  input: { picture?: unknown; excerpt?: unknown },
+  /** `pictureJustAdded`: the picture was copied into the library a moment ago and may still be making its sizes. */
+  input: { picture?: unknown; excerpt?: unknown; pictureJustAdded?: boolean },
   now: () => number = Date.now,
 ): Promise<EntryCardResult<{ card: EntryCard; slug: string }>> {
   const loaded = await loadForEdit(runner, actor, siteId, id);
@@ -123,7 +124,7 @@ export async function setEntryCard(
     if (picture !== "") {
       const found = await runner.all(
         `select 1 as "found" from "media"
-          where "site_id" = ? and "id" = ? and "status" = 'ready' and "mime_type" like 'image/%'`,
+          where "site_id" = ? and "id" = ? and "status" in (${input.pictureJustAdded === true ? "'ready', 'processing'" : "'ready'"}) and "mime_type" like 'image/%'`,
         [siteId, picture],
       );
       if (found.length === 0) return bad;

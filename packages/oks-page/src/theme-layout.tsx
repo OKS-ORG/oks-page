@@ -20,6 +20,7 @@ import { PostsList } from "./posts-list";
 import { EntryPictures } from "./entry-pictures";
 import { LINK, LookStyles, MenuList } from "./public-frame";
 import { styleFileUrl } from "./site-style";
+import { splitMenu } from "./menu-half";
 
 export { HIDE_CSS };
 
@@ -206,6 +207,16 @@ export async function ThemedPage({
         const items = menus.get(place) ?? [];
         if (items.length === 0) return null;
         const label = text(props["label"], 60) ?? MENU_LABELS[place] ?? `Menu: ${place}`;
+        // A header can ask for the menu split around the site's name (step 339): still one menu, as two lists.
+        if (props["split"] === true) {
+          const [first, second] = splitMenu(items);
+          return (
+            <nav key={i} aria-label={label} className={`oks-menu oks-menu-${place} oks-menu-split`}>
+              <MenuList items={first} />
+              {second.length > 0 ? <MenuList items={second} /> : null}
+            </nav>
+          );
+        }
         return (
           <nav key={i} aria-label={label} className={`oks-menu oks-menu-${place}`}>
             <MenuList items={items} />

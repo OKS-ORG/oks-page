@@ -2,7 +2,7 @@
   "title": "Contact",
   "blocks": [
     {
-      "id": "a0150",
+      "id": "h0112",
       "type": "section",
       "props": {
         "width": "boxed"
@@ -10,44 +10,60 @@
       "content": null,
       "children": [
         {
-          "id": "a0149",
+          "id": "h0111",
           "type": "columns",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0146",
+              "id": "h0109",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0137",
-                  "type": "icon",
-                  "props": {
-                    "name": "map-pin",
-                    "size": 28
-                  },
-                  "content": null,
-                  "children": []
-                },
-                {
-                  "id": "a0138",
-                  "type": "heading",
-                  "props": {
-                    "level": 3
-                  },
+                  "id": "h0099",
+                  "type": "paragraph",
+                  "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Visit us",
+                      "text": "Get in touch",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0139",
+                  "id": "h0100",
+                  "type": "heading",
+                  "props": {
+                    "level": 2
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We'd love to hear from you",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0101",
+                  "type": "paragraph",
+                  "props": {},
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ask about a cake, an order for an event or anything else. We answer every message within a day.",
+                      "styles": {}
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "h0102",
                   "type": "paragraph",
                   "props": {},
                   "content": [
@@ -58,42 +74,9 @@
                     }
                   ],
                   "children": []
-                }
-              ]
-            },
-            {
-              "id": "a0147",
-              "type": "column",
-              "props": {},
-              "content": null,
-              "children": [
-                {
-                  "id": "a0140",
-                  "type": "icon",
-                  "props": {
-                    "name": "phone",
-                    "size": 28
-                  },
-                  "content": null,
-                  "children": []
                 },
                 {
-                  "id": "a0141",
-                  "type": "heading",
-                  "props": {
-                    "level": 3
-                  },
-                  "content": [
-                    {
-                      "type": "text",
-                      "text": "Call or message",
-                      "styles": {}
-                    }
-                  ],
-                  "children": []
-                },
-                {
-                  "id": "a0142",
+                  "id": "h0103",
                   "type": "paragraph",
                   "props": {},
                   "content": [
@@ -104,42 +87,9 @@
                     }
                   ],
                   "children": []
-                }
-              ]
-            },
-            {
-              "id": "a0148",
-              "type": "column",
-              "props": {},
-              "content": null,
-              "children": [
-                {
-                  "id": "a0143",
-                  "type": "icon",
-                  "props": {
-                    "name": "mail",
-                    "size": 28
-                  },
-                  "content": null,
-                  "children": []
                 },
                 {
-                  "id": "a0144",
-                  "type": "heading",
-                  "props": {
-                    "level": 3
-                  },
-                  "content": [
-                    {
-                      "type": "text",
-                      "text": "Write to us",
-                      "styles": {}
-                    }
-                  ],
-                  "children": []
-                },
-                {
-                  "id": "a0145",
+                  "id": "h0104",
                   "type": "paragraph",
                   "props": {},
                   "content": [
@@ -150,6 +100,54 @@
                     }
                   ],
                   "children": []
+                },
+                {
+                  "id": "h0107",
+                  "type": "buttonGroup",
+                  "props": {},
+                  "content": null,
+                  "children": [
+                    {
+                      "id": "h0105",
+                      "type": "button",
+                      "props": {
+                        "text": "Call us",
+                        "href": "tel:+351000000000",
+                        "variant": "solid"
+                      },
+                      "content": null,
+                      "children": []
+                    },
+                    {
+                      "id": "h0106",
+                      "type": "button",
+                      "props": {
+                        "text": "Write to us",
+                        "href": "mailto:hello@example.com",
+                        "variant": "outline"
+                      },
+                      "content": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "h0110",
+              "type": "column",
+              "props": {},
+              "content": null,
+              "children": [
+                {
+                  "id": "h0108",
+                  "type": "image",
+                  "props": {
+                    "src": "/uploads/theme-photos/pastries-board.webp",
+                    "alt": "Pastries and baking tools on a table"
+                  },
+                  "content": null,
+                  "children": []
                 }
               ]
             }
@@ -158,7 +156,7 @@
       ]
     },
     {
-      "id": "a0133",
+      "id": "h0121",
       "type": "section",
       "props": {
         "width": "boxed",
@@ -167,19 +165,19 @@
       "content": null,
       "children": [
         {
-          "id": "a0132",
+          "id": "h0120",
           "type": "columns",
           "props": {},
           "content": null,
           "children": [
             {
-              "id": "a0130",
+              "id": "h0118",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0124",
+                  "id": "h0113",
                   "type": "heading",
                   "props": {
                     "level": 2
@@ -194,42 +192,31 @@
                   "children": []
                 },
                 {
-                  "id": "a0125",
+                  "id": "h0114",
                   "type": "paragraph",
                   "props": {},
                   "content": [
                     {
                       "type": "text",
-                      "text": "Rua das Flores 12, Lisbon",
+                      "text": "Rua das Flores 12, Lisbon. Free parking in the square behind the church.",
                       "styles": {}
                     }
                   ],
                   "children": []
                 },
                 {
-                  "id": "a0128",
+                  "id": "h0116",
                   "type": "buttonGroup",
                   "props": {},
                   "content": null,
                   "children": [
                     {
-                      "id": "a0126",
+                      "id": "h0115",
                       "type": "button",
                       "props": {
                         "text": "Get directions",
-                        "href": "/contact",
+                        "href": "https://www.openstreetmap.org/search?query=Rua%20das%20Flores%2012%2C%20Lisbon",
                         "variant": "solid"
-                      },
-                      "content": null,
-                      "children": []
-                    },
-                    {
-                      "id": "a0127",
-                      "type": "button",
-                      "props": {
-                        "text": "Call us",
-                        "href": "/contact",
-                        "variant": "outline"
                       },
                       "content": null,
                       "children": []
@@ -239,13 +226,13 @@
               ]
             },
             {
-              "id": "a0131",
+              "id": "h0119",
               "type": "column",
               "props": {},
               "content": null,
               "children": [
                 {
-                  "id": "a0129",
+                  "id": "h0117",
                   "type": "openingHours",
                   "props": {
                     "title": "Opening hours",
@@ -274,6 +261,10 @@
                       {
                         "day": 5,
                         "times": [["08:00", "14:00"]]
+                      },
+                      {
+                        "day": 6,
+                        "times": []
                       }
                     ]
                   },

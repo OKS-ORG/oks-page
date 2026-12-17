@@ -1,0 +1,61 @@
+{
+  "title": "Hello world",
+  "type": "post",
+  "picture": "/uploads/theme-photos/croissants.webp",
+  "blocks": [
+    {
+      "id": "h0122",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Welcome to our new website. This is the first post: edit it or delete it, then start writing your own.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0123",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Here you will find news from the bakery, recipes we love and the dates of our seasonal bakes.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0124",
+      "type": "heading",
+      "props": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "What you will find here",
+          "styles": {}
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "h0125",
+      "type": "paragraph",
+      "props": {},
+      "content": [
+        {
+          "type": "text",
+          "text": "Write about what is new, what is in season and the people who make it. Short posts with a good photo work best.",
+          "styles": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

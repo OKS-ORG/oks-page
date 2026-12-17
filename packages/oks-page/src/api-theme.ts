@@ -14,7 +14,7 @@ import { actorOf } from "./admin-actor";
 import { signedInMember } from "./admin-session";
 import { isSameOrigin, reply } from "./api-entries";
 import { getRunner } from "./db";
-import { mediaContext } from "./uploads";
+import { kickMediaJobs, mediaContext, mediaContextFor } from "./uploads";
 import { refreshTags } from "./refresh-cache";
 
 type Context = { params: Promise<{ id: string }> };
@@ -53,10 +53,10 @@ export async function POST(request: Request, context: Context) {
       actor,
       member.siteId,
       id === "default" ? null : id,
-      {
-        starter: input.starter === true,
-      },
+      // The theme's sample pages may show its photos: they are copied into Media (step 339).
+      { starter: input.starter === true, media: await mediaContextFor(member.siteId) },
     );
+    if (result.ok && result.starterAdded > 0) kickMediaJobs();
     if (!result.ok) return reply(result, STATUS[result.code]);
     // Every public page carries the theme, so all of them are written again at the next request.
     refreshTags("theme");

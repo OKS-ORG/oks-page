@@ -31,7 +31,18 @@ describe("the Aurora theme file kept in the package", () => {
       ["archive", "front-page", "full-width", "home", "index", "page", "search", "single"].sort(),
     );
     expect(t.parts.map((l) => l.name).sort()).toEqual(["footer", "header"]);
-    expect(t.starter.map((p) => p.name).sort()).toEqual(["about", "contact", "home"]);
+    expect(t.starter.map((p) => p.name).sort()).toEqual([
+      "about",
+      "contact",
+      "hello-world",
+      "home",
+      "our-sourdough",
+      "winter-pastries",
+    ]);
+    // Its own photos (step 339), credited in PHOTOS.md, small enough for the web.
+    const photos = [...t.assets.keys()].filter((k) => k.endsWith(".webp"));
+    expect(photos.length).toBeGreaterThanOrEqual(15);
+    for (const k of photos) expect(t.assets.get(k)!.length).toBeLessThan(400 * 1024);
     // Only the right-to-left warning (not drawn in Aurora yet); no block it uses is unknown.
     expect(checked.report.warnings.filter((w) => !/right-to-left|RTL/i.test(String(w)))).toEqual(
       [],
@@ -103,10 +114,36 @@ for (const { kind, open, skip } of openers) {
     test("gives setup's sample pages Aurora's sections and fills the empty menus", async () => {
       await setup(true);
       await installDefaultTheme(db.runner, storage, siteId, userId);
-      expect(await designSamplePages(db.runner, siteId, userId)).toEqual({ designed: 3 });
+      expect(await designSamplePages(db.runner, siteId, userId, { storage })).toEqual({
+        designed: 4,
+        posts: 2,
+      });
       const home = await page("home");
       expect(home.status).toBe("published");
       expect(home.body).toContain("Baked slowly, by hand");
+      // The photos are copied into Media once each, and the pages point at the copies (step 339).
+      expect(home.body).not.toContain("/uploads/theme-photos/");
+      const media = (await db.runner.all(
+        `select "filename", "storage_key" from "media" where "site_id" = ?`,
+        [siteId],
+      )) as { filename: string; storage_key: string }[];
+      expect(new Set(media.map((m) => m.filename)).size).toBe(media.length);
+      expect(media.map((m) => m.filename)).toContain("hero-shelf.webp");
+      for (const m of media) expect(await storage.exists(m.storage_key)).toBe(true);
+      // Setup's first post is designed and two more sample posts are published, each with its card picture.
+      const posts = (await db.runner.all(
+        `select "slug", "status", "meta" from "entries" where "site_id" = ? and "type_key" = 'post' order by "slug"`,
+        [siteId],
+      )) as { slug: string; status: string; meta: unknown }[];
+      expect(posts.map((p) => [p.slug, p.status])).toEqual([
+        ["blog/hello-world", "published"],
+        ["blog/our-sourdough", "published"],
+        ["blog/winter-pastries", "published"],
+      ]);
+      for (const p of posts)
+        expect(JSON.stringify(typeof p.meta === "string" ? JSON.parse(p.meta) : p.meta)).toMatch(
+          /"picture":"[0-9A-Za-z]{26}"/,
+        );
       expect((await page("contact")).body).toContain("openingHours");
       const primary = await loadMenu(db.runner, siteId, "primary");
       // The sample pages go in as pages, so a renamed page follows; /blog is an address.
@@ -146,7 +183,7 @@ for (const { kind, open, skip } of openers) {
         revision: Number(about!.revision),
       });
       expect(saved.ok).toBe(true);
-      await designSamplePages(db.runner, siteId, userId);
+      await designSamplePages(db.runner, siteId, userId, { storage });
       expect((await page("about")).body).toContain("Our own words.");
       expect((await page("about")).body).not.toContain("How it started");
     });

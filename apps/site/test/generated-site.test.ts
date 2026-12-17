@@ -93,8 +93,8 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
 
     for (const [path, text] of [
       ["/", "Baked slowly, by hand"],
-      ["/about", "Tell visitors who you are"],
-      ["/blog/hello-world", "This is your first post"],
+      ["/about", "Rosa learnt to bake"],
+      ["/blog/hello-world", "This is the first post"],
     ] as const) {
       const response = await fetch(base + path);
       expect(response.status, path).toBe(200);
@@ -132,8 +132,8 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
       expect(code, lines.join("\n")).toBe(0);
       for (const [path, text] of [
         ["index.html", "Baked slowly, by hand"],
-        ["about.html", "Tell visitors who you are"],
-        ["blog/hello-world.html", "This is your first post"],
+        ["about.html", "Rosa learnt to bake"],
+        ["blog/hello-world.html", "This is the first post"],
       ] as const) {
         expect(existsSync(join(out, path)), path).toBe(true);
         expect(readFileSync(join(out, path), "utf8"), path).toContain(text);

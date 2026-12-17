@@ -3,6 +3,7 @@
 // has passed. The answer is a report in plain words (what passed, warnings, what was refused) and, when nothing was
 // refused, the checked theme.
 import { checkBlocks, type Block } from "@oks-page/content-safety";
+import { themePhotoName } from "./theme-photo-name.js";
 import { checkThemeCss, describeCssProblems, THEME_CSS_MAX_BYTES } from "./css-check.js";
 import { checkSiteStyleDefaults, type SiteStyles } from "@oks-page/content-safety";
 import { readTarGz } from "./tar.js";
@@ -132,6 +133,8 @@ export interface ThemeLayout {
   blocks: Block[];
   /** For a starter page: a page or a post. */
   type?: "page" | "post";
+  /** For a sample post: its card picture, one of the theme's photos (`/uploads/theme-photos/<file>`, step 339). */
+  picture?: string;
   /** For a ready-made section (a pattern): its group in the section library. */
   group?: SectionGroup;
 }
@@ -526,6 +529,9 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
           title,
           blocks: checked.body.blocks,
           type: raw["type"] === "post" ? "post" : "page",
+          ...(raw["type"] === "post" && themePhotoName(raw["picture"]) !== null
+            ? { picture: raw["picture"] as string }
+            : {}),
         });
         continue;
       }

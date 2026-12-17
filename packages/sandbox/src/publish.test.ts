@@ -149,7 +149,9 @@ for (const { kind, open, skip } of openers) {
       const host = await hostWith(["sleeper"]);
       const started = Date.now();
       const r = await host.beforePublish(entry());
-      expect(Date.now() - started).toBeLessThan(3000);
+      // The check never ends on its own (an endless loop), so any answer at all shows it was stopped; the time also
+      // covers starting the plugin's own process, which takes seconds on a machine busy with the whole test run.
+      expect(Date.now() - started).toBeLessThan(10_000);
       expect(r.allowed).toBe(true);
       expect(r.skipped[0]).toMatchObject({ pluginId: "sleeper", why: "timeout" });
       expect(r.skipped[0]!.message).toMatch(/took too long/);

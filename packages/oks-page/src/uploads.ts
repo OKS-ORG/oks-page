@@ -6,6 +6,7 @@ import {
   drainJobs,
   loadMediaSettings,
   MEDIA_JOB,
+  PICTURE_FIELD,
   mediaJobHandler,
   type MediaContext,
 } from "@oks-page/core";
@@ -50,12 +51,19 @@ export function kickMediaJobs(): void {
       await mediaJobHandler(runner, await mediaContextFor(job.siteId)).run(job);
       const mediaId = String((job.payload as { mediaId?: unknown }).mediaId ?? "");
       const pages = await runner.all(
-        `select e."id", e."slug", e."site_id" from "entry_media" m join "entries" e on e."id" = m."entry_id"
+        `select e."id", e."slug", e."site_id", m."field" from "entry_media" m join "entries" e on e."id" = m."entry_id"
           where m."media_id" = ? and e."status" = 'published'`,
         [mediaId],
       );
+      // A post's card picture also shows in the post lists (the blog, the home page, a side column), so they are made
+      // fresh too: a list drawn while the picture was still being prepared showed none (step 339).
       for (const p of pages)
-        await expireTags(String(p["site_id"]), String(p["id"]), String(p["slug"]));
+        await expireTags(
+          String(p["site_id"]),
+          String(p["id"]),
+          String(p["slug"]),
+          p["field"] === PICTURE_FIELD ? ["feed", "archive:posts"] : [],
+        );
     },
   };
   // A stop waits for the image being worked on and leaves the others queued for the next start (stopping.ts).

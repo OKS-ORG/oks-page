@@ -2,7 +2,7 @@
   "title": "Header",
   "blocks": [
     {
-      "id": "a0008",
+      "id": "a0141",
       "type": "section",
       "props": {
         "name": "head",
@@ -11,7 +11,7 @@
       "content": null,
       "children": [
         {
-          "id": "a0002",
+          "id": "a0135",
           "type": "section",
           "props": {
             "name": "head-start",
@@ -20,10 +20,11 @@
           "content": null,
           "children": [
             {
-              "id": "a0001",
+              "id": "a0134",
               "type": "menu",
               "props": {
-                "place": "primary"
+                "place": "primary",
+                "split": true
               },
               "content": null,
               "children": []
@@ -31,7 +32,7 @@
           ]
         },
         {
-          "id": "a0005",
+          "id": "a0138",
           "type": "section",
           "props": {
             "name": "brand",
@@ -40,14 +41,14 @@
           "content": null,
           "children": [
             {
-              "id": "a0003",
+              "id": "a0136",
               "type": "site-logo",
               "props": {},
               "content": null,
               "children": []
             },
             {
-              "id": "a0004",
+              "id": "a0137",
               "type": "site-title",
               "props": {},
               "content": null,
@@ -56,7 +57,7 @@
           ]
         },
         {
-          "id": "a0007",
+          "id": "a0140",
           "type": "section",
           "props": {
             "name": "head-end",
@@ -65,7 +66,7 @@
           "content": null,
           "children": [
             {
-              "id": "a0006",
+              "id": "a0139",
               "type": "menu",
               "props": {
                 "place": "header-right",

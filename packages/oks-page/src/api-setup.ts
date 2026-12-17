@@ -8,7 +8,7 @@ import { getRunner } from "./db";
 import { saveSiteAddress } from "./site-address";
 import { installDefaultPlugins } from "./first-party-plugins";
 import { designSamplePages, installDefaultTheme } from "./first-party-theme";
-import { mediaContext } from "./uploads";
+import { kickMediaJobs, mediaContext } from "./uploads";
 import { pluginSettingsService } from "./plugin-runtime";
 
 const STATUS = { invalid: 400, already_set_up: 409, account: 422 } as const;
@@ -72,7 +72,10 @@ export async function POST(request: Request) {
       made.userId,
     );
     if (!theme.ok) console.error("[oks] The Aurora theme could not be installed:", theme.message);
-    else if (input.starterContent) await designSamplePages(getRunner(), made.siteId, made.userId);
+    else if (input.starterContent) {
+      await designSamplePages(getRunner(), made.siteId, made.userId, mediaContext());
+      kickMediaJobs();
+    }
     const signedIn: Response = await auth.api.signInEmail!({
       body: { email: input.admin.email, password: input.admin.password },
       asResponse: true,
