@@ -73,6 +73,8 @@ export function MediaLibraryScreen({
   timeZone,
   limits,
 }: MediaLibraryScreenProps) {
+  // A new page of files starts at the top of the list.
+  const toTop = () => window.scrollTo({ top: 0 });
   const lib = useLibrary(initial);
   const summary = lib.summary ?? initial.summary;
   const phone = useNarrow();
@@ -375,7 +377,30 @@ export function MediaLibraryScreen({
               timeZone={timeZone}
             />
           )}
-          {lib.hasMore ? (
+          {phone ? (
+            lib.pages > 1 ? (
+              // On a phone the list ends with one row (CLAUDE.md rule): "‹ Previous · Page 1 of 6 · Next ›".
+              <nav className="oks-library-pager" aria-label="Pages of files">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={lib.loading || lib.page <= 1}
+                  onPress={() => void lib.goToPage(lib.page - 1).then(toTop)}
+                >
+                  ‹ Previous
+                </Button>
+                <span role="status">{`Page ${lib.page} of ${lib.pages}`}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={lib.loading || lib.page >= lib.pages}
+                  onPress={() => void lib.goToPage(lib.page + 1).then(toTop)}
+                >
+                  Next ›
+                </Button>
+              </nav>
+            ) : null
+          ) : lib.hasMore ? (
             <Button
               variant="bordered"
               className="oks-library-more"

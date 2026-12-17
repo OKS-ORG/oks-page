@@ -23,6 +23,9 @@ export interface UploadNote {
   message?: string;
 }
 
+/** Files in one page of the list (the server's own number when none is asked for). */
+export const LIBRARY_PAGE = 60;
+
 export function useLibrary(initial?: {
   items: MediaItem[];
   total: number;
@@ -40,6 +43,8 @@ export function useLibrary(initial?: {
   const [loading, setLoading] = useState(!initial);
   const [problem, setProblem] = useState<string | null>(null);
   const [uploads, setUploads] = useState<UploadNote[]>([]);
+  // Where the shown files start, for a phone's "Page 2 of 5" (a computer adds pages below with Load more).
+  const [offset, setOffset] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const first = useRef(Boolean(initial));
   const counter = useRef(0);
@@ -58,6 +63,7 @@ export function useLibrary(initial?: {
         const page = await loadLibrary({ ...query, full, signal: mine.signal });
         setItems(page.items);
         setTotal(page.total);
+        setOffset(0);
         if (page.summary) setSummary(page.summary);
       } catch (error) {
         if ((error as Error).name === "AbortError") return;
@@ -103,6 +109,32 @@ export function useLibrary(initial?: {
     }
     setLoading(false);
   }, [search, kind, noDescription, folder, sort, full, items.length]);
+
+  /** Shows one page of the list in place of the files shown (a phone's Previous and Next). */
+  const goToPage = useCallback(
+    async (page: number) => {
+      setLoading(true);
+      try {
+        const start = (Math.max(1, page) - 1) * LIBRARY_PAGE;
+        const read = await loadLibrary({
+          search,
+          kind,
+          noDescription,
+          folder,
+          sort,
+          full,
+          ...(start > 0 ? { offset: start } : {}),
+        });
+        setItems(read.items);
+        setTotal(read.total);
+        setOffset(start);
+      } catch (error) {
+        setProblem((error as Error).message);
+      }
+      setLoading(false);
+    },
+    [search, kind, noDescription, folder, sort, full],
+  );
 
   /** Uploads the files one after the other. Resolves with the ids of the files that were stored. */
   const upload = useCallback(
@@ -199,5 +231,8 @@ export function useLibrary(initial?: {
     upload,
     reload: () => reload({ search, kind, noDescription, folder, sort }),
     hasMore: items.length < total,
+    page: Math.floor(offset / LIBRARY_PAGE) + 1,
+    pages: Math.max(1, Math.ceil(total / LIBRARY_PAGE)),
+    goToPage,
   };
 }

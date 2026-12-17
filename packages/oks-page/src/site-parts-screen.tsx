@@ -124,7 +124,16 @@ export function SitePartsScreen(props: Props) {
   const [rows, setRows] = useState(props.rows);
   const [rules, setRules] = useState(props.rules);
   const [item, setItem] = useState("");
-  const [cardOpen, setCardOpen] = useState(true);
+  const [cardOpen, setCardOpenNow] = useState(true);
+  // History and the card sit at the same place: opening one closes the other (step 344).
+  const [historyShut, setHistoryShut] = useState(0);
+  const setCardOpen = useCallback((open: boolean) => {
+    setCardOpenNow(open);
+    if (open) setHistoryShut((n) => n + 1);
+  }, []);
+  const onHistoryChange = useCallback((open: boolean) => {
+    if (open) setCardOpenNow(false);
+  }, []);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [making, setMaking] = useState(false);
@@ -171,6 +180,47 @@ export function SitePartsScreen(props: Props) {
       return drawnSlot(frameOf(keyRef.current, item));
     },
     [saveDraft, item],
+  );
+
+  // History (step 344, board builder-history): the part's published versions; one is looked at on the canvas and
+  // "Restore this version" puts it back as a change, kept as a draft like every other change.
+  const history = useMemo(
+    () => ({
+      status: "published",
+      emptyWords: "Nothing published yet. Each publish adds a version here.",
+      footWords: "The last 20 published versions of each part are kept.",
+      list: async () => {
+        const answer = await request<{
+          versions?: { id: string; publishedAt: number; publishedBy: string }[];
+        }>(`/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}`);
+        if (!answer.ok) return null;
+        return (answer.body?.versions ?? []).map((v) => ({
+          id: v.id,
+          createdAt: new Date(v.publishedAt).toISOString(),
+          authorName: v.publishedBy,
+          status: "published",
+          summary: "Published",
+        }));
+      },
+      read: async (id: string) => {
+        const answer = await request<{
+          version?: { id: string; publishedAt: number; publishedBy: string; blocks: unknown[] };
+        }>(
+          `/api/admin/themes/${props.themeId}/layout?key=${encodeURIComponent(key)}&view=${encodeURIComponent(id)}`,
+        );
+        const v = answer.ok ? answer.body?.version : undefined;
+        return v
+          ? {
+              id: v.id,
+              createdAt: new Date(v.publishedAt).toISOString(),
+              authorName: v.publishedBy,
+              status: "published",
+              blocks: v.blocks as Blocks,
+            }
+          : null;
+      },
+    }),
+    [props.themeId, key],
   );
 
   /** Opens another part: its blocks are read first, so the screen stays until the next one is ready. */
@@ -644,6 +694,9 @@ export function SitePartsScreen(props: Props) {
               sideLabel="Site parts"
               sideFirst
               structureClosed
+              history={history}
+              onHistoryChange={onHistoryChange}
+              historyShut={historyShut}
               // Every change is kept as a draft by itself: no Save button.
               registerSave={() => undefined}
               onPreview={() =>

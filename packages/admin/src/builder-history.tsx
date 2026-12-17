@@ -27,6 +27,10 @@ export interface VersionBlocks {
 export interface HistoryServices {
   list: () => Promise<SavedVersion[] | null>;
   read: (id: string) => Promise<VersionBlocks | null>;
+  /** Said when there is no version yet (default: about saves). */
+  emptyWords?: string;
+  /** The line under the list, on how long versions are kept (default: about saves). */
+  footWords?: string;
 }
 
 /** One change made since the builder was opened. */
@@ -227,7 +231,9 @@ export function HistoryWindow(props: HistoryWindowProps) {
                 The saved versions could not be read. Try again later.
               </li>
             ) : versions.length === 0 ? (
-              <li className="oks-his-quiet">Nothing saved yet. Each save adds a version here.</li>
+              <li className="oks-his-quiet">
+                {services.emptyWords ?? "Nothing saved yet. Each save adds a version here."}
+              </li>
             ) : (
               versions.map((v, i) => {
                 const on = props.viewing?.id === v.id;
@@ -258,7 +264,8 @@ export function HistoryWindow(props: HistoryWindowProps) {
             )}
           </ul>
           <p className="oks-his-foot">
-            Every save is kept for 30 days, and the last 25 are always kept.
+            {services.footWords ??
+              "Every save is kept for 30 days, and the last 25 are always kept."}
           </p>
         </>
       ) : (

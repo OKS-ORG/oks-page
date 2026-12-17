@@ -11,6 +11,7 @@ import {
   keepMyLayout,
   layoutUsage,
   listLayoutVersions,
+  readLayoutVersion,
   loadThemeLayouts,
   loadThemeVersion,
   pagesChoosing,
@@ -37,6 +38,13 @@ export async function GET(request: Request, context: Context) {
   const { id } = await context.params;
   const actor = await actorOf(member);
   const key = keyOf(request);
+  // One published version, for History (step 344).
+  const view = new URL(request.url).searchParams.get("view");
+  if (view) {
+    const version = await readLayoutVersion(getRunner(), actor, member.siteId, id, key, view);
+    if (!version.ok) return reply(version, LAYOUT_STATUS[version.code]);
+    return NextResponse.json({ version: version.version });
+  }
   const result = await getLayout(getRunner(), actor, member.siteId, id, key);
   if (!result.ok) return reply(result, LAYOUT_STATUS[result.code]);
   const versions = await listLayoutVersions(getRunner(), actor, member.siteId, id, key);

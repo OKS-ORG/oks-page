@@ -52,7 +52,7 @@ const EDITOR_CSS = `
 .oks-editor-block{position:relative}
 .oks-editor-block:hover{outline:1px dashed #6b7280;outline-offset:2px;cursor:pointer}
 .oks-editor-block[data-selected]{outline:2px solid #2563eb;outline-offset:2px}
-.oks-editor-empty{opacity:.7;font-style:italic}
+.oks-editor-empty{display:inline-block;margin:0;padding:2px 8px;border:1px dashed currentColor;border-radius:4px;font:500 12px/18px system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;opacity:.6;inline-size:max-content;max-inline-size:100%;justify-self:start;align-self:start;margin:2px 6px 2px 0}
 @media (max-width:767px){.oks-editor-hidden-phone{opacity:.35;outline:1px dashed #6b7280}}
 @media (min-width:768px) and (max-width:1024px){.oks-editor-hidden-tablet{opacity:.35;outline:1px dashed #6b7280}}
 @media (min-width:1025px){.oks-editor-hidden-desktop{opacity:.35;outline:1px dashed #6b7280}}

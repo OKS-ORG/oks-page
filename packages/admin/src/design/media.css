@@ -309,6 +309,16 @@
 .oks-admin .oks-library-more {
   align-self: center;
 }
+.oks-admin .oks-library-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-block-start: 1px solid var(--oks-color-border);
+  font-size: 13px;
+  white-space: nowrap;
+}
 .oks-admin .oks-library-dropnote {
   display: flex;
   flex-direction: column;

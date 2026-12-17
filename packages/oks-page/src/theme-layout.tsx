@@ -9,7 +9,8 @@ import {
   type DrawNode,
   type PublicMenuItem,
 } from "@oks-page/core";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, cloneElement, type ReactElement, type ReactNode } from "react";
+
 import { BlockBehaviour } from "./block-behaviour";
 import { ConsentNotice } from "./consent-notice";
 import { HIDE_CSS } from "./hide-css";
@@ -83,25 +84,40 @@ const placeOf = (props: Record<string, unknown>): string =>
   typeof props["place"] === "string" && NAME.test(props["place"]) ? props["place"] : "primary";
 const MENU_LABELS: Record<string, string> = { primary: "Main menu", footer: "Footer menu" };
 /** What the editor's preview shows for a block that draws nothing. */
+/** A piece drawn by calling it (it has no state), with its place in the list; null when it has nothing to show. */
+const keyed = (key: number, drawn: ReactElement | null): ReactElement | null =>
+  drawn ? cloneElement(drawn, { key }) : null;
+
+/** The tag of an empty theme block in the builder: its name ("More menu"), and what to do in its tooltip. */
+function emptyTag(type: string, props: Record<string, unknown>): { name: string; hint: string } {
+  const [name, hint] = (EMPTY_LABELS[type] ?? `${type} · nothing to show yet`).split(" · ");
+  const label = typeof props["label"] === "string" ? props["label"].trim() : "";
+  return {
+    name: type === "menu" && label && label.toLowerCase() !== "menu" ? `${label} menu` : name!,
+    hint: hint ?? "",
+  };
+}
+
+/** What an empty theme block shows in the builder: what it is, and why it is empty or where to fill it (step 344). */
 const EMPTY_LABELS: Record<string, string> = {
-  "site-logo": "Logo",
-  menu: "Menu",
-  "post-meta": "Date and author",
-  "table-of-contents": "On this page",
-  "query-loop": "Latest posts",
-  breadcrumbs: "Breadcrumbs",
-  "post-featured-image": "Featured picture",
-  pagination: "Page numbers",
-  part: "Header or footer",
-  "linked-section": "Linked section",
-  "mode-button": "Light or dark switch (turned off in Settings)",
-  "menu-button": "Menu button",
-  "site-tagline": "Tagline (Settings › General)",
-  "social-links": "Social pages (Business details)",
-  "business-hours": "Opening hours (Business details)",
-  "business-contact": "Address and phone (Business details)",
-  "category-list": "Categories (none with posts yet)",
-  "tag-list": "Tags (none with posts yet)",
+  "site-logo": "Logo · add one in Settings › General",
+  menu: "Menu · no links yet: add them in Themes › Menus",
+  "post-meta": "Date and author · shown on posts",
+  "table-of-contents": "On this page · shown when the text has headings",
+  "query-loop": "Latest posts · none published yet",
+  breadcrumbs: "Breadcrumbs · shown on every page but Home",
+  "post-featured-image": "Featured picture · shown when the item has one",
+  pagination: "Page numbers · shown when there is more than one page",
+  part: "Header or footer · empty",
+  "linked-section": "Linked section · empty",
+  "mode-button": "Light or dark switch · turned off in Settings",
+  "menu-button": "Menu button · shown when the menu has links",
+  "site-tagline": "Tagline · write one in Settings › General",
+  "social-links": "Social pages · add them in Business details",
+  "business-hours": "Opening hours · add them in Business details",
+  "business-contact": "Address and phone · add them in Business details",
+  "category-list": "Categories · none with posts yet",
+  "tag-list": "Tags · none with posts yet",
 };
 
 /** The menu places and whether a list of posts is used, so the data is read once before drawing. */
@@ -192,10 +208,17 @@ export async function ThemedPage({
           </div>
         );
       }
-      if (drawn === null && node.kind === "site")
+      if (drawn === null && node.kind === "site") {
+        const tag = emptyTag(node.type, node.props);
         drawn = (
-          <p className="oks-editor-empty">{`${EMPTY_LABELS[node.type] ?? node.type} (nothing to show here)`}</p>
+          <span
+            className="oks-editor-empty"
+            title={tag.hint ? `${tag.name}: ${tag.hint}` : tag.name}
+          >
+            {tag.name}
+          </span>
         );
+      }
       // In the editor a hidden block stays in place, faded at the sizes it is hidden on, so it can still be selected.
       return (
         <div
@@ -318,23 +341,21 @@ export async function ThemedPage({
         );
       }
       case "site-tagline":
-        return <SiteTagline key={i} tagline={site.tagline} />;
+        return keyed(i, SiteTagline({ tagline: site.tagline }));
       case "social-links":
-        return <SocialLinks key={i} business={site.business} props={props} />;
+        return keyed(i, SocialLinks({ business: site.business, props }));
       case "business-hours":
-        return (
-          <BusinessHoursList key={i} business={site.business} props={props} lang={site.lang} />
-        );
+        return keyed(i, BusinessHoursList({ business: site.business, props, lang: site.lang }));
       case "business-contact":
-        return <BusinessContact key={i} business={site.business} props={props} />;
+        return keyed(i, BusinessContact({ business: site.business, props }));
       case "copyright":
         return <Copyright key={i} siteName={site.siteName} year={site.year} />;
       case "site-credit":
-        return <SiteCredit key={i} />;
+        return keyed(i, SiteCredit());
       case "category-list":
-        return <TermLinks key={i} list={categoryList} kind="category" props={props} />;
+        return keyed(i, TermLinks({ list: categoryList, kind: "category", props }));
       case "tag-list":
-        return <TermLinks key={i} list={tagList} kind="tag" props={props} />;
+        return keyed(i, TermLinks({ list: tagList, kind: "tag", props }));
       case "search-link":
         // The header's search icon (step 341): the search page, where the box waits.
         return (

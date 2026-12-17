@@ -435,6 +435,37 @@ export async function listLayoutVersions(
   };
 }
 
+/** One published version of a layout, with its blocks (History looks at it before it is restored, step 344). */
+export async function readLayoutVersion(
+  runner: SqlRunner,
+  actor: Actor,
+  siteId: string,
+  themeId: string,
+  key: string,
+  versionId: string,
+): Promise<ThemeActionResult<{ version: LayoutVersion & { blocks: unknown[] } }>> {
+  const theme = await themeFor(runner, actor, siteId, themeId);
+  if (!theme.ok) return theme;
+  const row = (
+    await runner.all(
+      `select v."id", v."content", v."published_at", u."name" from "theme_override_versions" v
+        left join "users" u on u."id" = v."published_by"
+        where v."id" = ? and v."theme_id" = ? and v."template_key" = ?`,
+      [versionId, themeId, key],
+    )
+  )[0];
+  if (!row) return { ok: false, code: "not_found", message: "That version does not exist." };
+  return {
+    ok: true,
+    version: {
+      id: String(row["id"]),
+      publishedAt: new Date(row["published_at"] as string | number | Date).getTime(),
+      publishedBy: row["name"] == null ? "" : String(row["name"]),
+      blocks: blocksOf(row["content"]) ?? [],
+    },
+  };
+}
+
 /** Makes a new draft from a published version (nothing changes for visitors until it is published). */
 export async function restoreLayoutVersion(
   runner: SqlRunner,

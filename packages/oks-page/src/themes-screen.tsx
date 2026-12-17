@@ -345,7 +345,7 @@ export function ThemesScreen({
                 <h2 id="themes-in-use">{now.name}</h2>
                 {theme
                   ? moreMenu(theme, [
-                      { key: "layouts", label: "Site editor", href: "/admin/settings/site-editor" },
+                      { key: "layouts", label: "Site parts", href: "/admin/site-parts" },
                     ])
                   : null}
               </div>

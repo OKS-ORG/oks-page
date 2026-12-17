@@ -100,7 +100,7 @@ const fontLabel = (font: LibraryFont): string =>
   font.scripts.includes("devanagari") ? `${font.name} (also Hindi)` : font.name;
 const BUILT_IN_COLOR = "#2563eb";
 /** Colours to start from; any other one is picked in the colour box under them. */
-/** The layout each Customise row opens in the site editor. */
+/** The layout each Customise row opens in Site parts (step 344). */
 const LAYOUT_OF: Record<string, string> = {
   header: "parts/header",
   footer: "parts/footer",
@@ -388,14 +388,14 @@ export function CustomiseScreen({
       {hasLayouts ? (
         <div className="oks-cz-body">
           <p className="oks-cz-hint">
-            {`The ${name.toLowerCase()} is a layout of ${themeName}. Change it block by block in the layout editor; your changes stay a draft until you publish them there.`}
+            {`The ${name.toLowerCase()} is a layout of ${themeName}. Change it block by block in Site parts; your changes stay a draft until you publish them there.`}
           </p>
           <div>
             <Button
               variant="bordered"
-              href={`/admin/settings/site-editor${LAYOUT_OF[key] ? `?layout=${LAYOUT_OF[key]}` : ""}`}
+              href={`/admin/site-parts${LAYOUT_OF[key] ? `?key=${encodeURIComponent(LAYOUT_OF[key])}` : ""}`}
             >
-              Open the layout editor
+              Open in Site parts
             </Button>
           </div>
         </div>

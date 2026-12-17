@@ -6439,6 +6439,44 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await cara.waitForURL(site.base + "/admin");
     await cara.close();
   });
+
+  test("MED-41 on a phone the library ends with one row, ‹ Previous · Page 1 of 2 · Next ›, never Load more (step 344)", async () => {
+    // More than one page of 60 files.
+    const listed = async () =>
+      (
+        (await (await ownerApi.get(site.base + "/api/admin/media?limit=1")).json()) as {
+          total: number;
+        }
+      ).total;
+    const small = await jpeg(8, 8);
+    for (let i = (await listed()) + 1; i <= 61; i++) {
+      const sent = await send(ownerApi, `page-${i}.jpg`, small, "image/jpeg");
+      expect(sent.status()).toBe(201);
+    }
+    const total = await listed();
+    const pages = Math.ceil(total / 60);
+    expect(pages).toBeGreaterThan(1);
+    const page = await ownerPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(site.base + "/admin/media");
+    const pager = page.getByRole("navigation", { name: "Pages of files" });
+    await pager.getByText(`Page 1 of ${pages}`).waitFor();
+    expect(await page.getByRole("button", { name: "Load more" }).count()).toBe(0);
+    expect(await pager.getByRole("button", { name: "‹ Previous" }).isDisabled()).toBe(true);
+    const before = await page.evaluate(() => performance.getEntriesByType("navigation").length);
+    await pager.getByRole("button", { name: "Next ›" }).click();
+    await pager.getByText(`Page 2 of ${pages}`).waitFor();
+    expect(await page.evaluate(() => performance.getEntriesByType("navigation").length)).toBe(
+      before,
+    );
+    await pager.getByRole("button", { name: "‹ Previous" }).click();
+    await pager.getByText(`Page 1 of ${pages}`).waitFor();
+    // A computer keeps Load more, which adds the next files below.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "Load more" }).waitFor();
+    expect(await pager.count()).toBe(0);
+    await page.close();
+  });
 });
 
 // Two-factor sign-in through the real server (AU-05 to AU-07 as the owner meets them, AU-41's password rule): turn it
@@ -11447,6 +11485,117 @@ describe.skipIf(!findBrowser())(
         await page.getByText("Your site uses the built-in design now.").waitFor();
         await deleteTheme(page, "Parts");
         await page.getByText("Parts is removed.").waitFor();
+      }
+    });
+
+    test("PB-110: Site parts History lists each publish, shows an older one and restores it as a draft; the builder draws a part's blocks without extra boxes and names an empty menu (step 344)", async () => {
+      const page = await signedIn(owner);
+      const block = (
+        id: string,
+        type: string,
+        props: Record<string, unknown> = {},
+        children: unknown[] = [],
+      ) => ({ id, type, props, content: null, children });
+      const barOnly = [
+        block("hb", "section", { name: "bar", tag: "div" }, [block("ht", "site-title")]),
+      ];
+      const withMenu = [
+        block("hb", "section", { name: "bar", tag: "div" }, [
+          block("ht", "site-title"),
+          block("hm", "menu", { place: "header-right", label: "More" }),
+        ]),
+      ];
+      await page.goto(site.base + "/admin/themes");
+      await openInstall(page);
+      await page.getByLabel("Theme file (.tgz)").setInputFiles({
+        name: "versions-1.0.0.tgz",
+        mimeType: "application/gzip",
+        buffer: tgz({
+          "theme.json": JSON.stringify({ key: "versions", name: "Versions", version: "1.0.0" }),
+          "parts/header.json": JSON.stringify({ title: "Header", blocks: barOnly }),
+          "parts/footer.json": JSON.stringify({
+            title: "Footer",
+            blocks: [block("f1", "site-title")],
+          }),
+          "templates/index.json": JSON.stringify({
+            title: "Default",
+            blocks: [
+              block("i1", "part", { name: "header" }),
+              block("i2", "post-content"),
+              block("i3", "part", { name: "footer" }),
+            ],
+          }),
+        }),
+      });
+      await page.getByRole("button", { name: "Upload and check" }).click();
+      await page.getByText("Versions 1.0.0 is installed. It is not in use yet.").waitFor();
+      await useTheme(page, "Versions");
+      await page.getByRole("button", { name: "Yes, switch to Versions" }).click();
+      await page.getByText("Your site uses Versions now.").waitFor();
+      const themeId = (
+        (await call(page, "GET", "/api/admin/themes")).json as {
+          themes: { id: string; name: string }[];
+        }
+      ).themes.find((t) => t.name === "Versions")!.id;
+      const layout = async () =>
+        (
+          (await call(page, "GET", `/api/admin/themes/${themeId}/layout?key=parts%2Fheader`))
+            .json as { layout: { draft: unknown[] | null } }
+        ).layout;
+      try {
+        // Two publishes: the bar alone, then the bar with a second menu (empty on this site).
+        for (const blocks of [barOnly, withMenu]) {
+          const put = await call(page, "PUT", `/api/admin/themes/${themeId}/layout`, {
+            key: "parts/header",
+            blocks,
+          });
+          expect(put.status, JSON.stringify(put.json)).toBe(200);
+          const published = await call(page, "POST", `/api/admin/themes/${themeId}/layouts`, {
+            action: "publish",
+          });
+          expect(published.status, JSON.stringify(published.json)).toBe(200);
+        }
+        await page.goto(site.base + "/admin/site-parts?key=parts/header");
+        await page.getByRole("toolbar", { name: "Layout tools" }).waitFor();
+        const frame = page.frameLocator("iframe").first();
+        // The section's blocks are its own children, as on the site (no box around each), so the theme's rules reach them.
+        // (Before step 344 a div with the block's id stood between the section and the title.)
+        await frame
+          .locator('.oks-section-bar > [data-oks-kind="site-title"][data-oks-id]:not(div)')
+          .waitFor();
+        // The empty menu is a small tag with its name; what to do is in its tooltip.
+        const tag = frame.locator(".oks-editor-empty", { hasText: "More menu" });
+        await tag.waitFor();
+        expect(await tag.getAttribute("title")).toBe(
+          "More menu: no links yet: add them in Themes › Menus",
+        );
+
+        // History lists both publishes; the card that sits at the same place closes.
+        await page.getByRole("button", { name: "History" }).first().click();
+        const history = page.getByRole("dialog", { name: "History" });
+        await expect.poll(() => history.getByText(/^Published by/).count()).toBe(2);
+        expect(await page.getByRole("region", { name: "Where it shows" }).count()).toBe(0);
+        // The older one is shown on the canvas, then put back; the change is kept as a draft.
+        await history.locator(".oks-his-row").nth(2).click();
+        await page.getByRole("button", { name: "Restore this version" }).click();
+        await expect
+          .poll(async () => {
+            const draft = JSON.stringify((await layout()).draft);
+            return draft.includes('"ht"') && !draft.includes("header-right");
+          })
+          .toBe(true);
+        await expect.poll(() => tag.count()).toBe(0);
+        // Opening the card closes History.
+        await page.getByRole("button", { name: "Where it shows" }).click();
+        await page.getByRole("region", { name: "Where it shows" }).waitFor();
+        expect(await history.count()).toBe(0);
+      } finally {
+        await page.goto(site.base + "/admin/themes");
+        await useTheme(page, "The built-in design");
+        await page.getByRole("button", { name: "Yes, switch to the built-in design" }).click();
+        await page.getByText("Your site uses the built-in design now.").waitFor();
+        await deleteTheme(page, "Versions");
+        await page.getByText("Versions is removed.").waitFor();
       }
     });
 

@@ -54,7 +54,7 @@ ${FILLED.map((t) => `[data-oks-kind="${t}"]`).join(",")}{outline:1.5px dashed #7
 .oks-builder-fill b{display:block;margin-bottom:4px;color:#111827;font-size:16px;font-weight:600}
 .oks-section-builder-other{opacity:.5;filter:grayscale(1);pointer-events:none}
 .oks-builder-other-note{margin:0;padding:6px 24px 14px;text-align:end;color:#6b7280;font:13px/1.4 system-ui,sans-serif}
-.oks-editor-empty{opacity:.7;font-style:italic}
+.oks-editor-empty{display:inline-block;margin:0;padding:2px 8px;border:1px dashed currentColor;border-radius:4px;font:500 12px/18px system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;opacity:.6;inline-size:max-content;max-inline-size:100%;justify-self:start;align-self:start;margin:2px 6px 2px 0}
 .oks-section-builder-popup-stage{display:grid;place-items:center;min-height:560px;padding:56px 24px;background:linear-gradient(rgba(17,19,24,.55),rgba(17,19,24,.55)),repeating-linear-gradient(135deg,#e5e7eb 0 14px,#f3f4f6 14px 28px)}
 .oks-section-builder-popup-box{position:relative;box-sizing:border-box;width:min(720px,100%);padding:40px 56px 40px 40px;background-color:var(--oks-site-background,var(--oks-color-surface,#fff));color:var(--oks-site-text,#111827);box-shadow:0 24px 64px rgba(0,0,0,.3)}
 .oks-builder-popup-x{position:absolute;top:10px;right:14px;z-index:2;font:400 26px/1 system-ui,sans-serif;color:#6b7280}

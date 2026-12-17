@@ -759,6 +759,10 @@ export interface LayoutEditorProps {
   pictures?: PictureServices;
   /** The saved versions of the page, and its status now, for History (step 336, board builder-history). */
   history?: HistoryServices & { status: string };
+  /** Told when History opens or closes (Site parts closes its card then: both sit at the top right). */
+  onHistoryChange?: (open: boolean) => void;
+  /** History closes each time this number changes (Site parts opens its card). */
+  historyShut?: number;
   /** The site's pages and posts for these words, for "Search or jump to" (step 336, board builder-search). */
   searchPages?: (words: string) => Promise<CommandPaletteItem[]>;
   /** Hands the screen a way to choose a block and to ask for a picture's description (the page check's Fix it). */
@@ -782,7 +786,29 @@ export async function drawnSlot(url: string): Promise<string | null> {
   const response = await fetch(url, { credentials: "same-origin" }).catch(() => null);
   if (!response?.ok) return null;
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-  return doc.querySelector("[data-oks-builder-content]")?.innerHTML ?? null;
+  const slot = doc.querySelector("[data-oks-builder-content]");
+  if (!slot) return null;
+  unwrapBlocks(slot);
+  return slot.innerHTML;
+}
+
+/**
+ * The server draws each theme block in a box that carries its id (data-oks-id). The theme's own rules name the block
+ * itself ("the footer's bottom line > p", the header's columns), so in the box it was drawn wrong. A box that holds one
+ * element is taken away: its id, kind and marks move onto that element (step 344). Run again, it changes nothing.
+ */
+export function unwrapBlocks(root: ParentNode): void {
+  for (const box of Array.from(root.querySelectorAll(".oks-editor-block"))) {
+    const only = box.children.length === 1 ? box.firstElementChild : null;
+    if (!only || only.hasAttribute("data-oks-id")) continue;
+    if (Array.from(box.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? "").trim()))
+      continue;
+    for (const a of Array.from(box.attributes)) {
+      if (a.name === "class") only.classList.add(...a.value.split(/\s+/).filter((c) => c !== ""));
+      else if (!only.hasAttribute(a.name)) only.setAttribute(a.name, a.value);
+    }
+    box.replaceWith(only);
+  }
 }
 
 /** What the screen around the builder may ask of it. */
@@ -818,6 +844,17 @@ export function LayoutEditor(props: LayoutEditorProps) {
     marks: Record<string, string>;
     changes: number;
   } | null>(null);
+  const { onHistoryChange, historyShut } = props;
+  useEffect(() => {
+    onHistoryChange?.(historyOpen);
+  }, [historyOpen, onHistoryChange]);
+  const shutSeen = useRef(historyShut);
+  useEffect(() => {
+    if (shutSeen.current === historyShut) return;
+    shutSeen.current = historyShut;
+    setHistoryOpen(false);
+    setViewing(null);
+  }, [historyShut]);
   const viewingRef = useRef(false);
   useEffect(() => {
     viewingRef.current = viewing !== null;
@@ -1763,6 +1800,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     const slot = doc.querySelector("[data-oks-builder-content]");
     if (slot && !props.serverDraw) slot.innerHTML = written.html;
     else if (slot && served !== null && slot.innerHTML !== served) slot.innerHTML = served;
+    // The frame's first drawing comes from the server with the boxes around theme blocks (see unwrapBlocks).
+    if (slot && props.serverDraw) unwrapBlocks(slot);
     let sheet = doc.getElementById("oks-builder-css");
     if (!sheet && doc.head) {
       sheet = doc.createElement("style");
