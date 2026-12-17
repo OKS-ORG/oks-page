@@ -320,6 +320,26 @@ async function launchBrowser(): Promise<Browser> {
   return browser;
 }
 
+/**
+ * The website's main menu, ready to check: in the header on a wide screen; on a smaller one behind the menu button (step
+ * 341), so the button is pressed and the open panel is what is checked.
+ */
+async function headerMenu(
+  page: Awaited<ReturnType<Browser["newPage"]>>,
+  width: number,
+): Promise<void> {
+  if (width > 980) {
+    await page
+      .getByRole("navigation", { name: "Main menu" })
+      .waitFor({ state: "visible", timeout: 15_000 });
+    return;
+  }
+  const button = page.locator("summary[aria-label='Menu']");
+  await button.waitFor({ state: "visible", timeout: 15_000 });
+  await button.click();
+  await page.getByRole("navigation", { name: "Menu", exact: true }).waitFor({ state: "visible" });
+}
+
 async function noMotion(page: Awaited<ReturnType<Browser["newPage"]>>): Promise<void> {
   // A constructed style sheet: an inline <style> would be refused by the public pages' content security policy.
   await page.evaluate((css) => {
@@ -2613,7 +2633,7 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       await page.setViewportSize({ width, height: 800 });
       for (const path of ["/", "/category/uncategorised"]) {
         await page.goto(site.base + path);
-        await page.getByRole("navigation", { name: "Main menu" }).waitFor();
+        await headerMenu(page, width);
         await noMotion(page);
         await page.addScriptTag({ content: axe.source });
         const result = await page.evaluate(() =>
@@ -8068,12 +8088,9 @@ describe.skipIf(!findBrowser())(
           "/search?q=bread",
         ]) {
           await page.goto(site.base + path);
-          await page
-            .getByRole("navigation", { name: "Main menu" })
-            .waitFor({ state: "visible", timeout: 15_000 })
-            .catch(() => {
-              throw new Error(`There is no header menu on ${path} at ${width}px`);
-            });
+          await headerMenu(page, width).catch(() => {
+            throw new Error(`There is no header menu on ${path} at ${width}px`);
+          });
           await noMotion(page);
           await page.addScriptTag({ content: axe.source });
           const result = await page.evaluate(() =>
@@ -8336,7 +8353,9 @@ describe.skipIf(!findBrowser())(
           `dark ${width}px`,
         ).toEqual([]);
       }
-      // The visitor's own choice wins and is kept in the browser.
+      // The visitor's own choice wins and is kept in the browser. On a wide screen the switch is the header's icon (on a
+      // phone it is in the menu panel, step 341).
+      await night.setViewportSize({ width: 1280, height: 900 });
       const toggle = night.getByRole("button", { name: "Dark mode" });
       await expect.poll(() => toggle.getAttribute("aria-pressed")).toBe("true");
       await toggle.click();

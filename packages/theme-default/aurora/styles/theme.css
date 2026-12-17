@@ -178,30 +178,94 @@ body {
   max-block-size: 48px;
   inline-size: auto;
 }
+/* The header's icons (step 341): search and the light or dark switch after the menu; the menu button only on smaller
+   screens. */
+.oks-section-head .oks-search-link,
+.oks-section-head .oks-mode-button,
+.oks-section-head .oks-menu-panel > summary {
+  inline-size: 40px;
+  block-size: 40px;
+  color: var(--au-ink);
+}
+.oks-section-head .oks-search-link:hover,
+.oks-section-head .oks-mode-button:hover,
+.oks-section-head .oks-menu-panel > summary:hover {
+  color: var(--au-accent-text);
+}
+.oks-section-head-end {
+  gap: 12px;
+}
+.oks-section-head-end > .oks-menu {
+  margin-inline-end: 16px;
+}
+.oks-menu-panel {
+  display: none;
+}
 @media (max-width: 980px) {
-  /* The name on its own line, then the two lists of the menu side by side as one row. */
+  /* The name on the left, the search icon and the menu button on the right; the menu opens below the header. */
   .oks-section-head {
-    grid-template-columns: 1fr 1fr;
-    padding-block: 18px 14px;
-    gap: 12px 18px;
+    grid-template-columns: auto 1fr;
+    min-block-size: 76px;
+    gap: 12px;
   }
   .oks-section-head > .oks-section-brand {
-    grid-column: 1 / -1;
-    grid-row: 1;
+    grid-column: 1;
+    justify-content: flex-start;
+    text-align: start;
   }
-  .oks-section-head > .oks-section-head-start {
-    grid-row: 2;
-  }
-  .oks-menu-split > ul:nth-child(2) {
-    grid-column: 2;
+  .oks-section-head > .oks-section-head-start,
+  .oks-section-head-end > .oks-menu,
+  .oks-section-head-end > .oks-mode-button {
+    display: none;
   }
   .oks-section-head-end {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-self: center;
+    grid-column: 2;
+    gap: 4px;
   }
-  .oks-section-head ul {
-    gap: 6px 18px;
+  .oks-menu-panel {
+    display: block;
+  }
+  .oks-menu-panel > nav {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 100%;
+    padding: 8px var(--au-gap) 24px;
+    background: var(--au-paper);
+    border-block: 1px solid var(--au-line);
+    box-shadow: 0 16px 32px rgb(0 0 0 / 0.08);
+  }
+  .oks-menu-panel ul,
+  .oks-menu-panel li {
+    display: block;
+  }
+  /* The line is the row's, so it runs across the panel (a menu link keeps its own inline box). */
+  .oks-menu-panel li {
+    padding-block: 14px;
+    border-block-end: 1px solid var(--au-line);
+  }
+  .oks-menu-panel li > a {
+    font-size: 13px;
+  }
+  .oks-section-head .oks-menu-panel .oks-mode-button {
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: 44px;
+    margin-block-start: 12px;
+    gap: 12px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    white-space: nowrap;
+  }
+  .oks-section-head .oks-menu-panel .oks-mode-button > span {
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .oks-section-brand .oks-site-title {
+    font-size: 17px;
+    letter-spacing: 0.18em;
   }
 }
 

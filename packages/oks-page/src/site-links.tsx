@@ -64,6 +64,32 @@ export function SiteLinks() {
   // Written into the code when it is built (next.ts), so it is read with a dot.
   const off = process.env.OKS_STATIC === "1";
 
+  // The phone's menu panel (step 341) closes after a choice in it, a press outside it, or Escape (then the button
+  // keeps the focus). Also in a static export: it has no other scripts to do it.
+  useEffect(() => {
+    const close = (event: Event) => {
+      for (const panel of document.querySelectorAll<HTMLDetailsElement>(
+        "details.oks-menu-panel[open]",
+      )) {
+        if (event instanceof KeyboardEvent) {
+          if (event.key !== "Escape") continue;
+          panel.open = false;
+          panel.querySelector("summary")?.focus();
+          continue;
+        }
+        const target = event.target instanceof Element ? event.target : null;
+        if (target && panel.contains(target) && !target.closest("a")) continue;
+        panel.open = false;
+      }
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
   // A page shown without a page load is counted once; the first page was counted when it loaded.
   useEffect(() => {
     if (off) return;

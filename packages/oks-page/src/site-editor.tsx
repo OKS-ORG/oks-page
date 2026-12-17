@@ -199,6 +199,21 @@ const ADDABLE: { value: string; label: string; make: () => Omit<LayoutBlock, "id
     make: () => ({ type: "search-form", props: {}, content: null, children: [] }),
   },
   {
+    value: "search-link",
+    label: "Search icon",
+    make: () => ({ type: "search-link", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "mode-button",
+    label: "Light or dark switch",
+    make: () => ({ type: "mode-button", props: {}, content: null, children: [] }),
+  },
+  {
+    value: "menu-button",
+    label: "Menu button (phones)",
+    make: () => ({ type: "menu-button", props: { place: "primary" }, content: null, children: [] }),
+  },
+  {
     value: "breadcrumbs",
     label: "Breadcrumbs",
     make: () => ({ type: "breadcrumbs", props: {}, content: null, children: [] }),

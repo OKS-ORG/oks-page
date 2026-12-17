@@ -156,6 +156,9 @@ const SITE_NAMES: Record<string, string> = {
   "query-loop": "Latest posts",
   pagination: "Page numbers",
   "search-form": "Search box",
+  "search-link": "Search icon",
+  "mode-button": "Light or dark switch",
+  "menu-button": "Menu button (phones)",
   breadcrumbs: "Breadcrumbs",
 };
 const CONTENT_NAMES: Record<string, string> = {

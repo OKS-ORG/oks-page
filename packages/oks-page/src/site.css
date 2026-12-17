@@ -150,3 +150,36 @@ body:has(.oks-visitor) {
 .oks-not-found-cards p {
   margin: 0;
 }
+
+/* The header's icons (step 341): a search icon, the light or dark switch, the phone's menu button. A theme places and
+   colors them; these keep them usable without one. */
+.oks-search-link,
+.oks-mode-button,
+.oks-menu-panel > summary {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  color: inherit;
+}
+.oks-mode-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.oks-mode-button > span {
+  margin-inline-start: 8px;
+}
+.oks-mode-button:has(> span) {
+  display: inline-flex;
+  align-items: center;
+}
+.oks-menu-panel > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.oks-menu-panel > summary::-webkit-details-marker {
+  display: none;
+}

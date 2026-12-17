@@ -29,6 +29,10 @@ export const SITE_BLOCKS = [
   "query-loop",
   "pagination",
   "search-form",
+  // The header's icons (step 341): search, the light or dark switch, and the phone's menu button.
+  "search-link",
+  "mode-button",
+  "menu-button",
   "breadcrumbs",
   "table-of-contents",
   "part",

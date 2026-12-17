@@ -19,6 +19,8 @@ import type { Look, PictureView, PostSummary } from "./data/types";
 import { PostsList } from "./posts-list";
 import { EntryPictures } from "./entry-pictures";
 import { LINK, LookStyles, MenuList } from "./public-frame";
+import { ModeButton } from "./color-mode-switch";
+import { MenuIcon, SearchIcon } from "./site-icons";
 import { styleFileUrl } from "./site-style";
 import { splitMenu } from "./menu-half";
 
@@ -76,6 +78,8 @@ const EMPTY_LABELS: Record<string, string> = {
   pagination: "Page numbers",
   part: "Header or footer",
   "linked-section": "Linked section",
+  "mode-button": "Light or dark switch (turned off in Settings)",
+  "menu-button": "Menu button",
 };
 
 /** The menu places and whether a list of posts is used, so the data is read once before drawing. */
@@ -89,7 +93,7 @@ function needs(nodes: DrawNode[], parts: Record<string, DrawNode[]>) {
   const walk = (list: DrawNode[], depth: number) => {
     for (const node of list) {
       if (node.kind !== "site" || ++seen > MAX_EXPANDED_BLOCKS) continue;
-      if (node.type === "menu") places.add(placeOf(node.props));
+      if (node.type === "menu" || node.type === "menu-button") places.add(placeOf(node.props));
       if (node.type === "query-loop") posts = true;
       if (node.type === "post-featured-image") picture = true;
       if (node.type === "pagination") pagination = true;
@@ -139,6 +143,8 @@ export async function ThemedPage({
 
   let left = MAX_EXPANDED_BLOCKS;
   let searchForms = 0;
+  // A light or dark switch drawn by the theme (step 341): the small floating one is then left out.
+  let modeSwitches = 0;
   let hiding = false;
   // A header kept at the top of the screen (Site parts › Header options).
   let sticking = false;
@@ -275,6 +281,37 @@ export async function ThemedPage({
           />
         );
       }
+      case "search-link":
+        // The header's search icon (step 341): the search page, where the box waits.
+        return (
+          <a key={i} href="/search" className="oks-search-link" aria-label="Search the site">
+            <SearchIcon />
+          </a>
+        );
+      case "mode-button":
+        // Only when the owner lets visitors choose (Settings › Appearance).
+        if (!look.modeSwitch) return null;
+        modeSwitches += 1;
+        return <ModeButton key={i} />;
+      case "menu-button": {
+        // The phone's menu (step 341): a button that opens the menu below the header. A plain disclosure, so it works
+        // before the page's scripts run; the site's links close it after a choice, a press outside it or Escape.
+        const place = placeOf(props);
+        const items = menus.get(place) ?? [];
+        if (items.length === 0) return null;
+        if (look.modeSwitch) modeSwitches += 1;
+        return (
+          <details key={i} className="oks-menu-panel">
+            <summary aria-label="Menu">
+              <MenuIcon />
+            </summary>
+            <nav aria-label="Menu" className={`oks-menu oks-menu-${place}`}>
+              <MenuList items={items} />
+              {look.modeSwitch ? <ModeButton labelled /> : null}
+            </nav>
+          </details>
+        );
+      }
       case "search-form": {
         const id = `oks-search-${++searchForms}`;
         return (
@@ -399,7 +436,7 @@ export async function ThemedPage({
   const drawn = draw(layout, 0, []);
   return (
     <div lang={site.lang} dir={site.dir} className="oks-site">
-      <LookStyles look={look} />
+      <LookStyles look={look} floatingSwitch={modeSwitches === 0} />
       {hiding ? (
         look.styleFiles ? (
           <link rel="stylesheet" href={styleFileUrl(HIDE_CSS)} />

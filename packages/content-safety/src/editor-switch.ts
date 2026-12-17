@@ -40,6 +40,9 @@ export const LAYOUT_ONLY = new Set([
   "post-featured-image",
   "breadcrumbs",
   "search-form",
+  "search-link",
+  "mode-button",
+  "menu-button",
 ]);
 
 const newId = (): string => globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 26);

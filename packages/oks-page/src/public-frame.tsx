@@ -39,7 +39,13 @@ export function MenuList({ items }: { items: PublicMenuItem[] }) {
  * The theme's CSS file first (checked when the theme was installed, served from the site with its fingerprint in the
  * name), then the owner's colors and fonts, written by the core from checked values only, so they win.
  */
-export function LookStyles({ look }: { look: Look }) {
+export function LookStyles({
+  look,
+  floatingSwitch = true,
+}: {
+  look: Look;
+  floatingSwitch?: boolean;
+}) {
   return (
     <>
       {look.themeCssUrl ? <link rel="stylesheet" href={look.themeCssUrl} /> : null}
@@ -55,7 +61,7 @@ export function LookStyles({ look }: { look: Look }) {
           dangerouslySetInnerHTML={{ __html: COLOR_MODE_SCRIPT }}
         />
       ) : null}
-      {look.modeSwitch ? <ColorModeSwitch /> : null}
+      {look.modeSwitch && floatingSwitch ? <ColorModeSwitch /> : null}
     </>
   );
 }
