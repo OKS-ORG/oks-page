@@ -70,6 +70,20 @@ export interface PostSummary {
   readingMinutes: number;
 }
 
+/**
+ * A card of the page for a missing address (step 340): a link of the main menu, with the picture and summary of the
+ * page it opens.
+ */
+export interface MenuCard {
+  href: string;
+  label: string;
+  /** The page's own summary (its card, else its search description); for the list of posts, the newest post. */
+  summary: string;
+  picture?: PictureView;
+  /** The address of the page the card shows, for its cache tag. */
+  slug?: string;
+}
+
 /** One page of the list of the newest posts. */
 export interface PostsPage {
   posts: PostSummary[];

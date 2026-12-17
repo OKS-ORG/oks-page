@@ -142,6 +142,9 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
       expect(existsSync(join(out, "admin"))).toBe(false);
       expect(existsSync(join(out, "api"))).toBe(false);
       expect(existsSync(join(out, "404.html"))).toBe(true);
+      // The site's own page for a missing address (step 340), not Next.js's.
+      expect(readFileSync(join(out, "404.html"), "utf8")).toContain("We can’t find that page");
+      expect(existsSync(join(out, "oks-not-found.html"))).toBe(false);
       expect(existsSync(join(out, "pagefind"))).toBe(true);
 
       const published: string[] = [];

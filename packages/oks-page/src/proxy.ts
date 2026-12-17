@@ -8,10 +8,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findAddress, findTermArchive, listPages, slugOf } from "./data/entries";
 import { publicPolicy } from "./csp";
 import { getRunner, getSiteId, NO_SITE } from "./db";
-import { PRIVATE, PRIVATE_PAGE, notFoundHeaders, pageHeaders, visitorOf } from "./headers";
+import {
+  MISSING_HEADER,
+  PRIVATE,
+  PRIVATE_PAGE,
+  notFoundHeaders,
+  pageHeaders,
+  visitorOf,
+} from "./headers";
 import { maintenanceResponse } from "./maintenance-handler";
 import { mayPassMaintenance } from "./maintenance-gate";
-import { notFoundResponse } from "./not-found-handler";
 import { pagePath, pagingOf } from "./paging";
 import { mayPreview, privateEntryFor } from "./preview-gate";
 import { trackView } from "./stats-collect";
@@ -45,6 +51,14 @@ export async function proxy(request: NextRequest) {
   } catch {
     return new NextResponse("Bad request", { status: 400, headers: { "x-robots-tag": "noindex" } });
   }
+  // The mark for a missing address is the proxy's own: one a visitor sends is dropped, so nobody can make a real page
+  // show (and a CDN keep) the "not found" page.
+  const passOn = () => {
+    if (!request.headers.has(MISSING_HEADER)) return NextResponse.next();
+    const clean = new Headers(request.headers);
+    clean.delete(MISSING_HEADER);
+    return NextResponse.next({ request: { headers: clean } });
+  };
   const path = decoded.normalize("NFC").replace(/\/+$/, "");
   const slug = slugOf(path === "" ? undefined : path.slice(1).split("/"));
   const started = performance.now();
@@ -119,7 +133,7 @@ export async function proxy(request: NextRequest) {
     preview &&
     (await mayPreview(request.headers, preview[1]!, request.nextUrl.searchParams.get("t")))
   )
-    return apply(NextResponse.next(), {
+    return apply(passOn(), {
       "x-robots-tag": "noindex, nofollow",
       "cache-control": PRIVATE,
       "referrer-policy": "no-referrer",
@@ -127,7 +141,7 @@ export async function proxy(request: NextRequest) {
   // The search page is a route of its own. Its answers depend on the query, so they carry no cache tags, and search
   // engines are told not to index them (spec 08, section 9).
   if (slug === "search")
-    return apply(NextResponse.next(), { "x-robots-tag": "noindex", "cache-control": PRIVATE });
+    return apply(passOn(), { "x-robots-tag": "noindex", "cache-control": PRIVATE });
   // A visitor's request about their personal data (spec 18, section 5) and the link in its confirmation email are routes of their
   // own. They are never cached or indexed, and the link is not passed on to other sites in a Referer header.
   // The page a client opens from a guided link (spec 11, section 8) is a route of its own, kept just as private.
@@ -136,7 +150,7 @@ export async function proxy(request: NextRequest) {
     /^privacy-request\/confirm\/[^/]+$/.test(slug) ||
     /^collect\/[^/]+$/.test(slug)
   )
-    return apply(NextResponse.next(), {
+    return apply(passOn(), {
       "x-robots-tag": "noindex, nofollow",
       "cache-control": PRIVATE,
       "referrer-policy": "no-referrer",
@@ -145,7 +159,7 @@ export async function proxy(request: NextRequest) {
   // gets through, anything else is the plain 404 below.
   const categoryFeed = /^category\/([^/]+)\/(?:feed|atom)\.xml$/.exec(slug);
   if (categoryFeed && (await findTermArchive(`category/${categoryFeed[1]}`)))
-    return apply(NextResponse.next(), {});
+    return apply(passOn(), {});
   // Settings > Reading: the chosen home page's own address leads to "/" (one address per page), and "/" is always a page
   // when the home page shows the newest posts or a chosen page.
   if (reading.homeShows === "page" && reading.homeSlug !== "home" && slug === reading.homeSlug)
@@ -153,7 +167,7 @@ export async function proxy(request: NextRequest) {
   if (slug === "home" && (reading.homeShows === "posts" || reading.homeSlug !== "home")) {
     const tags = [`site:${await getSiteId()}`, "feed", ...MENU_TAGS];
     void trackView(request, "/", visitor);
-    return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+    return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
   }
   if (found) {
     const tags = [
@@ -164,12 +178,12 @@ export async function proxy(request: NextRequest) {
     ];
     // A page that is shown is counted (spec 18, section 3): no cookie, and nothing that points to a person is kept.
     void trackView(request, path, visitor);
-    return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+    return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
   }
   if (archive) {
     const tags = [`site:${await getSiteId()}`, `term:${archive.id}`, ...MENU_TAGS];
     void trackView(request, path, visitor);
-    return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+    return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
   }
   if (typeList) {
     const tags = [
@@ -179,7 +193,7 @@ export async function proxy(request: NextRequest) {
       ...MENU_TAGS,
     ];
     void trackView(request, path, visitor);
-    return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+    return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
   }
   // The word in front of every post's address ("blog" of /blog/my-post) lists the newest posts when no posts page is
   // chosen (Settings > Reading). When the home page or a chosen page lists them, the word leads there (one address per
@@ -188,7 +202,7 @@ export async function proxy(request: NextRequest) {
     if (reading.postsAuto) {
       const tags = [`site:${await getSiteId()}`, "feed", ...MENU_TAGS];
       void trackView(request, path, visitor);
-      return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+      return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
     }
     const to = reading.homeShows === "posts" ? "/" : `/${reading.postsSlug ?? ""}`;
     return apply(NextResponse.redirect(new URL(to, request.url), 308), {});
@@ -209,7 +223,7 @@ export async function proxy(request: NextRequest) {
         ...MENU_TAGS,
       ];
       void trackView(request, path, visitor);
-      return apply(NextResponse.next(), pageHeaders({ cdn, visitor, tags }));
+      return apply(passOn(), pageHeaders({ cdn, visitor, tags }));
     }
   }
   // A private page or post, at its own address, for a signed-in member who may read it (the session is checked for
@@ -230,9 +244,17 @@ export async function proxy(request: NextRequest) {
     void countRedirectHit(getRunner(), moved.id).catch(() => undefined);
     return NextResponse.redirect(to, moved.status);
   }
-  // The 404 page, answered here with the cache header chosen for this visitor.
+  // The page for a missing address (step 340): the request goes on, marked, and the rewrite in the Next.js settings
+  // (next.ts) sends it to app/oks-not-found, drawn in the theme's look with a 404. Not a rewrite here: Next.js may take
+  // its own address for another server and fetch it over HTTP (see not-found-handler.ts). The headers are chosen here:
+  // never indexed, cached as this visitor may be.
   const wanted = notFoundHeaders({ cdn, visitor })["cache-control"];
-  return apply(notFoundResponse(wanted ?? PRIVATE_PAGE), { "x-robots-tag": "noindex" });
+  const marked = new Headers(request.headers);
+  marked.set(MISSING_HEADER, "1");
+  return apply(NextResponse.next({ request: { headers: marked } }), {
+    "x-robots-tag": "noindex",
+    "cache-control": wanted ?? PRIVATE_PAGE,
+  });
 }
 
 export const config = {

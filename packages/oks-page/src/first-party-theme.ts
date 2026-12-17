@@ -103,11 +103,12 @@ export async function designSamplePages(
       [...todo.map((t) => t.sample), ...extra],
       { media, read: async (file) => theme.assets.get(`assets/${file}`) ?? null },
     );
-    const card = async (id: string, pictureId: string | undefined) => {
-      if (pictureId)
+    // The card of each sample: its photo and its short summary (lists and the page for a missing address show them).
+    const card = async (id: string, sample: { pictureId?: string; excerpt?: string }) => {
+      if (sample.pictureId || sample.excerpt)
         await setEntryCard(runner, actor, siteId, id, {
-          picture: pictureId,
-          pictureJustAdded: true,
+          ...(sample.pictureId ? { picture: sample.pictureId, pictureJustAdded: true } : {}),
+          ...(sample.excerpt ? { excerpt: sample.excerpt } : {}),
         });
     };
     for (const [i, { row, sample }] of todo.entries()) {
@@ -120,7 +121,7 @@ export async function designSamplePages(
       });
       if (!saved.ok) continue;
       designed++;
-      await card(row.id, placed[i]!.pictureId);
+      await card(row.id, placed[i]!);
     }
     for (const [i, post] of placed.slice(todo.length).entries()) {
       const made = await createDraft(runner, actor, siteId, { type: "post", title: post.title });
@@ -134,7 +135,7 @@ export async function designSamplePages(
       });
       if (!saved.ok) continue;
       posts++;
-      await card(made.id, post.pictureId);
+      await card(made.id, post);
     }
     // The sample pages go in as pages (not typed addresses), so a renamed page or a changed address follows, and the
     // editor's Menus card says where the page is. Only pages that exist are added; /blog always lists the posts.

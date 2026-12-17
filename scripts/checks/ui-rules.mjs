@@ -15,7 +15,7 @@ const STYLES = ["packages/admin/src/base.css", "packages/admin/src/shell.css"].f
 );
 // Pages visitors see are plain HTML that themes style; the rules are for the admin.
 const PUBLIC =
-  /^(archive-view|block-behaviour|color-mode-switch|comments-section|consent-notice|entry-pictures|page-meta|pager|posts-list|preview-page|public-frame|search-page|site|site-export|theme-layout)\.tsx$/;
+  /^(archive-view|block-behaviour|color-mode-switch|comments-section|consent-notice|entry-pictures|page-meta|pager|posts-list|preview-page|public-frame|search-page|site|site-export|site-not-found|theme-layout)\.tsx$/;
 const PLAIN = /<(?:button|input|select|textarea|table|details|dialog)(?=[\s/>])/g;
 export const SCALE = [0, 1, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64];
 export const TEXT_SIZES = [12, 13, 14, 16, 20, 24, 32];

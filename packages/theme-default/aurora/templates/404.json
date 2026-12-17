@@ -1,0 +1,52 @@
+{
+  "title": "Page not found",
+  "blocks": [
+    {
+      "id": "n0150",
+      "type": "part",
+      "props": {
+        "name": "header"
+      },
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "n0153",
+      "type": "section",
+      "props": {
+        "name": "main",
+        "tag": "main"
+      },
+      "content": null,
+      "children": [
+        {
+          "id": "n0152",
+          "type": "section",
+          "props": {
+            "name": "not-found",
+            "tag": "div"
+          },
+          "content": null,
+          "children": [
+            {
+              "id": "n0151",
+              "type": "post-content",
+              "props": {},
+              "content": null,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n0154",
+      "type": "part",
+      "props": {
+        "name": "footer"
+      },
+      "content": null,
+      "children": []
+    }
+  ]
+}

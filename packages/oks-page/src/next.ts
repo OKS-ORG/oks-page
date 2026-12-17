@@ -1,7 +1,8 @@
 // `withOksPage(config)`: the Next.js settings a project of this package needs, added to the project's own config.
-// Loaded by Node when Next.js reads next.config.mjs, so it imports only csp.ts, which imports nothing.
+// Loaded by Node when Next.js reads next.config.mjs, so it imports only csp.ts and headers.ts, which import nothing.
 import type { NextConfig } from "next";
 import { BASE_POLICY, HSTS } from "./csp.js";
+import { MISSING_HEADER } from "./headers.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -29,12 +30,24 @@ export const SECURITY_HEADERS = [
   { key: "Strict-Transport-Security", value: HSTS },
 ];
 
+/** Where the proxy runs: the matcher of a project's proxy.ts (the addresses it leaves alone are never marked). */
+export const PROXY_PATHS =
+  "(?!api|admin|_next|robots.txt|sitemap.xml|feed.xml|atom.xml|not-found-handler|maintenance-handler|test-form|uploads|fonts|site-style|page-style|favicon.ico)";
+
+/** A request the proxy marked as missing is shown the page for a missing address (step 340). */
+export const MISSING_REWRITE = {
+  source: `/:path(${PROXY_PATHS}.*)`,
+  has: [{ type: "header" as const, key: MISSING_HEADER, value: "1" }],
+  destination: "/oks-not-found",
+};
+
 export function withOksPage(config: NextConfig = {}): NextConfig {
   // OKS_BUILD=export builds the public pages as plain files (static mode). The data module is the one file that differs.
   const exportBuild = process.env["OKS_BUILD"] === "export";
   const own = config as Record<string, unknown>;
   const turbopack = (config.turbopack ?? {}) as { resolveAlias?: Record<string, unknown> };
   const headers = config.headers;
+  const rewrites = config.rewrites;
   return {
     // Cache components cannot be used with output: export (Next.js 16.4: "PPR cannot be enabled in export mode"), so
     // the export build turns them off; its data module does no caching anyway.
@@ -78,6 +91,21 @@ export function withOksPage(config: NextConfig = {}): NextConfig {
       OKS_VERSION: version,
       OKS_STATIC: exportBuild ? "1" : "",
     },
+    // A request the proxy marked as an address the site does not have goes to the page for it (step 340), inside the
+    // server. Only where the proxy runs (the project's proxy matcher), so the mark is always the proxy's own.
+    ...(exportBuild
+      ? {}
+      : {
+          async rewrites() {
+            const theirs = rewrites ? await rewrites() : [];
+            const list = Array.isArray(theirs) ? { afterFiles: theirs } : theirs;
+            return {
+              beforeFiles: [MISSING_REWRITE, ...(list.beforeFiles ?? [])],
+              afterFiles: list.afterFiles ?? [],
+              fallback: list.fallback ?? [],
+            };
+          },
+        }),
     // The admin and the API are for one person at a time: a CDN never stores them (decision D81). Not in an export.
     ...(exportBuild
       ? {}

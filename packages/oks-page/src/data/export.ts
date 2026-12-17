@@ -8,6 +8,7 @@ import {
   loadSiteInfo,
   loadLatestPosts,
   loadLook,
+  loadMenuCards,
   loadSiteMenu,
   loadTermArchive,
   loadTypeList,
@@ -18,10 +19,35 @@ import {
 } from "./entries";
 import type { ReadingRoutes } from "@oks-page/core";
 import { pagePath } from "../paging";
-import type { EntryView, Look, PostsPage, PostSummary, SiteInfo, TermArchive } from "./types";
+import type {
+  EntryView,
+  Look,
+  MenuCard,
+  PostsPage,
+  PostSummary,
+  SiteInfo,
+  TermArchive,
+} from "./types";
 
 export { slugOf };
-export type { EntryView, Look, PostsPage, PostSummary, ReadingRoutes, SiteInfo, TermArchive };
+export type {
+  EntryView,
+  Look,
+  MenuCard,
+  PostsPage,
+  PostSummary,
+  ReadingRoutes,
+  SiteInfo,
+  TermArchive,
+};
+
+/** The export build has its database while it runs, so 404.html is made then. */
+export async function forVisitor(): Promise<void> {}
+
+/** The cards of the page for a missing address (404.html): a menu's pages with their pictures (step 340). */
+export async function getMenuCards(place: string): Promise<MenuCard[]> {
+  return loadMenuCards(await loadSiteMenu(place));
+}
 
 export async function getReading(): Promise<ReadingRoutes> {
   return loadReading();

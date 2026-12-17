@@ -1,6 +1,7 @@
 // The data module for the server build: answers are kept in the Next.js cache, tagged so a publish can refresh
 // exactly the pages that changed. Pages import this as "@data"; the export build swaps in `export.ts`.
 import { cacheTag } from "next/cache";
+import { connection } from "next/server";
 import type { PageFacts, PublicMenuItem, ThemeLayouts } from "@oks-page/core";
 import { slugTag } from "../cache-tags";
 import {
@@ -11,6 +12,7 @@ import {
   loadSiteInfo,
   loadLatestPosts,
   loadLook,
+  loadMenuCards,
   loadSiteMenu,
   loadTermArchive,
   loadThemeLayouts,
@@ -23,6 +25,7 @@ import type { ReadingRoutes } from "@oks-page/core";
 import type {
   EntryView,
   Look,
+  MenuCard,
   PostsPage,
   PostSummary,
   SiteInfo,
@@ -34,6 +37,7 @@ export { slugOf };
 export type {
   EntryView,
   Look,
+  MenuCard,
   PostsPage,
   PostSummary,
   ReadingRoutes,
@@ -87,6 +91,26 @@ export async function getThemeLayouts(): Promise<ThemeLayouts | null> {
   "use cache";
   cacheTag("site", "theme");
   return loadThemeLayouts();
+}
+
+/**
+ * The page for a missing address is made when a visitor asks for one, never while the site is built (there is no
+ * database then): Next.js draws a "not found" page at build time too.
+ */
+export async function forVisitor(): Promise<void> {
+  await connection();
+}
+
+/**
+ * The cards of the page for a missing address: a menu's pages with their pictures (step 340). Refreshed with the menus,
+ * the settings, the posts (a link to the list shows the newest one) and each page a card shows.
+ */
+export async function getMenuCards(place: string): Promise<MenuCard[]> {
+  "use cache";
+  cacheTag("site", "menus", `menu:${place}`, "settings", "feed");
+  const cards = await loadMenuCards(await loadSiteMenu(place));
+  for (const card of cards) if (card.slug) cacheTag(slugTag(card.slug));
+  return cards;
 }
 
 /** The newest posts, for a theme's list of latest posts. Tagged "feed": every change to a post refreshes it. */

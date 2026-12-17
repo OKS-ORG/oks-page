@@ -503,7 +503,20 @@ for (const { kind, skip } of openers) {
       const res = await get("/no/such/page");
       expect(res.status).toBe(404);
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
-      expect(await res.text()).toContain('content="noindex"');
+      const html = await res.text();
+      expect(html).toContain('content="noindex"');
+      // The page in the site's look (step 340), already in the HTML: the way home, a search box, one title.
+      expect(html).toContain("We can’t find that page");
+      expect(html).toContain('action="/search"');
+      expect(html.match(/<title>/g)).toHaveLength(1);
+    });
+
+    test("a mark for a missing address that a visitor sends is ignored (step 340)", async () => {
+      const res = await get("/about", { headers: { "x-oks-missing": "1" } });
+      expect(res.status).toBe(200);
+      expect(await res.text()).not.toContain("We can’t find that page");
+      // A page does not carry the page for a missing address with it.
+      expect(await (await get("/about")).text()).not.toContain("Or try one of these");
     });
 
     test("SEO-09 a newly created entry is reachable at once", async () => {

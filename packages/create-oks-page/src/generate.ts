@@ -203,6 +203,16 @@ export function projectFiles(options: InstallOptions, secret: string): ProjectFi
       content: `export { GET } from ${from("not-found-handler")};\n`,
     },
     {
+      // An address the site does not have: the proxy sends it to this folder, whose page is drawn in the theme's look
+      // with a 404 (step 340).
+      path: "app/oks-not-found/page.tsx",
+      content: `export { default } from ${from("site-not-found-page")};\n`,
+    },
+    {
+      path: "app/oks-not-found/not-found.tsx",
+      content: `export { default } from ${from("site-not-found")};\n`,
+    },
+    {
       path: "app/admin/not-found.tsx",
       content: `export { default } from ${from("admin-not-found")};\n`,
     },

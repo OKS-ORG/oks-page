@@ -33,10 +33,10 @@ export async function addStarterPages(
     });
     if (!saved.ok) continue;
     added++;
-    if (page.pictureId)
+    if (page.pictureId || page.excerpt)
       await setEntryCard(runner, actor, siteId, made.id, {
-        picture: page.pictureId,
-        pictureJustAdded: true,
+        ...(page.pictureId ? { picture: page.pictureId, pictureJustAdded: true } : {}),
+        ...(page.excerpt ? { excerpt: page.excerpt } : {}),
       });
   }
   return added;

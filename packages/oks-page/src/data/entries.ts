@@ -38,6 +38,7 @@ import { styleFileUrl } from "../site-style";
 import type {
   EntryView,
   Look,
+  MenuCard,
   PictureView,
   PostsPage,
   PostSummary,
@@ -102,6 +103,59 @@ export async function loadEntryFacts(id: string): Promise<PageFacts> {
 /** The newest published posts (at most 20), for a theme's list of latest posts. */
 export async function loadLatestPosts(): Promise<PostSummary[]> {
   return (await loadPostsPage(20, 1)).posts;
+}
+
+/**
+ * The cards of the page for a missing address (step 340): the first links of a menu that stay on this site, each with
+ * the picture and summary of the page it opens (its card, else its search description). A link to the list of posts
+ * shows the newest post's picture and title. Links to other sites, or that open a new tab, are left out.
+ */
+export async function loadMenuCards(items: PublicMenuItem[], limit = 4): Promise<MenuCard[]> {
+  const local = items.filter((i) => /^\/(?!\/)/.test(i.href) && !i.newTab);
+  if (local.length === 0) return [];
+  const reading = await loadReading();
+  const pathOf = (href: string) => href.split(/[?#]/)[0]!.replace(/^\/+|\/+$/g, "");
+  const slugOfPath = (path: string) => (path === "" ? reading.homeSlug : path);
+  const slugs = [...new Set(local.map((i) => slugOfPath(pathOf(i.href))))];
+  const rows = await getRunner().all(
+    `select "slug", "meta", "seo" from "entries"
+      where "site_id" = ? and "status" = 'published' and "locale" = '' and "slug" in (${slugs.map(() => "?").join(", ")})`,
+    [await getSiteId(), ...slugs],
+  );
+  const bySlug = new Map(rows.map((r) => [String(r["slug"]), r]));
+  const pictures = await libraryPictures(rows.map((r) => readEntryCard(r["meta"]).picture));
+  let newest: PostSummary | null | undefined;
+  const cards: MenuCard[] = [];
+  for (const item of local.slice(0, limit)) {
+    const path = pathOf(item.href);
+    const list =
+      (path === "" && reading.homeShows === "posts") ||
+      (reading.postsSlug !== null &&
+        path === reading.postsSlug &&
+        (!reading.postsAuto || !bySlug.has(path)));
+    if (list) {
+      newest ??= (await loadPostsPage(1, 1)).posts[0] ?? null;
+      cards.push({
+        href: item.href,
+        label: item.label,
+        summary: newest ? `Latest: ${newest.title}` : "",
+        ...(newest?.picture ? { picture: newest.picture } : {}),
+      });
+      continue;
+    }
+    const slug = slugOfPath(path);
+    const row = bySlug.get(slug);
+    const card = row ? readEntryCard(row["meta"]) : null;
+    const picture = card ? pictures.get(card.picture) : undefined;
+    cards.push({
+      href: item.href,
+      label: item.label,
+      summary: row ? card!.excerpt || readEntrySeo(row["seo"]).description : "",
+      ...(row ? { slug } : {}),
+      ...(picture ? { picture } : {}),
+    });
+  }
+  return cards;
 }
 
 /** The site's name and tagline (Settings, General). */

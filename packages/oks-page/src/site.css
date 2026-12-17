@@ -66,3 +66,87 @@ body:has(.oks-visitor) {
     min-block-size: 100vh;
   }
 }
+
+/* The page for a missing address (step 340): centred, the big number, a search box, the way home and the main pages as
+   cards. Plain enough for any theme; a theme styles it further (Aurora does). */
+.oks-not-found {
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: 4rem 1.25rem;
+  text-align: center;
+}
+.oks-not-found-code {
+  margin: 0;
+  font-size: clamp(5rem, 14vw, 9rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+.oks-not-found-title {
+  margin: 1.5rem 0 0.75rem;
+}
+.oks-not-found-text {
+  max-inline-size: 36rem;
+  margin: 0 auto 2rem;
+}
+.oks-not-found-search {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: 36rem;
+  margin: 0 auto 1.25rem;
+}
+/* The box says what it is for (its placeholder); the label is kept for screen readers. */
+.oks-not-found-search label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.oks-not-found-search input {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0 1rem;
+  font: inherit;
+}
+.oks-not-found-search button {
+  min-block-size: 44px;
+  padding: 0 1.5rem;
+  font: inherit;
+}
+.oks-not-found-home {
+  margin: 0;
+}
+.oks-not-found-home a {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid currentColor;
+  text-decoration: none;
+}
+.oks-not-found-more {
+  margin-block-start: 4rem;
+}
+.oks-not-found-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.75rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oks-not-found-cards img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.oks-not-found-cards h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+.oks-not-found-cards p {
+  margin: 0;
+}

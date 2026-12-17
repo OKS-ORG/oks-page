@@ -9,6 +9,8 @@ export const SITE_FILES: Record<string, string> = {
   "app/search/page.tsx": 'export { default, metadata } from "oks-page/search-page";\n',
   "app/maintenance-handler/route.ts": 'export { GET } from "oks-page/maintenance-handler";\n',
   "app/not-found-handler/route.ts": 'export { GET } from "oks-page/not-found-handler";\n',
+  "app/oks-not-found/page.tsx": 'export { default } from "oks-page/site-not-found-page";\n',
+  "app/oks-not-found/not-found.tsx": 'export { default } from "oks-page/site-not-found";\n',
   "app/admin/not-found.tsx": 'export { default } from "oks-page/admin-not-found";\n',
   "app/admin/error.tsx": '"use client";\nexport { default } from "oks-page/admin-error";\n',
   "app/error.tsx": '"use client";\nexport { default } from "oks-page/site-error";\n',

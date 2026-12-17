@@ -1,5 +1,7 @@
 {
   "title": "About",
+  "picture": "/uploads/theme-photos/baker-flour.webp",
+  "excerpt": "Who we are and how we bake.",
   "blocks": [
     {
       "id": "h0078",

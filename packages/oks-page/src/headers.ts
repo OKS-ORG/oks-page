@@ -8,6 +8,8 @@ export const PRIVATE = "private, no-store";
 export const PRIVATE_PAGE = "private, no-cache, no-store, max-age=0, must-revalidate";
 /** The request header the proxy uses to tell the 404 handler which Cache-Control to send. */
 export const NOT_FOUND_CACHE_HEADER = "x-oks-not-found-cache";
+/** Set by the proxy on a request for an address the site does not have: the "not found" page is drawn in full (step 340). */
+export const MISSING_HEADER = "x-oks-missing";
 
 export type Visitor = "anonymous" | "signed-in" | "preview";
 

@@ -1,5 +1,7 @@
 {
   "title": "Home",
+  "picture": "/uploads/theme-photos/hero-shelf.webp",
+  "excerpt": "What's fresh today.",
   "blocks": [
     {
       "id": "h0023",

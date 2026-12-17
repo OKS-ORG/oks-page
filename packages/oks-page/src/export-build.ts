@@ -146,6 +146,18 @@ export async function runExportBuild(
   const removed = JSON.parse(readFileSync(listFile, "utf8")) as { removed: string[] };
   for (const path of removed.removed) rmSync(join(work, path), { recursive: true, force: true });
   cpSync(pageFile, join(work, "app", "[[...slug]]", "page.tsx"));
+  // The page for a missing address (step 340) is drawn as a plain page here and written as 404.html below. Only for a
+  // project that has it (app/oks-not-found; an older project keeps Next.js's own 404.html).
+  const missing = join(work, "app", "oks-not-found");
+  const drawsMissing = existsSync(missing);
+  if (drawsMissing) {
+    rmSync(missing, { recursive: true, force: true });
+    mkdirSync(missing, { recursive: true });
+    writeFileSync(
+      join(missing, "page.tsx"),
+      'export { default } from "oks-page/site-not-found";\n',
+    );
+  }
   try {
     execFileSync(process.execPath, [next, "build"], {
       cwd: work,
@@ -153,6 +165,17 @@ export async function runExportBuild(
       stdio: "inherit",
     });
     if (!existsSync(join(work, "out"))) throw new Error("The export build made no output folder");
+    if (drawsMissing) {
+      const made = ["oks-not-found.html", join("oks-not-found", "index.html")]
+        .map((file) => join(work, "out", file))
+        .find((file) => existsSync(file));
+      if (made) {
+        cpSync(made, join(work, "out", "404.html"));
+        rmSync(made);
+        for (const left of ["oks-not-found", "oks-not-found.txt"])
+          rmSync(join(work, "out", left), { recursive: true, force: true });
+      }
+    }
     rmSync(out, { recursive: true, force: true });
     cpSync(join(work, "out"), out, { recursive: true });
     await writeFontFiles(out);

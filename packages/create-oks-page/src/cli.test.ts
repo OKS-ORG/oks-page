@@ -196,6 +196,8 @@ describe("the project", () => {
         "app/api/setup/route.ts",
         "app/api/auth/[...all]/route.ts",
         "app/not-found-handler/route.ts",
+        "app/oks-not-found/page.tsx",
+        "app/oks-not-found/not-found.tsx",
         "data/.gitkeep",
         "uploads/.gitkeep",
       ]),

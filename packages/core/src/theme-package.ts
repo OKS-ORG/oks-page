@@ -133,8 +133,13 @@ export interface ThemeLayout {
   blocks: Block[];
   /** For a starter page: a page or a post. */
   type?: "page" | "post";
-  /** For a sample post: its card picture, one of the theme's photos (`/uploads/theme-photos/<file>`, step 339). */
+  /**
+   * For a starter page or post: its card picture, one of the theme's photos (`/uploads/theme-photos/<file>`, step 339).
+   * Lists show it, and so do the cards of the page for a missing address (step 340).
+   */
   picture?: string;
+  /** For a starter page or post: its card's short summary (plain words, at most 300 characters; step 340). */
+  excerpt?: string;
   /** For a ready-made section (a pattern): its group in the section library. */
   group?: SectionGroup;
 }
@@ -529,8 +534,13 @@ export function checkThemePackage(archive: Buffer): PackageCheck {
           title,
           blocks: checked.body.blocks,
           type: raw["type"] === "post" ? "post" : "page",
-          ...(raw["type"] === "post" && themePhotoName(raw["picture"]) !== null
-            ? { picture: raw["picture"] as string }
+          ...(themePhotoName(raw["picture"]) !== null ? { picture: raw["picture"] as string } : {}),
+          ...(typeof raw["excerpt"] === "string" && raw["excerpt"].trim() !== ""
+            ? {
+                excerpt: Array.from(raw["excerpt"].replace(/\s+/g, " ").trim())
+                  .slice(0, 300)
+                  .join(""),
+              }
             : {}),
         });
         continue;

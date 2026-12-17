@@ -28,7 +28,17 @@ describe("the Aurora theme file kept in the package", () => {
     expect(t.key).toBe("aurora");
     expect(t.tokens.font).toEqual({ body: "inter", heading: "inter" });
     expect(t.templates.map((l) => l.name).sort()).toEqual(
-      ["archive", "front-page", "full-width", "home", "index", "page", "search", "single"].sort(),
+      [
+        "404",
+        "archive",
+        "front-page",
+        "full-width",
+        "home",
+        "index",
+        "page",
+        "search",
+        "single",
+      ].sort(),
     );
     expect(t.parts.map((l) => l.name).sort()).toEqual(["footer", "header"]);
     expect(t.starter.map((p) => p.name).sort()).toEqual([
@@ -42,6 +52,12 @@ describe("the Aurora theme file kept in the package", () => {
     // Its own photos (step 339), credited in PHOTOS.md, small enough for the web.
     const photos = [...t.assets.keys()].filter((k) => k.endsWith(".webp"));
     expect(photos.length).toBeGreaterThanOrEqual(15);
+    // The sample pages carry a card (picture and line) for the page for a missing address (step 340).
+    for (const name of ["home", "about", "contact"]) {
+      const sample = t.starter.find((p) => p.name === name)!;
+      expect(sample.picture, name).toMatch(/\.webp$/);
+      expect(sample.excerpt, name).toBeTruthy();
+    }
     for (const k of photos) expect(t.assets.get(k)!.length).toBeLessThan(400 * 1024);
     // Only the right-to-left warning (not drawn in Aurora yet); no block it uses is unknown.
     expect(checked.report.warnings.filter((w) => !/right-to-left|RTL/i.test(String(w)))).toEqual(
@@ -144,6 +160,17 @@ for (const { kind, open, skip } of openers) {
         expect(JSON.stringify(typeof p.meta === "string" ? JSON.parse(p.meta) : p.meta)).toMatch(
           /"picture":"[0-9A-Za-z]{26}"/,
         );
+      // The sample pages have their cards too, for the page for a missing address (step 340).
+      const cards = (await db.runner.all(
+        `select "slug", "meta" from "entries" where "site_id" = ? and "slug" in ('home', 'about', 'contact') order by "slug"`,
+        [siteId],
+      )) as { slug: string; meta: unknown }[];
+      expect(cards).toHaveLength(3);
+      for (const c of cards) {
+        const meta = JSON.stringify(typeof c.meta === "string" ? JSON.parse(c.meta) : c.meta);
+        expect(meta, c.slug).toMatch(/"picture":"[0-9A-Za-z]{26}"/);
+        expect(meta, c.slug).toMatch(/"excerpt":"[^"]+"/);
+      }
       expect((await page("contact")).body).toContain("openingHours");
       const primary = await loadMenu(db.runner, siteId, "primary");
       // The sample pages go in as pages, so a renamed page follows; /blog is an address.
