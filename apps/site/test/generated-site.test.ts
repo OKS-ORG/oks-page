@@ -61,8 +61,14 @@ describe.skipIf(!findBrowser())("a site made by the installer", () => {
 
   afterAll(async () => {
     await browser?.close();
-    server?.kill();
-    rmSync(dir, { recursive: true, force: true });
+    // The site may still be writing (a restarted process, picture sizes): wait until it has stopped, then remove the
+    // folder, trying again for a moment if a file is still being closed (GitHub, step 341).
+    if (server && server.exitCode === null) {
+      const stopped = new Promise((done) => server.once("exit", done));
+      server.kill();
+      await Promise.race([stopped, new Promise((done) => setTimeout(done, 10_000))]);
+    }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   });
 
   test("the first start made the tables, and said so", () => {
