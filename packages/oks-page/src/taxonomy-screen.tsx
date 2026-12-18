@@ -416,7 +416,9 @@ export function TaxonomyScreen({
         title={`Delete this ${single}?`}
         actions={
           <>
-            <Button onPress={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setDeleting(null)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => void remove()}>
               Delete
             </Button>

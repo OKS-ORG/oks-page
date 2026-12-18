@@ -1623,6 +1623,10 @@ html:has(.oks-admin .oks-header) {
   font-weight: 500;
   cursor: pointer;
 }
+/* The note under a group of choices (radio cards, ticks) sits 8 px below the last choice. */
+.oks-admin .oksModal :is(.oksRadioGroupFieldDescription, .oksCheckboxGroupFieldDescription) {
+  margin-block-start: 8px;
+}
 /* A small extra button (Select all) stays at the left of the foot. */
 .oks-admin .oksModalFooter > .oks-foot-start {
   margin-inline-end: auto;

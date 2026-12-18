@@ -8900,7 +8900,11 @@ describe.skipIf(!findBrowser())(
         await axeOf(page, `a person's page ${width}px`);
       }
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.getByRole("radio", { name: /^Author/ }).check({ force: true });
+      // A slow machine can still be redrawing after the size change: press again until the choice holds.
+      const author = page.getByRole("radio", { name: /^Author/ });
+      for (let i = 0; i < 3 && !(await author.isChecked()); i++) {
+        await author.check({ force: true }).catch(() => undefined);
+      }
       await page.getByText("Role saved").waitFor();
       await expect
         .poll(
@@ -16518,6 +16522,10 @@ describe.skipIf(!findBrowser())(
       await making.getByLabel("Start from").selectOption("templates/index");
       await making.getByRole("button", { name: "Make it" }).click();
       await side.getByRole("button", { name: /^Landing page/ }).waitFor();
+      // The address changes just after the list does: wait for it rather than read it at once.
+      await page.waitForURL((u) =>
+        (u.searchParams.get("key") ?? "").startsWith("templates/custom-"),
+      );
       const key = new URL(page.url()).searchParams.get("key")!;
       expect(key).toMatch(/^templates\/custom-/);
 

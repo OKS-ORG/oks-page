@@ -456,7 +456,9 @@ export function MediaDetails({
         title="Delete this file?"
         actions={
           <>
-            <Button onPress={() => setConfirming(false)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setConfirming(false)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => void remove()}>
               Delete file
             </Button>

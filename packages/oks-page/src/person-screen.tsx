@@ -724,7 +724,9 @@ export function PersonScreen({
         title="Sign out everywhere?"
         actions={
           <>
-            <Button onPress={() => setAsking(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setAsking(null)}>
+              Cancel
+            </Button>
             <Button color="primary" isDisabled={busy} onPress={() => void act("signOut")}>
               Sign out everywhere
             </Button>
@@ -741,7 +743,9 @@ export function PersonScreen({
         title={`Remove ${person.name}?`}
         actions={
           <>
-            <Button onPress={() => setAsking(null)}>Keep</Button>
+            <Button variant="bordered" onPress={() => setAsking(null)}>
+              Keep
+            </Button>
             <Button color="danger" isDisabled={busy} onPress={() => void act("remove")}>
               Remove
             </Button>

@@ -152,7 +152,9 @@ export function PluginPageScreen({
                           >
                             Yes, {view.actions.find((a) => a.id === asking.action)?.label}
                           </Button>{" "}
-                          <Button onPress={() => setAsking(null)}>Cancel</Button>
+                          <Button variant="bordered" onPress={() => setAsking(null)}>
+                            Cancel
+                          </Button>
                         </>
                       ) : (
                         view.actions.map((a) => (

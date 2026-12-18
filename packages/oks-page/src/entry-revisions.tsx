@@ -170,7 +170,9 @@ export function EntryRevisions({ id, revision, timeZone = null, me }: EntryRevis
         title="Restore this copy?"
         actions={
           <>
-            <Button onPress={() => setRestoring(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setRestoring(null)}>
+              Cancel
+            </Button>
             <Button color="primary" onPress={() => restoring && void restore(restoring)}>
               Restore this copy
             </Button>

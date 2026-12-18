@@ -74,7 +74,9 @@ function Picker({ onClose, onPick, pickLabel }: Omit<MediaPickerProps, "isOpen" 
         <Button color="primary" isDisabled={!selected} onPress={() => choose(selected)}>
           {pickLabel ?? "Insert image"}
         </Button>{" "}
-        <Button onPress={onClose}>Cancel</Button>
+        <Button variant="bordered" onPress={onClose}>
+          Cancel
+        </Button>
       </p>
     </>
   );

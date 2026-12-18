@@ -164,7 +164,9 @@ export function PluginSettingsForm({
             <Button type="submit" color="primary">
               Save settings
             </Button>{" "}
-            <Button onPress={onClose}>Close</Button>
+            <Button variant="bordered" onPress={onClose}>
+              Close
+            </Button>
           </p>
         </>
       )}

@@ -284,7 +284,9 @@ export function PrivacyRequestsScreen() {
                     <Button color="danger" onPress={() => void remove()}>
                       Yes, delete
                     </Button>{" "}
-                    <Button onPress={() => setAsking(false)}>Cancel</Button>
+                    <Button variant="bordered" onPress={() => setAsking(false)}>
+                      Cancel
+                    </Button>
                   </>
                 ) : (
                   <Button color="danger" onPress={() => setAsking(true)}>

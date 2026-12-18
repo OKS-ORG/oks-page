@@ -1087,7 +1087,9 @@ export function UsersScreen({
         title="Cancel this invitation?"
         actions={
           <>
-            <Button onPress={() => setCancelling(null)}>Keep</Button>
+            <Button variant="bordered" onPress={() => setCancelling(null)}>
+              Keep
+            </Button>
             <Button
               color="danger"
               onPress={() => {

@@ -156,7 +156,9 @@ export function RedirectsScreen({ redirects }: { redirects: RedirectView[] }) {
         title="Delete this redirect?"
         actions={
           <>
-            <Button onPress={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setDeleting(null)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => void remove()}>
               Delete
             </Button>

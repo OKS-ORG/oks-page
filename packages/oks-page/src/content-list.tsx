@@ -1084,7 +1084,9 @@ export function ContentList({
         title="Move to trash?"
         actions={
           <>
-            <Button onPress={() => setTrashing(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setTrashing(null)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => trashing && void onRow(trashing, "trash")}>
               Move to trash
             </Button>
@@ -1256,7 +1258,9 @@ export function ContentList({
         title="Delete for good?"
         actions={
           <>
-            <Button onPress={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setDeleting(null)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => deleting && void inTrash(deleting, "forever")}>
               Delete forever
             </Button>

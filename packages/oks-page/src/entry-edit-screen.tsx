@@ -1205,7 +1205,9 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         title="Switch to a draft?"
         actions={
           <>
-            <Button onPress={() => setLeaving(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setLeaving(null)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => leaving && void act(leaving)}>
               Switch to draft
             </Button>
@@ -1227,7 +1229,9 @@ export function EntryEditScreen(props: EntryEditScreenProps) {
         title="Move to the trash?"
         actions={
           <>
-            <Button onPress={() => setTrashing(false)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setTrashing(false)}>
+              Cancel
+            </Button>
             <Button color="danger" onPress={() => void moveToTrash()}>
               Move to trash
             </Button>
