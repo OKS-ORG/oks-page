@@ -811,12 +811,8 @@ export function CustomiseScreen({
         isOpen={resetting}
         onClose={() => setResetting(false)}
         title="Back to the theme's default?"
-      >
-        <div className="oks-theme-window">
-          <p>
-            {`The colour, fonts and light or dark go back to what ${themeName || "the built-in design"} comes with. Your logo and your own CSS stay. Nothing changes for visitors until you publish.`}
-          </p>
-          <div className="oks-theme-window-actions">
+        actions={
+          <>
             <Button variant="bordered" onPress={() => setResetting(false)}>
               Keep my choices
             </Button>
@@ -835,8 +831,12 @@ export function CustomiseScreen({
             >
               Go back to the default
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <p>
+          {`The colour, fonts and light or dark go back to what ${themeName || "the built-in design"} comes with. Your logo and your own CSS stay. Nothing changes for visitors until you publish.`}
+        </p>
       </Modal>
 
       <OwnFonts

@@ -149,18 +149,28 @@ export function TabStrip({
           </div>
         ) : null}
       </div>
-      <Modal isOpen={asking !== null} onClose={() => setAsking(null)} title="Close without saving?">
+      <Modal
+        isOpen={asking !== null}
+        onClose={() => setAsking(null)}
+        title="Close without saving?"
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setAsking(null)}>
+              Keep editing
+            </Button>
+            <Button
+              color="danger"
+              onPress={() => {
+                if (asking) onClose(asking);
+                setAsking(null);
+              }}
+            >
+              Close tab
+            </Button>
+          </>
+        }
+      >
         <p>{asking ? `“${asking.title}” has changes that are not saved.` : ""}</p>
-        <Button onPress={() => setAsking(null)}>Keep editing</Button>
-        <Button
-          color="danger"
-          onPress={() => {
-            if (asking) onClose(asking);
-            setAsking(null);
-          }}
-        >
-          Close tab
-        </Button>
       </Modal>
     </div>
   );

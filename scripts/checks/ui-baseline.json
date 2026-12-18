@@ -21,6 +21,6 @@
   "packages/oks-page/src/privacy-requests-screen.tsx": 4,
   "packages/oks-page/src/relation-field.tsx": 1,
   "packages/oks-page/src/theme-preview-screen.tsx": 1,
-  "packages/oks-page/src/themes-screen.tsx": 5,
+  "packages/oks-page/src/themes-screen.tsx": 4,
   "packages/oks-page/src/update-banner.tsx": 5
 }

@@ -980,29 +980,49 @@ export function SitePartsScreen(props: Props) {
         </div>
         {card}
       </div>
-      <Modal isOpen={removing} onClose={() => setRemoving(false)} title={`Delete "${row.title}"?`}>
-        <div className="oks-sp-window">
-          <p>
-            {key.startsWith("templates/") && row.count
-              ? `${row.count === 1 ? "1 page uses" : `${row.count} pages use`} it. ${row.count === 1 ? "It goes" : "They go"} back to their usual layout.`
-              : "No page changes."}
-          </p>
-          <div className="oks-sp-window-buttons">
+      <Modal
+        isOpen={removing}
+        onClose={() => setRemoving(false)}
+        title={`Delete "${row.title}"?`}
+        actions={
+          <>
             <Button variant="bordered" onPress={() => setRemoving(false)}>
               Keep it
             </Button>
             <Button color="danger" onPress={() => void deleteMade()}>
               Delete
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <p>
+          {key.startsWith("templates/") && row.count
+            ? `${row.count === 1 ? "1 page uses" : `${row.count} pages use`} it. ${row.count === 1 ? "It goes" : "They go"} back to their usual layout.`
+            : "No page changes."}
+        </p>
       </Modal>
       <Modal
         isOpen={renaming !== null}
         onClose={() => setRenaming(null)}
         title="Rename the section"
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setRenaming(null)}>
+              Cancel
+            </Button>
+            <Button
+              color="primary"
+              type="submit"
+              form="oks-rename-section"
+              isDisabled={!renaming?.name.trim()}
+            >
+              Save the name
+            </Button>
+          </>
+        }
       >
         <form
+          id="oks-rename-section"
           className="oks-sp-window"
           onSubmit={(event) => {
             event.preventDefault();
@@ -1023,17 +1043,23 @@ export function SitePartsScreen(props: Props) {
             options={props.sectionGroups}
             onChange={(group) => setRenaming((r) => (r ? { ...r, group: String(group) } : r))}
           />
-          <div className="oks-sp-window-buttons">
-            <Button variant="bordered" onPress={() => setRenaming(null)}>
-              Cancel
-            </Button>
-            <Button color="primary" type="submit" isDisabled={!renaming?.name.trim()}>
-              Save the name
-            </Button>
-          </div>
         </form>
       </Modal>
-      <Modal isOpen={deleting} onClose={() => setDeleting(false)} title={`Delete "${row.title}"?`}>
+      <Modal
+        isOpen={deleting}
+        onClose={() => setDeleting(false)}
+        title={`Delete "${row.title}"?`}
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setDeleting(false)}>
+              Keep it
+            </Button>
+            <Button color="danger" onPress={() => void deleteSection()}>
+              Delete
+            </Button>
+          </>
+        }
+      >
         <div className="oks-sp-window">
           <p>
             {(uses?.length ?? 0) + inParts > 0
@@ -1044,14 +1070,6 @@ export function SitePartsScreen(props: Props) {
                 }. Each place keeps a copy, so nothing changes on the site. The section leaves the library.`
               : "Nothing uses it. It leaves the section library."}
           </p>
-          <div className="oks-sp-window-buttons">
-            <Button variant="bordered" onPress={() => setDeleting(false)}>
-              Keep it
-            </Button>
-            <Button color="danger" onPress={() => void deleteSection()}>
-              Delete
-            </Button>
-          </div>
         </div>
       </Modal>
       <NewPartWindow
@@ -1128,8 +1146,23 @@ function NewPartWindow({
     ...types.map((t) => ({ value: t.value, label: `The layout of every ${t.label}` })),
   ];
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="New site part">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="New site part"
+      actions={
+        <>
+          <Button variant="bordered" onPress={onClose}>
+            Cancel
+          </Button>
+          <Button color="primary" type="submit" form="oks-new-part">
+            Make it
+          </Button>
+        </>
+      }
+    >
       <form
+        id="oks-new-part"
         className="oks-sp-window"
         onSubmit={(event) => {
           event.preventDefault();
@@ -1160,14 +1193,6 @@ function NewPartWindow({
             {error}
           </p>
         ) : null}
-        <div className="oks-sp-window-buttons">
-          <Button variant="bordered" onPress={onClose}>
-            Cancel
-          </Button>
-          <Button color="primary" type="submit">
-            Make it
-          </Button>
-        </div>
       </form>
     </Modal>
   );

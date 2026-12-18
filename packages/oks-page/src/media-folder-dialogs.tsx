@@ -40,13 +40,24 @@ export function FolderNameDialog({
   }
 
   return (
-    <Modal isOpen onClose={onClose} title={folder ? "Rename the folder" : "New folder"}>
-      <form onSubmit={(e) => void send(e)}>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={folder ? "Rename the folder" : "New folder"}
+      actions={
+        <>
+          <Button variant="bordered" onPress={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="oks-folder-form" color="primary" isDisabled={saving}>
+            {folder ? "Save the name" : "Make the folder"}
+          </Button>
+        </>
+      }
+    >
+      <form id="oks-folder-form" onSubmit={(e) => void send(e)}>
         {problem ? <Alert color="danger" title={problem} /> : null}
         <TextField name="folder" label="Folder name" value={name} onChange={setName} required />
-        <Button type="submit" color="primary" isDisabled={saving}>
-          {folder ? "Save the name" : "Make the folder"}
-        </Button>
       </form>
     </Modal>
   );
@@ -80,7 +91,9 @@ export function DeleteFolderDialog({
       title={`Delete the folder ${folder.name}?`}
       actions={
         <>
-          <Button onPress={onClose}>Cancel</Button>
+          <Button variant="bordered" onPress={onClose}>
+            Cancel
+          </Button>
           <Button color="danger" onPress={() => void remove()}>
             Delete folder
           </Button>

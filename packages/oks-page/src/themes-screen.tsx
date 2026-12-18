@@ -566,25 +566,13 @@ export function ThemesScreen({
         ) : null}
       </div>
 
-      <Modal isOpen={review !== null} onClose={() => setReview(null)} title="Before you switch">
-        {review ? (
-          <div className="oks-theme-window">
-            <SwitchPlan plan={review.plan} />
-            {starterOf(themes, review.id) > 0 ? (
-              <p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={addStarter}
-                    onChange={(event) => setAddStarter(event.target.checked)}
-                  />{" "}
-                  {`Add the ${plural(starterOf(themes, review.id), "sample page", "sample pages")} as drafts`}
-                </label>
-                <br />
-                <small>They are new drafts. None of your pages is changed.</small>
-              </p>
-            ) : null}
-            <div className="oks-theme-window-actions">
+      <Modal
+        isOpen={review !== null}
+        onClose={() => setReview(null)}
+        title="Before you switch"
+        actions={
+          review ? (
+            <>
               <Button variant="bordered" onPress={() => setReview(null)}>
                 Not now
               </Button>
@@ -616,7 +604,27 @@ export function ThemesScreen({
                   ? "Yes, switch to the built-in design"
                   : `Yes, switch to ${review.plan.to.name}`}
               </Button>
-            </div>
+            </>
+          ) : null
+        }
+      >
+        {review ? (
+          <div className="oks-theme-window">
+            <SwitchPlan plan={review.plan} />
+            {starterOf(themes, review.id) > 0 ? (
+              <p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={addStarter}
+                    onChange={(event) => setAddStarter(event.target.checked)}
+                  />{" "}
+                  {`Add the ${plural(starterOf(themes, review.id), "sample page", "sample pages")} as drafts`}
+                </label>
+                <br />
+                <small>They are new drafts. None of your pages is changed.</small>
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Modal>
@@ -625,13 +633,9 @@ export function ThemesScreen({
         isOpen={removing !== null}
         onClose={() => setRemoving(null)}
         title={removing ? `Delete ${removing.name}?` : "Delete"}
-      >
-        {removing ? (
-          <div className="oks-theme-window">
-            <p>
-              {`${removing.name} is taken off your site with its layouts and files. Your pages, posts and pictures stay.`}
-            </p>
-            <div className="oks-theme-window-actions">
+        actions={
+          removing ? (
+            <>
               <Button variant="bordered" onPress={() => setRemoving(null)}>
                 Keep it
               </Button>
@@ -652,7 +656,15 @@ export function ThemesScreen({
               >
                 {`Yes, delete ${removing.name}`}
               </Button>
-            </div>
+            </>
+          ) : null
+        }
+      >
+        {removing ? (
+          <div className="oks-theme-window">
+            <p>
+              {`${removing.name} is taken off your site with its layouts and files. Your pages, posts and pictures stay.`}
+            </p>
           </div>
         ) : null}
       </Modal>
@@ -661,9 +673,20 @@ export function ThemesScreen({
         isOpen={exporting !== null}
         onClose={() => setExporting(null)}
         title={exporting ? `Export ${exporting.name} as a theme` : "Export"}
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setExporting(null)}>
+              Cancel
+            </Button>
+            <Button color="primary" type="submit" form="oks-theme-export">
+              Download the theme file
+            </Button>
+          </>
+        }
       >
         {exporting ? (
           <form
+            id="oks-theme-export"
             method="get"
             action={`/api/admin/themes/${encodeURIComponent(exporting.id)}/export`}
             className="oks-theme-window"
@@ -677,14 +700,6 @@ export function ThemesScreen({
               defaultValue={`${exporting.name} (custom)`}
               maxLength={60}
             />
-            <div className="oks-theme-window-actions">
-              <Button variant="bordered" onPress={() => setExporting(null)}>
-                Cancel
-              </Button>
-              <Button color="primary" type="submit">
-                Download the theme file
-              </Button>
-            </div>
           </form>
         ) : null}
       </Modal>
@@ -699,30 +714,44 @@ export function ThemesScreen({
         ) : null}
       </Modal>
 
-      <Modal isOpen={installing} onClose={() => setInstalling(false)} title="Upload a theme">
+      <Modal
+        isOpen={installing}
+        onClose={() => setInstalling(false)}
+        title="Upload a theme"
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setInstalling(false)}>
+              Cancel
+            </Button>
+            <Button color="primary" type="submit" form="oks-theme-upload">
+              Upload and check
+            </Button>
+          </>
+        }
+      >
         {installing ? alerts : null}
-        <form onSubmit={(event) => void upload(event)} className="oks-theme-window">
-          <label className="oks-field-block" htmlFor="theme-file">
-            <span>Theme file (.tgz)</span>
-          </label>
-          <input
-            id="theme-file"
-            type="file"
-            accept=".tgz,.gz,application/gzip"
-            aria-describedby="theme-file-hint"
-            style={{ minBlockSize: "36px" }}
-            ref={fileField}
-          />
+        <form
+          id="oks-theme-upload"
+          onSubmit={(event) => void upload(event)}
+          className="oks-theme-window"
+        >
+          <div>
+            <label className="oks-field-block" htmlFor="theme-file">
+              <span>Theme file (.tgz)</span>
+            </label>
+            <input
+              id="theme-file"
+              type="file"
+              accept=".tgz,.gz,application/gzip"
+              aria-describedby="theme-file-hint"
+              ref={fileField}
+            />
+          </div>
           <p id="theme-file-hint" className="oks-theme-small">
             Every file is checked before anything is stored, and you see a report. A new theme is
             not used until you choose it. A new version of the theme in use is used at once, and you
             can go back to the version before.
           </p>
-          <div className="oks-theme-window-actions">
-            <Button color="primary" type="submit">
-              Upload and check
-            </Button>
-          </div>
         </form>
         {report && installing ? <Report title={report.title} report={report.report} /> : null}
       </Modal>

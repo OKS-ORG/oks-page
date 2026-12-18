@@ -646,9 +646,39 @@ export function PluginsScreen({
         isOpen={adding !== null}
         onClose={() => setAdding(null)}
         title={preview ? `Add ${preview.name}` : "Add a plugin"}
+        actions={
+          adding && preview ? (
+            <>
+              {preview.permissions.length > 0 ? (
+                <Button
+                  size="sm"
+                  variant="link"
+                  className="oks-foot-start"
+                  onPress={() => setApproved(preview.permissions.map((p) => p.permission))}
+                >
+                  Select all
+                </Button>
+              ) : null}
+              <Button variant="bordered" onPress={() => setAdding(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="oks-plugin-approve"
+                color="primary"
+                isDisabled={preview.installed}
+              >
+                {preview.permissions.length === 0
+                  ? "Install"
+                  : `Approve ${approved.length} of ${preview.permissions.length} and install`}
+              </Button>
+            </>
+          ) : null
+        }
       >
         {adding && preview ? (
           <form
+            id="oks-plugin-approve"
             aria-label="Add this plugin"
             className="oks-pl-approve"
             onSubmit={(event) => {
@@ -701,29 +731,6 @@ export function PluginsScreen({
                 need it will not work, and you will see a note on the Plugins page.
               </span>
             </p>
-            <div className="oks-pl-approve-foot">
-              {preview.permissions.length > 0 ? (
-                <Button
-                  size="sm"
-                  variant="link"
-                  onPress={() => setApproved(preview.permissions.map((p) => p.permission))}
-                >
-                  Select all
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div>
-                <Button variant="bordered" onPress={() => setAdding(null)}>
-                  Cancel
-                </Button>
-                <Button type="submit" color="primary" isDisabled={preview.installed}>
-                  {preview.permissions.length === 0
-                    ? "Install"
-                    : `Approve ${approved.length} of ${preview.permissions.length} and install`}
-                </Button>
-              </div>
-            </div>
           </form>
         ) : null}
       </Modal>

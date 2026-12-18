@@ -906,8 +906,22 @@ function MenuWindow({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={close} title={editing ? "Name and place" : "New menu"}>
-      <form className="oks-mn-window" onSubmit={submit}>
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      title={editing ? "Name and place" : "New menu"}
+      actions={
+        <>
+          <Button variant="bordered" onPress={close}>
+            Cancel
+          </Button>
+          <Button type="submit" form="oks-menu-form" color="primary" isDisabled={busy}>
+            {editing ? "Save" : "Create menu"}
+          </Button>
+        </>
+      }
+    >
+      <form id="oks-menu-form" className="oks-mn-window" onSubmit={submit}>
         {editing ? null : (
           <p className="oks-mn-window-intro">
             Make a list of links, then choose where visitors see it.
@@ -992,14 +1006,6 @@ function MenuWindow({
           />
         ) : null}
         {problem ? <Alert color="danger" description={problem} /> : null}
-        <div className="oks-mn-window-actions">
-          <Button variant="bordered" onPress={close}>
-            Cancel
-          </Button>
-          <Button type="submit" color="primary" isDisabled={busy}>
-            {editing ? "Save" : "Create menu"}
-          </Button>
-        </div>
       </form>
     </Modal>
   );
@@ -1032,20 +1038,26 @@ function DeleteWindow({
     adminMove("/admin/menus");
   }
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Delete ${label}?`}>
-      <div className="oks-mn-window">
-        <p>
-          {`Its links go away. Your pages, posts and categories stay on your website.${place ? ` Visitors no longer see a menu ${place.shows}.` : ""}`}
-        </p>
-        {problem ? <Alert color="danger" description={problem} /> : null}
-        <div className="oks-mn-window-actions">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Delete ${label}?`}
+      actions={
+        <>
           <Button variant="bordered" onPress={onClose}>
             Keep it
           </Button>
           <Button color="danger" isDisabled={busy} onPress={() => void remove()}>
             Delete menu
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="oks-mn-window">
+        <p>
+          {`Its links go away. Your pages, posts and categories stay on your website.${place ? ` Visitors no longer see a menu ${place.shows}.` : ""}`}
+        </p>
+        {problem ? <Alert color="danger" description={problem} /> : null}
       </div>
     </Modal>
   );

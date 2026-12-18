@@ -1269,8 +1269,18 @@ export function ContentList({
         isOpen={adding && canAdd && !inTrashView}
         onClose={() => setAdding(false)}
         title={`New ${singular}`}
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="oks-new-entry" color="primary" isDisabled={busy}>
+              Add new
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={add} aria-label={`Add a ${singular}`}>
+        <form id="oks-new-entry" onSubmit={add} aria-label={`Add a ${singular}`}>
           {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
           <TextField
             name="title"
@@ -1308,9 +1318,6 @@ export function ContentList({
               ]}
             />
           ) : null}
-          <Button type="submit" color="primary" isDisabled={busy}>
-            Add new
-          </Button>
         </form>
       </Modal>
     </>

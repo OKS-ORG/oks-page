@@ -6453,6 +6453,33 @@ describe.skipIf(!findBrowser())("media: upload and files", { timeout: 120_000 },
     await cara.close();
   });
 
+  test("MED-42 a window keeps its parts apart and its buttons in its foot; Enter in the field still sends (step 347)", async () => {
+    const page = await ownerPage();
+    try {
+      await openLibrary(page);
+      await page.getByRole("button", { name: "New folder" }).click();
+      const dialog = page.getByRole("dialog", { name: "New folder" });
+      const foot = dialog.locator(".oksModalFooter");
+      expect(await foot.getByRole("button").allTextContents()).toEqual([
+        "Cancel",
+        "Make the folder",
+      ]);
+      const body = await dialog.locator(".oksModalBody").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { gap: parseFloat(style.rowGap), side: parseFloat(style.paddingLeft) };
+      });
+      expect(body.gap).toBeGreaterThanOrEqual(16);
+      expect(body.side).toBeGreaterThanOrEqual(16);
+      const field = dialog.getByLabel("Folder name");
+      await field.fill("Spacing check");
+      await field.press("Enter");
+      await page.getByRole("button", { name: "Folder: Spacing check" }).waitFor();
+      await dialog.waitFor({ state: "detached" });
+    } finally {
+      await page.close();
+    }
+  });
+
   test("MED-41 on a phone the library ends with one row, ‹ Previous · Page 1 of 2 · Next ›, never Load more (step 344)", async () => {
     // More than one page of 60 files.
     const listed = async () =>

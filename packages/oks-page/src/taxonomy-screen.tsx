@@ -319,8 +319,26 @@ export function TaxonomyScreen({
           )}
         </div>
       </section>
-      <Modal isOpen={adding} onClose={() => setAdding(false)} title={`New ${single}`}>
-        <form onSubmit={(event) => void add(event)} aria-label={`Add a ${single}`}>
+      <Modal
+        isOpen={adding}
+        onClose={() => setAdding(false)}
+        title={`New ${single}`}
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="oks-new-term" color="primary" isDisabled={busy}>
+              Add new {single}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="oks-new-term"
+          onSubmit={(event) => void add(event)}
+          aria-label={`Add a ${single}`}
+        >
           {problem ? <Alert color="danger" title="Not added" description={problem} /> : null}
           <TextField
             name="name"
@@ -332,9 +350,6 @@ export function TaxonomyScreen({
           {hierarchical ? (
             <ParentSelect id="new-parent" terms={terms} value={parent} onChange={setParent} />
           ) : null}
-          <Button type="submit" color="primary" isDisabled={busy}>
-            Add new {single}
-          </Button>
         </form>
       </Modal>
       <Modal
@@ -357,7 +372,9 @@ export function TaxonomyScreen({
                 Delete
               </Button>
             ) : null}
-            <Button onPress={() => setEditing(null)}>Cancel</Button>
+            <Button variant="bordered" onPress={() => setEditing(null)}>
+              Cancel
+            </Button>
             <Button color="primary" onPress={() => void saveEdit()}>
               Save
             </Button>

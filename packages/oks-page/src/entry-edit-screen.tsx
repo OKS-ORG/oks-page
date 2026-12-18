@@ -275,19 +275,27 @@ function LibraryPicture({
           else setNeeds({ url: item.url });
         }}
       />
-      <Modal isOpen={needs !== null} onClose={() => finish("")} title="Describe this picture">
+      <Modal
+        isOpen={needs !== null}
+        onClose={() => finish("")}
+        title="Describe this picture"
+        actions={
+          <>
+            <Button variant="bordered" onPress={() => finish("")}>
+              Insert without a description
+            </Button>
+            <Button color="primary" isDisabled={!words.trim()} onPress={() => finish(words)}>
+              Insert picture
+            </Button>
+          </>
+        }
+      >
         <p>
           A short description lets people who cannot see the picture know what it shows. You can
           also leave it empty and add it later; the page cannot go live with a picture that has
           none, unless an administrator allows it.
         </p>
         <TextField label="Describe the picture" value={words} onChange={setWords} />
-        <p>
-          <Button color="primary" isDisabled={!words.trim()} onPress={() => finish(words)}>
-            Insert picture
-          </Button>{" "}
-          <Button onPress={() => finish("")}>Insert without a description</Button>
-        </p>
       </Modal>
     </>
   );
