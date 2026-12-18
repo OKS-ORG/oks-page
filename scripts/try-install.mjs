@@ -112,7 +112,8 @@ try {
   await page.goto(base + "/admin/setup");
   await page.getByLabel("Site name").fill("Installed from packed files");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Your name").fill("Anna");
+  await page.getByLabel("First name").fill("Anna");
+  await page.getByLabel("Last name").fill("Berg");
   await page.getByLabel("Email").fill("anna@example.com");
   await page.getByLabel(/^Password/).fill("a-long-password");
   await page.getByLabel(/^Confirm password/).fill("a-long-password");
@@ -126,8 +127,9 @@ try {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("heading", { name: "Your site is ready" }).waitFor();
   const home = await (await fetch(base + "/")).text();
-  if (!home.includes("This is your home page"))
-    throw new Error("the home page does not show the starter text");
+  // A new site is a blog unless the owner picks otherwise (step 346): its home page lists the newest posts.
+  if (!home.includes('href="/blog/'))
+    throw new Error("the home page does not list the sample post");
   await page.goto(base + "/admin");
   await page
     .getByRole("heading", { name: /^(Good (morning|afternoon|evening)|Welcome back), /, level: 1 })
@@ -160,10 +162,13 @@ try {
   const out = join(work, "out");
   const live = join(work, "live");
   sh("npx", ["oks", "export", ".", "--out", out, "--uploads", "uploads"], project);
+  // A blog by default (step 346): the home page lists the sample post, which is exported with the About page.
+  const front = readFileSync(join(out, "index.html"), "utf8");
+  const post = /href="\/(blog\/[^"#?]+)"/.exec(front)?.[1];
+  if (!post) throw new Error("index.html does not list the sample post");
   for (const [path, text] of [
-    ["index.html", "This is your home page"],
-    ["about.html", "Tell visitors who you are"],
-    ["blog/hello-world.html", "This is your first post"],
+    ["about.html", "About"],
+    [`${post.replace(/\/$/, "")}.html`, "</h1>"],
   ]) {
     if (!readFileSync(join(out, path), "utf8").includes(text))
       throw new Error(`${path} is missing "${text}"`);
