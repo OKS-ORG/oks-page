@@ -15,11 +15,13 @@ export interface MenuHints {
   pluginUpdates: number;
   roleLabel: string;
   /** The site being looked after, shown above the menu: its name and the address it is opened at. */
-  site: { name: string; address: string } | null;
+  site: { name: string; address: string; icon?: string } | null;
   /** The site can use passkeys (a real host name): the lock card offers "Unlock with a passkey". */
   passkeys: boolean;
   /** Lock when away (Settings › Security): the minutes without use before the admin locks itself, or null when off. */
   lockAfterMinutes: number | null;
+  /** The team's photos (person-photo.ts teamPhotos): "id:<user id>", and "name:<name>" when the name is the only one. */
+  photos: Record<string, string>;
 }
 
 export const NO_HINTS: MenuHints = {
@@ -28,6 +30,7 @@ export const NO_HINTS: MenuHints = {
   pluginUpdates: 0,
   passkeys: false,
   lockAfterMinutes: null,
+  photos: {},
   roleLabel: "",
   site: null,
 };

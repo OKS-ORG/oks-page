@@ -4,6 +4,7 @@
 // pages beside the comments that wait, the drafts to go on with beside what happened lately, the website and its health,
 // and the latest posts. Each card shows only to the people it is for, and says something helpful when it has nothing.
 import { Button, Card, CardBody, Chart, Chip, Progress, Table } from "oks-ui";
+import { PersonDot } from "./person-face";
 import { useState, type ReactNode } from "react";
 import { AdminFrame } from "./admin-frame";
 import { adminReload } from "./admin-navigation";
@@ -969,9 +970,12 @@ export function AdminDashboard({ user, nav, data }: AdminDashboardProps) {
                 header: "Author",
                 render: (row: PostRow) => (
                   <span className="oks-d-author">
-                    <span className="oks-d-avatar" data-size="sm" aria-hidden="true">
-                      {initials(row.author)}
-                    </span>
+                    <PersonDot
+                      className="oks-d-avatar"
+                      size="sm"
+                      name={row.author}
+                      letters={initials(row.author)}
+                    />
                     {row.author.split(" ")[0]}
                   </span>
                 ),

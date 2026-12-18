@@ -149,6 +149,65 @@ body:has(.oks-admin) {
   font-weight: 400;
   color: var(--oks-color-fg-muted);
 }
+/* The product at the top of the side menu (dashboard-brand.html): the oks-page logo alone, or an agency's own. */
+.oks-product {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.oks-product .oks-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+}
+.oks-product-name {
+  font: var(--oks-type-title-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oks-logo mask {
+  mask-type: alpha;
+}
+/* On dark the logo's ink turns the soft grey of logo-dark.svg. */
+:root[data-theme="dark"] .oks-logo .oks-logo-ink {
+  fill: var(--oks-color-fg-muted);
+}
+.oks-drawer-menu .oks-product {
+  flex: none;
+  padding: 4px 8px 12px;
+}
+/* The site's own icon fills its square. */
+.oks-site-mark[data-icon] {
+  background: transparent;
+  overflow: hidden;
+}
+.oks-site-mark > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The site in the header, before the search (dashboard-brand.html): its icon, name and address. */
+.oks-header .oks-site-pick {
+  flex: 0 1 auto;
+  max-width: 240px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+}
+.oks-header .oks-site-pick:hover {
+  background: var(--oks-color-nav-hover);
+}
+.oks-header .oks-site-mark {
+  width: 36px;
+  height: 36px;
+}
 /* Quiet, as the mockup's small icon at the end of the site card: no box until the pointer is on it. */
 .oks-menu-toggle {
   flex: none;
@@ -178,7 +237,8 @@ body:has(.oks-admin) {
 .oks-drawer-menu .oksNav {
   gap: 0;
   --oks-nav-gap: 0px;
-  --oks-nav-fg-active: var(--oks-color-primary-700);
+  /* A colour of the person's own gives the words made to read on its soft fill (appearance.ts). */
+  --oks-nav-fg-active: var(--adm-nav-fg-active, var(--oks-color-primary-700));
 }
 .oks-sidebar .oksNavSectionTitle,
 .oks-drawer-menu .oksNavSectionTitle {
@@ -599,6 +659,11 @@ html:has(.oks-admin .oks-header) {
   /* A long line of the owner's own wraps instead of spilling out (the approved design). */
   flex-wrap: wrap;
   row-gap: 8px;
+}
+.oks-footer-logo {
+  height: 16px;
+  width: auto;
+  vertical-align: -2px;
 }
 .oks-footer-version {
   margin-inline-start: 6px;
@@ -1622,6 +1687,11 @@ html:has(.oks-admin .oks-header) {
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+}
+/* A plain link (no class of its own, or the side panel's Manage) takes the admin's link colour, never the browser's blue. */
+.oks-admin :where(a:not([class]), a.oks-side-link) {
+  color: var(--oks-color-primary-text);
+  text-underline-offset: 2px;
 }
 /* The note under a group of choices (radio cards, ticks) sits 8 px below the last choice. */
 .oks-admin .oksModal :is(.oksRadioGroupFieldDescription, .oksCheckboxGroupFieldDescription) {

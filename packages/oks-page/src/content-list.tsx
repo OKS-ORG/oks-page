@@ -1,11 +1,11 @@
 "use client";
 // The list of pages or posts, with a box to add a new one.
+import { PersonAvatar } from "./person-face";
 import { ListTable, type ListSort, Modal, ScreenHead, useFrame } from "@oks-page/admin";
 import {
   Accordion,
   AccordionItem,
   Alert,
-  Avatar,
   Button,
   Chip,
   EmptyState,
@@ -701,7 +701,7 @@ export function ContentList({
     render: (row) =>
       row.authorName ? (
         <span className="oks-l-person">
-          <Avatar
+          <PersonAvatar
             size="sm"
             color={colourOf(row.authorName)}
             colorDepth={100}

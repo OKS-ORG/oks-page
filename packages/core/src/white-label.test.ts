@@ -323,7 +323,7 @@ for (const { kind, open, skip } of openers) {
       const cases: [string, string][] = [
         ["svg", await picture("image/svg+xml")],
         ["pdf", await picture("application/pdf")],
-        ["still processing", await picture("image/png", "processing")],
+        ["failed", await picture("image/png", "failed")],
         ["another site's", await picture("image/png", "ready", other)],
         ["one that does not exist", newId()],
       ];
@@ -332,6 +332,18 @@ for (const { kind, open, skip } of openers) {
         expect(r.ok, name).toBe(false);
         expect(!r.ok && r.message).toContain("Logo:");
       }
+      // Still being sized: the original is whole, so it can be the logo at once (step 348).
+      expect(
+        (
+          await saveWhiteLabel(
+            db.runner,
+            admin,
+            siteId,
+            { logoId: await picture("image/png", "processing") },
+            true,
+          )
+        ).ok,
+      ).toBe(true);
       for (const mime of ["image/png", "image/jpeg", "image/webp", "image/avif"])
         expect(
           (await saveWhiteLabel(db.runner, admin, siteId, { logoId: await picture(mime) }, true))

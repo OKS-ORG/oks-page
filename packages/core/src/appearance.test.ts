@@ -63,6 +63,25 @@ describe("showing a choice", () => {
     expect(system).not.toContain("prefers-color-scheme");
   });
 
+  test("a colour of the person's own reaches the names the admin design reads, in light and dark (step 348, gap 19)", () => {
+    const light = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "light", accent: "#0f7b4b" });
+    const c = coloursFor(DEFAULT_APPEARANCE.look, "light", "#0f7b4b").colours;
+    expect(light).toContain(`--oks-color-primary:${c.accent}`);
+    expect(light).toContain(`--oks-color-primary-hover:${c.hover}`);
+    expect(light).toContain(`--oks-color-primary-soft:${c.sel}`);
+    expect(light).toContain(`--oks-color-focus:${c.accent}`);
+    expect(light).toContain(`--oks-chart-1:${c.accent}`);
+    expect(light).not.toMatch(/#2453e0/i);
+    const dark = appearanceCss({ ...DEFAULT_APPEARANCE, mode: "dark", accent: "#0f7b4b" });
+    expect(dark).toContain(
+      `--oks-color-primary:${coloursFor(DEFAULT_APPEARANCE.look, "dark", "#0f7b4b").colours.accent}`,
+    );
+    // Only a light or dark choice, with the product's colour: the design file's blue stays as it is.
+    expect(appearanceCss({ ...DEFAULT_APPEARANCE, mode: "light" })).not.toContain(
+      "--oks-color-primary:",
+    );
+  });
+
   test("a colour of the person's own reads in every look and mode: the label on it and the text it makes", () => {
     for (const accent of ["#1a5fb4", "#ffe066", "#222222", "#ff6b57", "#0b57d0"])
       for (const look of LOOK_KEYS)

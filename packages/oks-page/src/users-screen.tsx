@@ -3,11 +3,11 @@
 // admin, and the members, who only sign in on the website) with the invitations that wait; tabs, search, filters, a bar for
 // ticked rows, and the row arrow to a person's own page. "Add a person" makes an invitation link (and emails it when email
 // works); the person chooses their own password. The server decides every change again.
+import { PersonAvatar } from "./person-face";
 import { ListTable, Modal, ScreenHead, useFrame } from "@oks-page/admin";
 import type { Invitation, Member, RoleChoice, SignUpRequest } from "@oks-page/core";
 import {
   Alert,
-  Avatar,
   Button,
   Chip,
   RadioGroupField,
@@ -403,7 +403,8 @@ export function UsersScreen({
   );
   const face = (row: Row) => (
     <span aria-hidden="true">
-      <Avatar
+      <PersonAvatar
+        personId={row.id}
         size="sm"
         color={row.status === "invited" ? "default" : personColour(row.name)}
         colorDepth={100}

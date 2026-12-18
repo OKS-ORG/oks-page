@@ -2,6 +2,7 @@
 // folds the menu to an icon rail, the menu under its headings, Settings at the foot and the update note. The account with
 // its small menu sits in the header (shell.tsx). The menu, the buttons, the name tips and the account menu are oks-ui's;
 // this file only puts them together.
+import { OksLogo } from "./oks-logo.js";
 import {
   Button,
   Dropdown,
@@ -65,18 +66,64 @@ export interface SidebarSite {
   name: string;
   address: string;
   href: string;
+  /** The site icon (Settings › General), shown in the square; without one the first letter is. */
+  icon?: string;
 }
 
 export function SiteCard({ site, collapsed }: { site: SidebarSite; collapsed: boolean }) {
   return (
     <a className="oks-site-pick" href={site.href} title={collapsed ? site.name : undefined}>
-      <span className="oks-site-mark" aria-hidden="true">
-        {site.name.trim().slice(0, 1).toUpperCase() || "?"}
+      <span
+        className="oks-site-mark"
+        aria-hidden="true"
+        {...(site.icon ? { "data-icon": "" } : {})}
+      >
+        {site.icon ? (
+          // The site's own square icon: next/image would only add a resize round trip.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={site.icon} alt="" />
+        ) : (
+          site.name.trim().slice(0, 1).toUpperCase() || "?"
+        )}
       </span>
       <span className={collapsed ? "oks-sr-only" : "oks-site-words"}>
         <b>{site.name}</b>
         <span>{site.address}</span>
       </span>
+    </a>
+  );
+}
+
+/**
+ * The product at the top of the menu (dashboard-brand.html): the product's logo, or the name and logo an agency gave the
+ * admin (Settings › Branding). It goes to the dashboard.
+ */
+export function ProductMark({
+  brand,
+  product,
+}: {
+  brand?: { name: string; logoUrl?: string } | undefined;
+  /** The product's name, from brand.json (D84). */
+  product: string;
+}) {
+  const own = brand && (brand.name || brand.logoUrl);
+  return (
+    <a
+      className={own ? "oks-product oks-brand" : "oks-product"}
+      href="/admin"
+      aria-label={`${(own && brand.name) || product || "Admin"}, home`}
+    >
+      {own ? (
+        <>
+          {brand.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logoUrl} alt="" className="oks-brand-logo" />
+          ) : null}
+          {brand.name ? <span className="oks-product-name">{brand.name}</span> : null}
+        </>
+      ) : (
+        <OksLogo label="" />
+      )}
     </a>
   );
 }
@@ -98,8 +145,12 @@ export interface SidebarProps {
   onCollapsedChange?: (collapsed: boolean) => void;
   /** A note card at the foot, such as "Update available". */
   notice?: SidebarNotice;
-  /** The site being looked after. */
+  /** The site being looked after (shown in the header since step 348; kept for older callers). */
   site?: SidebarSite;
+  /** The name and logo an agency gave the admin, shown at the top instead of the product's logo. */
+  brand?: { name: string; logoUrl?: string };
+  /** The product's name, from brand.json (D84), for the logo's label. */
+  product?: string;
 }
 
 const OPEN_KEY = "oks-menu-open";
@@ -421,13 +472,14 @@ export function Sidebar({
   collapsed,
   onCollapsedChange,
   notice,
-  site,
+  brand,
+  product,
 }: SidebarProps) {
   const fold = collapsed ? "Expand menu" : "Collapse menu";
   return (
     <aside className="oks-sidebar" data-collapsed={collapsed}>
       <div className="oks-sidebar-top">
-        {site ? <SiteCard site={site} collapsed={collapsed} /> : null}
+        {collapsed ? null : <ProductMark brand={brand} product={product ?? ""} />}
         {/* No tip: after a press the focus stays on the button, and a tip would cover the menu it just folded. */}
         <Button
           variant="ghost"

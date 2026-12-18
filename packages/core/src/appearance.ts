@@ -109,10 +109,42 @@ const rules = (selector: string, vars: Record<string, string>): string =>
  * The style rules that give `.oks-admin[data-appearance]` this person's look: written after the look's own file and heavier than
  * it, so a person who chose light on a dark device gets light. Nothing is needed for the default choice (the look's file has it).
  */
+/**
+ * The colour names the admin design reads (tokens.css), made from one look and mode with the person's colour worked in. The
+ * design file sets them once on the page as the product's blue, so a colour of the person's own (or another look) must set
+ * them again on the admin, where they are read: the main colour, its hover, the text on it, its soft fill and the words on
+ * that, the focus ring, the first chart line and the soft gradients.
+ */
+export function ownColourVariables(c: LookColours): Record<string, string> {
+  return {
+    "--oks-color-primary": c.accent,
+    "--oks-color-primary-hover": c.hover,
+    "--oks-color-on-primary": c.on,
+    "--oks-color-primary-soft": c.sel,
+    "--oks-color-primary-text": c.selText,
+    "--adm-nav-fg-active": c.selText,
+    "--oks-color-focus": c.accent,
+    "--oks-shadow-focus": `0 0 0 2px ${c.card}, 0 0 0 4px ${c.accent}`,
+    "--oks-chart-1": c.accent,
+    "--oks-gradient-signin":
+      "linear-gradient(160deg, var(--oks-color-primary-100) 0%, var(--oks-color-canvas) 50%, var(--oks-color-primary-50) 100%)",
+    "--oks-gradient-icon":
+      "linear-gradient(135deg, var(--oks-color-primary-200) 0%, var(--oks-color-primary-50) 100%)",
+    "--oks-gradient-banner":
+      "linear-gradient(90deg, var(--oks-color-primary-100) 0%, var(--oks-color-primary-50) 100%)",
+  };
+}
+
 export function appearanceCss(a: Appearance): string {
   const look = LOOKS[a.look];
-  const vars = (mode: "light" | "dark") =>
-    lookVariables({ ...look, [mode]: coloursFor(a.look, mode, a.accent).colours }, mode);
+  const own = a.accent !== "" || a.look !== DEFAULT_LOOK;
+  const vars = (mode: "light" | "dark") => {
+    const colours = coloursFor(a.look, mode, a.accent).colours;
+    return {
+      ...lookVariables({ ...look, [mode]: colours }, mode),
+      ...(own ? ownColourVariables(colours) : {}),
+    };
+  };
   const at = ":root:root .oks-admin[data-look][data-appearance]";
   if (a.mode === "light") return rules(at, vars("light"));
   if (a.mode === "dark") return rules(at, vars("dark"));

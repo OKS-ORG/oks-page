@@ -165,8 +165,8 @@ export function GeneralSettingsFormScreen({
             )}
             <span className="oks-set-icon-words">
               {icon
-                ? `Shown in the browser tab · ${icon.width} × ${icon.width} · ${kindOf(icon.url)}`
-                : "Shown in the browser tab. Square, at least 512 × 512."}
+                ? `Shown in the browser tab and the admin header · ${icon.width} × ${icon.width} · ${kindOf(icon.url)}`
+                : "Shown in the browser tab and the admin header. Square, at least 512 × 512."}
             </span>
             <Button
               variant="bordered"

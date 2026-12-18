@@ -3,8 +3,8 @@
 // when it was saved, undo and redo, who else has it open, the width of the writing, Preview, the buttons that save
 // (a split button when there is more to choose) and the switch for the settings panel. On a phone only the way back,
 // the title and the main button stay. The title is the screen's one h1; "Edit:" is read out before it.
+import { PersonAvatar } from "./person-face";
 import {
-  Avatar,
   Button,
   ButtonGroup,
   Dropdown,
@@ -141,7 +141,7 @@ export function EditorBar({
       ) : null}
       {other ? (
         <span className="oks-editbar-who" role="status">
-          <Avatar size="sm" name={other} fallback={initials(other)} color="success" />
+          <PersonAvatar size="sm" name={other} fallback={initials(other)} color="success" />
           <small>{`${other} is also editing`}</small>
         </span>
       ) : null}

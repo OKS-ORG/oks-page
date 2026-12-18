@@ -71,7 +71,8 @@ async function iconOf(
     [mediaId, siteId],
   );
   const r = rows[0];
-  if (!r || String(r["status"]) !== "ready") return null;
+  // The original is stored with its size at upload; the smaller copies may still be on their way.
+  if (!r || String(r["status"]) === "failed") return null;
   const mime = String(r["mime_type"]);
   const width = Number(r["width"]);
   const height = Number(r["height"]);

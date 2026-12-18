@@ -1,5 +1,6 @@
 // The tab strip above the main area (spec 07, section 3a; D111): Dashboard first and never closable, one tab per open
 // entry, a dot for unsaved changes, a "+" menu and an "All tabs" menu. A proper tab list for keyboard and screen readers.
+import { OksLogo } from "./oks-logo.js";
 import { Button } from "oks-ui";
 import { Modal } from "./modal.js";
 import { useId, useState, type KeyboardEvent } from "react";
@@ -179,6 +180,8 @@ export function TabStrip({
 export interface FooterInfo {
   /** The product name comes from the brand file (D84). */
   product: string;
+  /** The product's own name (brand.json) when its logo is drawn: "Made with" + logo. Left out when an agency renames it. */
+  logoName?: string;
   version: string;
   helpHref?: string;
   docsHref?: string;
@@ -231,7 +234,12 @@ export function ShellFooter({ info }: { info: FooterInfo }) {
       <span>
         {info.text ?? (
           <>
-            Made with {info.product}
+            Made with{" "}
+            {info.logoName ? (
+              <OksLogo className="oks-footer-logo" label={info.logoName} />
+            ) : (
+              info.product
+            )}
             {info.version ? <span className="oks-footer-version">{info.version}</span> : null}
           </>
         )}

@@ -3338,6 +3338,69 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
     await page.close();
   });
 
+  test("COL-01 a main colour of the person's own reaches the buttons, the chosen menu line and plain links, light and dark (step 348, gap 19)", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await signIn(page);
+    const choose = (body: Record<string, unknown>) =>
+      page.evaluate(
+        (b) =>
+          fetch("/api/admin/appearance", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(b),
+          }).then((r) => r.status),
+        body,
+      );
+    try {
+      for (const mode of ["light", "dark"] as const) {
+        expect(await choose({ accent: "#0f7b4b", mode })).toBe(200);
+        await page.goto(site.base + "/admin/posts");
+        await hydrated(page);
+        const seen = await page.evaluate(() => {
+          const hue = (c: string) => {
+            const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number) as [number, number, number];
+            const mx = Math.max(r, g, b);
+            const d = mx - Math.min(r, g, b);
+            if (d < 30) return -1;
+            const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            return Math.round((h * 60 + 360) % 360);
+          };
+          const add = [...document.querySelectorAll(".oks-admin a, .oks-admin button")].find(
+            (el) => el.textContent?.trim() === "New post",
+          )!;
+          const chosen = document.querySelector(
+            '.oks-admin .oksNavItem[data-active="true"] .oksNavIcon',
+          )!;
+          return {
+            button: hue(getComputedStyle(add).backgroundColor),
+            menu: hue(getComputedStyle(chosen).color),
+            primary: getComputedStyle(document.querySelector(".oks-admin")!)
+              .getPropertyValue("--oks-color-primary")
+              .trim(),
+          };
+        });
+        // Green (about 150 degrees), never the product's blue (about 225).
+        expect(seen.button, `${mode} New post`).toBeGreaterThan(120);
+        expect(seen.button, `${mode} New post`).toBeLessThan(180);
+        expect(seen.menu, `${mode} chosen menu line`).toBeGreaterThan(120);
+        expect(seen.menu, `${mode} chosen menu line`).toBeLessThan(180);
+        expect(seen.primary.toLowerCase(), mode).not.toBe("#2453e0");
+      }
+      // A plain link (the note on the Appearance screen) is never the browser's own blue.
+      await page.goto(site.base + "/admin/account/appearance");
+      await hydrated(page);
+      const plain = await page.evaluate(() =>
+        [...document.querySelectorAll(".oks-admin a")]
+          .filter((a) => getComputedStyle(a).color === "rgb(0, 0, 238)")
+          .map((a) => a.textContent),
+      );
+      expect(plain).toEqual([]);
+    } finally {
+      await choose({ accent: "", mode: "system" });
+      await page.close();
+    }
+  });
+
   // Waits for the new design: the approved menu (10 Dec 2026) has no sub-items, so the rail opens no groups; the rail itself is in sidebar.test.ts.
   test.skip("NAV-08 the icon rail on a short screen scrolls up and down only, and a group still opens beside it", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
@@ -3475,6 +3538,117 @@ describe.skipIf(!findBrowser())("pages and posts in the admin", { timeout: 90_00
       );
     }
     await page.close();
+  });
+
+  test("PHO-01 a person's photo shows wherever their face is drawn: the Users list and the Roles cards (step 348, gap 18)", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await signIn(page);
+    await page.goto(site.base + "/admin/account/profile");
+    await interactive(page);
+    try {
+      await page.getByRole("button", { name: "Choose photo" }).click();
+      await page.getByRole("dialog", { name: "Choose your photo from the library" }).waitFor();
+      await page
+        .getByRole("dialog")
+        .locator("input[type=file]")
+        .setInputFiles({
+          name: "face.png",
+          mimeType: "image/png",
+          buffer: await sharp({
+            create: { width: 300, height: 300, channels: 3, background: { r: 40, g: 120, b: 200 } },
+          })
+            .png()
+            .toBuffer(),
+        });
+      await page.getByRole("button", { name: "Change photo" }).waitFor();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Saved.", { exact: true }).first().waitFor();
+      // The picture is made ready in the background: the list shows it once it is.
+      const face = page.locator(".oks-u-face img").first();
+      await expect
+        .poll(
+          async () => {
+            await page.goto(site.base + "/admin/users");
+            await interactive(page);
+            return face.count();
+          },
+          { timeout: 20_000 },
+        )
+        .toBeGreaterThan(0);
+      expect(await face.getAttribute("src")).toMatch(/\/uploads\/.+face\.png$/);
+      await page.goto(site.base + "/admin/users?view=roles");
+      await interactive(page);
+      expect(await page.locator(".oksAvatar img[src*='face']").count()).toBeGreaterThan(0);
+    } finally {
+      await page.evaluate(() =>
+        fetch("/api/admin/profile", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ photo: "" }),
+        }),
+      );
+      await page.close();
+    }
+  });
+
+  test("ICO-01 the site icon from Settings › General shows in the header before the search; removed, the first letter is back (step 348, gap 16)", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await signIn(page);
+    const mark = page.locator(".oks-header .oks-site-pick .oks-site-mark");
+    try {
+      await page.goto(site.base + "/admin/settings/general");
+      await interactive(page);
+      expect(await page.getByText("Shown in the browser tab and the admin header").count()).toBe(1);
+      await page.getByRole("button", { name: "Choose a site icon" }).click();
+      const dialog = page.getByRole("dialog").last();
+      await dialog.waitFor();
+      await dialog.locator("input[type=file]").setInputFiles({
+        name: "icon.png",
+        mimeType: "image/png",
+        buffer: await sharp({
+          create: { width: 512, height: 512, channels: 3, background: { r: 30, g: 40, b: 70 } },
+        })
+          .png()
+          .toBuffer(),
+      });
+      await page.getByRole("button", { name: "Replace the site icon" }).waitFor();
+      await page.getByRole("button", { name: /^Save/ }).first().click();
+      await page.getByText(/Saved/).first().waitFor();
+      await expect
+        .poll(
+          async () => {
+            await page.goto(site.base + "/admin");
+            await interactive(page);
+            return mark.locator("img").count();
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(1);
+      expect(await mark.locator("img").getAttribute("src")).toMatch(/\/uploads\/.+icon\.png$/);
+      // The site's name and address sit beside it, before the search box.
+      const order = await page.evaluate(() => {
+        const pick = document.querySelector(".oks-header .oks-site-pick")!.getBoundingClientRect();
+        const search = document
+          .querySelector(".oks-header .oks-header-search")!
+          .getBoundingClientRect();
+        return pick.right <= search.left;
+      });
+      expect(order).toBe(true);
+    } finally {
+      await page.goto(site.base + "/admin/settings/general");
+      await interactive(page);
+      const remove = page.getByRole("button", { name: "Remove the site icon" });
+      if (await remove.count()) {
+        await remove.click();
+        await page.getByRole("button", { name: /^Save/ }).first().click();
+        await page.getByText(/Saved/).first().waitFor();
+      }
+      await page.goto(site.base + "/admin");
+      await interactive(page);
+      expect(await mark.locator("img").count()).toBe(0);
+      expect((await mark.textContent())?.trim()).toMatch(/^[A-Z?]$/);
+      await page.close();
+    }
   });
 
   test("NAV-10 fields side by side start level, and fields of one column end at the same edge (profile, account, settings)", async () => {
@@ -8778,6 +8952,9 @@ describe.skipIf(!findBrowser())(
         return found;
       };
       const axeOf = async (who: Page, label: string) => {
+        // From the top: a window narrowed while scrolled down leaves controls under the sticky header, where the header's
+        // site link would count as covering them (step 348); a person on a phone starts at the top.
+        await who.evaluate(() => window.scrollTo(0, 0));
         await noMotion(who);
         await who.addScriptTag({ content: axe.source });
         const result = await who.evaluate(() =>
@@ -21511,14 +21688,16 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
     await page.getByRole("heading", { name: "Light or dark", level: 2 }).waitFor();
   });
 
-  // Waits for the new design: the approved menu shows the site's card at its top, not the product's logo.
-  test.skip("the product's logo has light letters in dark, following the person's own mode over the device's", async () => {
+  test("the product's logo tops the menu, with dark ink on light and soft grey ink on dark, following the person's own mode (step 348)", async () => {
     const page = await signedIn(owner);
-    const logo = () =>
-      page.evaluate(
-        () =>
-          getComputedStyle(document.querySelector(".oks-sidebar-top")!, "::before").backgroundImage,
-      );
+    // The colour of the logo's ink (the O, the K, the S and the block the PAGE letters are cut from).
+    const ink = () =>
+      page.evaluate(() => {
+        const path = document.querySelector(
+          ".oks-sidebar-top .oks-product .oks-logo .oks-logo-ink",
+        );
+        return path ? getComputedStyle(path).fill : "";
+      });
     for (const [mode, device, dark] of [
       ["system", "light", false],
       ["system", "dark", true],
@@ -21529,11 +21708,12 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
       expect((await api(page, "PUT", { mode })).status).toBe(200);
       await page.emulateMedia({ colorScheme: device });
       await page.reload();
-      await page.locator(".oks-sidebar-top").waitFor();
+      await page.locator(".oks-sidebar-top .oks-product").waitFor();
       const said = `${mode} on a ${device} device`;
-      await expect.poll(logo, { message: said }).toContain("logo");
-      expect((await logo()).includes("logo-dark"), said).toBe(dark);
-      // The scroll bars and the browser's own controls follow too (a light admin may simply say nothing).
+      await expect.poll(ink, { message: said }).not.toBe("");
+      // Near-black (16, 12, 29) on light; a light grey on dark.
+      const [r] = ((await ink()).match(/\d+/g) ?? []).map(Number);
+      expect(r! > 120, said).toBe(dark);
       expect(
         await page.evaluate(() =>
           [document.documentElement, document.querySelector(".oks-sidebar")!].map(
@@ -21543,9 +21723,11 @@ describe.skipIf(!findBrowser())("appearance of the admin", { timeout: 150_000 },
         said,
       ).toEqual([dark, dark]);
     }
-    // The file itself is served.
-    const address = /url\("([^"]+)"\)/.exec(await logo())![1]!;
-    expect((await page.request.get(address)).status()).toBe(200);
+    // The tab says the screen and the product; the footer says "Made with" and shows the logo.
+    expect(await page.title()).toBe("Dashboard");
+    expect(await page.locator("footer .oks-footer-logo").getAttribute("aria-label")).toBe(
+      "oks-page",
+    );
     expect((await api(page, "DELETE")).status).toBe(200);
     await page.emulateMedia({ colorScheme: "light" });
   });

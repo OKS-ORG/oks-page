@@ -54,7 +54,7 @@ import { signedInMember } from "./admin-session";
 import { passkeyOptions } from "./passkey-options";
 import { siteBase } from "./site-base";
 import { getRunner, getSiteId } from "./db";
-import { photoOf } from "./person-photo";
+import { photoOf, siteIconUrl, teamPhotos } from "./person-photo";
 import { licencePublicKeys } from "./licence-keys";
 import { siteAppearance } from "./site-appearance";
 import { hasSiteAddress, saveSiteAddress } from "./site-address";
@@ -150,7 +150,13 @@ async function loadPerson(): Promise<{
     const hints: MenuHints = {
       ...NO_HINTS,
       roleLabel: await roleLabelOf(member.siteId, member.user.id).catch(() => ""),
-      site: general?.siteName ? { name: general.siteName, address: host } : null,
+      site: general?.siteName
+        ? {
+            name: general.siteName,
+            address: host,
+            ...(await siteIconUrl(member.siteId)),
+          }
+        : null,
       passkeys:
         passkeyOptions(await siteBase()) !== null &&
         (await loadSignUpSettings(runner, member.siteId).catch(() => ({ passkeys: true })))
@@ -158,6 +164,7 @@ async function loadPerson(): Promise<{
       lockAfterMinutes: await loadSecuritySettings(runner, member.siteId)
         .then((s) => (s.lockWhenAway ? s.lockMinutes : null))
         .catch(() => null),
+      photos: await teamPhotos(member.siteId).catch(() => ({})),
     };
     // The menu for this person, drawn once around every screen (audit Q1); each screen still checks its own rule. Someone who
     // must still set up two-step sign-in gets it empty: only their own account is open to them.

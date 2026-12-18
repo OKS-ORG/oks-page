@@ -10,6 +10,7 @@ import {
   NoticeCard,
   SideMenus,
   Sidebar,
+  ProductMark,
   SiteCard,
   type ShellNavItem,
   type SidebarAccount,
@@ -218,12 +219,14 @@ export function ShellFrame({
       footer,
       siteLink,
       brand,
+      site,
       section,
       account,
       colorMode,
       bell,
     }),
     [
+      site,
       wide,
       phone,
       openMenu,
@@ -250,7 +253,8 @@ export function ShellFrame({
           collapsed={collapsed}
           onCollapsedChange={toggle}
           {...(notice ? { notice } : {})}
-          {...(site ? { site } : {})}
+          {...(brand ? { brand } : {})}
+          {...(footer?.logoName ? { product: footer.logoName } : {})}
         />
       ) : null}
       <FrameContext.Provider value={value}>{children}</FrameContext.Provider>
@@ -267,7 +271,7 @@ export function ShellFrame({
           position={dir === "rtl" ? "right" : "left"}
         >
           <div className="oks-drawer-menu">
-            {site ? <SiteCard site={site} collapsed={false} /> : null}
+            <ProductMark brand={brand} product={footer?.logoName ?? ""} />
             <SideMenus nav={nav} selectedKey={selectedKey} collapsed={false} />
             {notice ? <NoticeCard notice={notice} /> : null}
           </div>
@@ -317,7 +321,6 @@ export function ShellScreen({
 }: ShellScreenProps) {
   const frame = useContext(FrameContext);
   const phone = Boolean(frame?.phone);
-  const brand = frame?.brand;
   // A trail only where there is a parent to go back to (a detail page).
   // The approved boards: the trail names only the pages above this one, all links (the title below says where you are);
   // on a phone only the nearest, with a back arrow ("← Users").
@@ -345,12 +348,7 @@ export function ShellScreen({
               {svg("M4 7h16M4 12h16M4 17h16", "oks-header-icon")}
             </Button>
           ) : null}
-          {brand && (brand.name || brand.logoUrl) ? (
-            <a className="oks-brand" href="/admin">
-              {brand.logoUrl ? <img src={brand.logoUrl} alt="" className="oks-brand-logo" /> : null}
-              {brand.name ? <span>{brand.name}</span> : <span className="oks-sr-only">Home</span>}
-            </a>
-          ) : null}
+          {frame?.site ? <SiteCard site={frame.site} collapsed={false} /> : null}
           {phone ? null : (
             <Button
               variant="soft"

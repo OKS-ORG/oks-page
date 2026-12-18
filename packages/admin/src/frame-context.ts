@@ -2,7 +2,7 @@
 // without a circle of imports.
 import { createContext, useContext } from "react";
 import type { FooterInfo } from "./tabs.js";
-import type { SidebarAccount } from "./sidebar.js";
+import type { SidebarAccount, SidebarSite } from "./sidebar.js";
 
 export interface FrameValue {
   wide: boolean;
@@ -15,6 +15,8 @@ export interface FrameValue {
   footer: FooterInfo | undefined;
   siteLink: { label: string; href: string } | undefined;
   brand: { name: string; logoUrl?: string } | undefined;
+  /** The site being looked after: its favicon, name and address start the header (step 348). */
+  site: SidebarSite | undefined;
   /** The menu section the current screen sits in ("Content"), the first part of its trail (the approved design). */
   section: string | undefined;
   /** Who is signed in, drawn at the end of the header. */

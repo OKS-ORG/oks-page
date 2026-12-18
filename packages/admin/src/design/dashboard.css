@@ -513,6 +513,12 @@
   color: var(--oks-color-primary-text);
   background: var(--oks-color-primary-soft);
 }
+.oks-d-avatar > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .oks-d-avatar[data-size="sm"] {
   width: 24px;
   height: 24px;

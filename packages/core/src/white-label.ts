@@ -119,7 +119,8 @@ export async function logoOf(
     [mediaId, siteId],
   );
   const r = rows[0];
-  if (!r || String(r["status"]) !== "ready") return null;
+  // The original is stored with its size at upload; the smaller copies may still be on their way.
+  if (!r || String(r["status"]) === "failed") return null;
   const mime = String(r["mime_type"]);
   if (!/^image\/(png|jpeg|webp|avif)$/.test(mime)) return null;
   return { key: String(r["storage_key"]), mime };

@@ -2,7 +2,8 @@
 // The Publishing section of the editors' right panel (page-editor.html): the status, the day it went live, who can see
 // it (Public or Private, the founder's choice of 30 November 2026) and, for a draft, when it goes live. The choices take
 // effect with the buttons of the top bar.
-import { Avatar, Button, SegmentedControl, TextField } from "oks-ui";
+import { Button, SegmentedControl, TextField } from "oks-ui";
+import { PersonAvatar } from "./person-face";
 import { useEffect, useState } from "react";
 import { EditorIcon } from "./editor-icons";
 import { statusWord, type EntryStatus, type Visibility } from "./editor-words";
@@ -146,7 +147,7 @@ export function EntryStatusPanel({
           <div>
             <dt>Author</dt>
             <dd className="oks-side-author">
-              <Avatar size="sm" name={author} fallback={initials(author)} color="primary" />
+              <PersonAvatar size="sm" name={author} fallback={initials(author)} color="primary" />
               {author}
             </dd>
           </div>

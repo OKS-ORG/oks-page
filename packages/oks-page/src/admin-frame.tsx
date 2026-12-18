@@ -362,6 +362,7 @@ export function AdminMenu({ user, nav, product, version, children }: AdminMenuPr
   const footer = useMemo(
     () => ({
       product: brand.name || product,
+      ...(brand.name ? {} : { logoName: product }),
       version,
       ...(hints.site?.name ? { site: hints.site.name } : {}),
       ...(brand.footerText ? { text: brand.footerText } : {}),

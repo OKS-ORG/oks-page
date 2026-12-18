@@ -4,7 +4,8 @@
 // column in the table (on a phone the table shows one role at a time); a role of the site's own opens to be changed.
 import { ScreenHead, useFrame } from "@oks-page/admin";
 import type { RoleRight, RoleView } from "@oks-page/core";
-import { Avatar, Button, Card, Chip, SelectField, Table, type TableColumn } from "oks-ui";
+import { Button, Card, Chip, SelectField, Table, type TableColumn } from "oks-ui";
+import { PersonAvatar } from "./person-face";
 import { useState } from "react";
 import { personColour, roleColour, roleShort } from "./people-words";
 import {
@@ -235,8 +236,9 @@ export function RolesScreen({
                 {theirs.length > 0 ? (
                   <span className="oks-rl-faces" aria-label={theirs.map((p) => p.name).join(", ")}>
                     {theirs.slice(0, FACES).map((p) => (
-                      <Avatar
+                      <PersonAvatar
                         key={p.userId}
+                        personId={p.userId}
                         size="sm"
                         color={personColour(p.name)}
                         colorDepth={100}

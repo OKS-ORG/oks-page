@@ -83,13 +83,22 @@ for (const { kind, open, skip } of openers) {
         await picture("image/png", 256, 256),
         await picture("image/svg+xml", 600, 600),
         await picture("application/pdf", 600, 600),
-        await picture("image/png", 600, 600, "processing"),
+        await picture("image/png", 600, 600, "failed"),
         newId(),
       ])
         expect(await saveSiteIcon(db.runner, admin, siteId, bad)).toMatchObject({
           ok: false,
           field: "siteIcon",
         });
+      // A picture whose smaller sizes are still being made is already whole: Save right after the upload works (step 348).
+      expect(
+        await saveSiteIcon(
+          db.runner,
+          admin,
+          siteId,
+          await picture("image/png", 600, 600, "processing"),
+        ),
+      ).toMatchObject({ ok: true });
       expect(await saveSiteIcon(db.runner, admin, siteId, good)).toMatchObject({
         ok: true,
         icon: { mediaId: good, mime: "image/png", width: 512 },
