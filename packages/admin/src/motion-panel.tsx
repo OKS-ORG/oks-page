@@ -9,6 +9,21 @@ import {
   type MotionIn,
 } from "@oks-page/content-safety";
 import { Button, Checkbox, SegmentedControl } from "oks-ui";
+import { useEffect, useState } from "react";
+
+/** Whether this computer asks for less motion (step 350): then the owner's own website does not move for them. */
+function useCalmComputer(): boolean {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!query) return;
+    setCalm(query.matches);
+    const change = () => setCalm(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  return calm;
+}
 
 const GLYPHS: Record<MotionIn | "none", string> = {
   none: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M5.6 18.4L18.4 5.6",
@@ -46,6 +61,7 @@ export function MotionPanel(props: MotionPanelProps) {
     props.onChange(Object.keys(clean).length > 0 ? clean : null);
   };
   const chosenIn = m.in ?? "none";
+  const calm = useCalmComputer();
   return (
     <div className="oks-mo">
       <section className="oks-sty-group" aria-label="When it comes into view">
@@ -190,9 +206,16 @@ export function MotionPanel(props: MotionPanelProps) {
         />
         {m.scroll ? <p className="oks-sty-hint">{SCROLL_HINT[m.scroll]}</p> : null}
       </section>
-      <p className="oks-mo-calm">
-        Visitors who turn off motion on their phone or computer see no effects.
-      </p>
+      {calm ? (
+        <p className="oks-mo-calm" data-calm="">
+          Your computer has animations turned off, so your website will not move for you. Visitors
+          who allow animations see the effects; Play shows them here.
+        </p>
+      ) : (
+        <p className="oks-mo-calm">
+          Visitors who turn off motion on their phone or computer see no effects.
+        </p>
+      )}
       <p className="oks-sty-foot">Editing for all screen sizes.</p>
     </div>
   );

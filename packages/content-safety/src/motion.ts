@@ -75,8 +75,23 @@ export const MOTION_NAMES: Record<MotionIn | MotionHover | MotionScroll, string>
 };
 
 /**
- * The CSS of the effects. Hidden states apply only once the page's script has marked the page (`html.oks-motion`), so
- * a page without script shows everything; none of it applies when the visitor asked for less motion.
+ * Step 350: marks the page for motion before anything on it is drawn (it is written into the page above the content),
+ * so a block in view at the start, like the big heading, really comes in instead of showing at once. A page without
+ * script never gets the mark; with less motion asked for it gets none either. If the page's own script has not started
+ * after 4 seconds (it says so with `data-motion-on`), the mark goes again, so nothing can stay hidden. The page
+ * builder's own page (`data-oks-builder-content`) never keeps the mark: it plays an effect only when asked.
+ */
+export const MOTION_START_SCRIPT =
+  "(function(){var d=document.documentElement;" +
+  'try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return}catch(e){return}' +
+  'd.classList.add("oks-motion");' +
+  'setTimeout(function(){if(!d.hasAttribute("data-motion-on"))d.classList.remove("oks-motion")},4000);' +
+  'document.addEventListener("DOMContentLoaded",function(){' +
+  'if(document.querySelector("[data-oks-builder-content]"))d.classList.remove("oks-motion")})})()';
+
+/**
+ * The CSS of the effects. Hidden states apply only once the page is marked (`html.oks-motion`, by the start script
+ * above), so a page without script shows everything; none of it applies when the visitor asked for less motion.
  */
 export const MOTION_CSS =
   "@media (prefers-reduced-motion:no-preference){" +
@@ -92,6 +107,8 @@ export const MOTION_CSS =
   ".oks-motion [data-motion-in=slide-in]:not(.oks-shown){transform:translateX(-2rem)}" +
   ".oks-motion [data-motion-in=slide-in]:not(.oks-shown):dir(rtl){transform:translateX(2rem)}" +
   ".oks-motion [data-motion-in=by-word]{transition:none}" +
+  // Until its words are split it waits hidden too, so it does not show once and then hide.
+  ".oks-motion [data-motion-in=by-word]:not([data-motion-ready]){opacity:0}" +
   ".oks-word{display:inline-block;transition:opacity .5s ease,transform .5s ease;transition-delay:calc(var(--oks-w,0) * 70ms)}" +
   ".oks-motion [data-motion-in=by-word]:not(.oks-shown) .oks-word{opacity:0;transform:translateY(.6em)}" +
   "[data-motion-hover]:not([data-motion-in]){transition:transform .2s ease,box-shadow .2s ease}" +

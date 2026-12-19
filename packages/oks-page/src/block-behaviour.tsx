@@ -3,6 +3,7 @@
 // gallery picture opens larger. Blocks with motion (step 334) play their effects. The page is complete without any of this (tabs one under another, slides that scroll,
 // pictures in a grid); the script only adds to it, so a visitor without script loses nothing. It adds no other script to
 // the page and sends nothing anywhere.
+import { MOTION_START_SCRIPT } from "@oks-page/content-safety";
 import { useEffect } from "react";
 import { openNow, type OpenHours } from "./open-now";
 import { SiteLinks } from "./site-links";
@@ -344,6 +345,8 @@ export function enhanceMotion(root: ParentNode): void {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   // Not in the page builder's own page: it plays an effect only when asked ("Play it on the page").
   if (document.querySelector("[data-oks-builder-content]")) return;
+  // The page's script has started: the start script's safety timer leaves the mark in place (step 350).
+  document.documentElement.setAttribute("data-motion-on", "");
   const items = root.querySelectorAll<HTMLElement>(
     "[data-motion-in]:not([data-motion-ready]), [data-motion-scroll]:not([data-motion-ready])",
   );
@@ -662,6 +665,12 @@ export function BlockBehaviour() {
       document.removeEventListener("click", openVideo);
     };
   }, []);
-  // The website moves like one page: links to its other pages show them without a page load.
-  return <SiteLinks />;
+  // The motion mark is set by a small script above the content, before it is drawn (step 350). The website moves like
+  // one page: links to its other pages show them without a page load.
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: MOTION_START_SCRIPT }} />
+      <SiteLinks />
+    </>
+  );
 }

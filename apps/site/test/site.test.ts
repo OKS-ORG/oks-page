@@ -11265,6 +11265,14 @@ describe.skipIf(!findBrowser())(
         .toBe("true");
       await page.locator(".oks-lay-motion").filter({ hasText: "Fade up" }).waitFor();
       await panel.getByText("Slow", { exact: true }).click();
+      // Step 350: picking an effect or its speed plays it on the page at once, without pressing Play.
+      await expect
+        .poll(() =>
+          preview
+            .getByText("Motion heading")
+            .evaluate((e) => (e.closest("[data-oks-id]") ?? e).getAnimations().length),
+        )
+        .toBeGreaterThan(0);
       await panel.getByText("0.4 s", { exact: true }).click();
       await panel.getByText("Play only the first time").click();
       await panel.getByText("Glow", { exact: true }).click();
@@ -11285,12 +11293,37 @@ describe.skipIf(!findBrowser())(
       // A visitor: the page is marked, and the heading comes into view.
       const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const v = await visitor.newPage();
+      // Step 350: the heading is in view at the start; when it first reaches the page the page must already be marked,
+      // and its opacity must really move from hidden to shown (before, the mark came after the page was drawn, so it
+      // was hidden and shown again at once and nothing moved).
+      await v.addInitScript(() => {
+        const w = window as unknown as { seen?: { marked: boolean; moved: string[] } };
+        new MutationObserver((_, watch) => {
+          const h = document.querySelector("[data-motion-in]");
+          if (!h || !/Motion heading/.test(h.textContent ?? "")) return;
+          w.seen = { marked: document.documentElement.classList.contains("oks-motion"), moved: [] };
+          watch.disconnect();
+        }).observe(document, { childList: true, subtree: true });
+        document.addEventListener("transitionrun", (event) => {
+          const el = event.target as Element;
+          if (el.matches?.("[data-motion-in]")) w.seen?.moved.push(event.propertyName);
+        });
+      });
       await v.goto(site.base + `/${made.slug}`);
+      const seen = () =>
+        v.evaluate(
+          () => (window as unknown as { seen?: { marked: boolean; moved: string[] } }).seen,
+        );
+      expect((await seen())?.marked).toBe(true);
+      await expect.poll(async () => (await seen())?.moved.includes("opacity")).toBe(true);
       await v.locator("html.oks-motion").waitFor({ state: "attached" });
       await expect
         .poll(() => heading(v).evaluate((e) => e.classList.contains("oks-shown")))
         .toBe(true);
-      await expect.poll(() => heading(v).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+      // Slow (1 s) after a 0.4 s wait: it really fades in now, so give it the time.
+      await expect
+        .poll(() => heading(v).evaluate((e) => getComputedStyle(e).opacity), { timeout: 5000 })
+        .toBe("1");
       await visitor.close();
 
       // Less motion asked for, or no script: nothing is hidden and nothing moves.

@@ -1734,8 +1734,8 @@ export function LayoutEditor(props: LayoutEditorProps) {
     };
   };
   /** Plays the chosen block's effect once on the page here (the editor's page never hides anything). */
-  const playMotion = (b: Block) => {
-    const motion = checkMotion(b.props["motion"]);
+  const playMotion = (b: Block, chosen?: unknown) => {
+    const motion = checkMotion(chosen ?? b.props["motion"]);
     const el = live
       ? frame.current?.contentDocument?.querySelector<HTMLElement>(`[data-oks-id="${b.id}"]`)
       : null;
@@ -3449,7 +3449,21 @@ export function LayoutEditor(props: LayoutEditorProps) {
               <MotionPanel
                 key={place.block.id}
                 motion={checkMotion(place.block.props["motion"])}
-                onChange={(next) => setProp("motion", next ?? undefined)}
+                onChange={(next) => {
+                  const before = checkMotion(place.block.props["motion"]);
+                  setProp("motion", next ?? undefined);
+                  // Step 350: picking an effect, its speed or its wait plays it on the page at once.
+                  if (
+                    live &&
+                    next?.in &&
+                    (next.in !== before?.in ||
+                      next.speed !== before?.speed ||
+                      next.delay !== before?.delay)
+                  ) {
+                    const b = place.block;
+                    window.setTimeout(() => playMotion(b, next), 60);
+                  }
+                }}
                 onPlay={live ? () => playMotion(place.block) : undefined}
               />
             </div>
